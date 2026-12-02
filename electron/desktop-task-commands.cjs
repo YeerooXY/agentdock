@@ -32,7 +32,7 @@ function desktopTaskCommands({ tasks, sessions, projects, dialog, getWindow, tes
     'worker.stop': async payload => sessions.workerBridge.stopDesktop(payload, { testMode,
       confirm: async item => (await dialog.showMessageBox(getWindow(), { type: 'question', buttons: ['Keep running', 'Stop worker'], defaultId: 0, cancelId: 0,
         message: `Stop worker for ${item.name}?`, detail: 'All work is kept.' })).response === 1 }),
-    'tasks.accept': async payload => tasks.accept(payload?.id),
+    'tasks.accept': async payload => tasks.applyTask(payload?.id),
     'tasks.list': async () => { await tasks.refresh(); return tasks.snapshot(); }
   };
 }

@@ -6,6 +6,10 @@ const { promisify } = require('node:util');
 const execFile = promisify(require('node:child_process').execFile);
 const { atomicJson, readJson } = require('./storage.cjs');
 const { getScheduler } = require('./scheduler.cjs');
+const { ownsFile } = require('./task-ownership.cjs');
+const { workspacePath } = require('./task-permissions.cjs');
+const { additiveMerge } = require('./additive-merge.cjs');
+const { checkOutcome } = require('./worker-checks.cjs');
 
 const terminal = new Set(['completed', 'failed', 'conflict']);
 const identity = ['-c', 'user.name=Paddock', '-c', 'user.email=paddock@localhost', '-c', 'commit.gpgsign=false'];
@@ -33,7 +37,7 @@ class MergeBack {
     atomicJson(path.join(this.dir, `${intent.id}.json`), next);
     Object.assign(intent, next); this.intents.set(intent.id, intent);
   }
-  async accept(task) {
+  async accept(task, confirmSource) {
     if (typeof task.targetBranch !== 'string' || !task.targetBranch) throw Error('This task has no saved target branch. Choose its target before accepting.');
     const repository = (await this.git(task.repo, ['rev-parse', '--path-format=absolute', '--git-common-dir'])).trim();
     await this.git(task.repo, ['check-ref-format', `refs/heads/${task.targetBranch}`]);
@@ -45,10 +49,10 @@ class MergeBack {
       const completed = this.snapshot().find(intent => intent.taskId === task.id && intent.state === 'completed');
       if (completed) return completed;
       if (this.snapshot().some(intent => intent.repository === repository && intent.target === task.targetBranch && !terminal.has(intent.state))) throw Error('An interrupted merge-back needs review. Inspect its saved intent.');
-      return await this.stage(task, repository);
+      return await this.stage(task, repository, confirmSource);
     } finally { release(); }
   }
-  async stage(task, repository) {
+  async stage(task, repository, confirmSource) {
     const base = (await this.git(task.repo, ['rev-parse', '--verify', `refs/heads/${task.targetBranch}`])).trim();
     const head = (await this.git(task.workFolder, ['rev-parse', '--verify', `refs/heads/${task.branch}`])).trim();
     const intent = { id: randomUUID(), taskId: task.id, repository, repo: task.repo, branch: task.branch, target: task.targetBranch, base, head, state: 'prepared' };
@@ -58,14 +62,29 @@ class MergeBack {
     try {
       await this.git(task.repo, ['worktree', 'add', '--detach', intent.folder, base]); created = true;
       const snapshot = await this.sourceSnapshot(task, intent);
+      await confirmSource?.();
+      if (task.scratch && (await this.git(task.repo, ['ls-tree', '-r', '--name-only', snapshot, '--', ':(literal)' + task.scratch])).trim()) {
+        throw Error('Remove tracked files from the task scratch folder before applying.');
+      }
+      if (task.owns?.length) {
+        await this.git(task.repo, ['merge-base', '--is-ancestor', task.sourceRevision, snapshot]);
+        const files = (await this.git(task.repo, ['diff', '--name-only', '--no-renames', '-z', task.sourceRevision, snapshot])).split('\0').filter(Boolean);
+        const unexpectedFiles = files.filter(file => !ownsFile(task, file) && !task.includedFiles?.includes(file));
+        if (unexpectedFiles.length) {
+          this.save(intent, 'failed', { unexpectedFiles });
+          throw Error('Changes outside the task scope: ' + unexpectedFiles.join(', '));
+        }
+      }
       await this.combine(intent, snapshot);
       if (intent.state === 'conflict') return { ...intent };
       const merged = (await this.git(intent.folder, ['rev-parse', 'HEAD'])).trim();
       this.save(intent, 'checking', { merged });
       if (task.checks && !this.checks) throw Error('Provide a checks runner before accepting this task.');
       const result = this.checks ? await this.checks({ ...task, workFolder: intent.folder }, intent) : { code: 0 };
-      this.save(intent, 'checking', { checks: result });
-      if (result?.code !== 0 || result?.timedOut) throw Error('Merge-back checks failed. The target branch was kept.');
+      const checks = { ...result, ...checkOutcome(result || {}) };
+      this.save(intent, 'checking', { checks });
+      if (checks.state === 'blocked') throw Error('Merge-back checks were blocked. The target branch was kept.');
+      if (checks.state !== 'passed') throw Error('Merge-back checks failed. The target branch was kept.');
       if ((await this.git(intent.folder, ['rev-parse', 'HEAD'])).trim() !== merged || (await this.git(intent.folder, ['status', '--porcelain', '--untracked-files=all'])).trim()) throw Error('Checks changed the merged tree. The target branch was kept.');
       await this.publish(task, intent);
       return { ...intent };
@@ -94,12 +113,37 @@ class MergeBack {
   }
   async combine(intent, head) {
     const hooks = path.join(this.dir, 'hooks'); fs.mkdirSync(hooks, { recursive: true });
-    try { await this.git(intent.folder, [...identity, '-c', `core.hooksPath=${hooks}`, 'merge', '--no-ff', '--no-edit', head]); }
+    const args = [...identity, '-c', `core.hooksPath=${hooks}`];
+    try { await this.git(intent.folder, [...args, 'merge', '--no-ff', '--no-edit', head]); }
     catch (error) {
       const conflicts = (await this.git(intent.folder, ['diff', '--name-only', '--diff-filter=U', '-z'])).split('\0').filter(Boolean);
       if (!conflicts.length) throw error;
-      this.save(intent, 'conflict', { conflicts, error: `Merge conflict: ${conflicts.join(', ')}. The target branch was kept.` });
+      const resolved = [], remaining = [];
+      for (const file of conflicts) {
+        if (await this.resolveAddition(intent.folder, file)) resolved.push(file);
+        else remaining.push(file);
+      }
+      if (remaining.length) this.save(intent, 'conflict', { conflicts: remaining, error: `Merge conflict: ${remaining.join(', ')}. The target branch was kept.` });
+      else {
+        await this.git(intent.folder, [...args, 'commit', '--no-edit']);
+        this.save(intent, 'merging', { additiveResolutions: resolved });
+      }
     }
+  }
+  async resolveAddition(folder, file) {
+    const entries = (await this.git(folder, ['ls-files', '-u', '-z', '--', ':(literal)' + file])).split('\0').filter(Boolean)
+      .map(entry => /^(100(?:644|755)) ([a-f0-9]{40,64}) ([123])\t/.exec(entry));
+    if (entries.length !== 3 || entries.some((entry, index) => !entry || Number(entry[3]) !== index + 1 || entry[1] !== entries[0][1])) return false;
+    let target, blobs;
+    try {
+      target = workspacePath(folder, file);
+      blobs = await Promise.all(entries.map(entry => this.git(folder, ['cat-file', 'blob', entry[2]], { maxBuffer: 128 * 1024 })));
+    } catch { return false; }
+    const content = additiveMerge(...blobs);
+    if (content == null) return false;
+    fs.writeFileSync(target, content);
+    await this.git(folder, ['add', '--', ':(literal)' + file]);
+    return true;
   }
   async publish(task, intent) {
     const checkout = await this.admission.acquire({ kind: 'checkout', repository: intent.repository, checkout: true, taskId: task.id });

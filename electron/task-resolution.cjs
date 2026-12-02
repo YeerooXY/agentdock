@@ -12,6 +12,6 @@ function resolutionCandidate(job, { fingerprint, head, live = false } = {}) {
   if (!expectedHead || head !== expectedHead) return { eligible: false, reason: 'source-head-changed' };
   if (job.workflow === 'worktree' && !job.checks) return { eligible: false, reason: 'publication-needs-checks', decisionRequired: true };
   const operationId = createHash('sha256').update(JSON.stringify(['task-resolution-v1', job.id, fingerprint, head])).digest('hex');
-  return { eligible: true, operationId, actor: 'system', policy: 'authorized-task-v1', fingerprint, head, disposition: job.workflow === 'worktree' ? 'integrated' : job.checks ? 'verified' : 'completed-unverified' };
+  return { eligible: true, operationId, actor: 'system', policy: 'authorized-task-v1', fingerprint, head, disposition: job.checks ? 'verified' : 'completed-unverified' };
 }
 module.exports = { resolutionCandidate };

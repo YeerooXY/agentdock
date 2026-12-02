@@ -20,7 +20,7 @@ const { listTargets: listScreenTargets, review: reviewScreens, changedFilesFromG
 const reportRead = { includeReport: { type: 'boolean' }, reportOffset: { type: 'integer', minimum: 0 }, reportLimit: { type: 'integer', minimum: 2, maximum: 64000 }, reportRevision: { type: 'integer', minimum: 1 } };
 const taskPermissions = { profile: { enum: taskProfiles }, allowCommands: { type: 'array', maxItems: 20, items: { type: 'string', maxLength: 300 } } };
 const taskFiles = { type: 'array', minItems: 1, maxItems: 20, items: { type: 'string', maxLength: 500 } };
-const coordinatorTools = ['dock/start_task', 'dock/stop_task', 'dock/resume_task', 'dock/message_task', 'dock/close_task', 'dock/publish_task_screenshot', 'dock/recover_task_file'];
+const coordinatorTools = ['dock/start_task', 'dock/stop_task', 'dock/resume_task', 'dock/message_task', 'dock/apply_task', 'dock/close_task', 'dock/publish_task_screenshot', 'dock/recover_task_file'];
 const taskRef = { id: { type: 'string' }, repo: { type: 'string' } };
 const ownsTask = (job, session) => job.originConsoleKey
   ? !!session?.consoleKey && job.originConsoleKey === session.consoleKey
@@ -54,6 +54,7 @@ const nativeTools = [
   ['stop_task', 'Stop a task this console started and preserve its work.', schema(taskRef, ['id'])],
   ['resume_task', 'Continue a stopped or incomplete worktree task on its existing files. Specify an implementer to switch accounts.', schema({ ...taskRef, implementer: taskAgent }, ['id'])],
   ['message_task', 'Queue a message for the next turn of a worker this console started. Optional files are copied into ignored scratch storage.', schema({ ...taskRef, text: { type: 'string', minLength: 1, maxLength: 12000 }, files: taskFiles }, ['id', 'text'])],
+  ['apply_task', 'Apply a completed task this console started after the owner approves integration. Validate the merged tree before publishing.', schema(taskRef, ['id'])],
   ['task_status', 'Read task progress, checks, review findings and changes. Use detail for the full view and waitSeconds to wait up to 45 seconds. Use the id returned by start_task and the same repo (defaults to the calling console folder).', schema({ id: string, repo: string, detail: { type: 'boolean' }, waitSeconds: { type: 'integer', minimum: 0, maximum: 45 }, ...reportRead }, ['id'])],
   ['close_task', 'Close a task this console started once it has stopped: it leaves the Tasks list and attention counts; its technical record stays in execution history. Use after task_status for a failed, superseded or replaced task, with a short reason the owner can read. A task with no live worker console (queued or waiting for an account) is stopped first; one with a running worker console needs the owner to stop it.', schema({ id: string, reason: { type: 'string', minLength: 1, maxLength: 300 }, repo: string }, ['id', 'reason'])],
   ['start_task', 'Start an agent task. Use title and criteria to describe the goal and acceptance criteria. repo defaults to the calling console folder. Progress shows on the Tasks page, where a split plan may need the user\'s approval before work starts. Use task_candidates for each account’s supported effort settings. Choose installed account IDs; split tasks can use configured routing defaults. Checks run in the task folder. workflow defaults to current; a separate worktree requires the user\'s request. Agents may use subscription or API credits.', schema({ ...taskPermissions, includeUncommitted: taskFiles, title: { type: 'string', minLength: 1, maxLength: 200 }, criteria: { type: 'string', minLength: 1, maxLength: 12000 }, repo: string, implementer: taskAgent, planner: taskAgent, reviewer: { anyOf: [taskAgent, { type: 'null' }] }, split: { type: 'boolean' }, visualReview: { type: 'boolean' }, checks: { type: 'string', maxLength: 4000 }, workflow: { enum: ['current','worktree'] }, maxRounds: { type: 'integer', minimum: 1, maximum: 5 }, timeLimitMinutes: { type: 'integer', minimum: 5, maximum: 120 } }, ['title','criteria'])],
@@ -211,6 +212,7 @@ class Workbench {
       case 'dock/stop_task':
       case 'dock/resume_task':
       case 'dock/message_task':
+      case 'dock/apply_task':
       case 'dock/close_task': {
         const tasks = this.getTasks?.();
         if (!tasks) throw new Error('Tasks are unavailable.');
@@ -220,6 +222,7 @@ class Workbench {
         if (name === 'dock/stop_task') { const stopped = await tasks.stop(args.id); return { id: stopped.id, state: stopped.state, error: stopped.error }; }
         if (name === 'dock/resume_task') { const resumed = await tasks.resume(args.id, args.implementer); return { id: resumed.id, state: resumed.state }; }
         if (name === 'dock/message_task') return tasks.message(args.id, args.text, args.files);
+        if (name === 'dock/apply_task') { const applied = await tasks.applyTask(args.id); return { id: applied.id, state: applied.state, revision: applied.mergeBack?.merged || null }; }
         // A task with no live worker console (queued or waiting for an account)
         // is stopped first; a live worker still needs the owner's Stop.
         const live = (this.getSessions()?.list?.() || []).some(item => item.taskId === args.id && item.processAlive);

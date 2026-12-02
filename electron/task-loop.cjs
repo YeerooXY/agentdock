@@ -130,6 +130,7 @@ class TaskLoop extends EventEmitter {
     this.dir = path.join(root, 'tasks'); this.jobs = new Map(); this.children = new Map(); this.cancellers = new Map(); this.pending = new Map(); this.refreshing = new Map(); this.refreshedAt = new Map(); this.reserved = new Set(); this.records = new Map();
     this.generations = new Map(); this.storageErrors = new Map(); this.verifyTimer = null; this.fileCache = new Map(); this.cancelling = new Set(); this.cancellations = new Map();
     this.split = new SplitTasks(this); this.unconfirmed = new Map(); this.documentationChecks = new Map();
+    this.applying = new Set();
     fs.mkdirSync(this.dir, { recursive: true });
     for (const file of fs.readdirSync(this.dir).filter(file => /^[\w-]+\.json$/.test(file))) {
       // One damaged task record must not stop Paddock from starting: it is
@@ -261,7 +262,7 @@ class TaskLoop extends EventEmitter {
     const job = this.jobs.get(String(id));
     if (job?.split && replacement === undefined) return this.split.resume(id);
     if (!job || job.split || job.workflow !== 'worktree' || !['failed', 'needs-you', 'interrupted', 'stopped'].includes(job.state)) throw Error('Resume a stopped or incomplete single-worker worktree task.');
-    if (job.supersededBy || job.dismissedAt || this.pending.has(job.id) || this.cancelling.has(job.id) || this.unconfirmed.has(job.id) ||
+    if (job.supersededBy || job.dismissedAt || this.applying.has(job.id) || this.pending.has(job.id) || this.cancelling.has(job.id) || this.unconfirmed.has(job.id) ||
       (Number.isInteger(job.processPid) && this.isProcessAlive(job.processPid))) throw Error('The task is closed, superseded or still shutting down.');
     const implementer = this.assignment(replacement ?? job.implementer, 'implementer');
     permissionRoute(job.permissions, implementer.provider);
@@ -1070,7 +1071,7 @@ class TaskLoop extends EventEmitter {
     finally { clearTimeout(timer); this.documentationChecks.delete(job.id); this.pending.delete(job.id); }
   }
   async resolveAutomatically(job) {
-    let phase = 'verification';
+    const phase = 'verification';
     try {
       const fingerprint = await this.fingerprint(job), head = (await this.git(job.workFolder, ['rev-parse', 'HEAD'])).trim();
       if (this.closing || job.state !== 'passed' || this.getSettings().autoResolveTasks !== true) return;
@@ -1082,29 +1083,13 @@ class TaskLoop extends EventEmitter {
       }
       job.resolution = { ...candidate, state: 'prepared', at: this.now() };
       if (!this.changed(job)) { job.resolution.state = 'blocked'; job.resolution.reason = 'persistence-unavailable'; return; }
-      if (job.workflow === 'worktree') {
-        phase = 'publication';
-        job.mergeBack = await this.mergeBack.accept(job);
-        if (job.mergeBack.state !== 'completed') throw Error(job.mergeBack.error || 'Publication did not complete.');
-      }
-      phase = 'recording';
       job.resolution.state = 'completed'; job.resolution.completedAt = this.now();
       job.verificationStatus = candidate.disposition === 'completed-unverified' ? 'unverified' : 'verified';
       job.verified = job.verificationStatus === 'verified';
-      job.state = 'accepted'; job.acceptedAt = this.now(); job.acceptedBy = 'system'; job.acknowledgedAt = this.now();
+      if (job.workflow !== 'worktree') { job.state = 'accepted'; job.acceptedAt = this.now(); job.acceptedBy = 'system'; job.acknowledgedAt = this.now(); }
       delete job.decisionRequired;
-      if (job.workflow === 'worktree' && job.pendingDocDelta) {
-        try { await this.documentation?.complete(job, { background: true }); }
-        catch { job.pendingDocDelta.error = 'Published work is kept; documentation checkpoint is pending.'; }
-      }
     } catch (error) {
-      const publication = phase === 'publication';
       job.resolution = { ...job.resolution, actor: 'system', state: 'blocked', phase, error: redactText(error.message) };
-      if (publication) {
-        job.decisionRequired = { kind: 'publication-blocked', summary: 'Checked publication could not complete. The saved operation needs inspection.' };
-        job.state = 'needs-you';
-      }
-      // A temporary verification failure has performed no publication and retains the prior execution result.
     }
   }
   cancel(job, state, error) {
@@ -1194,16 +1179,28 @@ class TaskLoop extends EventEmitter {
     })().finally(() => this.refreshing.delete(id));
     this.refreshing.set(id, pending); return pending;
   }
-  async accept(id) {
+  accept(id) { return this.applyTask(id); }
+  async applyTask(id) {
     const job = this.jobs.get(String(id));
     if (!job) throw new Error('Task not found.');
+    if (this.applying.has(job.id)) throw Error('This task is already being applied.');
+    this.applying.add(job.id);
+    try { return await this.applyCompletedTask(job); }
+    finally { this.applying.delete(job.id); }
+  }
+  async applyCompletedTask(job) {
     if (!['passed', 'needs-you'].includes(job.state)) throw new Error('Accept a task after it has passed or needs your review.');
     await this.cancellations.get(job.id); await this.pending.get(job.id);
     if (await this.refresh(job.id) === false) throw new Error('Verification could not be refreshed. Try Accept again.');
     if (!['passed', 'needs-you'].includes(job.state)) throw new Error('Accept a task after it has passed or needs your review.');
     if (job.workflow === 'worktree') {
+      if (job.supersededBy || job.dismissedAt || this.unconfirmed.has(job.id)) throw Error('This task is closed, superseded or still shutting down.');
+      if (!job.checks) throw Error('Configure validation before applying a worktree task.');
       try {
-        job.mergeBack = await this.mergeBack.accept(job);
+        const fingerprint = await this.fingerprint(job);
+        job.mergeBack = await this.mergeBack.accept(job, async () => {
+          if (fingerprint !== await this.fingerprint(job)) throw Error('The task files changed during integration. Review them and apply again.');
+        });
         if (job.mergeBack.state !== 'completed') throw Error(job.mergeBack.error);
       } catch (error) {
         job.mergeBack = this.mergeBack.snapshot().filter(intent => intent.taskId === job.id).at(-1);

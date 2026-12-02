@@ -53,6 +53,25 @@ test('conflicting files are reported without changing target or running checks',
   assert.equal(result.state, 'conflict'); assert.deepEqual(result.conflicts, ['base.txt']); assert.equal(calls, 0);
   assert.equal(git(f.repo, 'rev-parse', 'HEAD'), before); assert.equal(git(f.repo, 'status', '--porcelain'), '');
 });
+test('disjoint additions to the same location are combined and validated before publishing', async t => {
+  const f = fixture(t, async task => {
+    assert.equal(fs.readFileSync(path.join(task.workFolder, 'base.txt'), 'utf8'), 'base\ntarget\nworker\n');
+    return { code: 0 };
+  });
+  fs.writeFileSync(path.join(f.workFolder, 'base.txt'), 'base\nworker\n');
+  fs.writeFileSync(path.join(f.repo, 'base.txt'), 'base\ntarget\n'); git(f.repo, 'commit', '-qam', 'target adds');
+  const result = await f.merger.accept(f.task);
+  assert.equal(result.state, 'completed');
+  assert.deepEqual(result.additiveResolutions, ['base.txt']);
+});
+test('merged validation blockers and unexpected files preserve the original target', async t => {
+  const f = fixture(t, async () => ({ code: 127 }));
+  const head = git(f.repo, 'rev-parse', 'HEAD');
+  await assert.rejects(f.merger.accept({ ...f.task, sourceRevision: head, owns: ['base.txt'] }), /outside the task scope/);
+  assert.deepEqual(f.merger.snapshot()[0].unexpectedFiles, ['task.txt']);
+  await assert.rejects(f.merger.accept(f.task), /checks were blocked/);
+  assert.equal(git(f.repo, 'rev-parse', 'HEAD'), head);
+});
 test('merge leases serialize a target, then build against the newly accepted commit', async t => {
   let resume, started; const entered = new Promise(resolve => { started = resolve; });
   const gate = new Promise(resolve => { resume = resolve; }); let calls = 0;

@@ -1417,15 +1417,19 @@ test('documentation obligation is durable before completion relay and relay fail
 });
 
 
-test('published work remains integrated when its documentation checkpoint fails', async t => {
+test('worktree publication waits for explicit apply and keeps work if documentation fails', async t => {
   let completed = 0;
   const documentation = { begin: () => ({ enabled: true, baseSnapshot: 'base' }), complete() { completed++; throw Error('documentation disk unavailable'); }, relay() {} };
   const f = fixture(t, [{ type: 'implement', edit }, { code: 0 }], { documentation, getSettings: () => ({ autoResolveTasks: true }) });
-  f.loop.mergeBack.accept = async () => ({ id: 'publication', state: 'completed' });
+  let published = 0;
+  f.loop.mergeBack.accept = async () => { published++; return { id: 'publication', state: 'completed' }; };
   const job = await f.start({ workflow: 'worktree', reviewer: null, checks: 'node -e "process.exit(0)"', maxRounds: 1 });
   const done = await f.done(job);
-  assert.equal(done.state, 'accepted'); assert.equal(done.resolution.disposition, 'integrated'); assert.equal(completed, 1);
-  assert.match(done.pendingDocDelta.error, /Published work/); assert.equal(done.decisionRequired, undefined);
+  assert.equal(done.state, 'passed'); assert.equal(done.resolution.disposition, 'verified');
+  assert.equal(published, 0); assert.equal(completed, 0);
+  const applied = await f.loop.applyTask(job.id);
+  assert.equal(applied.state, 'accepted'); assert.equal(published, 1); assert.equal(completed, 1);
+  assert.match(applied.pendingDocDelta.error, /pending/); assert.equal(applied.decisionRequired, undefined);
 });
 
 test('failed pre-publication verification is internal and never labelled publication-blocked', async t => {
