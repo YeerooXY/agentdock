@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { workerCheckCommand, checkLaunch } from './worker-checks.cjs';
 import { execFile } from 'node:child_process';
 import { redactText } from './delegation.cjs';
+import { workspaceTools } from './pi-workspace-tools.cjs';
 
 async function runWorkerChecks(command, cwd, signal) {
   const launch = checkLaunch(command);
@@ -31,11 +32,11 @@ try {
     getSystemPrompt: () => 'Complete the assigned bounded file task. Follow the supplied project rules. Use supplied file tools and run_checks when provided. Never delegate. Return a concise result and actual verification limits.',
     getSystemPromptSource: () => undefined, getAppendSystemPrompt: () => [], getAppendSystemPromptSources: () => [], extendResources: () => {}, reload: async () => {} };
   const checks = workerCheckCommand(options.checks, { review: options.review });
-  const customTools = checks ? [{ name: 'run_checks', label: 'Run task checks', description: 'Run the configured task checks in the assigned folder. The command and folder are fixed.',
+  const customTools = options.permissions ? workspaceTools(options) : checks ? [{ name: 'run_checks', label: 'Run task checks', description: 'Run the configured task checks in the assigned folder. The command and folder are fixed.',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
     execute: async (_id, _params, signal) => { const result = await runWorkerChecks(checks, options.workFolder, signal); return { content: [{ type: 'text', text: `Exit code: ${result.code}\n${result.output}` }], details: { exitCode: result.code } }; } }] : [];
   const created = await pi.createAgentSession({ cwd: options.workFolder, model, modelRuntime, settingsManager, resourceLoader, customTools,
-    thinkingLevel: options.effort || 'off', tools: options.review ? ['read'] : ['read','write','edit'], excludeTools: ['mcp__*'], sessionManager: pi.SessionManager.inMemory(options.workFolder) });
+    thinkingLevel: options.effort || 'off', tools: options.permissions ? [] : options.review ? ['read'] : ['read','write','edit'], excludeTools: ['mcp__*'], sessionManager: pi.SessionManager.inMemory(options.workFolder) });
   session = created.session;
   if (created.modelFallbackMessage) throw Error('The selected route was unavailable; fallback refused.');
   // Local Strata draft supplied the requested/effective comparison. Only an

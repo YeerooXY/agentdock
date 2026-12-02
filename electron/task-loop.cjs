@@ -12,7 +12,8 @@ const { collectChanges, reviewBrief, reviewerLaunch, parseReply, progressStream,
 const { defaults: routingDefaults, suggestAssignment, accountAllowance } = require('./task-routing.cjs');
 const { TASK_SCHEMA_VERSION, ATTEMPT_SCHEMA_VERSION, STEERING_SCHEMA_VERSION, attemptId, migrateTaskRecord } = require('./task-contracts.cjs');
 const { STRATA_MODEL, strataConfig, validOpenCodeTaskModel } = require('./local-models.cjs');
-const { checkLaunch } = require('./worker-checks.cjs');
+const { checkLaunch, checkOutcome } = require('./worker-checks.cjs');
+const { taskPermissions, permissionRoute, sandboxedCheck, validationEnvironment } = require('./task-permissions.cjs');
 const { taskUsage } = require('./workflow-usage.cjs');
 const { buildOutcome } = require('./task-outcome.cjs');
 const { resolutionCandidate } = require('./task-resolution.cjs');
@@ -85,8 +86,8 @@ function input(value, max, label, required = false) {
   if (typeof value !== 'string' || value.length > max || value.includes('\0') || (required && !value.trim())) throw new Error(`Enter ${label}${required ? '' : ' or leave it blank'} (up to ${max} characters).`);
   return value.trim();
 }
-function implementerLaunch(provider, executable, { model, effort, platform = process.platform, workFolder, promptFile, checks, images = [] } = {}) {
-  if (isNativeWorker(provider)) return workerLaunch(provider, executable, { model, effort, workFolder, promptFile, checks });
+function implementerLaunch(provider, executable, { model, effort, platform = process.platform, workFolder, promptFile, checks, images = [], permissions, validationExecutable } = {}) {
+  if (isNativeWorker(provider)) return workerLaunch(provider, executable, { model, effort, workFolder, promptFile, checks, permissions, validationExecutable });
   const check = require('./worker-checks.cjs').workerCheckCommand(checks);
   const effortLaunch = effortLaunchArgs(provider, effort);
   const args = provider === 'claude'
@@ -358,12 +359,17 @@ class TaskLoop extends EventEmitter {
     } catch { throw new Error('Choose a folder in a Git working tree with a commit.'); }
     if (folderKey(args.repo) !== folderKey(repo)) throw new Error('Select the Git repository root as the project or console folder. Subfolders cannot start tasks.');
     if (this.closing) throw new Error('Paddock is closing. Start the task after reopening.');
+    const policyBase = (await this.git(repo, ['rev-parse', 'HEAD'])).trim();
+    const permissions = await taskPermissions(this.git.bind(this), repo, policyBase, { ...args, checks });
+    permissionRoute(permissions, implementer.provider);
+    if (permissions && split) throw Error('Start a single worker task to use a workspace permission profile.');
+    if (permissions && workflow !== 'worktree') throw Error('Choose a worktree for this workspace permission profile.');
     this.checkCapacity(repoKey, undefined, workflow);
     // A worktree reservation never blocks the repository's current branch.
     const reservation = workflow === 'worktree' ? `${repoKey}#worktree#${randomUUID()}` : repoKey;
     this.reserved.add(reservation);
     try {
-      const id = randomUUID(), sourceRevision = (await this.git(repo, ['rev-parse', 'HEAD'])).trim();
+      const id = randomUUID(), sourceRevision = policyBase;
       const targetBranch = workflow === 'worktree' ? (await this.git(repo, ['branch', '--show-current'])).trim() : null;
       if (workflow === 'worktree' && !targetBranch) throw Error('Choose a named target branch before starting a worktree task.');
       let workFolder = repo, baseline = sourceRevision, baselineUntracked = [], baselineUntrackedState = {}, branch = null;
@@ -373,7 +379,7 @@ class TaskLoop extends EventEmitter {
         workFolder = path.join(this.root, 'task-worktrees', id); branch = `paddock/task-${id.slice(0, 8)}`;
         fs.mkdirSync(path.dirname(workFolder), { recursive: true });
         await this.git(repo, ['worktree', 'add', workFolder, '-b', branch, sourceRevision]);
-        linkDependencies(repo, workFolder);
+        if (!permissions) linkDependencies(repo, workFolder);
       } else {
         baselineUntracked = (await this.git(repo, ['ls-files', '-z', '--others', '--exclude-standard'])).split('\0').filter(Boolean);
         const states = [];
@@ -383,7 +389,7 @@ class TaskLoop extends EventEmitter {
       }
       const job = { id, automaticResolution: this.getSettings().autoResolveTasks === true, schemaVersion: TASK_SCHEMA_VERSION, attemptSchemaVersion: ATTEMPT_SCHEMA_VERSION, steeringSchemaVersion: STEERING_SCHEMA_VERSION, eventSequence: 0, steeringSequence: 0,
         repo, repoKey, workFolder, targetBranch, projectId: args.projectId || null, originConsoleId: typeof args.originConsoleId === 'string' ? args.originConsoleId.slice(0, 80) : null, originConsoleKey: typeof args.originConsoleKey === 'string' ? args.originConsoleKey.slice(0, 100) : null, acknowledgedAt: null, dismissedAt: null, supersededBy: null, title: redactText(title), criteria: redactText(criteria), checks: redactText(checks), workflow, branch, sourceRevision, baseline, baselineUntracked, baselineUntrackedState,
-        implementer, reviewer, images, ...(dispatch ? { dispatchId: dispatch.parent.id } : {}), visualReview: args.visualReview !== false, why: { implementer: 'Selected by you.', reviewer: reviewer ? 'Selected by you.' : 'No review selected.' },
+        implementer, reviewer, images, ...(permissions ? { permissions } : {}), ...(dispatch ? { dispatchId: dispatch.parent.id } : {}), visualReview: !permissions && args.visualReview !== false, why: { implementer: 'Selected by you.', reviewer: reviewer ? 'Selected by you.' : 'No review selected.' },
         maxRounds, maxRoundsExplicit: args.maxRounds !== undefined, timeLimitMinutes, startedAt: this.now(), finishedAt: null, state: split ? 'planning' : 'implementing', rounds: [], unresolved: [], log: [], error: '', fingerprint: null, diffStat: '', finalDiff: '', resultId: null,
         ...(split ? { split: true, planner: implementer, planReviewer: reviewer, planRounds: [], subtasks: [], parallelLimit: approvedPlan ? dispatch.parent.parallelLimit : parallelLimit(this.getSettings()), activeElapsedMs: 0, integrationHead: sourceRevision } : {}),
         ...(approvedPlan ? { dispatchParallel: true, size: dispatch.parent.integration.size } : {}) };
@@ -504,16 +510,16 @@ class TaskLoop extends EventEmitter {
         if (command) {
           job.state = 'checking'; round.check = { command, state: 'running', startedAt: this.now(), elapsedMs: null, exitCode: null, output: '', fingerprint: checkedTree, head: checkedHead }; this.changed(job);
           let result;
-          try { result = await this.process(job, checkLaunch(command, this.platform), { environment: this.checkEnvironment(), check: true, step: round.check, timeoutMs: 15 * 60_000 }); }
+          try { result = await this.validateTree(job, command, round.check); }
           catch (error) {
             if (!RUNNING.has(job.state)) return;
             if (!(error instanceof CheckLaunchError)) throw error;
-            Object.assign(round.check, { state: 'failed', outcome: 'failed', failureClass: 'infrastructure', output: 'The checks command could not start.' });
+            Object.assign(round.check, { state: 'blocked', outcome: 'blocked', failureClass: 'infrastructure', output: 'The checks command could not start.' });
             return await this.finish(job, 'needs-you', 'The checks command could not start.');
           }
           if (!RUNNING.has(job.state)) return;
-          const outcome = result.code === 0 && !result.timedOut ? 'passed' : 'failed';
-          Object.assign(round.check, { state: outcome, outcome, ...(outcome === 'failed' ? { failureClass: result.timedOut || result.code == null ? 'infrastructure' : 'checks' } : {}), exitCode: result.code, output: result.output, timedOut: result.timedOut }); this.changed(job);
+          Object.assign(round.check, checkOutcome(result), { exitCode: result.code, output: result.output, timedOut: result.timedOut }); this.changed(job);
+          if (round.check.state === 'blocked') return await this.finish(job, 'needs-you', 'Validation was blocked. See the check output.');
         } else round.check = { state: 'not-set', elapsedMs: 0, fingerprint: checkedTree, head: checkedHead };
         if (this.workers?.unconsumed(job)) return await this.finish(job, 'needs-you', 'Worker steering needs a builder turn and new checks. Resume this slice.');
         const reviewGatePassed = !command || (round.check.state === 'passed' && round.check.outcome === 'passed');
@@ -628,6 +634,20 @@ class TaskLoop extends EventEmitter {
   checkEnvironment() {
     return usageEnvironment(process.env);
   }
+  validationExecutable() {
+    return this.candidates().find(choice => choice.provider === 'codex' && choice.executable)?.executable;
+  }
+  async validateTree(job, command, step) {
+    const options = { check: true, step, timeoutMs: 15 * 60_000 };
+    if (!job.permissions) return this.process(job, checkLaunch(command, this.platform), { ...options, environment: this.checkEnvironment(job.workFolder) });
+    const executable = this.validationExecutable();
+    if (!job.permissions.checkAllowed || !executable) return { code: null, output: 'Paddock validation sandbox unavailable or command absent from the trusted base policy.' };
+    const temp = fs.mkdtempSync(path.join(this.dir, 'validation-'));
+    try {
+      const environment = validationEnvironment(temp);
+      return await this.process(job, sandboxedCheck(command, executable, this.platform), { ...options, environment });
+    } finally { fs.rmSync(temp, { recursive: true, force: true }); }
+  }
   async provider(job, step, brief, review) {
     if (review) return this.providerTurn(job, step, [brief, this.workers?.brief(job, { review: true })].filter(Boolean).join('\n\n'), true);
     if (!this.workers) return this.providerTurn(job, step, brief, false);
@@ -667,7 +687,12 @@ class TaskLoop extends EventEmitter {
       if (instructions) brief = `Shared task guidance:\n${instructions}\n\n${brief}`;
       // Worker permissions refuse every other command, and some providers end the
       // whole run on a refusal, so the brief states the one permitted command.
-      if (job.kind !== 'knowledge-maintenance') {
+      const permissions = review || !job.permissions ? null : job.permissions;
+      if (permissions) {
+        brief += permissions.allowCommands.length && this.validationExecutable()
+          ? '\n\nUse run_validation to run a command from the approved list.'
+          : '\n\nValidation commands are unavailable to this worker.';
+      } else if (job.kind !== 'knowledge-maintenance') {
         const check = require('./worker-checks.cjs').workerCheckCommand(job.checks, { review });
         // Codex has no separate file tools: it reads through the shell. Its sandbox enforces read-only
         // while planning and reviewing, so forbidding all commands there leaves it planning blind.
@@ -708,7 +733,7 @@ class TaskLoop extends EventEmitter {
           tempDir = fs.mkdtempSync(path.join(tempRoot, 'grok-'));
           promptFile = workerPrompt(step.provider, tempDir, brief);
         }
-        const options = { ...step, outFile, platform: this.platform, workFolder: textDirectory || job.workFolder, promptFile, images: job.images || [], checks: job.kind === 'knowledge-maintenance' ? '' : job.checks, textOnly: job.kind === 'knowledge-maintenance' };
+        const options = { ...step, outFile, platform: this.platform, workFolder: textDirectory || job.workFolder, promptFile, images: job.images || [], checks: job.kind === 'knowledge-maintenance' ? '' : job.checks, textOnly: job.kind === 'knowledge-maintenance', permissions, validationExecutable: permissions ? this.validationExecutable() : undefined };
         launch = review ? reviewerLaunch(step.provider, choice.executable, options) : implementerLaunch(step.provider, choice.executable, options);
       }
       if (!RUNNING.has(job.state)) return {};
@@ -871,6 +896,7 @@ class TaskLoop extends EventEmitter {
     const check = rounds.map(round => round.check).find(step => step?.outcome || ['failed', 'stale'].includes(step?.state));
     const review = rounds.map(round => round.review).find(step => step?.verdict || step?.state === 'stale');
     if (check?.state === 'failed' || check?.outcome === 'failed') items.push(check.timedOut ? 'Checks timed out after 15 minutes.' : `Checks failed (exit ${check.exitCode ?? 'unknown'}).`);
+    if (check?.state === 'blocked') items.push('Validation was blocked. See the check output.');
     if (check?.state === 'stale') items.push(job.split ? 'Checks are out of date. Verification no longer matches the current files and Git revision.' : 'Checks are stale. Verification no longer matches the current files and Git revision.');
     if (review?.state === 'stale') items.push('Review is stale. Verification no longer matches the current files and Git revision.');
     if (review?.verdict && review.verdict !== 'approve') items.push(...(review.findings.length ? review.findings : ['The review did not approve the changes.']));
@@ -1140,15 +1166,19 @@ class TaskLoop extends EventEmitter {
   }
   async mergeChecks(task) {
     if (!task.checks) return { code: 0 };
+    const executable = task.permissions ? this.validationExecutable() : null;
+    if (task.permissions && (!task.permissions.checkAllowed || !executable)) return { code: null, output: 'Paddock validation sandbox unavailable or command absent from the trusted base policy.' };
     const release = await this.admission.acquire({ kind: 'checks', taskId: task.id });
     if (!release) return { code: null };
+    let temp;
     try {
-      linkDependencies(task.repo, task.workFolder);
-      const launch = checkLaunch(task.checks, this.platform);
+      if (task.permissions) temp = fs.mkdtempSync(path.join(this.dir, 'validation-'));
+      else linkDependencies(task.repo, task.workFolder);
+      const launch = executable ? sandboxedCheck(task.checks, executable, this.platform) : checkLaunch(task.checks, this.platform);
       return await new Promise(resolve => this.run(launch.executable, launch.args,
-        { cwd: task.workFolder, env: this.checkEnvironment(), windowsHide: true, timeout: 15 * 60_000, maxBuffer: 4 * 1024 * 1024 },
+        { cwd: task.workFolder, env: temp ? validationEnvironment(temp) : this.checkEnvironment(task.workFolder), windowsHide: true, timeout: 15 * 60_000, maxBuffer: 4 * 1024 * 1024 },
         (error, stdout, stderr) => resolve({ code: error ? error.code ?? null : 0, timedOut: !!error?.killed, output: tail(redactText(`${stdout || ''}${stderr || ''}`), 8000) })));
-    } finally { release(); }
+    } finally { if (temp) fs.rmSync(temp, { recursive: true, force: true }); release(); }
   }
   report(job) {
     const usage = taskUsage({ ...job, leadUsage: this.getLeadUsage?.(job) || job.leadUsage });

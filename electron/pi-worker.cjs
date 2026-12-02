@@ -39,7 +39,7 @@ function piSdkPath(executable) {
   }
   throw new Error('This Pi installation has no supported SDK for bounded workers.');
 }
-function piLaunch(executable, { model, effort, review = false, workFolder, promptFile, sdkPath, checks } = {}) {
+function piLaunch(executable, { model, effort, review = false, workFolder, promptFile, sdkPath, checks, permissions, validationExecutable } = {}) {
   if (!promptFile || !path.isAbsolute(promptFile)) throw new Error('The Pi worker needs a private prompt file.');
   if (workFolder && path.resolve(path.dirname(promptFile)) === path.resolve(workFolder)) throw new Error('The Pi prompt file must stay outside the work folder.');
   const route = piRoute(model);
@@ -48,7 +48,8 @@ function piLaunch(executable, { model, effort, review = false, workFolder, promp
   // chosen free model is never replaced by a paid saved default.
   const optionsFile = path.join(path.dirname(promptFile), 'run.json');
   const selected = require('./task-effort.cjs').launchArgs('pi', effort);
-  fs.writeFileSync(optionsFile, JSON.stringify({ route, effort: effort || null, review, workFolder, promptFile, checks: require('./worker-checks.cjs').workerCheckCommand(checks, { review }) }), { mode: 0o600 });
+  fs.writeFileSync(optionsFile, JSON.stringify({ route, effort: effort || null, review, workFolder, promptFile, permissions, validationExecutable,
+    checks: permissions ? '' : require('./worker-checks.cjs').workerCheckCommand(checks, { review }) }), { mode: 0o600 });
   return { executable: process.execPath, args: [path.join(__dirname, 'pi-worker-runner.mjs'), sdkPath || piSdkPath(executable), optionsFile], env: { ELECTRON_RUN_AS_NODE: '1' }, effortDispatch: effort ? selected.evidence : { requested: null, status: 'adapter-default', value: 'off' } };
 }
 function piPrompt(folder, brief) {

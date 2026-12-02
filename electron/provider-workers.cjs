@@ -21,12 +21,12 @@ const documentationCapabilities = Object.freeze({
 const counter = value => Number.isFinite(value) && value >= 0 ? value : null;
 const sum = values => values.every(value => counter(value) !== null) ? counter(values.reduce((a, b) => a + b, 0)) : null;
 
-function workerLaunch(provider, executable, { model, effort, review = false, workFolder, promptFile, textOnly = false, checks, images = [] } = {}) {
+function workerLaunch(provider, executable, { model, effort, review = false, workFolder, promptFile, textOnly = false, checks, images = [], permissions, validationExecutable } = {}) {
   // Validate before dispatch so unsupported settings cannot be dropped.
   validateEffort(provider, effort);
   const cleanImages = Array.isArray(images) ? images.filter(img => typeof img === 'string' && img.trim()) : [];
   if (extended.NATIVE_WORKERS.includes(provider)) return extended.extensionLaunch(provider, executable, { model, review, workFolder, promptFile, images: cleanImages });
-  if (provider === 'pi') return piLaunch(executable, { model, effort, review, workFolder, promptFile, checks });
+  if (provider === 'pi') return piLaunch(executable, { model, effort, review, workFolder, promptFile, checks, permissions, validationExecutable });
   const selected = effortLaunchArgs(provider, effort);
   const chosen = [...(model ? ['--model', model] : []), ...selected.args];
   const check = require('./worker-checks.cjs').workerCheckCommand(checks, { review, textOnly });
