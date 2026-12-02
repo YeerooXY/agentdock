@@ -28,10 +28,14 @@ function validGlob(value) {
   try { globRegex(value); return true; } catch { return false; }
 }
 function ownsFile(subtask, file) { return subtask.owns.some(pattern => globRegex(pattern).test(file.replaceAll('\\', '/'))); }
+function outsideScope(task, files) {
+  if (!task.owns?.length) return [];
+  return [...new Set(files)].filter(file => !ownsFile(task, file) && !task.includedFiles?.includes(file));
+}
 function overlap(a, b) {
   const prefix = value => value.split(/[*?[{]/, 1)[0].toLowerCase();
   const left = prefix(a), right = prefix(b);
   return left.startsWith(right) || right.startsWith(left);
 }
 
-module.exports = { validGlob, ownsFile, overlap };
+module.exports = { validGlob, ownsFile, outsideScope, overlap };

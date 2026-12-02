@@ -14,6 +14,7 @@ function taskSummary(view) {
   summary.unresolved = (view.unresolved || []).slice(0, 8).map(item => short(item));
   if (view.outcome) {
     summary.outcome = pick(view.outcome, ['verdict', 'outcome', 'checks', 'changedFiles']);
+    if (view.outcome.lowFindings?.length) summary.outcome.lowFindings = view.outcome.lowFindings.slice(0, 3).map(item => short(item));
   }
   const rounds = view.rounds || [], round = rounds.at(-1);
   summary.roundCount = rounds.length;

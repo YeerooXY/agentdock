@@ -35,6 +35,34 @@ test('Pi runs the fixed checks tool in its assigned folder without exposing a sh
   assert.equal(result.status, 0, result.stdout + result.stderr); assert.match(result.stdout, /FIXED_CHECKS_PASSED/);
 });
 
+test('Pi refuses a profiled task if its active SDK tools differ from the selected tools', t => {
+  const { spawnSync } = require('node:child_process');
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-pi-profile-'));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  const sdk = path.join(folder, 'mock.mjs'), config = path.join(folder, 'config.json');
+  fs.writeFileSync(sdk, `
+    import assert from 'node:assert/strict';
+    export const SettingsManager={inMemory:x=>x};
+    export const ModelRuntime={create:async()=>({getAvailable:async()=>[{id:'test',provider:'mock'}]})};
+    export const SessionManager={inMemory:()=>({})};
+    export const createExtensionRuntime=()=>({});
+    export async function createAgentSession(options){
+      assert.deepEqual(options.tools, ['list_workspace', 'read_workspace_file']);
+      return {session:{thinkingLevel:'off',dispose(){},getActiveToolNames(){
+        return options.cwd.endsWith('invalid') ? [...options.tools, 'bash'] : options.tools;
+      },subscribe(){},prompt(){throw Error('Inference must not run');}}};
+    }
+  `);
+  const runner = path.resolve(__dirname, '../electron/pi-worker-runner.mjs');
+  for (const suffix of ['valid', 'invalid']) {
+    fs.writeFileSync(config, JSON.stringify({ route: { provider: 'mock', model: 'test' }, workFolder: path.join(folder, suffix),
+      permissions: { profile: 'reviewer', allowCommands: [] } }));
+    const result = spawnSync(process.execPath, [runner, sdk, config, '--prepare-only'], { encoding: 'utf8' });
+    assert.equal(result.status, suffix === 'valid' ? 0 : 1, result.stdout + result.stderr);
+    if (suffix === 'invalid') assert.match(result.stdout, /could not enforce the workspace tools/);
+  }
+});
+
 test('SDK effort downgrade stops before inference; omitted effort preserves adapter default', t => {
   const { spawnSync } = require('node:child_process');
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-pi-effort-'));
@@ -177,4 +205,13 @@ test('a Pi start failure reports its reason, with an unavailable model explained
   const other = piEvent(piState(), { type: 'worker_failure', reason: 'Network timed out' });
   assert.equal(other.failureReason, 'Pi could not run: Network timed out');
   assert.equal(piEvent(piState(), { type: 'worker_failure', reason: '' }).failureReason, undefined);
+});
+
+test('Pi preserves a quota signal from SDK errors without inspecting generated text', () => {
+  const failed = piState();
+  piEvent(failed, assistant('', null, { stopReason: 'error', errorMessage: 'HTTP 429' }));
+  assert.match(failed.failureReason, /quota/);
+  const succeeded = piState();
+  piEvent(succeeded, assistant('Added a quota fixture for HTTP 429.', null));
+  assert.equal(succeeded.failureReason, undefined);
 });

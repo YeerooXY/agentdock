@@ -1,6 +1,6 @@
 'use strict';
 const { attemptId, ATTEMPT_SCHEMA_VERSION } = require('./task-contracts.cjs');
-const { ownsFile } = require('./task-ownership.cjs');
+const { outsideScope } = require('./task-ownership.cjs');
 const { redactText } = require('./delegation.cjs');
 const { checkOutcome } = require('./worker-checks.cjs');
 
@@ -55,8 +55,7 @@ async function verifyCompletedTask(loop, job, check) {
     if (review?.fingerprint && review.fingerprint !== after) review.state = 'stale';
     if (job.owns?.length) {
       const changes = await loop.changes(job);
-      job.ownershipFindings = [...changes.files, ...changes.untracked].filter(file => !ownsFile(job, file) && !job.includedFiles?.includes(file))
-        .map(file => `Outside the declared task scope: ${file}`);
+      job.ownershipFindings = outsideScope(job, [...changes.files, ...changes.untracked]).map(file => `Outside the declared task scope: ${file}`);
     }
     if (job.state !== 'checking') return;
     const blocker = job.reviewer && !review ? 'Independent review is still pending.' : '';

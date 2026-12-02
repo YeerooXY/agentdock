@@ -39,13 +39,12 @@ function workspaceTools({ permissions, workFolder, validationExecutable, promptF
         return text('File saved.');
       }));
   }
-  if (permissions.allowCommands.length && validationExecutable) {
+  if (['tester', 'builder'].includes(permissions.profile) && permissions.allowCommands.length && validationExecutable) {
     tools.push(tool('run_validation', 'Run an approved workspace validation command.',
       { command: { type: 'string', enum: permissions.allowCommands } }, ['command'], async (_id, args, signal) => {
         if (!permissions.allowCommands.includes(args.command)) throw Error('Choose an approved validation command.');
         const launch = sandboxedCheck(args.command, validationExecutable);
-        const env = validationEnvironment(path.join(path.dirname(promptFile), 'validation-config'));
-        fs.mkdirSync(env.CODEX_HOME, { recursive: true });
+        const env = validationEnvironment(path.join(path.dirname(promptFile), 'validation-config'), workFolder);
         const result = await new Promise(resolve => {
           const child = execFile(launch.executable, launch.args, { cwd: fs.realpathSync.native(workFolder),
             env, windowsHide: true, maxBuffer: 1024 * 1024 }, (error, stdout, stderr) => {
@@ -63,6 +62,15 @@ function workspaceTools({ permissions, workFolder, validationExecutable, promptF
         const outcome = checkOutcome(result);
         return { ...text(`${outcome.state} (exit ${result.code ?? 'unavailable'})\n${result.output}`), details: outcome };
       }));
+  }
+  let pending = Promise.resolve();
+  for (const tool of tools) {
+    const execute = tool.execute;
+    tool.execute = (...args) => {
+      const current = pending.then(() => execute(...args));
+      pending = current.catch(() => {});
+      return current;
+    };
   }
   return tools;
 }

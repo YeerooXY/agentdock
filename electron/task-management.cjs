@@ -12,12 +12,14 @@ function listTasks(loop, repo, { offset = 0, limit = 20, includeClosed = false }
   return { tasks: selected, nextOffset: offset + selected.length < jobs.length ? offset + selected.length : null };
 }
 function repositoryTasks(loop, repo) {
-  if (!repo || !loop.repositories().some(choice => folderKey(choice.path) === folderKey(repo))) throw Error('Choose a project folder or an open local console folder.');
-  return [...loop.jobs.values()].filter(job => !job.kind && !job.parentId && job.repo && folderKey(job.repo) === folderKey(repo))
+  const key = repo && folderKey(repo);
+  if (!key || !loop.repositories().some(choice => folderKey(choice.path) === key)) throw Error('Choose a project folder or an open local console folder.');
+  return [...loop.jobs.values()].filter(job => !job.kind && !job.parentId && job.repo && folderKey(job.repo) === key)
     .sort((a, b) => b.startedAt - a.startedAt || a.id.localeCompare(b.id));
 }
 function closeStale(loop, repo, owns, { olderThanDays = 7, dryRun = true } = {}) {
   if (!Number.isInteger(olderThanDays) || olderThanDays < 1 || olderThanDays > 365) throw Error('Choose an age between 1 and 365 days.');
+  if (typeof dryRun !== 'boolean') throw Error('Choose preview or close.');
   const before = loop.now() - olderThanDays * 86400000;
   const eligible = repositoryTasks(loop, repo).filter(job => owns(job) && !job.dismissedAt && job.finishedAt && job.finishedAt <= before &&
     !loop.pending.has(job.id) && !loop.applying.has(job.id) && !loop.cancelling.has(job.id) &&

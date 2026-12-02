@@ -201,6 +201,9 @@ export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toa
       const nextLog = content.querySelector('#task-progress-log'); if (nextLog) nextLog.scrollTop = follow ? nextLog.scrollHeight : top;
       if (active) {
         let target = focus ? content.querySelector(focus) : null;
+        if ((!target || target.disabled) && active.dataset.taskAction === 'verify' && job.state === 'checking') {
+          target = content.querySelector('[data-task-action="stop"]');
+        }
         if (!target || target.disabled) {
           const container = resultActions ? content.querySelector('.task-result-actions') : content.querySelector('.task-actions');
           const actions = [...(container?.querySelectorAll('button:not(:disabled)') || [])];
@@ -249,6 +252,9 @@ export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toa
     if (action === 'approveMessage') {
       if (messages.isApproving(id)) return;
       messages.setApproving(id, true);
+    } else if (action === 'verify') {
+      if (button.getAttribute('aria-disabled') === 'true') return;
+      button.setAttribute('aria-disabled', 'true');
     } else button.disabled = true;
     try {
       if (action === 'refresh') { await call('tasks.list'); await loadChoices(); sync(); }
@@ -257,7 +263,7 @@ export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toa
         const job = await call(`tasks.${action}`, { id, ...(action === 'approvePlan' ? planDraft(current) : action === 'approveMessage' ? messages.approval(current) : {}) });
         getState().tasks = jobs().map(item => item.id === job.id ? job : item);
         if (historic(job)) { bucket = 'history'; selected = job.id; detailStamp = ''; listStamp = ''; }
-        sync(); if (!button.isConnected) focusSuccessor(action);
+        sync(); if (!button.isConnected && (action !== 'verify' || document.activeElement === document.body)) focusSuccessor(action);
       }
       if (action === 'seen') {
         const job = await call('tasks.acknowledge', { id });
@@ -275,6 +281,7 @@ export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toa
     } catch (failure) { toast(failure.message, true); }
     finally {
       if (action === 'approveMessage') messages.setApproving(id, false);
+      if (action === 'verify') button.removeAttribute('aria-disabled');
       if (button.isConnected) { button.disabled = false; if (document.activeElement === document.body) button.focus({ preventScroll: true }); }
     }
   });

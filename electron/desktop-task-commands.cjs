@@ -15,6 +15,7 @@ function desktopTaskCommands({ tasks, sessions, projects, dialog, getWindow, tes
     'tasks.acknowledge': async payload => tasks.acknowledge(payload?.id),
     'tasks.dismiss': async payload => {
       if (!tasks.dismiss(payload?.id)) throw Error('The task closure could not be saved.');
+      return true;
     },
     'tasks.approvePlan': async payload => tasks.approvePlan(payload),
     'tasks.resume': async payload => tasks.resume(payload?.id),

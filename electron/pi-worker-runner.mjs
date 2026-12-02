@@ -35,9 +35,16 @@ try {
   const customTools = options.permissions ? workspaceTools(options) : checks ? [{ name: 'run_checks', label: 'Run task checks', description: 'Run the configured task checks in the assigned folder. The command and folder are fixed.',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
     execute: async (_id, _params, signal) => { const result = await runWorkerChecks(checks, options.workFolder, signal); return { content: [{ type: 'text', text: `Exit code: ${result.code}\n${result.output}` }], details: { exitCode: result.code } }; } }] : [];
+  const toolNames = options.permissions ? customTools.map(tool => tool.name) : options.review ? ['read'] : ['read', 'write', 'edit'];
   const created = await pi.createAgentSession({ cwd: options.workFolder, model, modelRuntime, settingsManager, resourceLoader, customTools,
-    thinkingLevel: options.effort || 'off', tools: options.permissions ? [] : options.review ? ['read'] : ['read','write','edit'], excludeTools: ['mcp__*'], sessionManager: pi.SessionManager.inMemory(options.workFolder) });
+    thinkingLevel: options.effort || 'off', tools: toolNames, excludeTools: ['mcp__*'], sessionManager: pi.SessionManager.inMemory(options.workFolder) });
   session = created.session;
+  if (options.permissions) {
+    const active = session.getActiveToolNames?.();
+    if (!Array.isArray(active) || active.length !== toolNames.length || toolNames.some(name => !active.includes(name))) {
+      throw Error('This Pi SDK could not enforce the workspace tools for the selected permission profile.');
+    }
+  }
   if (created.modelFallbackMessage) throw Error('The selected route was unavailable; fallback refused.');
   // Local Strata draft supplied the requested/effective comparison. Only an
   // explicit choice is enforced; omitted effort preserves the adapter default.

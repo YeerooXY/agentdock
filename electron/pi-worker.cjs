@@ -92,6 +92,7 @@ function piEvent(state, event) {
   if (event.type === 'message_end' && event.message?.role === 'assistant') {
     const message = event.message;
     if (['error', 'aborted'].includes(message.stopReason) || message.errorMessage) state.error = true;
+    if (/\b429\b|rate.?limit|quota|usage limit/i.test(message.errorMessage || '')) state.failureReason ||= 'Provider quota or rate limit reached.';
     const text = messageText(message);
     if (text.trim()) state.text = text.slice(-state.maxText);
     addUsage(state, message.usage, message);

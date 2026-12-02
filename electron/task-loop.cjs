@@ -20,6 +20,7 @@ const { VERIFIABLE: REFRESHABLE } = require('./task-verification.cjs');
 const { taskUsage } = require('./workflow-usage.cjs');
 const { buildOutcome } = require('./task-outcome.cjs');
 const { resolutionCandidate } = require('./task-resolution.cjs');
+const { outsideScope, validGlob } = require('./task-ownership.cjs');
 const { ExecutionHistory } = require('./execution-history.cjs');
 const { isNativeWorker, workerLaunch, workerInput, workerPrompt, workerState, workerEvent, workerFinalize } = require('./provider-workers.cjs');
 const { accountFunding } = require('./account-funding.cjs');
@@ -367,6 +368,8 @@ class TaskLoop extends EventEmitter {
     if (args.visualReview !== undefined && typeof args.visualReview !== 'boolean') throw new Error('Visual review must be on or off.');
     const boundedWorker = [args.implementer?.accountId, args.planner?.accountId].some(id => id === 'opencode:strata' || isNativeWorker(id?.split(':')[0]));
     const split = args.split === true || !!approvedPlan, maxRounds = args.maxRounds ?? (boundedWorker ? 1 : 3), timeLimitMinutes = args.timeLimitMinutes ?? 30;
+    const owns = args.owns ?? [];
+    if (!Array.isArray(owns) || owns.length > 50 || !owns.every(validGlob)) throw Error('List up to 50 repository-relative file patterns.');
     let workflow = split ? 'worktree' : args.workflow ?? 'current';
     if (!['current', 'worktree'].includes(workflow)) throw new Error('Choose Current branch or Separate worktree.');
     if (!Number.isInteger(maxRounds) || maxRounds < 1 || maxRounds > 5) throw new Error('Use 1 to 5 rounds.');
@@ -426,7 +429,7 @@ class TaskLoop extends EventEmitter {
       }
       const job = { id, automaticResolution: this.getSettings().autoResolveTasks === true, schemaVersion: TASK_SCHEMA_VERSION, attemptSchemaVersion: ATTEMPT_SCHEMA_VERSION, steeringSchemaVersion: STEERING_SCHEMA_VERSION, eventSequence: 0, steeringSequence: 0,
         repo, repoKey, workFolder, targetBranch, projectId: args.projectId || null, originConsoleId: typeof args.originConsoleId === 'string' ? args.originConsoleId.slice(0, 80) : null, originConsoleKey: typeof args.originConsoleKey === 'string' ? args.originConsoleKey.slice(0, 100) : null, acknowledgedAt: null, dismissedAt: null, supersededBy: null, title: redactText(title), criteria: redactText(criteria), checks: redactText(checks), workflow, branch, sourceRevision, baseline, baselineUntracked, baselineUntrackedState,
-        implementer, reviewer, images, ...(permissions ? { permissions } : {}), ...(dispatch ? { dispatchId: dispatch.parent.id } : {}), visualReview: !permissions && args.visualReview !== false, why: { implementer: 'Selected by you.', reviewer: reviewer ? 'Selected by you.' : 'No review selected.' },
+        implementer, reviewer, images, ...(!split && owns.length ? { owns } : {}), ...(permissions ? { permissions } : {}), ...(dispatch ? { dispatchId: dispatch.parent.id } : {}), visualReview: !permissions && args.visualReview !== false, why: { implementer: 'Selected by you.', reviewer: reviewer ? 'Selected by you.' : 'No review selected.' },
         scratch, includedFiles, maxRounds, maxRoundsExplicit: args.maxRounds !== undefined, timeLimitMinutes, startedAt: this.now(), finishedAt: null, state: split ? 'planning' : 'implementing', rounds: [], unresolved: [], log: [], error: '', fingerprint: null, diffStat: '', finalDiff: '', resultId: null,
         ...(split ? { split: true, planner: implementer, planReviewer: reviewer, planRounds: [], subtasks: [], parallelLimit: approvedPlan ? dispatch.parent.parallelLimit : parallelLimit(this.getSettings()), activeElapsedMs: 0, integrationHead: sourceRevision } : {}),
         ...(approvedPlan ? { dispatchParallel: true, size: dispatch.parent.integration.size } : {}) };
@@ -501,6 +504,7 @@ class TaskLoop extends EventEmitter {
     return [
       `Repository task: ${job.title}`, `Acceptance criteria:\n${job.criteria}`, `Source revision: ${job.sourceRevision}`, `Workflow: ${job.workflow}; work folder: ${job.workFolder}`,
       job.split || job.parentId ? contractPrompt(job) : '',
+      job.owns?.length && !job.split && !job.parentId ? `Edit only these paths: ${job.owns.join(', ')}` : '',
       job.scratch ? `Put temporary work in ${job.scratch}. Paddock excludes this folder from integration.` : '',
       `Files changed so far by this task:\n${[...changes.files, ...changes.untracked].join('\n') || '(none)'}`,
       failures.length ? `Previous failed checks:\n${tail(failures.join('\n\n'), 4000)}` : '',
@@ -541,6 +545,10 @@ class TaskLoop extends EventEmitter {
           if (!RUNNING.has(job.state)) return;
           round.implement.summary = tail(implemented.summary, 4000); round.implement.state = 'done'; this.changed(job);
           if (job.parentId) await this.split.ownership(job, round);
+          else if (job.owns?.length && !job.split) {
+            const changes = await this.changes(job);
+            job.ownershipFindings = outsideScope(job, [...changes.files, ...changes.untracked]).map(file => `Outside the declared task scope: ${file}`);
+          }
         }
         const checkedTree = await this.fingerprint(job);
         const checkedHead = job.split ? (await this.git(job.workFolder, ['rev-parse', 'HEAD'])).trim() : undefined;
@@ -559,7 +567,7 @@ class TaskLoop extends EventEmitter {
           Object.assign(round.check, checkOutcome(result), { exitCode: result.code, output: result.output, timedOut: result.timedOut }); this.changed(job);
           if (round.check.state === 'blocked') {
             if (job.reviewer) round.review = { state: 'skipped', reason: 'checks-blocked', findings: [] };
-            return await this.finish(job, job.parentId ? 'needs-you' : 'needs-verification', 'Validation was blocked. See the check output.');
+            return await this.finish(job, job.parentId ? 'needs-you' : 'needs-verification');
           }
         } else round.check = { state: 'not-set', elapsedMs: 0, fingerprint: checkedTree, head: checkedHead };
         if (this.workers?.unconsumed(job)) return await this.finish(job, 'needs-you', 'Worker steering needs a builder turn and new checks. Resume this slice.');
@@ -601,7 +609,7 @@ class TaskLoop extends EventEmitter {
         await this.capture(job);
         if (!RUNNING.has(job.state)) return;
         this.changed(job);
-        if (!job.unresolved.length) return await this.finish(job, job.workflow === 'worktree' && !job.parentId && !command ? 'needs-verification' : 'passed');
+        if (!job.unresolved.length) return await this.finish(job, job.workflow === 'worktree' && !job.split && !job.parentId && !command ? 'needs-verification' : 'passed');
         if (number === last) return await this.finish(job, 'needs-you');
       }
       if (RUNNING.has(job.state)) await this.finish(job, 'needs-you', 'The task used its remaining rounds.');
@@ -686,7 +694,7 @@ class TaskLoop extends EventEmitter {
     if (!job.permissions.checkAllowed || !executable) return { code: null, output: 'Paddock validation sandbox unavailable or command absent from the trusted base policy.' };
     const temp = fs.mkdtempSync(path.join(this.dir, 'validation-'));
     try {
-      const environment = validationEnvironment(temp);
+      const environment = validationEnvironment(temp, job.workFolder);
       return await this.process(job, sandboxedCheck(command, executable, this.platform), { ...options, environment });
     } finally { fs.rmSync(temp, { recursive: true, force: true }); }
   }
@@ -941,7 +949,7 @@ class TaskLoop extends EventEmitter {
     const check = rounds.map(round => round.check).find(step => step?.outcome || ['failed', 'stale'].includes(step?.state));
     const review = rounds.map(round => round.review).find(step => step?.verdict || step?.state === 'stale');
     if (check?.state === 'failed' || check?.outcome === 'failed') items.push(check.timedOut ? 'Checks timed out after 15 minutes.' : `Checks failed (exit ${check.exitCode ?? 'unknown'}).`);
-    if (check?.state === 'blocked') items.push('Validation was blocked. See the check output.');
+    if (check?.state === 'blocked') items.push(check.timedOut ? 'Checks timed out.' : 'See the check output for the cause.');
     if (check?.state === 'stale') items.push(job.split ? 'Checks are out of date. Verification no longer matches the current files and Git revision.' : 'Checks are stale. Verification no longer matches the current files and Git revision.');
     if (review?.state === 'stale') items.push('Review is stale. Verification no longer matches the current files and Git revision.');
     if (review?.verdict && review.verdict !== 'approve') items.push(...(review.findings.length ? review.findings : ['The review did not approve the changes.']));
@@ -1164,7 +1172,7 @@ class TaskLoop extends EventEmitter {
       }
       job.observedFingerprint = current;
       Object.assign(job, captured);
-      if (changed && job.state === 'passed') job.state = job.workflow === 'worktree' ? 'needs-verification' : 'needs-you';
+      if (changed && job.state === 'passed') job.state = job.workflow === 'worktree' && !job.split ? 'needs-verification' : 'needs-you';
       job.unresolved = [...new Set([...this.unresolved(job), ...(job.error ? [job.error] : [])])];
       if (this.closing) return;
       this.changed(job); await this.record(job); return true;
@@ -1217,7 +1225,7 @@ class TaskLoop extends EventEmitter {
       else linkDependencies(task.repo, task.workFolder);
       const launch = executable ? sandboxedCheck(task.checks, executable, this.platform) : checkLaunch(task.checks, this.platform);
       return await new Promise(resolve => this.run(launch.executable, launch.args,
-        { cwd: task.workFolder, env: temp ? validationEnvironment(temp) : this.checkEnvironment(task.workFolder), windowsHide: true, timeout: 15 * 60_000, maxBuffer: 4 * 1024 * 1024 },
+        { cwd: task.workFolder, env: temp ? validationEnvironment(temp, task.workFolder) : this.checkEnvironment(task.workFolder), windowsHide: true, timeout: 15 * 60_000, maxBuffer: 4 * 1024 * 1024 },
         (error, stdout, stderr) => resolve({ code: error ? error.code ?? null : 0, timedOut: !!error?.killed, output: tail(redactText(`${stdout || ''}${stderr || ''}`), 8000) })));
     } finally { if (temp) fs.rmSync(temp, { recursive: true, force: true }); release(); }
   }

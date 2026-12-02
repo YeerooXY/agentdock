@@ -49,7 +49,8 @@ test('acknowledge, dismiss and supersede persist lifecycle fields', t => {
   assert.equal(l.acknowledge('a').acknowledgedAt > 0, true);
   assert.ok(JSON.parse(fs.readFileSync(path.join(l.dir, 'a.json'), 'utf8')).acknowledgedAt);
   assert.throws(() => l.dismiss('run'), /Stop the task/);
-  l.supersedeOlder({ id: 'new', projectId: 'p', repoKey: 'r' });
+  add('new', { state: 'plan-ready', finishedAt: null });
+  require('../electron/task-management.cjs').supersede(l, 'a', 'new');
   assert.equal(a.supersededBy, 'new'); assert.ok(!plan.supersededBy);
   assert.ok(!run.supersededBy); assert.ok(!other.supersededBy);
   l.dismiss('a'); assert.ok(a.dismissedAt);

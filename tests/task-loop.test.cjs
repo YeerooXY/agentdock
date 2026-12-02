@@ -142,6 +142,16 @@ test('worktree startup imports only selected local files and keeps shared scratc
   assert.equal(git(f.repo, 'status', '--porcelain'), staged);
 });
 
+test('a single worker reports changes outside assigned ownership and apply keeps the target', async t => {
+  const f = fixture(t, [{ type: 'implement', edit: cwd => fs.writeFileSync(path.join(cwd, 'unassigned.js'), 'const outside = 1;\n') }, { code: 0 }]);
+  const started = await f.start({ workflow: 'worktree', reviewer: null, owns: ['app.js'], maxRounds: 1 });
+  const job = await f.done(started);
+  assert.equal(job.state, 'needs-you');
+  assert.match(job.unresolved.join(' '), /unassigned.js/);
+  await assert.rejects(f.loop.applyTask(job.id), /Changes outside the task scope: unassigned.js/);
+  assert.equal(fs.existsSync(path.join(f.repo, 'unassigned.js')), false);
+});
+
 test('task startup refuses a failed initial durable save before launching a worker', async t => {
   const f = fixture(t);
   const blocked = path.join(f.temp, 'blocked-storage');

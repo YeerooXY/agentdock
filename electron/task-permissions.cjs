@@ -6,6 +6,7 @@ const { checkLaunch, workerCheckCommand } = require('./worker-checks.cjs');
 
 const profiles = ['reviewer', 'editor', 'tester', 'builder'];
 const policyFile = '.paddock/permissions.json';
+const validationProfile = 'paddock-validation';
 
 function commands(value) {
   if (!Array.isArray(value) || value.length > 20 || value.some(command =>
@@ -51,19 +52,24 @@ function sandboxedCheck(command, executable, platform = process.platform) {
   const check = platform === 'win32'
     ? { executable: powershell(), args: ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')] }
     : checkLaunch(command, platform);
-  const sandbox = platform === 'win32'
-    ? ['-c', 'windows.sandbox=unelevated', '-c', 'sandbox_mode="workspace-write"']
-    : [platform === 'darwin' ? 'macos' : 'linux', '--full-auto'];
+  const sandbox = platform === 'win32' ? ['-c', 'windows.sandbox="elevated"'] : [platform === 'darwin' ? 'macos' : 'linux'];
   // The sandbox subcommand accepts config overrides but launches no model.
-  return programLaunch(executable, ['sandbox', ...sandbox,
-    '-c', 'sandbox_workspace_write.network_access=false',
-    '-c', 'sandbox_workspace_write.writable_roots=[]',
-    '-c', 'sandbox_workspace_write.exclude_tmpdir_env_var=true',
-    '-c', 'sandbox_workspace_write.exclude_slash_tmp=true',
+  return programLaunch(executable, ['sandbox', ...sandbox, '-P', validationProfile,
     '-c', 'approval_policy="never"', '--', check.executable, ...check.args]);
 }
 
-function validationEnvironment(home) {
+function validationEnvironment(home, folder) {
+  const root = fs.realpathSync.native(folder).replaceAll('\\', '/');
+  fs.mkdirSync(home, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(path.join(home, 'config.toml'), [
+    `[permissions.${validationProfile}.filesystem]`,
+    '":minimal" = "read"',
+    `${JSON.stringify(root)} = "write"`,
+    `${JSON.stringify(root + '/.git')} = "deny"`,
+    `[permissions.${validationProfile}.network]`,
+    'enabled = false',
+    ''
+  ].join('\n'), { mode: 0o600 });
   const env = Object.fromEntries(Object.entries(process.env)
     .filter(([key]) => /^(?:PATH|PATHEXT|SYSTEMROOT|WINDIR|COMSPEC|TERM|LANG)$/i.test(key)));
   return { ...env, CODEX_HOME: home };

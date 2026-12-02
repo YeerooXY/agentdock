@@ -31,7 +31,7 @@ function checksSummary(job) {
   if (!job.checks && !step) return { status: 'none', summary: 'No checks command was set.' };
   if (!step) return { status: 'not-run', summary: 'Checks did not run.' };
   if (step.state === 'stale') return { status: 'stale', summary: 'Checks are out of date for the current files.' };
-  if (step.state === 'blocked' || step.failureClass === 'infrastructure') return { status: 'blocked', summary: step.timedOut ? 'Checks timed out.' : 'Checks were blocked. See the check output.' };
+  if (step.state === 'blocked' || step.failureClass === 'infrastructure') return { status: 'blocked', summary: step.timedOut ? 'Checks timed out.' : 'See the check output for the cause.' };
   if (step.outcome === 'passed') return { status: 'passed', summary: 'Checks passed.' };
   if (step.outcome === 'failed' || step.state === 'failed') return { status: 'failed', summary: step.timedOut ? 'Checks timed out.' : `Checks failed (exit ${step.exitCode ?? 'unknown'}).` };
   return { status: 'not-run', summary: 'Checks did not finish.' };

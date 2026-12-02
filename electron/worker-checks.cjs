@@ -19,7 +19,7 @@ function checkLaunch(command, platform = process.platform) {
 function checkOutcome({ code, timedOut, output = '' }) {
   if (code === 0 && !timedOut) return { state: 'passed', outcome: 'passed' };
   if (timedOut || code == null || ['ENOENT', 'EACCES', 'EPERM', 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER', 126, 127].includes(code) ||
-      /CommandNotFoundException|Paddock validation sandbox unavailable|(?:^|\n)(?:Error: )?windows sandbox failed:|^Use one Windows check command|^Windows checks require/m.test(output)) {
+      /CommandNotFoundException|Paddock validation sandbox unavailable|(?:^|\n)(?:Error: )?(?:windows sandbox failed:|error: unexpected argument|failed to load configuration)|^Use one Windows check command|^Windows checks require/m.test(output)) {
     return { state: 'blocked', outcome: 'blocked', failureClass: 'infrastructure' };
   }
   return { state: 'failed', outcome: 'failed', failureClass: 'checks' };

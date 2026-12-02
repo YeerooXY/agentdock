@@ -1,7 +1,7 @@
 import { projectResolver } from './project-identity.js';
 
 const runningStates = new Set(['planning', 'reviewing-plan', 'building', 'implementing', 'checking', 'reviewing']);
-const attentionStates = new Set(['needs-you', 'plan-ready', 'interrupted', 'failed']);
+const attentionStates = new Set(['needs-you', 'needs-verification', 'plan-ready', 'interrupted', 'failed']);
 // electron/task-loop.cjs records this error when Paddock closes during a task.
 const closedByApp = item => item.state === 'interrupted' && /^Paddock closed before this task finished/.test(item.error || '');
 const taskTime = item => item.startedAt || item.finishedAt || 0;
@@ -10,9 +10,9 @@ const taskTime = item => item.startedAt || item.finishedAt || 0;
 // problem, and a newer task in the same project replaces an older outcome.
 // A plan waiting for approval always counts.
 function needsAttention(item, newest) {
-  if (item.automaticResolution && !item.decisionRequired) return false;
+  if (item.automaticResolution && !item.decisionRequired && item.state !== 'needs-verification') return false;
   if (!attentionStates.has(item.state) || closedByApp(item) || item.acknowledgedAt || item.dismissedAt || item.supersededBy) return false;
-  return item.state === 'plan-ready' || taskTime(item) >= newest;
+  return ['plan-ready', 'needs-verification'].includes(item.state) || taskTime(item) >= newest;
 }
 
 export const attentionLabel = count => `${count} ${count === 1 ? 'needs' : 'need'} attention`;

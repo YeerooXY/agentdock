@@ -24,6 +24,10 @@ const outcome = { type: 'task', taskId: id, projectId: null, originConsoleId: nu
 const saved = new Results(profile).add({ text: '# Fixture task\n\nStatus: needs-you', ext: '.md', title: job.title, kind: 'report', status: 'needs-review', summary: 'Fixture task outcome.', outcome }, { trusted: true, project, consoleName: 'Tasks', consoleKey: `task-${id}` });
 job.resultId = saved.id;
 fs.writeFileSync(path.join(profile, 'tasks', id + '.json'), JSON.stringify(job));
+const verificationId = '00000000-0000-4000-8000-000000000008';
+const verificationJob = { ...job, id: verificationId, title: 'Verify fixture', state: 'needs-verification', startedAt: now - 3000,
+  checks: 'node --version', rounds: [], unresolved: [], resultId: null };
+fs.writeFileSync(path.join(profile, 'tasks', verificationId + '.json'), JSON.stringify(verificationJob));
 const splitId = '00000000-0000-4000-8000-000000000006', buildingId = '00000000-0000-4000-8000-000000000007';
 const plan = { contracts: 'Use milliseconds. Label the page Classes.', subtasks: [
   { id: 'first', title: 'First module', criteria: 'Create first.js.', owns: ['src/first/**'], dependsOn: [], size: 'small' },
@@ -135,6 +139,15 @@ let app;
   await page.locator(`[data-task-action=select][data-id="${buildingId}"]`).focus(); await page.keyboard.press('Enter');
   await page.evaluate(() => { window.taskStatusRegion = document.querySelector('#task-announcement'); });
   assert.equal(await page.getByRole('button', { name: 'Resume', exact: true }).count(), 1);
+  await page.locator(`[data-task-action=select][data-id="${verificationId}"]`).click();
+  const verify = page.getByRole('button', { name: 'Run checks', exact: true });
+  await verify.focus(); await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.taskAction), 'seen');
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.taskAction), 'verify');
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => document.querySelector('#task-announcement').textContent.includes('Passed'));
+  assert.notEqual(await page.evaluate(() => document.activeElement.tagName), 'BODY');
   assert.deepEqual(errors, []);
   console.log('PASS Task outcome cards and split plans: keyboard controls, focus succession, acknowledge, dismiss, approval validation, restart recovery, 984px/phone layouts and markdown reports. No provider requests.');
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {

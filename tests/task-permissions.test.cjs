@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { taskPermissions, permissionRoute, validationEnvironment } = require('../electron/task-permissions.cjs');
+const { taskPermissions, permissionRoute, sandboxedCheck, validationEnvironment } = require('../electron/task-permissions.cjs');
 const { workspaceTools } = require('../electron/pi-workspace-tools.cjs');
 const { checkOutcome } = require('../electron/worker-checks.cjs');
 
@@ -49,12 +49,22 @@ test('profile file tools reject traversal and links and expose writes only to ed
   }
 });
 
-test('validation failure and infrastructure blockers have distinct outcomes', () => {
+test('validation failure and infrastructure blockers have distinct outcomes', t => {
   assert.equal(checkOutcome({ code: 0 }).state, 'passed');
   assert.equal(checkOutcome({ code: 1, output: 'Assertion failed' }).state, 'failed');
   for (const result of [{ code: 'ENOENT' }, { code: 127 }, { code: 1, output: 'CommandNotFoundException' }, { code: 0, timedOut: true }]) {
     assert.equal(checkOutcome(result).state, 'blocked');
   }
-  assert.equal(validationEnvironment('private').CODEX_HOME, 'private');
-  assert.equal(validationEnvironment('private').OPENAI_API_KEY, undefined);
+  const work = folder(t), home = folder(t), env = validationEnvironment(home, work);
+  assert.equal(env.CODEX_HOME, home);
+  assert.equal(env.OPENAI_API_KEY, undefined);
+  const config = fs.readFileSync(path.join(home, 'config.toml'), 'utf8');
+  assert.ok(config.includes(JSON.stringify(fs.realpathSync.native(work).replaceAll('\\', '/')) + ' = "write"'));
+  assert.match(config, /\.git" = "deny"/);
+  assert.match(config, /enabled = false/);
+  assert.doesNotMatch(config, /":root" = "read"/);
+  const launch = sandboxedCheck('node test.cjs', 'codex.exe', 'win32');
+  assert.ok(launch.args.includes('paddock-validation'));
+  assert.ok(launch.args.includes('windows.sandbox="elevated"'));
+  assert.equal(checkOutcome({ code: 1, output: 'windows sandbox failed: Restricted read-only access requires the elevated Windows sandbox backend' }).state, 'blocked');
 });

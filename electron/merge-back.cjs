@@ -6,7 +6,7 @@ const { promisify } = require('node:util');
 const execFile = promisify(require('node:child_process').execFile);
 const { atomicJson, readJson } = require('./storage.cjs');
 const { getScheduler } = require('./scheduler.cjs');
-const { ownsFile } = require('./task-ownership.cjs');
+const { outsideScope } = require('./task-ownership.cjs');
 const { workspacePath } = require('./task-permissions.cjs');
 const { additiveMerge } = require('./additive-merge.cjs');
 const { checkOutcome } = require('./worker-checks.cjs');
@@ -69,7 +69,7 @@ class MergeBack {
       if (task.owns?.length) {
         await this.git(task.repo, ['merge-base', '--is-ancestor', task.sourceRevision, snapshot]);
         const files = (await this.git(task.repo, ['diff', '--name-only', '--no-renames', '-z', task.sourceRevision, snapshot])).split('\0').filter(Boolean);
-        const unexpectedFiles = files.filter(file => !ownsFile(task, file) && !task.includedFiles?.includes(file));
+        const unexpectedFiles = outsideScope(task, files);
         if (unexpectedFiles.length) {
           this.save(intent, 'failed', { unexpectedFiles });
           throw Error('Changes outside the task scope: ' + unexpectedFiles.join(', '));
