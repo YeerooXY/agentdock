@@ -75,9 +75,9 @@ function reviewBrief({ focus, changes }) {
 }
 
 // Briefs use stdin or a private prompt file, never command arguments.
-function reviewerLaunch(provider, executable, { outFile, model, effort, platform = process.platform, workFolder, promptFile, textOnly = false, images = [] }) {
+function reviewerLaunch(provider, executable, { outFile, model, effort, platform = process.platform, workFolder, promptFile, textOnly = false, images = [], permissions }) {
   const cleanImages = Array.isArray(images) ? images.filter(img => typeof img === 'string' && img.trim()) : [];
-  if (isNativeWorker(provider)) return workerLaunch(provider, executable, { model, effort, review: true, workFolder, promptFile, textOnly, images: cleanImages });
+  if (isNativeWorker(provider)) return workerLaunch(provider, executable, { model, effort, review: true, workFolder, promptFile, textOnly, images: cleanImages, permissions });
   const effortLaunch = effortLaunchArgs(provider, effort);
   const imageArgs = provider === 'codex' ? cleanImages.flatMap(img => ['-i', img]) : [];
   const args = provider === 'claude'

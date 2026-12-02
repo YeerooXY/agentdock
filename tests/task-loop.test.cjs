@@ -65,9 +65,47 @@ const edit = cwd => fs.writeFileSync(path.join(cwd, 'app.js'), 'const a = 1;\nco
 
 test('known exhausted accounts fail before a task is created', async t => {
   const f = fixture(t, [], { getLimits: () => [{ accountId: codex.id, observedAt: Date.now() - 10, windows: [{ label: 'Weekly', usedPercent: 100 }] }] });
-  await assert.rejects(f.start({ workflow: 'worktree', reviewer: null }), /no quota remaining/);
+  await assert.rejects(f.start({ workflow: 'worktree', reviewer: null }), /Quota is exhausted/);
   assert.equal(f.loop.jobs.size, 0);
   assert.equal(f.spawned.length, 0);
+});
+
+test('coordinator verification reruns blocked checks without sending a provider turn or applying work', async t => {
+  const f = fixture(t, [{ type: 'implement', edit }, { code: 127 }, { code: 0, output: 'verified after installing tools' }]);
+  const start = await f.start({ workflow: 'worktree', reviewer: null });
+  const job = await f.done(start);
+  assert.equal(job.state, 'needs-verification');
+  const { verifyTask } = require('../electron/task-verification.cjs');
+  const status = await verifyTask(f.loop, job.id, 10);
+  assert.equal(status.state, 'passed');
+  assert.equal(status.roundCount, 2);
+  assert.equal(status.rounds[0].check.exitCode, 0);
+  assert.equal(status.rounds[0].check.output, undefined);
+  const full = await f.loop.status(job.id, f.repo, { detail: true });
+  assert.equal(full.rounds[1].check.output, 'verified after installing tools');
+  assert.equal(full.rounds[1].coordinator, true);
+  assert.equal(f.spawned.filter(call => call.executable === codex.executable).length, 1);
+  assert.doesNotMatch(fs.readFileSync(path.join(f.repo, 'app.js'), 'utf8'), /b = 2/);
+});
+
+test('task listing paginates and stale closure previews only eligible tasks owned by the console', t => {
+  const f = fixture(t), now = Date.now(), old = now - 8 * 86400000;
+  const add = (id, state, time, owner = 'console') => f.loop.jobs.set(id, { id, title: id, repo: f.repo, repoKey: f.repo,
+    originConsoleId: owner, state, startedAt: time, finishedAt: state === 'queued' ? null : time });
+  add('old', 'failed', old); add('replacement', 'queued', now); add('foreign', 'failed', old, 'other');
+  add('recent', 'stopped', now); add('pending', 'needs-verification', old);
+  const { listTasks, closeStale, supersede } = require('../electron/task-management.cjs');
+  assert.deepEqual(listTasks(f.loop, f.repo, { limit: 1 }).tasks.map(job => job.id), ['recent']);
+  assert.equal(listTasks(f.loop, f.repo, { limit: 1 }).nextOffset, 1);
+  assert.equal(supersede(f.loop, 'pending', 'replacement').supersededBy, 'replacement');
+  const owns = job => job.originConsoleId === 'console';
+  const preview = closeStale(f.loop, f.repo, owns);
+  assert.equal(preview.dryRun, true);
+  assert.deepEqual(preview.tasks.map(job => job.id), ['old', 'pending']);
+  assert.equal(f.loop.jobs.get('old').dismissedAt, undefined);
+  assert.deepEqual(closeStale(f.loop, f.repo, owns, { dryRun: false }).closed, ['old', 'pending']);
+  assert.equal(listTasks(f.loop, f.repo, { includeClosed: true }).tasks.length, 5);
+  assert.equal(listTasks(f.loop, f.repo).tasks.length, 3);
 });
 
 test('quota stops preserve a worktree and a new provider continues the same task', async t => {
@@ -404,7 +442,7 @@ test('failed checks are handed to the next round with a bounded output tail', as
   assert.deepEqual(job.rounds.map(round => round.attemptId), [`${job.id}-attempt-1`, `${job.id}-attempt-2`]);
 });
 
-test('timed-out and signal-terminated checks are infrastructure failures and skip review', async t => {
+test('timed-out and signal-terminated checks are blocked and skip review', async t => {
   for (const { code, timedOut } of [{ code: 0, timedOut: true }, { code: null, timedOut: false }]) {
     const f = fixture(t, [{ type: 'implement', edit }, { type: 'check', code }]);
     const process = f.loop.process.bind(f.loop);
@@ -413,8 +451,8 @@ test('timed-out and signal-terminated checks are infrastructure failures and ski
       return options.check ? { ...result, timedOut } : result;
     };
     const job = await f.done(await f.start({ maxRounds: 1 }));
-    assert.equal(job.state, 'needs-you');
-    assert.equal(job.rounds[0].check.state, 'failed'); assert.equal(job.rounds[0].check.exitCode, code);
+    assert.equal(job.state, 'needs-verification');
+    assert.equal(job.rounds[0].check.state, 'blocked'); assert.equal(job.rounds[0].check.exitCode, code);
     assert.equal(job.rounds[0].check.timedOut, timedOut); assert.equal(job.rounds[0].check.failureClass, 'infrastructure');
     assert.equal(job.rounds[0].review.state, 'skipped'); assert.equal(f.spawned.length, 2);
   }
@@ -1020,12 +1058,12 @@ test('baseline verification preserves transient Git failures instead of declarin
   }
 });
 
-test('a checks shell spawn error is a failed check requiring user attention', async t => {
+test('a checks shell spawn error requires verification and is blocked', async t => {
   for (const synchronous of [false, true]) {
     const f = fixture(t, [{ type: 'implement', edit }, { error: true, synchronousError: synchronous }]);
     const job = await f.done(await f.start());
-    assert.equal(job.state, 'needs-you'); assert.equal(job.error, 'The checks command could not start.');
-    assert.equal(job.rounds[0].check.state, 'failed'); assert.equal(job.rounds[0].check.outcome, 'failed'); assert.equal(job.rounds[0].check.failureClass, 'infrastructure'); assert.equal(job.rounds[0].check.output, job.error); assert.equal(job.rounds[0].check.exitCode, null);
+    assert.equal(job.state, 'needs-verification'); assert.equal(job.error, 'The checks command could not start.');
+    assert.equal(job.rounds[0].check.state, 'blocked'); assert.equal(job.rounds[0].check.outcome, 'blocked'); assert.equal(job.rounds[0].check.failureClass, 'infrastructure'); assert.equal(job.rounds[0].check.output, job.error); assert.equal(job.rounds[0].check.exitCode, null);
     assert.equal(job.rounds.length, 1); assert.equal(job.rounds[0].review, null); assert.equal(f.spawned.length, 2);
     assert.equal(!!f.spawned[1].synchronousError, synchronous);
     assert.equal(f.spawned.filter(call => call.executable === claude.executable).length, 0);

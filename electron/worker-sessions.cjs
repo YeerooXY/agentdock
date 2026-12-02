@@ -23,7 +23,7 @@ class WorkerSessions {
       this.reconciling = true;
       try {
         for (const parent of loop.jobs.values()) for (const job of [parent, ...(parent.subtasks || [])]) {
-          if (['passed', 'needs-you', 'failed', 'stopped', 'interrupted', 'accepted', 'merged'].includes(job.state)) this.complete(job);
+          if (['passed', 'needs-you', 'needs-verification', 'failed', 'stopped', 'interrupted', 'accepted', 'merged'].includes(job.state)) this.complete(job);
         }
       } finally { this.reconciling = false; }
     };

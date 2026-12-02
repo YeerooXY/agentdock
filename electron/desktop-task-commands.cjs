@@ -1,4 +1,5 @@
 'use strict';
+const { verifyTask } = require('./task-verification.cjs');
 
 function desktopTaskCommands({ tasks, sessions, projects, dialog, getWindow, testMode, workbench }) {
   return {
@@ -12,9 +13,15 @@ function desktopTaskCommands({ tasks, sessions, projects, dialog, getWindow, tes
     'tasks.planMessage': async payload => tasks.dispatcher.create({ ...payload, projectId: projects.forFolder(payload?.repo)?.id || null }),
     'tasks.approveMessage': async payload => tasks.dispatcher.approve(payload),
     'tasks.acknowledge': async payload => tasks.acknowledge(payload?.id),
-    'tasks.dismiss': async payload => tasks.dismiss(payload?.id),
+    'tasks.dismiss': async payload => {
+      if (!tasks.dismiss(payload?.id)) throw Error('The task closure could not be saved.');
+    },
     'tasks.approvePlan': async payload => tasks.approvePlan(payload),
     'tasks.resume': async payload => tasks.resume(payload?.id),
+    'tasks.verify': async payload => {
+      await verifyTask(tasks, payload?.id);
+      return tasks.view(tasks.jobs.get(payload.id));
+    },
     'tasks.stop': async payload => {
       const affected = sessions.list().filter(item => item.taskId === payload?.id && item.processAlive);
       if (affected.length && !testMode) {

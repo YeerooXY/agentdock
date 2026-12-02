@@ -82,6 +82,16 @@ test('one CLI worker consumes queued steering after exit and before checks', asy
   assert.doesNotMatch(fs.readFileSync(path.join(f.root, 'tasks', 'task.json'), 'utf8'), /Change the button/);
 });
 
+test('the task message entry point reuses the bounded steering mailbox', async t => {
+  const f = fixture(t);
+  f.open();
+  assert.throws(() => f.loop.message(f.job.id, 'Use files', ['notes.txt']), /requires a task worktree/);
+  const sent = f.loop.message(f.job.id, 'Use the existing test fixture');
+  assert.equal(sent.delivery.status, 'queued');
+  assert.deepEqual(sent.shared, []);
+  assert.match(f.bridge.brief(f.job), /Use the existing test fixture/);
+});
+
 test('steering arriving during checks prevents passing or reviewer calls', async t => {
   const f = fixture(t, [{}, { hold: true }]);
   f.job.reviewer = { accountId: 'reviewer', provider: 'claude', label: 'Review' };

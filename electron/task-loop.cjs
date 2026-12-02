@@ -15,6 +15,8 @@ const { STRATA_MODEL, strataConfig, validOpenCodeTaskModel } = require('./local-
 const { checkLaunch, checkOutcome } = require('./worker-checks.cjs');
 const { taskPermissions, permissionRoute, sandboxedCheck, validationEnvironment } = require('./task-permissions.cjs');
 const { prepareScratch, importChanges, shareFiles } = require('./task-files.cjs');
+const { taskSummary } = require('./task-summary.cjs');
+const { VERIFIABLE: REFRESHABLE } = require('./task-verification.cjs');
 const { taskUsage } = require('./workflow-usage.cjs');
 const { buildOutcome } = require('./task-outcome.cjs');
 const { resolutionCandidate } = require('./task-resolution.cjs');
@@ -63,7 +65,7 @@ function openCodeLaunch(executable, { model, effort, workFolder, promptFile, age
 const { linkDependencies } = require('./task-checkout.cjs');
 const { getScheduler, parallelLimit } = require('./scheduler.cjs');
 const { MergeBack } = require('./merge-back.cjs');
-const REFRESHABLE = new Set(['passed', 'needs-you']), REFRESH_LIMIT = 2, MAX_HISTORY = 20, VERIFICATION_AGE = 7 * 24 * 60 * 60_000;
+const REFRESH_LIMIT = 2, MAX_HISTORY = 20, VERIFICATION_AGE = 7 * 24 * 60 * 60_000;
 class ProviderError extends Error {}
 class QuotaError extends ProviderError {}
 class CheckLaunchError extends Error {}
@@ -230,7 +232,7 @@ class TaskLoop extends EventEmitter {
     const account = candidates.find(choice => TASK_PROVIDERS.includes(choice.provider) && choice.id === raw?.accountId && choice.installed !== false && choice.signedIn !== false && choice.available !== false);
     if (!account) throw new Error(`Choose an available ${role} account. Strata requires a saved local API; cloud agents require sign-in.`);
     const allowance = accountAllowance(account.id, this.getLimits(), this.now());
-    if (allowance.blocked) throw new QuotaError(`${account.label} has no quota remaining. Choose another account or refresh usage after it resets.`);
+    if (allowance.blocked) throw new QuotaError(`Quota is exhausted for ${account.label || account.id}. Choose another account or refresh usage after it resets.`);
     const model = input(raw.model || account.model || '', 120, 'a model');
     if (model && (!/^[\w.:/-]{1,120}$/.test(model) || model.startsWith('-'))) throw new Error('Use a model name with letters, numbers, dots, colons, slashes, underscores or dashes.');
     if (account.provider === 'opencode' && !validOpenCodeTaskModel(account.id, model)) throw new Error('Choose a model supported by this OpenCode account. Strata uses strata/local.');
@@ -262,7 +264,7 @@ class TaskLoop extends EventEmitter {
     const job = this.jobs.get(String(id));
     if (job?.split && replacement === undefined) return this.split.resume(id);
     if (!job || job.split || job.workflow !== 'worktree' || !['failed', 'needs-you', 'interrupted', 'stopped'].includes(job.state)) throw Error('Resume a stopped or incomplete single-worker worktree task.');
-    if (job.supersededBy || job.dismissedAt || this.applying.has(job.id) || this.pending.has(job.id) || this.cancelling.has(job.id) || this.unconfirmed.has(job.id) ||
+    if (job.supersededExplicit || job.dismissedAt || this.applying.has(job.id) || this.pending.has(job.id) || this.cancelling.has(job.id) || this.unconfirmed.has(job.id) ||
       (Number.isInteger(job.processPid) && this.isProcessAlive(job.processPid))) throw Error('The task is closed, superseded or still shutting down.');
     const implementer = this.assignment(replacement ?? job.implementer, 'implementer');
     permissionRoute(job.permissions, implementer.provider);
@@ -303,10 +305,11 @@ class TaskLoop extends EventEmitter {
       .finally(() => { clearTimeout(timer); job.activeElapsedMs = (job.activeElapsedMs || 0) + Math.max(0, this.now() - started); delete job.runStartedAt; this.changed(job); if (this.pending.get(job.id) === running) this.pending.delete(job.id); });
     this.pending.set(job.id, running);
   }
-  view({ baselineUntrackedState, baselineUntracked, processPid, processRecordedAt, ...job }) {
+  view({ baselineUntrackedState, baselineUntracked, processPid, processRecordedAt, ...job }, { compact = false } = {}) {
     if (this.getLeadUsage) job.leadUsage = this.getLeadUsage(job);
     job.usageSummary = taskUsage(job);
     job.outcome = buildOutcome(job);
+    if (compact) return job;
     return structuredClone({ ...job, subtasks: job.subtasks?.map(({ baselineUntrackedState, baselineUntracked, processPid, processRecordedAt, ...sub }) => ({ ...sub, log: [] })), log: RUNNING.has(job.state) ? tail([...(job.log || []), ...(job.subtasks || []).flatMap(sub => (sub.log || []).slice(-10).map(line => `${sub.subtaskId}: ${line}`))].join('\n'), 8000).split('\n') : [] });
   }
   snapshot() {
@@ -314,15 +317,6 @@ class TaskLoop extends EventEmitter {
     const active = job => RUNNING.has(job.state) || job.state === 'plan-ready' || this.cancelling.has(job.id);
     return [...jobs.filter(active), ...jobs.filter(job => !active(job)).slice(0, MAX_HISTORY)]
       .sort((a, b) => b.startedAt - a.startedAt).map(job => this.view(job));
-  }
-  // A newer task for the same project replaces older settled outcomes. Running
-  // tasks and plans waiting for approval stay as they are.
-  supersedeOlder(next) {
-    const scope = job => job.projectId ? 'p:' + job.projectId : 'r:' + job.repoKey;
-    for (const job of this.jobs.values()) {
-      if (job.id === next.id || job.parentId || job.supersededBy || RUNNING.has(job.state) || job.state === 'plan-ready' || scope(job) !== scope(next)) continue;
-      job.supersededBy = next.id; this.persist(job);
-    }
   }
   acknowledge(id) {
     const job = this.jobs.get(String(id)); if (!job) throw new Error('Task not found.');
@@ -332,12 +326,15 @@ class TaskLoop extends EventEmitter {
   // Dismiss hides a finished task from the list and attention counts. Its technical report stays in execution history.
   dismiss(id, { reason = null, by = 'owner' } = {}) {
     const job = this.jobs.get(String(id)); if (!job) throw new Error('Task not found.');
+    if (this.applying.has(job.id)) throw Error('Wait for integration to finish before closing the task.');
     if (RUNNING.has(job.state) || this.cancelling.has(job.id)) throw new Error('Stop the task before dismissing it.');
+    const before = { ...job };
     job.dismissedAt = this.now(); job.acknowledgedAt ||= job.dismissedAt;
     if (reason) job.dismissReason = String(reason).slice(0, 300);
     job.dismissedBy = by === 'agent' ? 'agent' : 'owner';
-    this.persist(job);
-    return true;
+    if (this.persist(job)) return true;
+    for (const key of ['dismissedAt', 'acknowledgedAt', 'dismissReason', 'dismissedBy']) job[key] = before[key];
+    return false;
   }
   async status(id, repo, { detail = false, waitSeconds = 0, includeReport = false, reportOffset, reportLimit, reportRevision } = {}) {
     const job = this.jobs.get(id);
@@ -350,20 +347,10 @@ class TaskLoop extends EventEmitter {
       finally { clearTimeout(timer); }
     }
     await this.refresh(id);
-    const reportPending = includeReport && RUNNING.has(job.state) && !job.executionHistory;
-    const view = this.view(job);
-    const fields = ['id', 'title', 'state', 'error', 'unresolved', 'outcome', 'startedAt', 'finishedAt', 'elapsedMs', 'workFolder', 'originConsoleKey', 'originConsoleId', 'files', 'changedFiles', 'diffStat', 'diffError', 'usageSummary', 'log'];
-    const summary = Object.fromEntries(fields.filter(key => view[key] !== undefined).map(key => [key, view[key]]));
-    if (summary.outcome) { const { usage, ...outcome } = summary.outcome; summary.outcome = outcome; }
-    const phaseFields = ['state', 'elapsedMs', 'summary', 'exitCode', 'failureClass', 'verdict', 'findings', 'lowFindings', 'reason'];
-    summary.rounds = (view.rounds || []).map(round => {
-      const result = { number: round.number, elapsedMs: round.elapsedMs };
-      for (const role of ['implement', 'check', 'review', 'visualReview']) if (round[role]) {
-        result[role] = Object.fromEntries(phaseFields.filter(field => round[role][field] !== undefined).map(field => [field, round[role][field]]));
-      }
-      return result;
-    });
-    return { ...(detail ? view : summary), ...(reportPending ? { reportPending: true } : includeReport ? { report: this.executionHistory.read('task', job.id, { offset: reportOffset, limit: reportLimit, revision: reportRevision }) } : {}) };
+    const reportPending = includeReport && (RUNNING.has(job.state)) && !job.executionHistory;
+    const view = this.view(job, { compact: !detail });
+    if (detail) view.log = [...(job.log || [])];
+    return { ...(detail ? view : taskSummary(view)), ...(reportPending ? { reportPending: true } : includeReport ? { report: this.executionHistory.read('task', job.id, { offset: reportOffset, limit: reportLimit, revision: reportRevision }) } : {}) };
   }
   launchTask(job, command = job.checks, options) {
     this.pending.set(job.id, this.runTask(job, command, options).catch(error => this.finish(job, error instanceof ProviderError ? 'failed' : 'needs-you', error instanceof ProviderError ? redactText(error.message) : repositoryError(error))).finally(() => this.pending.delete(job.id)));
@@ -401,6 +388,7 @@ class TaskLoop extends EventEmitter {
     const policyBase = (await this.git(repo, ['rev-parse', 'HEAD'])).trim();
     const permissions = await taskPermissions(this.git.bind(this), repo, policyBase, { ...args, checks });
     permissionRoute(permissions, implementer.provider);
+    if (reviewer) permissionRoute(permissions, reviewer.provider);
     if (permissions && split) throw Error('Start a single worker task to use a workspace permission profile.');
     if (args.includeUncommitted !== undefined && split) throw Error('Select uncommitted files for a single-worker worktree.');
     if (permissions || args.includeUncommitted !== undefined) workflow = 'worktree';
@@ -444,7 +432,7 @@ class TaskLoop extends EventEmitter {
         ...(approvedPlan ? { dispatchParallel: true, size: dispatch.parent.integration.size } : {}) };
       if (approvedPlan) this.split.useApprovedPlan(job, approvedPlan);
       await atomicJsonAsync(path.join(this.dir, `${id}.json`), job);
-      this.jobs.set(id, job); this.generations.set(id, 1); this.reserved.delete(reservation); this.supersedeOlder(job);
+      this.jobs.set(id, job); this.generations.set(id, 1); this.reserved.delete(reservation);
       this.emit('changed', { id, view: this.listenerCount('changed') ? this.view(job) : null });
       if (dispatch) {
         if (dispatch.parent.state !== 'building') { job.state = 'stopped'; job.finishedAt = this.now(); this.changed(job); return this.view(job); }
@@ -565,11 +553,14 @@ class TaskLoop extends EventEmitter {
             if (!RUNNING.has(job.state)) return;
             if (!(error instanceof CheckLaunchError)) throw error;
             Object.assign(round.check, { state: 'blocked', outcome: 'blocked', failureClass: 'infrastructure', output: 'The checks command could not start.' });
-            return await this.finish(job, 'needs-you', 'The checks command could not start.');
+            return await this.finish(job, job.parentId ? 'needs-you' : 'needs-verification', 'The checks command could not start.');
           }
           if (!RUNNING.has(job.state)) return;
           Object.assign(round.check, checkOutcome(result), { exitCode: result.code, output: result.output, timedOut: result.timedOut }); this.changed(job);
-          if (round.check.state === 'blocked') return await this.finish(job, 'needs-you', 'Validation was blocked. See the check output.');
+          if (round.check.state === 'blocked') {
+            if (job.reviewer) round.review = { state: 'skipped', reason: 'checks-blocked', findings: [] };
+            return await this.finish(job, job.parentId ? 'needs-you' : 'needs-verification', 'Validation was blocked. See the check output.');
+          }
         } else round.check = { state: 'not-set', elapsedMs: 0, fingerprint: checkedTree, head: checkedHead };
         if (this.workers?.unconsumed(job)) return await this.finish(job, 'needs-you', 'Worker steering needs a builder turn and new checks. Resume this slice.');
         const reviewGatePassed = !command || (round.check.state === 'passed' && round.check.outcome === 'passed');
@@ -610,7 +601,7 @@ class TaskLoop extends EventEmitter {
         await this.capture(job);
         if (!RUNNING.has(job.state)) return;
         this.changed(job);
-        if (!job.unresolved.length) return await this.finish(job, 'passed');
+        if (!job.unresolved.length) return await this.finish(job, job.workflow === 'worktree' && !job.parentId && !command ? 'needs-verification' : 'passed');
         if (number === last) return await this.finish(job, 'needs-you');
       }
       if (RUNNING.has(job.state)) await this.finish(job, 'needs-you', 'The task used its remaining rounds.');
@@ -739,7 +730,7 @@ class TaskLoop extends EventEmitter {
       if (instructions) brief = `Shared task guidance:\n${instructions}\n\n${brief}`;
       // Worker permissions refuse every other command, and some providers end the
       // whole run on a refusal, so the brief states the one permitted command.
-      const permissions = review || !job.permissions ? null : job.permissions;
+      const permissions = job.permissions && (review ? { profile: 'reviewer', allowCommands: [] } : job.permissions);
       if (permissions) {
         brief += permissions.allowCommands.length && this.validationExecutable()
           ? '\n\nUse run_validation to run a command from the approved list.'
@@ -793,7 +784,8 @@ class TaskLoop extends EventEmitter {
       // account default instead and do not necessarily report the effective level.
       step.effortDispatch = launch.effortDispatch || { requested: step.requestedEffort || null, status: 'native-default' };
       this.changed(job);
-      const result = await this.process(job, launch, { workingDirectory: textDirectory, environment: env, brief: step.provider === 'opencode' ? '' : brief, provider: step.provider, step, worker: !review && !!this.workers });
+      const result = await this.process(job, launch, { workingDirectory: textDirectory, environment: env, brief: step.provider === 'opencode' ? '' : brief,
+        provider: step.provider, step, worker: !review && !!this.workers, ...(permissions ? { timeoutMs: Math.max(1, (job.deadlineAt ?? job.startedAt + job.timeLimitMinutes * 60_000) - this.now()) } : {}) });
       if (!RUNNING.has(job.state)) return {};
       if (result.code !== 0 || result.providerError) {
         if (/rate.?limit|quota|usage limit|limit reached|exceeded.{0,30}limit|hit your limit|\b429\b/i.test(step.provider === 'pi'
@@ -1012,7 +1004,7 @@ class TaskLoop extends EventEmitter {
     this.settle(job, state, error);
     await this.finalize(job);
   }
-  async finalize(job) {
+  async finalize(job, { autoResolve = true } = {}) {
     if (this.closing) return;
     try { await this.capture(job, { final: true }); } catch (failure) {
       job.diffError = repositoryError(failure);
@@ -1024,7 +1016,7 @@ class TaskLoop extends EventEmitter {
       try { await this.documentation?.complete(job, { background: true }); }
       catch { job.pendingDocDelta.error = 'Documentation checkpoint is pending.'; }
     }
-    if (job.state === 'passed' && job.automaticResolution && this.getSettings().autoResolveTasks === true) await this.resolveAutomatically(job);
+    if (autoResolve && job.state === 'passed' && job.automaticResolution && this.getSettings().autoResolveTasks === true) await this.resolveAutomatically(job);
     // Publish the completed state and its durable documentation obligation together.
     if (this.changed(job) && job.pendingDocDelta) {
       try { this.documentation?.relay(job); }
@@ -1172,7 +1164,7 @@ class TaskLoop extends EventEmitter {
       }
       job.observedFingerprint = current;
       Object.assign(job, captured);
-      if (changed && job.state === 'passed') job.state = 'needs-you';
+      if (changed && job.state === 'passed') job.state = job.workflow === 'worktree' ? 'needs-verification' : 'needs-you';
       job.unresolved = [...new Set([...this.unresolved(job), ...(job.error ? [job.error] : [])])];
       if (this.closing) return;
       this.changed(job); await this.record(job); return true;
@@ -1194,7 +1186,7 @@ class TaskLoop extends EventEmitter {
     if (await this.refresh(job.id) === false) throw new Error('Verification could not be refreshed. Try Accept again.');
     if (!['passed', 'needs-you'].includes(job.state)) throw new Error('Accept a task after it has passed or needs your review.');
     if (job.workflow === 'worktree') {
-      if (job.supersededBy || job.dismissedAt || this.unconfirmed.has(job.id)) throw Error('This task is closed, superseded or still shutting down.');
+      if (job.supersededExplicit || job.dismissedAt || this.unconfirmed.has(job.id)) throw Error('This task is closed, superseded or still shutting down.');
       if (!job.checks) throw Error('Configure validation before applying a worktree task.');
       try {
         const fingerprint = await this.fingerprint(job);

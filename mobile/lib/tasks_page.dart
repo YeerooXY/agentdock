@@ -6,7 +6,7 @@ import 'state_models.dart';
 // Same rule as the desktop (src/project-activity.js): a task needs the owner
 // while it is waiting on them, has not been seen, closed or replaced, and did
 // not merely stop because Paddock closed.
-const _attentionStates = {'needs-you', 'plan-ready', 'interrupted', 'failed'};
+const _attentionStates = {'needs-you', 'needs-verification', 'plan-ready', 'interrupted', 'failed'};
 const _runningStates = {'planning', 'reviewing-plan', 'building', 'implementing', 'checking', 'reviewing', 'queued'};
 
 bool taskRunning(Task task) => _runningStates.contains(task.state);
@@ -20,6 +20,7 @@ bool taskNeedsAttention(Task task) =>
 
 String taskStateLabel(String state) => switch (state) {
   'needs-you' => 'Needs you',
+  'needs-verification' => 'Needs verification',
   'plan-ready' => 'Waiting for approval',
   'passed' || 'accepted' => 'Passed',
   'failed' => 'Failed',

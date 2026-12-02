@@ -4,7 +4,7 @@
 const { taskUsage } = require('./workflow-usage.cjs');
 
 const VERDICTS = ['ready', 'needs-decision', 'failed-checks', 'failed', 'interrupted'];
-const SETTLED = new Set(['passed', 'accepted', 'needs-you', 'failed', 'interrupted', 'stopped']);
+const SETTLED = new Set(['passed', 'accepted', 'needs-you', 'needs-verification', 'failed', 'interrupted', 'stopped']);
 const TOOL_TAGS = 'tool_call|tool_calls|tool_use|tool_result|function_calls?|function_results?|antml:[a-z_]+|invoke|thinking';
 
 // Remove tool markup that provider output sometimes leaks into summaries.
@@ -31,6 +31,7 @@ function checksSummary(job) {
   if (!job.checks && !step) return { status: 'none', summary: 'No checks command was set.' };
   if (!step) return { status: 'not-run', summary: 'Checks did not run.' };
   if (step.state === 'stale') return { status: 'stale', summary: 'Checks are out of date for the current files.' };
+  if (step.state === 'blocked' || step.failureClass === 'infrastructure') return { status: 'blocked', summary: step.timedOut ? 'Checks timed out.' : 'Checks were blocked. See the check output.' };
   if (step.outcome === 'passed') return { status: 'passed', summary: 'Checks passed.' };
   if (step.outcome === 'failed' || step.state === 'failed') return { status: 'failed', summary: step.timedOut ? 'Checks timed out.' : `Checks failed (exit ${step.exitCode ?? 'unknown'}).` };
   return { status: 'not-run', summary: 'Checks did not finish.' };

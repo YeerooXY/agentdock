@@ -1,7 +1,7 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
-const { programLaunch } = require('./platform.cjs');
+const { programLaunch, powershell } = require('./platform.cjs');
 const { checkLaunch, workerCheckCommand } = require('./worker-checks.cjs');
 
 const profiles = ['reviewer', 'editor', 'tester', 'builder'];
@@ -44,7 +44,13 @@ function permissionRoute(policy, provider) {
 }
 
 function sandboxedCheck(command, executable, platform = process.platform) {
-  const check = checkLaunch(command, platform);
+  commands([command]);
+  // Windows restricted tokens put PowerShell in ConstrainedLanguage mode.
+  const script = "$ErrorActionPreference = 'Stop'\n& " + command.split(' ').map(word => "'" + word + "'").join(' ') +
+    '\nif ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE }';
+  const check = platform === 'win32'
+    ? { executable: powershell(), args: ['-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')] }
+    : checkLaunch(command, platform);
   const sandbox = platform === 'win32'
     ? ['-c', 'windows.sandbox=unelevated', '-c', 'sandbox_mode="workspace-write"']
     : [platform === 'darwin' ? 'macos' : 'linux', '--full-auto'];
