@@ -17,7 +17,8 @@ Run before the review disables animations, so motion is measured as shipped.
 | `touching-text` | Neighbouring text elements with no gap, such as "Choose songsOne song" | gap under 1.5 px on the same line |
 | `sibling-layout` | Elements sharing a class and parent whose content stacks differently | any difference |
 | `control-alignment` | Buttons, links and fields side by side on one line whose centres differ, or neighbouring buttons with different heights | over 2 px |
-| `control-spacing` | Neighbouring controls on one line closer than 6 px | under 6 px |
+| `control-spacing` | Neighbouring controls closer than 6 px, side by side or stacked directly above each other | under 6 px |
+| `control-overload` | More than 12 controls on the first screen outside fixed navigation; move secondary choices into a menu or filter sheet | over 12 |
 | `chrome-share` | Viewport height taken by fixed or sticky bars, or outside the main scroll area | over 35% |
 | `covered-content` | After scrolling to the end, the last content is still under a fixed bar | any |
 | `input-style-outliers` | Text fields whose border, radius, background or font size differ from the most common field style | any |
@@ -37,6 +38,42 @@ Style recommendations, reported as hints in a separate `craft` category.
 | `white-image-background` | On a tinted light page, an image with white corners and no `mix-blend-mode: multiply` | any |
 
 Blurring an icon while it swaps out cannot be checked from a single snapshot.
+
+## Content and page-fit checks (`electron/ui-content-rules.cjs`, every browser profile)
+
+Visible wording that generated pages tend to ship, and page-level fit. The in-app review lists these under `content`.
+
+| Rule | Detects | Threshold |
+| --- | --- | --- |
+| `placeholder-text` | Lorem ipsum, TODO, NaN, undefined, `[object Object]`, template braces or "demo version" in visible text | any |
+| `stock-phrases` | Generic marketing phrases: "unlock the", "elevate your", "seamless", "not just X, it's Y", "whether you're", "trusted by 10,000+", "no credit card required", "made with ❤" and similar | any |
+| `emoji-in-chrome` | Emoji in headings, buttons, links or labels | any |
+| `exclamation-overuse` | Text blocks with exclamation marks | more than 2 |
+| `heading-punctuation` | Headings ending with a full stop or exclamation mark | any |
+| `separator-glyphs` | Middle dots, bullets or em dashes separating short labels and metadata | any, in text up to 80 characters |
+| `instruction-copy` | Text explaining an obvious control: "click the", "tap here", "choose … below", "scroll down" | any |
+| `folded-content` | Two or more closed expanders (`details`) each hiding a short answer of up to 200 characters | 2 or more |
+| `clock-format` | 12-hour times (7:30 PM) on a page whose language is not en-US | any |
+| `dead-links` | Links with `href="#"`, an empty href or `javascript:` | any |
+| `horizontal-overflow` | The page is wider than the viewport | over 1 px |
+| `fixed-viewport` | A viewport meta tag without `width=device-width`, or one that blocks zoom | any |
+| `covered-start` | Content at the top of the page under a fixed bar before scrolling | any |
+| `small-targets` | Controls smaller than 44 x 44 px on touch, 24 x 24 px otherwise; inline links in running text are exempt | under the size |
+
+## Accessibility (axe-core, command line and showcase)
+
+`inspectAccessibility` runs axe-core with the WCAG 2 A and AA tags and maps results to stable ids: `low-contrast`, `image-alt`, `page-lang`, `control-name`, and `accessibility-other` for the rest. The in-app review keeps its own axe pass with WCAG 2.1 and 2.2 tags and lists every axe rule by name.
+
+## Shipped-code checks (`electron/ui-code-rules.cjs`)
+
+Starts from each HTML page and reads only the local scripts and styles it loads, plus inline blocks.
+
+| Rule | Detects | Threshold |
+| --- | --- | --- |
+| `hardcoded-secret` | A password, API key, client secret or token literal, or a known key format (`sk_live_`, `AKIA`, `ghp_`, `xoxb-`, `AIza`, JWT) | any; references, empty values and interface wording are exempt |
+| `debug-leftovers` | `console.log`, `debugger`, and TODO or FIXME comments in scripts and markup | any |
+| `native-dialogs` | `alert`, `confirm` or `prompt` calls | any |
+| `external-resources` | Scripts, styles or fonts loaded from another host | any |
 
 ## Interaction checks (desktop Chromium)
 
@@ -65,9 +102,9 @@ The mouse check presses and moves away before releasing, so no click fires.
 
 ## Good and bad comparison
 
-`tests/fixtures/ui-rules-site.cjs` builds one shop page in two versions. The good version follows every rule; the bad version breaks each once. `node scripts/ui-rules-showcase.cjs` writes both, runs all checks on desktop, phone and dark mode, and saves `test-data/ui-rules/REPORT.md` with full-page screenshots. `tests/ui-rules-showcase.test.cjs` requires every rule to fire on the bad page and none on the good page, so a new rule needs a matching case in both versions.
+`tests/fixtures/ui-rules-site.cjs` builds one shop page in two versions. The good version follows every rule; the bad version breaks each once. `node scripts/ui-rules-showcase.cjs` writes both, runs all checks on desktop, phone and dark mode, and saves `.local/verification/ui-rules/REPORT.md` with full-page screenshots. `tests/ui-rules-showcase.test.cjs` requires every rule to fire on the bad page and none on the good page, so a new rule needs a matching case in both versions.
 
-Run against a project: `node scripts/ui-rules.cjs <project-root> [url]`.
+Run against a project: `node scripts/ui-rules.cjs <project-root> [url]`. Source and shipped-code checks always run; with a URL, every rendered, craft, content, accessibility and motion check runs on a desktop and a phone profile, and the keyboard probe runs on desktop.
 
 ## Planned
 

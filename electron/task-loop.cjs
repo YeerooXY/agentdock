@@ -7,6 +7,7 @@ const { StringDecoder } = require('node:string_decoder');
 const { atomicJson, atomicJsonAsync, readJson } = require('./storage.cjs');
 const { realRoot, programLaunch } = require('./platform.cjs');
 const { permitted } = require('./code-panel.cjs');
+const { localArtifactsPathspec } = require('./capture-files.cjs');
 const { usageEnvironment } = require('./subscription-usage.cjs');
 const { collectChanges, reviewBrief, reviewerLaunch, parseReply, progressStream, progressLog, appendLog, killTree, redactText, REVIEWERS, git: runGit } = require('./delegation.cjs');
 const { defaults: routingDefaults, suggestAssignment, accountAllowance } = require('./task-routing.cjs');
@@ -20,14 +21,14 @@ const { VERIFIABLE: REFRESHABLE } = require('./task-verification.cjs');
 const { taskUsage } = require('./workflow-usage.cjs');
 const { buildOutcome } = require('./task-outcome.cjs');
 const { resolutionCandidate } = require('./task-resolution.cjs');
-const { outsideScope, validGlob } = require('./task-ownership.cjs');
+const { outsideScope, overlap, validGlob } = require('./task-ownership.cjs');
 const { ExecutionHistory } = require('./execution-history.cjs');
 const { isNativeWorker, workerLaunch, workerInput, workerPrompt, workerState, workerEvent, workerFinalize } = require('./provider-workers.cjs');
 const { accountFunding } = require('./account-funding.cjs');
 const { claudeTokens, openCodeTokens } = require('./native-token-usage.cjs');
 const { SplitTasks, ACTIVE: RUNNING, SUB_ACTIVE, contractPrompt, planReport } = require('./task-plan.cjs');
 const { levels: effortLevels, validateEffort, launchArgs: effortLaunchArgs } = require('./task-effort.cjs');
-const { loadRegistry, selectTargets, capture: defaultCaptureScreens } = require('./screens/capture.cjs');
+const { loadRegistry, selectTargets, validateRegistry, capture: defaultCaptureScreens } = require('./screens/capture.cjs');
 const { review: defaultReviewScreens } = require('./screens/review.cjs');
 const TASK_PROVIDERS = [...REVIEWERS, 'opencode'];
 const PROCESS_STARTED_AT = Date.now() - process.uptime() * 1000;
@@ -63,7 +64,7 @@ function openCodeLaunch(executable, { model, effort, workFolder, promptFile, age
 // A new worktree has no installed packages, so its build and checks fail
 // ('vite' is not recognized). Link the repository's ignored node_modules into it:
 // a junction on Windows, a directory link elsewhere. Git ignores the link.
-const { linkDependencies } = require('./task-checkout.cjs');
+const { linkDependencies, snapshotCheckout } = require('./task-checkout.cjs');
 const { getScheduler, parallelLimit } = require('./scheduler.cjs');
 const { MergeBack } = require('./merge-back.cjs');
 const REFRESH_LIMIT = 2, MAX_HISTORY = 20, VERIFICATION_AGE = 7 * 24 * 60 * 60_000;
@@ -91,8 +92,8 @@ function input(value, max, label, required = false) {
   if (typeof value !== 'string' || value.length > max || value.includes('\0') || (required && !value.trim())) throw new Error(`Enter ${label}${required ? '' : ' or leave it blank'} (up to ${max} characters).`);
   return value.trim();
 }
-function implementerLaunch(provider, executable, { model, effort, platform = process.platform, workFolder, promptFile, checks, images = [], permissions, validationExecutable } = {}) {
-  if (isNativeWorker(provider)) return workerLaunch(provider, executable, { model, effort, workFolder, promptFile, checks, permissions, validationExecutable });
+function implementerLaunch(provider, executable, { model, effort, platform = process.platform, workFolder, promptFile, checks, images = [], sharedTools, permissions, validationExecutable } = {}) {
+  if (isNativeWorker(provider)) return workerLaunch(provider, executable, { model, effort, workFolder, promptFile, checks, sharedTools, permissions, validationExecutable });
   const check = require('./worker-checks.cjs').workerCheckCommand(checks);
   const effortLaunch = effortLaunchArgs(provider, effort);
   const args = provider === 'claude'
@@ -120,9 +121,9 @@ function killAndWait(child, kill, timeoutMs) {
 }
 
 class TaskLoop extends EventEmitter {
-  constructor(root, { candidates = () => [], prepareAccount = async () => {}, releaseAccount = () => {}, getAccounts = null, getLeadUsage = null, repositories = () => [], getLimits = () => [], getSettings = () => ({}), getProfiles = () => [], getInstructions = () => '', documentation = null, environment = () => ({}), admission, spawnProcess = spawn, run = execFile, now = Date.now, killProcess = killTree, platform = process.platform, stopTimeoutMs = 2000, processStartedAt = PROCESS_STARTED_AT, isProcessAlive = processAlive, captureScreens = defaultCaptureScreens, reviewScreens = defaultReviewScreens } = {}) {
+  constructor(root, { candidates = () => [], prepareAccount = async () => {}, releaseAccount = () => {}, getAccounts = null, getLeadUsage = null, repositories = () => [], getLimits = () => [], getSettings = () => ({}), getProfiles = () => [], getInstructions = () => '', grantWorkerTools, documentation = null, environment = () => ({}), admission, spawnProcess = spawn, run = execFile, now = Date.now, killProcess = killTree, platform = process.platform, stopTimeoutMs = 2000, processStartedAt = PROCESS_STARTED_AT, isProcessAlive = processAlive, captureScreens = defaultCaptureScreens, reviewScreens = defaultReviewScreens } = {}) {
     super();
-    Object.assign(this, { root, candidates, repositories, getLeadUsage, getLimits, getSettings, getProfiles, getInstructions, environment, spawnProcess, run, now, killProcess, platform, stopTimeoutMs, processStartedAt, isProcessAlive, captureScreens, reviewScreens });
+    Object.assign(this, { root, candidates, repositories, getLeadUsage, getLimits, getSettings, getProfiles, getInstructions, grantWorkerTools, environment, spawnProcess, run, now, killProcess, platform, stopTimeoutMs, processStartedAt, isProcessAlive, captureScreens, reviewScreens });
     this.admission = admission || getScheduler(root, { getSettings: () => this.getSettings() });
     this.executionHistory = new ExecutionHistory(root, { now });
     this.admission.attach?.(root); this.admission.getSettings = () => this.getSettings();
@@ -132,7 +133,7 @@ class TaskLoop extends EventEmitter {
     this.getAccounts = getAccounts;
     this.dir = path.join(root, 'tasks'); this.jobs = new Map(); this.children = new Map(); this.cancellers = new Map(); this.pending = new Map(); this.refreshing = new Map(); this.refreshedAt = new Map(); this.reserved = new Set(); this.records = new Map();
     this.generations = new Map(); this.storageErrors = new Map(); this.verifyTimer = null; this.fileCache = new Map(); this.cancelling = new Set(); this.cancellations = new Map();
-    this.split = new SplitTasks(this); this.unconfirmed = new Map(); this.documentationChecks = new Map();
+    this.split = new SplitTasks(this); this.unconfirmed = new Map(); this.documentationChecks = new Map(); this.completionKeys = new WeakMap();
     this.applying = new Set();
     fs.mkdirSync(this.dir, { recursive: true });
     for (const file of fs.readdirSync(this.dir).filter(file => /^[\w-]+\.json$/.test(file))) {
@@ -180,6 +181,7 @@ class TaskLoop extends EventEmitter {
       if (job) { job.mergeBack = intent; job.error = intent.error; job.state = 'needs-you'; this.persist(job); }
     }
     this.dispatcher = new (require('./message-dispatcher.cjs').MessageDispatcher)(this);
+    for (const job of [...this.jobs.values()].filter(job => job.state === 'queued').sort((a, b) => a.startedAt - b.startedAt)) this.launchTask(job);
   }
   choices(implementerId, { size = 'medium', split = false } = {}) {
     if (!['small', 'medium', 'large'].includes(size)) throw new Error('Choose small, medium or large task size.');
@@ -310,12 +312,13 @@ class TaskLoop extends EventEmitter {
     if (this.getLeadUsage) job.leadUsage = this.getLeadUsage(job);
     job.usageSummary = taskUsage(job);
     job.outcome = buildOutcome(job);
+    if (job.state === 'passed' && job.outcome?.verdict === 'needs-decision' && !job.kind) job.state = 'needs-you';
     if (compact) return job;
     return structuredClone({ ...job, subtasks: job.subtasks?.map(({ baselineUntrackedState, baselineUntracked, processPid, processRecordedAt, ...sub }) => ({ ...sub, log: [] })), log: RUNNING.has(job.state) ? tail([...(job.log || []), ...(job.subtasks || []).flatMap(sub => (sub.log || []).slice(-10).map(line => `${sub.subtaskId}: ${line}`))].join('\n'), 8000).split('\n') : [] });
   }
   snapshot() {
     const jobs = [...this.jobs.values()].filter(job => !job.dismissedAt && job.kind !== 'knowledge-maintenance').sort((a, b) => b.startedAt - a.startedAt);
-    const active = job => RUNNING.has(job.state) || job.state === 'plan-ready' || this.cancelling.has(job.id);
+    const active = job => RUNNING.has(job.state) || ['plan-ready', 'queued'].includes(job.state) || this.cancelling.has(job.id);
     return [...jobs.filter(active), ...jobs.filter(job => !active(job)).slice(0, MAX_HISTORY)]
       .sort((a, b) => b.startedAt - a.startedAt).map(job => this.view(job));
   }
@@ -328,7 +331,7 @@ class TaskLoop extends EventEmitter {
   dismiss(id, { reason = null, by = 'owner' } = {}) {
     const job = this.jobs.get(String(id)); if (!job) throw new Error('Task not found.');
     if (this.applying.has(job.id)) throw Error('Wait for integration to finish before closing the task.');
-    if (RUNNING.has(job.state) || this.cancelling.has(job.id)) throw new Error('Stop the task before dismissing it.');
+    if (RUNNING.has(job.state) || job.state === 'queued' || this.cancelling.has(job.id)) throw new Error('Stop the task before dismissing it.');
     const before = { ...job };
     job.dismissedAt = this.now(); job.acknowledgedAt ||= job.dismissedAt;
     if (reason) job.dismissReason = String(reason).slice(0, 300);
@@ -342,43 +345,46 @@ class TaskLoop extends EventEmitter {
     if (!job || !repo || folderKey(repo) !== folderKey(job.repo)) throw new Error('This task is unavailable in the requested project folder.');
     if (!Number.isInteger(waitSeconds) || waitSeconds < 0 || waitSeconds > 45) throw new Error('Wait must be between 0 and 45 seconds.');
     const pending = waitSeconds ? this.pending.get(id) : null;
-    if (waitSeconds && pending && RUNNING.has(job.state)) {
+    if (waitSeconds && pending && (RUNNING.has(job.state) || job.state === 'queued')) {
       let timer;
       try { await Promise.race([pending.catch(() => {}), new Promise(resolve => { timer = setTimeout(resolve, waitSeconds * 1000); })]); }
       finally { clearTimeout(timer); }
     }
     await this.refresh(id);
-    const reportPending = includeReport && (RUNNING.has(job.state)) && !job.executionHistory;
+    const reportPending = includeReport && (RUNNING.has(job.state) || job.state === 'queued') && !job.executionHistory;
     const view = this.view(job, { compact: !detail });
     if (detail) view.log = [...(job.log || [])];
     return { ...(detail ? view : taskSummary(view)), ...(reportPending ? { reportPending: true } : includeReport ? { report: this.executionHistory.read('task', job.id, { offset: reportOffset, limit: reportLimit, revision: reportRevision }) } : {}) };
+  }
+  ledger(repo) {
+    if (!repo || !this.repositories().some(choice => folderKey(choice.path) === folderKey(repo))) throw new Error('Choose a project folder or an open local console folder.');
+    const jobs = [...this.jobs.values()].filter(job => !job.kind && job.repo && folderKey(job.repo) === folderKey(repo));
+    const entry = job => ({ id: job.id, title: job.title, state: job.state, branch: job.branch || job.checkoutBranch || job.targetBranch || null,
+      commit: job.mergeBack?.merged || job.resultRevision || job.sourceRevision || null, ...(job.queuePosition ? { queuePosition: job.queuePosition, queueReason: job.queueReason } : {}) });
+    return { queued: jobs.filter(job => job.state === 'queued').sort((a, b) => a.startedAt - b.startedAt).map(entry),
+      running: jobs.filter(job => RUNNING.has(job.state)).map(entry),
+      recent: jobs.filter(job => job.state !== 'queued' && !RUNNING.has(job.state)).sort((a, b) => (b.finishedAt || b.startedAt) - (a.finishedAt || a.startedAt)).slice(0, 20).map(entry) };
   }
   launchTask(job, command = job.checks, options) {
     this.pending.set(job.id, this.runTask(job, command, options).catch(error => this.finish(job, error instanceof ProviderError ? 'failed' : 'needs-you', error instanceof ProviderError ? redactText(error.message) : repositoryError(error))).finally(() => this.pending.delete(job.id)));
   }
   git(cwd, args) { return runGit(cwd, args, this.run); }
-  async start(args = {}, { dispatch = null, approvedPlan = null } = {}) {
+  async start(args = {}, { dispatch = null, approvedPlan = null, requireChecks = false } = {}) {
     if (dispatch && (dispatch.parent !== this.jobs.get(dispatch.parent?.id) || dispatch.parent.kind !== 'owner-message' || dispatch.parent.state !== 'building')) throw Error('The approved message plan is no longer running.');
     if (approvedPlan && (!dispatch || dispatch.parent.executionMode !== 'parallel')) throw Error('Work lanes require an approved parallel message plan.');
     if (this.closing) throw new Error('Paddock is closing. Start the task after reopening.');
     const title = input(args.title, 200, 'a task title', true), criteria = input(args.criteria, 12000, 'acceptance criteria', true);
-    const checks = input(args.checks ?? '', 4000, 'a checks command');
     const images = args.images === undefined ? [] : await require('./message-dispatcher.cjs').imagePaths(args.images);
     if (args.split !== undefined && typeof args.split !== 'boolean') throw new Error('Split into subtasks must be on or off.');
     if (args.visualReview !== undefined && typeof args.visualReview !== 'boolean') throw new Error('Visual review must be on or off.');
-    const boundedWorker = [args.implementer?.accountId, args.planner?.accountId].some(id => id === 'opencode:strata' || isNativeWorker(id?.split(':')[0]));
-    const split = args.split === true || !!approvedPlan, maxRounds = args.maxRounds ?? (boundedWorker ? 1 : 3), timeLimitMinutes = args.timeLimitMinutes ?? 30;
+    const split = args.split === true || !!approvedPlan, requestedWorkflow = split ? 'worktree' : args.workflow ?? 'current', timeLimitMinutes = args.timeLimitMinutes ?? 30;
+    if (!['current', 'worktree', 'auto'].includes(requestedWorkflow)) throw new Error('Choose current, worktree or auto.');
     const owns = args.owns ?? [];
-    if (!Array.isArray(owns) || owns.length > 50 || !owns.every(validGlob)) throw Error('List up to 50 repository-relative file patterns.');
-    let workflow = split ? 'worktree' : args.workflow ?? 'current';
-    if (!['current', 'worktree'].includes(workflow)) throw new Error('Choose Current branch or Separate worktree.');
-    if (!Number.isInteger(maxRounds) || maxRounds < 1 || maxRounds > 5) throw new Error('Use 1 to 5 rounds.');
+    if (!Array.isArray(owns) || owns.length > 50 || !owns.every(validGlob)) throw new Error('List up to 50 repository-relative file patterns.');
     if (!Number.isInteger(timeLimitMinutes) || timeLimitMinutes < 5 || timeLimitMinutes > 120) throw new Error('Use a time limit of 5 to 120 minutes.');
-    const suggested = split ? this.choices(args.planner?.accountId ?? args.implementer?.accountId, { split: true }).assignment : null;
-    const implementer = this.assignment(split ? args.planner ?? args.implementer ?? suggested.implementer : args.implementer, 'implementer');
-    const reviewerInput = args.reviewer === undefined && split ? suggested.reviewer : args.reviewer;
-    const reviewer = reviewerInput == null ? null : this.assignment(reviewerInput, 'reviewer');
-    if (reviewer?.accountId === implementer.accountId) throw new Error('Choose a reviewer account different from the implementer.');
+    const explicit = split ? args.planner ?? args.implementer : args.implementer;
+    let implementer = explicit ? this.assignment(explicit, 'implementer') : null;
+    const explicitReviewer = args.reviewer == null ? null : this.assignment(args.reviewer, 'reviewer');
     if (typeof args.repo !== 'string' || !path.isAbsolute(args.repo) || !this.repositories().some(choice => folderKey(choice.path) === folderKey(args.repo))) throw new Error('Choose a project folder or an open local console folder.');
     let repo, repoKey;
     try {
@@ -388,66 +394,72 @@ class TaskLoop extends EventEmitter {
     } catch { throw new Error('Choose a folder in a Git working tree with a commit.'); }
     if (folderKey(args.repo) !== folderKey(repo)) throw new Error('Select the Git repository root as the project or console folder. Subfolders cannot start tasks.');
     if (this.closing) throw new Error('Paddock is closing. Start the task after reopening.');
-    const policyBase = (await this.git(repo, ['rev-parse', 'HEAD'])).trim();
-    const permissions = await taskPermissions(this.git.bind(this), repo, policyBase, { ...args, checks });
+    const config = async key => {
+      try { return (await this.git(repo, ['config', '--local', '--get', `paddock.${key}`])).trim(); }
+      catch (error) { if (error.code !== 1) throw error; return ''; }
+    };
+    const checks = input(args.checks ?? (requireChecks ? await config('checks') : ''), 4000, 'a checks command', requireChecks);
+    if (checks !== redactText(checks)) throw new Error('Use a checks command that can be saved without private text. Read credentials from the environment.');
+    if (!implementer) {
+      const accountId = await config('implementer');
+      if (accountId) implementer = this.assignment({ accountId, model: await config('implementerModel') }, 'implementer');
+    }
+    const suggested = split ? this.choices(implementer?.accountId, { split: true }).assignment : null;
+    implementer ??= this.assignment(suggested?.implementer, 'implementer');
+    const reviewer = args.reviewer === undefined && suggested?.reviewer ? this.assignment(suggested.reviewer, 'reviewer') : explicitReviewer;
+    if (reviewer?.accountId === implementer.accountId) throw new Error('Choose a reviewer account different from the implementer.');
+    const maxRounds = args.maxRounds ?? (isNativeWorker(implementer.provider) || implementer.model === STRATA_MODEL ? 1 : 3);
+    if (!Number.isInteger(maxRounds) || maxRounds < 1 || maxRounds > 5) throw new Error('Use 1 to 5 rounds.');
+    const id = randomUUID(), sourceRevision = (await this.git(repo, ['rev-parse', 'HEAD'])).trim();
+    const permissions = await taskPermissions(this.git.bind(this), repo, sourceRevision, { ...args, checks });
     permissionRoute(permissions, implementer.provider);
     if (reviewer) permissionRoute(permissions, reviewer.provider);
     if (permissions && split) throw Error('Start a single worker task to use a workspace permission profile.');
+    const checkoutBranch = (await this.git(repo, ['branch', '--show-current'])).trim();
+    const peers = [...this.jobs.values()].filter(job => job.repoKey === repoKey && (job.state === 'queued' || RUNNING.has(job.state) || this.cancelling.has(job.id)));
+    const disjoint = requestedWorkflow === 'auto' && checkoutBranch && owns.length && peers.length &&
+      peers.every(peer => peer.owns?.length && owns.every(file => peer.owns.every(other => !overlap(file, other))));
+    const isolated = disjoint && !(await this.git(repo, ['status', '--porcelain', '--untracked-files=normal'])).trim();
+    const workflow = requestedWorkflow === 'worktree' || isolated || permissions || args.includeUncommitted !== undefined ? 'worktree' : 'current';
     if (args.includeUncommitted !== undefined && split) throw Error('Select uncommitted files for a single-worker worktree.');
-    if (permissions || args.includeUncommitted !== undefined) workflow = 'worktree';
-    if ((split || workflow === 'worktree') && checks !== redactText(checks)) throw new Error('Use a checks command that can be saved without private text. Read credentials from the environment.');
-    this.checkCapacity(repoKey, undefined, workflow);
-    // A worktree reservation never blocks the repository's current branch.
-    const reservation = workflow === 'worktree' ? `${repoKey}#worktree#${randomUUID()}` : repoKey;
-    this.reserved.add(reservation);
-    try {
-      const id = randomUUID(), sourceRevision = policyBase;
-      const targetBranch = workflow === 'worktree' ? (await this.git(repo, ['branch', '--show-current'])).trim() : null;
-      if (workflow === 'worktree' && !targetBranch) throw Error('Choose a named target branch before starting a worktree task.');
-      let workFolder = repo, baseline = sourceRevision, baselineUntracked = [], baselineUntrackedState = {}, branch = null, scratch, includedFiles;
-      if (workflow === 'worktree') {
-        if (approvedPlan && (await this.git(repo, ['status', '--porcelain', '--untracked-files=normal'])).trim()) throw Error('Commit or stash local changes before starting parallel worktrees. No lanes were started.');
-        if (dispatch && dispatch.parent.state !== 'building') throw Error('The approved message plan was stopped. No worker started.');
-        workFolder = path.join(this.root, 'task-worktrees', id); branch = `paddock/task-${id.slice(0, 8)}`;
-        fs.mkdirSync(path.dirname(workFolder), { recursive: true });
-        await this.git(repo, ['worktree', 'add', workFolder, '-b', branch, sourceRevision]);
-        try {
-          scratch = await prepareScratch(this.git.bind(this), { workFolder, id });
-          if (args.includeUncommitted !== undefined) includedFiles = await importChanges(this.git.bind(this), repo, workFolder, sourceRevision, args.includeUncommitted);
-          if (!permissions) linkDependencies(repo, workFolder);
-        } catch (error) {
-          await this.git(repo, ['worktree', 'remove', '--force', workFolder]).catch(() => {});
-          await this.git(repo, ['branch', '-D', branch]).catch(() => {});
-          throw error;
-        }
-      } else {
-        baselineUntracked = (await this.git(repo, ['ls-files', '-z', '--others', '--exclude-standard'])).split('\0').filter(Boolean);
-        const states = [];
-        for (const file of baselineUntracked) states.push([file, await this.fileStamp(repo, file)]);
-        baselineUntrackedState = Object.fromEntries(states);
-        baseline = (await this.git(repo, ['stash', 'create'])).trim() || sourceRevision;
+    const targetBranch = workflow === 'worktree' ? checkoutBranch : null;
+    if (workflow === 'worktree' && !targetBranch) throw Error('Choose a named target branch before starting a worktree task.');
+    let workFolder = repo, branch = null, scratch, includedFiles;
+    if (workflow === 'worktree') {
+      if (approvedPlan && (await this.git(repo, ['status', '--porcelain', '--untracked-files=normal'])).trim()) throw Error('Commit or stash local changes before starting parallel worktrees. No lanes were started.');
+      if (dispatch && dispatch.parent.state !== 'building') throw Error('The approved message plan was stopped. No worker started.');
+      workFolder = path.join(this.root, 'task-worktrees', id); branch = `paddock/task-${id.slice(0, 8)}`;
+      fs.mkdirSync(path.dirname(workFolder), { recursive: true });
+      await this.git(repo, ['worktree', 'add', workFolder, '-b', branch, sourceRevision]);
+      try {
+        scratch = await prepareScratch(this.git.bind(this), { workFolder, id });
+        if (args.includeUncommitted !== undefined) includedFiles = await importChanges(this.git.bind(this), repo, workFolder, sourceRevision, args.includeUncommitted);
+        if (!permissions) linkDependencies(repo, workFolder);
+      } catch (error) {
+        await this.git(repo, ['worktree', 'remove', '--force', workFolder]).catch(() => {});
+        await this.git(repo, ['branch', '-D', branch]).catch(() => {});
+        throw error;
       }
-      const job = { id, automaticResolution: this.getSettings().autoResolveTasks === true, schemaVersion: TASK_SCHEMA_VERSION, attemptSchemaVersion: ATTEMPT_SCHEMA_VERSION, steeringSchemaVersion: STEERING_SCHEMA_VERSION, eventSequence: 0, steeringSequence: 0,
-        repo, repoKey, workFolder, targetBranch, projectId: args.projectId || null, originConsoleId: typeof args.originConsoleId === 'string' ? args.originConsoleId.slice(0, 80) : null, originConsoleKey: typeof args.originConsoleKey === 'string' ? args.originConsoleKey.slice(0, 100) : null, acknowledgedAt: null, dismissedAt: null, supersededBy: null, title: redactText(title), criteria: redactText(criteria), checks: redactText(checks), workflow, branch, sourceRevision, baseline, baselineUntracked, baselineUntrackedState,
-        implementer, reviewer, images, ...(!split && owns.length ? { owns } : {}), ...(permissions ? { permissions } : {}), ...(dispatch ? { dispatchId: dispatch.parent.id } : {}), visualReview: !permissions && args.visualReview !== false, why: { implementer: 'Selected by you.', reviewer: reviewer ? 'Selected by you.' : 'No review selected.' },
-        scratch, includedFiles, maxRounds, maxRoundsExplicit: args.maxRounds !== undefined, timeLimitMinutes, startedAt: this.now(), finishedAt: null, state: split ? 'planning' : 'implementing', rounds: [], unresolved: [], log: [], error: '', fingerprint: null, diffStat: '', finalDiff: '', resultId: null,
-        ...(split ? { split: true, planner: implementer, planReviewer: reviewer, planRounds: [], subtasks: [], parallelLimit: approvedPlan ? dispatch.parent.parallelLimit : parallelLimit(this.getSettings()), activeElapsedMs: 0, integrationHead: sourceRevision } : {}),
-        ...(approvedPlan ? { dispatchParallel: true, size: dispatch.parent.integration.size } : {}) };
-      if (approvedPlan) this.split.useApprovedPlan(job, approvedPlan);
-      await atomicJsonAsync(path.join(this.dir, `${id}.json`), job);
-      this.jobs.set(id, job); this.generations.set(id, 1); this.reserved.delete(reservation);
-      this.emit('changed', { id, view: this.listenerCount('changed') ? this.view(job) : null });
-      if (dispatch) {
-        if (dispatch.parent.state !== 'building') { job.state = 'stopped'; job.finishedAt = this.now(); this.changed(job); return this.view(job); }
-        dispatch.parent.dispatchTasks.push({ itemId: dispatch.itemId, taskId: id });
-        if (!this.changed(dispatch.parent)) { job.state = 'stopped'; job.finishedAt = this.now(); this.changed(job); throw Error('Plan progress could not be saved. No worker started.'); }
-      }
-      if (this.closing) { await this.finish(job, 'interrupted', 'Paddock closed before this task finished.'); return this.view(job); }
-      // The command is held separately while running; agents only receive check output.
-      if (split) this.startSplit(job, !approvedPlan, checks);
-      else this.launchTask(job, checks);
-      return this.view(job);
-    } finally { this.reserved.delete(reservation); }
+    }
+    const job = { id, automaticResolution: this.getSettings().autoResolveTasks === true, schemaVersion: TASK_SCHEMA_VERSION, attemptSchemaVersion: ATTEMPT_SCHEMA_VERSION, steeringSchemaVersion: STEERING_SCHEMA_VERSION, eventSequence: 0, steeringSequence: 0,
+      repo, repoKey, workFolder, targetBranch, checkoutBranch, projectId: args.projectId || null, originConsoleId: typeof args.originConsoleId === 'string' ? args.originConsoleId.slice(0, 80) : null, originConsoleKey: typeof args.originConsoleKey === 'string' ? args.originConsoleKey.slice(0, 100) : null, acknowledgedAt: null, dismissedAt: null, supersededBy: null, title: redactText(title), criteria: redactText(criteria), checks, workflow, branch, sourceRevision, baseline: sourceRevision, baselineUntracked: [], baselineUntrackedState: {},
+      implementer, reviewer, images, ...(permissions ? { permissions } : {}), ...(!split && owns.length ? { owns } : {}), ...(dispatch ? { dispatchId: dispatch.parent.id } : {}), visualReview: !permissions && args.visualReview !== false, why: { implementer: 'Selected by you.', reviewer: reviewer ? 'Selected by you.' : 'No review selected.' },
+      scratch, includedFiles, maxRounds, maxRoundsExplicit: args.maxRounds !== undefined, timeLimitMinutes, startedAt: this.now(), finishedAt: null, state: split ? 'planning' : workflow === 'current' ? 'queued' : 'implementing', rounds: [], unresolved: [], log: [], error: '', fingerprint: null, diffStat: '', finalDiff: '', resultId: null,
+      ...(split ? { split: true, planner: implementer, planReviewer: reviewer, planRounds: [], subtasks: [], parallelLimit: approvedPlan ? dispatch.parent.parallelLimit : parallelLimit(this.getSettings()), activeElapsedMs: 0, integrationHead: sourceRevision } : {}),
+      ...(approvedPlan ? { dispatchParallel: true, size: dispatch.parent.integration.size } : {}) };
+    if (approvedPlan) this.split.useApprovedPlan(job, approvedPlan);
+    await atomicJsonAsync(path.join(this.dir, `${id}.json`), job);
+    this.jobs.set(id, job); this.generations.set(id, 1);
+    this.emit('changed', { id, view: this.listenerCount('changed') ? this.view(job) : null });
+    if (dispatch) {
+      if (dispatch.parent.state !== 'building') { job.state = 'stopped'; job.finishedAt = this.now(); this.changed(job); return this.view(job); }
+      dispatch.parent.dispatchTasks.push({ itemId: dispatch.itemId, taskId: id });
+      if (!this.changed(dispatch.parent)) { job.state = 'stopped'; job.finishedAt = this.now(); this.changed(job); throw Error('Plan progress could not be saved. No worker started.'); }
+    }
+    if (this.closing) { await this.finish(job, 'interrupted', 'Paddock closed before this task finished.'); return this.view(job); }
+    if (split) this.startSplit(job, !approvedPlan, checks);
+    else this.launchTask(job, checks);
+    return this.view(job);
   }
   async changes(job, maxDiff = Infinity) {
     if ((job.baselineUntracked || []).some(file => !Object.hasOwn(job.baselineUntrackedState || {}, file))) throw Object.assign(new Error('The baseline hashes for pre-existing untracked files are unavailable.'), { code: 'PADDOCK_BASELINE_MISSING' });
@@ -484,8 +496,8 @@ class TaskLoop extends EventEmitter {
     } catch (error) { if (error.code === 'ENOENT') { this.fileCache.delete(target); return null; } throw error; }
   }
   async fingerprint(job) {
-    const diff = await this.git(job.workFolder, ['diff', '--no-color', '--no-ext-diff', '--no-textconv', '--binary', job.baseline, '--']);
-    const files = (await this.git(job.workFolder, ['ls-files', '-z', '--others', '--exclude-standard'])).split('\0').filter(file => file && !/^\.paddock\/screens\/(?:latest|history|reviews)(?:\/|$)/i.test(file.replaceAll('\\', '/'))).sort();
+    const diff = await this.git(job.workFolder, ['diff', '--no-color', '--no-ext-diff', '--no-textconv', '--binary', job.baseline, '--', localArtifactsPathspec]);
+    const files = (await this.git(job.workFolder, ['ls-files', '-z', '--others', '--exclude-standard'])).split('\0').filter(file => file && !/^(?:\.local\/|\.paddock\/screens\/(?:latest|history|reviews)(?:\/|$))/i.test(file.replaceAll('\\', '/'))).sort();
     const hash = createHash('sha256').update(diff);
     hash.update(await this.git(job.workFolder, ['rev-parse', 'HEAD']));
     hash.update(await this.git(job.workFolder, ['branch', '--show-current']));
@@ -512,19 +524,37 @@ class TaskLoop extends EventEmitter {
       job.ownershipFindings?.length ? `Ownership findings:\n${job.ownershipFindings.join('\n')}` : '',
       job.parentId && job.unresolved?.length ? `Previous unresolved items:\n${job.unresolved.join('\n')}` : '',
       job.checks ? `Configured checks: ${job.checks}\nRun this command in the assigned work folder when the worker permits it, fix failures within scope, and rerun it before replying. Keep the command unchanged. Report a permission or tool limitation. Paddock independently runs final verification.` : '',
-      'Implement the task and acceptance criteria in this folder. Preserve pre-existing work. Do not commit. Do not run Git commands that change state (including stash, reset, checkout, switch, clean, add and worktree). Do not change the checks command or task assignments. Reply with a short summary. Your summary does not determine whether the task passes.'
+      'Implement the task and acceptance criteria in this folder. Preserve pre-existing work. Do not commit. Do not run Git commands that change state (including stash, reset, checkout, switch, clean, add and worktree). Do not change the checks command or task assignments. List any commands you ran, their exit codes, the files you edited, and anything you could not verify.'
     ].filter(Boolean).join('\n\n');
   }
   async runTask(job, command, { verifyFirst = false, additionalRounds = false, manageTime = true } = {}) {
-    const timer = manageTime ? setTimeout(() => this.deadline(job), job.timeLimitMinutes * 60_000) : null;
-    timer?.unref?.();
-    let checkout;
+    let checkout, timer;
     try {
       if (job.workflow !== 'worktree' && job.repo) {
         checkout = await this.admission.acquire({ id: `${job.id}:checkout`, taskId: job.id, kind: 'checkout', repository: job.repoKey || job.repo, checkout: true,
           onQueued: (reason, position) => this.queued(job, reason, position) });
-        if (!checkout || !RUNNING.has(job.state)) return;
+        if (!checkout || (!RUNNING.has(job.state) && job.state !== 'queued')) return;
       }
+      if (job.state === 'queued') {
+        const head = (await this.git(job.repo, ['rev-parse', 'HEAD'])).trim();
+        const branch = (await this.git(job.repo, ['branch', '--show-current'])).trim();
+        if (branch !== job.checkoutBranch || (!branch && head !== job.sourceRevision)) return await this.finish(job, 'needs-you', 'The checkout changed branches while this task waited. Start it again on the intended branch.');
+        if ([...this.jobs.values()].some(other => other.repoKey === job.repoKey && other.workflow === 'current' && other.state === 'interrupted' && Number.isInteger(other.processPid) && this.isProcessAlive(other.processPid))) return await this.finish(job, 'needs-you', 'An earlier task process may still own the checkout. Confirm it has stopped, then start this task again.');
+        if (job.state !== 'queued' || this.closing) return;
+        try { await snapshotCheckout(this, job, head); }
+        catch { return await this.finish(job, 'needs-you', 'The working tree snapshot could not be saved. No worker started.'); }
+        if (job.state !== 'queued' || this.closing) return;
+        job.state = 'implementing'; job.runStartedAt = this.now();
+        job.deadlineAt = job.runStartedAt + job.timeLimitMinutes * 60_000;
+        if (!this.changed(job)) return await this.finish(job, 'needs-you', 'The task snapshot could not be saved. No worker started.');
+        for (const previous of this.jobs.values()) {
+          if (previous.repo !== job.repo || previous.workflow !== 'current' || previous.checkoutAdvancedBy || !REFRESHABLE.has(previous.state)) continue;
+          previous.checkoutAdvancedBy = job.id;
+          previous.freezeEpoch = (previous.freezeEpoch || 0) + 1;
+          this.changed(previous);
+        }
+      }
+      if (manageTime) { timer = setTimeout(() => this.deadline(job), job.timeLimitMinutes * 60_000); timer.unref?.(); }
       if (!job.documentation && this.documentation) {
         try { job.documentation = await this.documentation.begin(job, { background: true }); } catch { job.documentation = { enabled: true, error: 'Initial documentation snapshot is unavailable.' }; }
         if (!RUNNING.has(job.state)) return;
@@ -554,7 +584,7 @@ class TaskLoop extends EventEmitter {
         const checkedHead = job.split ? (await this.git(job.workFolder, ['rev-parse', 'HEAD'])).trim() : undefined;
         if (!RUNNING.has(job.state)) return;
         if (command) {
-          job.state = 'checking'; round.check = { command, state: 'running', startedAt: this.now(), elapsedMs: null, exitCode: null, output: '', fingerprint: checkedTree, head: checkedHead }; this.changed(job);
+          job.state = 'checking'; round.check = { command: redactText(command), state: 'running', startedAt: this.now(), elapsedMs: null, exitCode: null, output: '', fingerprint: checkedTree, head: checkedHead }; this.changed(job);
           let result;
           try { result = await this.validateTree(job, command, round.check); }
           catch (error) {
@@ -615,9 +645,11 @@ class TaskLoop extends EventEmitter {
       if (RUNNING.has(job.state)) await this.finish(job, 'needs-you', 'The task used its remaining rounds.');
     } catch (error) {
       if (error instanceof QuotaError) job.blocker = 'quota';
-      if (RUNNING.has(job.state)) await this.finish(job, error instanceof ProviderError && !(error instanceof QuotaError) ? 'failed' : 'needs-you', error instanceof ProviderError ? redactText(error.message) : repositoryError(error));
+      if (RUNNING.has(job.state) || job.state === 'queued') await this.finish(job, error instanceof ProviderError && !(error instanceof QuotaError) ? 'failed' : 'needs-you', error instanceof ProviderError ? redactText(error.message) : repositoryError(error));
     } finally {
       clearTimeout(timer);
+      if (checkout) await this.cancellations.get(job.id);
+      if (!job.parentId && !job.split && job.deadlinePending) { delete job.deadlinePending; await this.finalize(job); }
       const lingering = this.unconfirmed.get(job.id);
       if (lingering && checkout) lingering.once('close', checkout); else checkout?.();
     }
@@ -627,11 +659,20 @@ class TaskLoop extends EventEmitter {
     const rootDir = fs.existsSync(path.join(job.workFolder, '.paddock', 'screens', 'targets.json')) ? job.workFolder
       : (job.repo && fs.existsSync(path.join(job.repo, '.paddock', 'screens', 'targets.json')) ? job.repo : null);
     if (!rootDir) return;
-    let registry, taskChanges;
-    try { registry = loadRegistry(rootDir); taskChanges = await this.changes(job); } catch { return; }
+    const registry = loadRegistry(rootDir);
+    const taskChanges = await this.changes(job);
     if (!RUNNING.has(job.state)) return;
     const changedFiles = [...new Set([...(taskChanges.files || []), ...(taskChanges.untracked || [])])];
-    const matched = selectTargets(registry, { targets: 'changed', changedFiles });
+    const registryFile = '.paddock/screens/targets.json';
+    const bySource = selectTargets(registry, { targets: 'changed', changedFiles });
+    let targets = 'changed', matched = bySource;
+    if (changedFiles.some(file => file.replaceAll('\\', '/') === registryFile)) {
+      let previous = [];
+      try { previous = validateRegistry(JSON.parse(await this.git(job.workFolder, ['show', `${job.baseline}:${registryFile}`]))); } catch {}
+      const byId = new Map(previous.map(target => [target.id, JSON.stringify(target)]));
+      matched = registry.filter(target => bySource.includes(target) || byId.get(target.id) !== JSON.stringify(target));
+      targets = matched.map(target => target.id);
+    }
     if (!matched.length) return;
     const visualTree = await this.fingerprint(job);
     if (!RUNNING.has(job.state)) return;
@@ -644,22 +685,29 @@ class TaskLoop extends EventEmitter {
     job.state = 'reviewing';
     round.visualReview = { state: 'running', startedAt, elapsedMs: null, usage: null, findings: [], lowFindings: [], targets: matched.map(t => t.id) };
     this.changed(job);
-    const cap = await this.captureScreens(job.workFolder, { targets: 'changed', changedFiles });
+    const cap = await this.captureScreens(job.workFolder, { targets, changedFiles });
     if (!RUNNING.has(job.state)) return;
-    if (Array.isArray(cap?.changed) && !cap.changed.length && Array.isArray(cap?.unchanged) && cap.unchanged.length) {
+    const failures = (cap?.failed || []).map(failure => ({ target: failure.id, severity: 'medium',
+      issue: 'Screen check failed: ' + redactText(String(failure.error || '').slice(0, 400)),
+      fix: 'Verify the registered steps and fix the failing interaction or state.' }));
+    if (!failures.length && !matched.some(target => target.references.length) &&
+      Array.isArray(cap?.changed) && !cap.changed.length && Array.isArray(cap?.unchanged) && cap.unchanged.length) {
       Object.assign(round.visualReview, { state: 'skipped', reason: 'unchanged', elapsedMs: this.now() - startedAt });
       this.changed(job); return;
     }
-    const reviewTargets = Array.isArray(cap?.changed) && cap.changed.length && Array.isArray(cap?.unchanged) && cap.unchanged.length ? cap.changed : 'changed';
-    const res = await this.reviewScreens(job.workFolder, {
-      targets: reviewTargets, level: 'quick', changedFiles,
+    const reviewTargets = cap?.changed?.length && cap?.unchanged?.length
+      ? matched.filter(target => target.references.length || cap.changed.some(key => key === target.id || key.startsWith(`${target.id}--`))).map(target => target.id)
+      : targets;
+    const res = failures.length ? { findings: failures, summary: 'A registered screen did not reach its expected state.' } : await this.reviewScreens(job.workFolder, {
+      targets: reviewTargets, level: 'quick', changedFiles, captureKeys: cap?.captured,
       candidates: this.candidates(), limits: this.getLimits(), routing: this.getSettings()?.routing || routingDefaults,
       spawnProcess: this.spawnProcess, prepareAccount: this.prepareAccount, releaseAccount: this.releaseAccount,
       environment: this.environment, now: this.now,
     });
     if (!RUNNING.has(job.state)) return;
     const formatItem = f => `- ${f.target || 'screen'} — ${f.severity || 'medium'} — ${f.issue || 'Visual issue'}${f.fix ? ` — ${f.fix}` : ''}${f.alternative ? ` (${f.alternative})` : ''}`;
-    const rawFindings = Array.isArray(res?.findings) ? res.findings : [];
+    const rawFindings = Array.isArray(res?.findings) ? [...res.findings] : [];
+    if (res?.parseError) rawFindings.push({ severity: 'medium', issue: 'The visual reviewer returned unusable evidence.', fix: 'Run the screen review again.' });
     const blocking = rawFindings.filter(f => f && (f.severity === 'high' || f.severity === 'medium')).map(formatItem);
     const low = rawFindings.filter(f => f && f.severity === 'low').map(formatItem);
     const rev = res?.reviewer || {};
@@ -681,8 +729,8 @@ class TaskLoop extends EventEmitter {
       }
     }
   }
-  checkEnvironment() {
-    return usageEnvironment(process.env);
+  checkEnvironment(folder) {
+    return { ...usageEnvironment(process.env), PADDOCK_ARTIFACTS_DIR: path.join(folder, '.local', 'verification') };
   }
   validationExecutable() {
     return this.candidates().find(choice => choice.provider === 'codex' && choice.executable)?.executable;
@@ -720,7 +768,7 @@ class TaskLoop extends EventEmitter {
   }
   async providerTurn(job, step, brief, review) {
     const outFile = path.join(this.dir, `${job.id}.reply.md`);
-    let tempDir, textDirectory, release, prepared = false;
+    let tempDir, textDirectory, release, toolGrant, prepared = false;
     try {
       release = await this.acquireProvider(job, step);
       if (!release || !RUNNING.has(job.state)) return {};
@@ -736,6 +784,14 @@ class TaskLoop extends EventEmitter {
       const instructions = ['knowledge-maintenance', 'owner-message'].includes(job.kind) ? '' : this.getInstructions(job, { role: step.role === 'planner' ? 'planner' : review ? 'reviewer' : 'builder',
         followup: review ? (job.rounds || []).some(round => round.review?.state === 'done') : (job.rounds || []).length > 1 });
       if (instructions) brief = `Shared task guidance:\n${instructions}\n\n${brief}`;
+      if (step.provider === 'antigravity' && !review && !job.kind && job.projectId) {
+        try { toolGrant = this.grantWorkerTools?.(job, () => RUNNING.has(job.state)); }
+        catch (error) { throw new ProviderError(error.message); }
+        if (toolGrant) {
+          Object.assign(env, toolGrant.env);
+          brief += '\n\nShared tools: use Paddock dock_tools to discover connected integrations and dock_call to invoke them within this assignment. Connection permissions and spending limits apply.';
+        }
+      }
       // Worker permissions refuse every other command, and some providers end the
       // whole run on a refusal, so the brief states the one permitted command.
       const permissions = job.permissions && (review ? { profile: 'reviewer', allowCommands: [] } : job.permissions);
@@ -784,7 +840,7 @@ class TaskLoop extends EventEmitter {
           tempDir = fs.mkdtempSync(path.join(tempRoot, 'grok-'));
           promptFile = workerPrompt(step.provider, tempDir, brief);
         }
-        const options = { ...step, outFile, platform: this.platform, workFolder: textDirectory || job.workFolder, promptFile, images: job.images || [], checks: job.kind === 'knowledge-maintenance' ? '' : job.checks, textOnly: job.kind === 'knowledge-maintenance', permissions, validationExecutable: permissions ? this.validationExecutable() : undefined };
+        const options = { ...step, outFile, platform: this.platform, workFolder: textDirectory || job.workFolder, promptFile, images: job.images || [], checks: job.kind === 'knowledge-maintenance' ? '' : job.checks, textOnly: job.kind === 'knowledge-maintenance', sharedTools: !!toolGrant, permissions, validationExecutable: permissions ? this.validationExecutable() : undefined };
         launch = review ? reviewerLaunch(step.provider, choice.executable, options) : implementerLaunch(step.provider, choice.executable, options);
       }
       if (!RUNNING.has(job.state)) return {};
@@ -794,6 +850,7 @@ class TaskLoop extends EventEmitter {
       this.changed(job);
       const result = await this.process(job, launch, { workingDirectory: textDirectory, environment: env, brief: step.provider === 'opencode' ? '' : brief,
         provider: step.provider, step, worker: !review && !!this.workers, ...(permissions ? { timeoutMs: Math.max(1, (job.deadlineAt ?? job.startedAt + job.timeLimitMinutes * 60_000) - this.now()) } : {}) });
+      step.exitCode = result.code;
       if (!RUNNING.has(job.state)) return {};
       if (result.code !== 0 || result.providerError) {
         if (/rate.?limit|quota|usage limit|limit reached|exceeded.{0,30}limit|hit your limit|\b429\b/i.test(step.provider === 'pi'
@@ -837,7 +894,7 @@ class TaskLoop extends EventEmitter {
       if (step.provider === 'kiro') return summaryReply(tail(redactText(result.stdout, env).trim(), 4000) || 'No summary reported.');
       return summaryReply(result.summary || 'No summary reported.');
     } catch (error) { throw error instanceof ProviderError ? error : new ProviderError(`${step.label} could not complete the request.`); }
-    finally { release?.(); if (prepared) { try { this.releaseAccount(step.accountId, step.provider); } catch {} } try { fs.unlinkSync(outFile); } catch {} if (tempDir) fs.rmSync(tempDir, { recursive: true, force: true }); if (textDirectory) fs.rmSync(textDirectory, { recursive: true, force: true }); }
+    finally { toolGrant?.revoke(); release?.(); if (prepared) { try { this.releaseAccount(step.accountId, step.provider); } catch {} } try { fs.unlinkSync(outFile); } catch {} if (tempDir) fs.rmSync(tempDir, { recursive: true, force: true }); if (textDirectory) fs.rmSync(textDirectory, { recursive: true, force: true }); }
   }
   queued(job, reason, position) {
     if (reason) { job.queueReason = reason; job.queuePosition = position; }
@@ -885,6 +942,10 @@ class TaskLoop extends EventEmitter {
         for (const line of lines) {
           let event; try { event = JSON.parse(line); } catch { continue; }
           if (!event || typeof event !== 'object') continue;
+          if (provider === 'codex' && event.type === 'item.completed' && event.item?.type === 'command_execution' && typeof event.item.command === 'string') {
+            step.commands ||= [];
+            if (step.commands.length < 50) step.commands.push({ command: redactText(event.item.command, environment).slice(0, 1000), exitCode: Number.isInteger(event.item.exit_code) ? event.item.exit_code : null });
+          }
           if (isNativeWorker(provider)) { workerEvent(provider, native, event); step.usage = native.usage; if (native.effortEffective) step.effortEffective = native.effortEffective; providerError ||= native.error; if (native.retryAttempted) void stopChild({ wait: true }); }
           if (provider === 'opencode') { openCodeEvent(openCode, event); step.usage = openCode.usage; }
           if (provider === 'codex' && event.type === 'turn.completed' && event.usage) {
@@ -1008,13 +1069,18 @@ class TaskLoop extends EventEmitter {
     }
   }
   async finish(job, state, error = '') {
-    if (!RUNNING.has(job.state)) return;
+    if (!RUNNING.has(job.state) && job.state !== 'queued') return;
     this.settle(job, state, error);
     await this.finalize(job);
   }
   async finalize(job, { autoResolve = true } = {}) {
     if (this.closing) return;
-    try { await this.capture(job, { final: true }); } catch (failure) {
+    try {
+      if (job.workflow !== 'current' || job.runStartedAt || !Object.hasOwn(job, 'checkoutBranch')) {
+        job.resultRevision = await this.git(job.workFolder, ['rev-parse', 'HEAD']).then(revision => revision.trim(), () => job.sourceRevision);
+        await this.capture(job, { final: true });
+      }
+    } catch (failure) {
       job.diffError = repositoryError(failure);
       if (job.state === 'passed') job.state = 'needs-you';
       job.unresolved = [...new Set([...job.unresolved, job.diffError])];
@@ -1034,6 +1100,17 @@ class TaskLoop extends EventEmitter {
     if (!job.parentId) await this.record(job);
     this.workers?.complete(job, { saved: true });
     if (job.split) for (const sub of job.subtasks || []) this.workers?.complete(sub, { saved: true });
+    this.notifyTask(job);
+  }
+  notifyTask(job) {
+    if (job.parentId || job.kind || !['passed', 'accepted', 'failed', 'needs-you', 'needs-verification'].includes(job.state)) return;
+    const outcome = buildOutcome(job);
+    const key = `${job.id}:${job.finishedAt}:${job.state}:${job.rounds.length}`;
+    if (this.completionKeys.get(job) === key) return;
+    this.completionKeys.set(job, key);
+    const label = job.state === 'accepted' ? 'accepted' : outcome.verdict === 'ready' ? 'ready' : job.state === 'failed' || outcome.verdict === 'failed-checks' ? 'failed' : 'needs review';
+    this.emit('completed', { key, taskId: job.id, title: `${job.title} (${label})`,
+      message: outcome.outcome, kind: job.state === 'failed' || outcome.verdict === 'failed-checks' ? 'error' : outcome.verdict === 'ready' ? 'ready' : 'question' });
   }
   documentationEligibility(worker, candidates) {
     const accounts = candidates || this.candidates();
@@ -1084,8 +1161,8 @@ class TaskLoop extends EventEmitter {
       job.resolution = { ...candidate, state: 'prepared', at: this.now() };
       if (!this.changed(job)) { job.resolution.state = 'blocked'; job.resolution.reason = 'persistence-unavailable'; return; }
       job.resolution.state = 'completed'; job.resolution.completedAt = this.now();
-      job.verificationStatus = candidate.disposition === 'completed-unverified' ? 'unverified' : 'verified';
-      job.verified = job.verificationStatus === 'verified';
+      job.verificationStatus = 'verified';
+      job.verified = true;
       if (job.workflow !== 'worktree') { job.state = 'accepted'; job.acceptedAt = this.now(); job.acceptedBy = 'system'; job.acknowledgedAt = this.now(); }
       delete job.decisionRequired;
     } catch (error) {
@@ -1094,7 +1171,7 @@ class TaskLoop extends EventEmitter {
   }
   cancel(job, state, error) {
     if (this.cancellations.has(job?.id)) return this.cancellations.get(job.id);
-    if (!job || !RUNNING.has(job.state) && job.state !== 'plan-ready' && !this.cancellers.has(job.id) && !(job.subtasks || []).some(sub => this.cancellers.has(sub.id))) return Promise.resolve();
+    if (!job || !RUNNING.has(job.state) && !['plan-ready', 'queued'].includes(job.state) && !this.cancellers.has(job.id) && !(job.subtasks || []).some(sub => this.cancellers.has(sub.id))) return Promise.resolve();
     this.cancelling.add(job.id); this.settle(job, state, error);
     this.interruptSteps(job, state === 'interrupted' ? 'interrupted' : 'stopped'); this.cancelProviderQueue(job);
     const halted = [job, ...(job.subtasks || [])].map(item => this.cancellers.get(item.id)?.({ wait: true }));
@@ -1119,14 +1196,18 @@ class TaskLoop extends EventEmitter {
     return this.view(job);
   }
   deadline(job) {
+    if (!RUNNING.has(job.state)) return;
     if (!this.workers) return this.cancel(job, 'needs-you', 'The task reached its time limit.').catch(() => {});
     // Admission stops immediately. An in-flight worker finishes without a kill;
     // its protected console and the named Stop worker action remain available.
+    if (!job.parentId && !job.split) job.deadlinePending = true;
     this.settle(job, 'needs-you', 'The task reached its time limit. Stop any running worker explicitly.');
+    this.notifyTask(job);
     this.interruptSteps(job, 'needs-you'); this.cancelProviderQueue(job);
   }
   interruptAll() {
     this.closing = true; this.stopVerification();
+    this.admission.cancel(item => this.jobs.get(item.taskId)?.state === 'queued');
     for (const job of this.jobs.values()) if (RUNNING.has(job.state) || this.cancelling.has(job.id) || this.children.has(job.id) || (job.subtasks || []).some(sub => this.children.has(sub.id))) {
       job.rebuildReport = true;
       this.settle(job, 'interrupted', 'Paddock closed before this task finished.');
@@ -1135,7 +1216,7 @@ class TaskLoop extends EventEmitter {
     }
     this.workers?.dispose();
   }
-  refreshable(job) { return !this.closing && !this.cancelling.has(job?.id) && REFRESHABLE.has(job?.state) && !!job.fingerprint && !job.verificationExpired; }
+  refreshable(job) { return !this.closing && !this.cancelling.has(job?.id) && REFRESHABLE.has(job?.state) && !!job.fingerprint && !job.verificationExpired && !job.checkoutAdvancedBy; }
   async refresh(id) {
     if (id === undefined) {
       const slots = Math.max(0, REFRESH_LIMIT - this.refreshing.size);
@@ -1211,6 +1292,7 @@ class TaskLoop extends EventEmitter {
     job.state = 'accepted'; job.acceptedAt = this.now();
     if (job.pendingDocDelta && job.workflow === 'worktree') { try { await this.documentation?.complete(job, { background: true }); if (this.changed(job)) this.documentation?.relay(job); } catch { job.pendingDocDelta.error = 'Integrated documentation is pending.'; } }
     this.changed(job); await this.record(job);
+    this.notifyTask(job);
     return this.view(job);
   }
   async mergeChecks(task) {
@@ -1238,8 +1320,9 @@ class TaskLoop extends EventEmitter {
       '', `Implementer: ${job.implementer.label} / ${job.implementer.model || 'CLI default'}. ${job.why.implementer}`, `Reviewer: ${job.reviewer ? `${job.reviewer.label} / ${job.reviewer.model || 'CLI default'}` : 'No review'}. ${job.why.reviewer}`, '',
       ...planReport(job, usageText),
       ...(job.mergeBack ? ['', '## Merge-back', `State: ${job.mergeBack.state}`, `Target: ${job.mergeBack.target}`, `Base: ${job.mergeBack.base}`, `Head: ${job.mergeBack.head}`, `Merged commit: ${job.mergeBack.merged || 'Not created'}`, job.mergeBack.error || '', job.mergeBack.checks?.output || ''] : []),
-      ...job.rounds.flatMap(round => [`## Round ${round.number}`, `Elapsed: ${Math.round((round.elapsedMs || 0) / 1000)}s`, ...[['Implement', round.implement], ['Checks', round.check], ['Review', round.review]].flatMap(([name, step]) => !step ? [`${name}: not run`] : [
-        `${name}: ${step.state}${step.label ? `; ${step.label} / ${step.model || 'CLI default'}` : ''}; ${Math.round((step.elapsedMs || 0) / 1000)}s${name === 'Checks' ? `; exit ${step.exitCode ?? 'not reported'}${step.failureClass ? `; ${step.failureClass}` : ''}` : `; usage: ${usageText(step.usage)}`}`,
+      ...job.rounds.flatMap(round => [`## Round ${round.number}`, `Elapsed: ${Math.round((round.elapsedMs || 0) / 1000)}s`, ...[['Implement', round.implement], ['Checks', round.check], ['Review', round.review], ['Visual review', round.visualReview]].flatMap(([name, step]) => !step ? [`${name}: not run`] : [
+        `${name}: ${step.state}${step.label ? `; ${step.label} / ${step.model || 'CLI default'}` : ''}; ${Math.round((step.elapsedMs || 0) / 1000)}s; exit ${step.exitCode ?? 'not reported'}${step.failureClass ? `; ${step.failureClass}` : ''}${name === 'Checks' ? '' : `; usage: ${usageText(step.usage)}`}`,
+        ...(step.commands || []).map(command => `Provider command (exit ${command.exitCode ?? 'not reported'}): ${command.command}`),
         step.summary || '', step.output ? `\n~~~text\n${step.output}\n~~~` : '', step.verdict ? `Verdict: ${step.verdict}` : '', ...(step.findings || [])
       ])]), '', '## Unresolved items', ...(job.unresolved.length ? job.unresolved : ['None.']), job.error || '', '', '## Diff stat', job.diffError || '', `~~~text\n${job.diffStat}\n~~~`, '', '## Final diff', `~~~diff\n${job.finalDiff}\n~~~`].join('\n');
   }

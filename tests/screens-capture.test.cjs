@@ -11,7 +11,8 @@ const {
   loadRegistry,
   selectTargets,
   diffImages,
-  storeCapture
+  storeCapture,
+  capture
 } = require('../electron/screens/capture.cjs');
 
 const sampleTargets = [
@@ -79,6 +80,40 @@ test('selects targets by id, numeric alias, all, and changed files intersection'
     []
   );
   assert.throws(() => selectTargets(registry, { targets: ['missing-target'] }), /Unknown screen target/);
+});
+
+test('captures only changed browser flows and reports a failed interaction assertion', async t => {
+  const runtime = require('playwright');
+  if (!fs.existsSync(runtime.chromium.executablePath())) return t.skip('Chromium is not installed.');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-interactions-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const dist = path.join(root, 'dist');
+  fs.mkdirSync(dist);
+  fs.writeFileSync(path.join(dist, 'index.html'), `
+    <style>button { user-select: none } button:hover { color: rgb(0, 100, 0) }</style>
+    <button id="open" onclick="options.showModal()">Options</button>
+    <dialog id="options"><label><input id="audio" type="checkbox" autofocus>Audio</label></dialog>
+  `);
+  const expect = (selector, state) => ({ expect: { selector, state } });
+  const registry = validateRegistry([
+    { ...sampleTargets[0], fixture: false, selector: null, reach: { steps: [
+      { hover: '#open' }, { expect: { selector: '#open', css: 'color', value: 'rgb(0, 100, 0)' } },
+      { expect: { selector: '#open', css: 'user-select', value: 'none' } },
+      { click: '#open' }, expect('#options', 'visible'), expect('#audio', 'focused'),
+      { press: 'Space', selector: '#audio' }, expect('#audio', 'checked'),
+      { press: 'Escape' }, expect('#options', 'hidden'), expect('#open', 'focused')
+    ] } },
+    { ...sampleTargets[1], fixture: false, selector: null, reach: { steps: [
+      { click: '#open' }, expect('#audio', 'checked')
+    ] } },
+    sampleTargets[2]
+  ]);
+  const result = await capture(root, { runtime, registry, targets: 'changed', changedFiles: [
+    sampleTargets[0].sources[0], sampleTargets[1].sources[0]
+  ] });
+  assert.deepEqual(result.captured, [sampleTargets[0].id]);
+  assert.equal(result.failed.length, 1);
+  assert.match(result.failed[0].error, /Expected "#audio" to be checked/);
 });
 
 test('retains latest image and visible text and only the last 3 history captures per target', async () => {

@@ -1,11 +1,13 @@
 'use strict';
 // Writes the good and bad versions of the fixture shop, runs every UI rule on both and records a comparison.
-// Usage: node scripts/ui-rules-showcase.cjs [output folder, default test-data/ui-rules]
+// Usage: node scripts/ui-rules-showcase.cjs [output folder, default .local/verification/ui-rules]
 const fs = require('node:fs'), http = require('node:http'), path = require('node:path');
 const { build } = require('../tests/fixtures/ui-rules-site.cjs');
 const { inspectSources } = require('../electron/ui-source-rules.cjs');
 const { inspectInterface, probeInteraction } = require('../electron/ui-rules.cjs');
 const { inspectCraft } = require('../electron/ui-craft-rules.cjs');
+const { inspectContent, inspectAccessibility } = require('../electron/ui-content-rules.cjs');
+const { inspectShippedCode } = require('../electron/ui-code-rules.cjs');
 const { reviewRuntime } = require('../electron/review-browser.cjs');
 
 const VIEWS = [
@@ -21,7 +23,7 @@ function writeSite(root, variant) {
 }
 
 function serve(root) {
-  const types = { '.html': 'text/html', '.css': 'text/css', '.png': 'image/png' };
+  const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png' };
   const server = http.createServer((req, res) => {
     const file = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/\/$/, '/index.html'));
     if (!file.startsWith(root) || !fs.existsSync(file)) { res.statusCode = 404; return res.end(); }
@@ -33,11 +35,13 @@ function serve(root) {
 async function check(browser, base, variant, shots) {
   const found = new Map(), add = (id, where, count) => { const row = found.get(id) || {}; row[where] = count; found.set(id, row); };
   for (const f of inspectSources(path.join(shots, '..', variant)).findings) add(f.id, 'Source', f.count);
+  for (const f of inspectShippedCode(path.join(shots, '..', variant)).findings) add(f.id, 'Shipped code', f.count);
   for (const view of VIEWS) {
     const context = await browser.newContext({ viewport: view.viewport, isMobile: !!view.isMobile, hasTouch: !!view.hasTouch });
     const page = await context.newPage();
     await page.goto(`${base}/${variant}/${view.query || ''}`, { waitUntil: 'load' });
-    for (const f of [...(await page.evaluate(inspectInterface)).findings, ...(await page.evaluate(inspectCraft)).findings]) add(f.id, view.name, f.count);
+    for (const f of [...(await page.evaluate(inspectInterface)).findings, ...(await page.evaluate(inspectCraft)).findings, ...(await page.evaluate(inspectContent)).findings,
+      ...(await inspectAccessibility(page)).findings]) add(f.id, view.name, f.count);
     await page.addStyleTag({ content: '*,*::before,*::after { animation:none!important; transition:none!important; }' });
     await page.screenshot({ fullPage: true, path: path.join(shots, `${variant}-${view.name.toLowerCase().replace(/ /g, '-')}.png`) });
     if (view.name === 'Desktop') for (const f of (await probeInteraction(page)).findings) add(f.id, 'Keyboard/mouse', f.count);
@@ -46,7 +50,7 @@ async function check(browser, base, variant, shots) {
   return found;
 }
 
-async function main(out = path.join(__dirname, '..', 'test-data', 'ui-rules')) {
+async function main(out = path.join(process.env.PADDOCK_ARTIFACTS_DIR || path.join(__dirname, '..', '.local', 'verification'), 'ui-rules')) {
   out = path.resolve(out);
   const shots = path.join(out, 'screenshots'); fs.mkdirSync(shots, { recursive: true });
   writeSite(out, 'good'); writeSite(out, 'bad');

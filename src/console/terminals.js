@@ -11,6 +11,7 @@ import { isOpenConsole } from './panels.js';
 import { keepFollowing, clearTerminalAnchor, visibleTerminalAnchor, fitRecords } from './terminal-fit.js';
 
 export const SCREENSHOT_DRAG = 'application/x-paddock-screenshot';
+const credentialPaste = /-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk-[a-z0-9_-]{24,}|gh[pousr]_[a-z0-9]{30,}|github_pat_[a-z0-9_]{30,}|AKIA[A-Z0-9]{16}|AIza[a-z0-9_-]{35})\b/i;
 
 // view: { page, expandedId, selectedId, windowMoving } owned by the app.
 export function consoleTerminals({ call, toast, getState, view, openFile, acknowledge, selectConsole, onWrite, lightUp, motion }) {
@@ -134,7 +135,14 @@ export function consoleTerminals({ call, toast, getState, view, openFile, acknow
           }
         }));
       }, { passive: true, capture: true });
-      term.onData(data => { if (!session.taskId) call('session.input', { id, data }).catch(error => toast(error.message, true)); });
+      term.onData(data => {
+        if (session.taskId) return;
+        if (credentialPaste.test(data) && !['shell', 'custom', 'ssh'].includes(session.provider)) {
+          toast('This looks like a credential. Save it in Tools, or use the key-entry card from dock/request_secret.', true);
+          return;
+        }
+        call('session.input', { id, data }).catch(error => toast(error.message, true));
+      });
       fileLinks(term, value => openFile(id, value), openWeb);
       // Ctrl+V in a local agent console also pastes clipboard images as a file path.
       term.attachCustomKeyEventHandler(e => {

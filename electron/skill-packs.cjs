@@ -54,7 +54,7 @@ function noLinkAncestors(file) {
 }
 
 const UPSTREAM_NAME = 'SKILL.upstream.md';
-const GUIDE = { pack: 32 * 1024, total: 48 * 1024, readMax: 64 * 1024 };
+const GUIDE = { file: 32 * 1024, pack: 33 * 1024, total: 48 * 1024, readMax: 64 * 1024 };
 const stripFrontmatter = text => text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
 // Points relative Markdown links at upstream SKILL.md files at their renamed path.
 function rewriteLinks(text, rel, renames) {
@@ -282,10 +282,10 @@ class SkillPacks {
     for (const entry of entries) {
       const pack = listed.find(p => p.id === entry.id);
       try {
-        const root = this.readGuide({ id: entry.id, path: 'SKILL.md', maxBytes: GUIDE.pack });
-        const primary = pack.upstreamEntry ? this.readGuide({ id: entry.id, path: pack.upstreamEntry, maxBytes: GUIDE.pack }) : null;
+        const root = this.readGuide({ id: entry.id, path: 'SKILL.md' });
+        const primary = pack.upstreamEntry ? this.readGuide({ id: entry.id, path: pack.upstreamEntry }) : null;
         const size = root.bytes + (primary ? primary.bytes : 0);
-        if (size > GUIDE.pack) { missing.push({ id: entry.id, reason: 'Instructions exceed 32 KiB for one skill.' }); continue; }
+        if (size > GUIDE.pack) { missing.push({ id: entry.id, reason: `Instructions exceed ${GUIDE.pack / 1024} KiB for one skill.` }); continue; }
         if (total + size > GUIDE.total) { missing.push({ id: entry.id, reason: 'Automatic skill instructions exceed the 48 KiB total.' }); continue; }
         total += size;
         // Worker briefs get verified supplied text only: no installed path, since
@@ -304,7 +304,7 @@ class SkillPacks {
     return out;
   }
   // Reads one Markdown file from an unmodified installed pack. Nothing is run.
-  readGuide({ id, path: relative = 'SKILL.md', maxBytes = GUIDE.pack } = {}) {
+  readGuide({ id, path: relative = 'SKILL.md', maxBytes = GUIDE.file } = {}) {
     if (!validId(id)) throw Error('Choose an available skill pack.');
     if (!Number.isInteger(maxBytes) || maxBytes < 1 || maxBytes > GUIDE.readMax) throw Error('Choose a smaller read limit.');
     const parts = typeof relative === 'string' ? relative.split('/') : [];

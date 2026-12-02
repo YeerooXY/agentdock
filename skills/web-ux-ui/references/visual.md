@@ -1,5 +1,7 @@
 # Color, type, motion and waiting
 
+When choosing a visual style, use the UI Catalogue in the creative topic to compare examples for the same task and platform.
+
 ## Color and typography
 
 Define roles: canvas, raised surface, primary/secondary text, border, primary action, focus, success, warning and error. Choose hues from the brand and content; measure actual combinations. A color's name does not predict trust or purchases. Provide text/icons alongside meaningful status colors.

@@ -21,7 +21,7 @@ const documentationCapabilities = Object.freeze({
 const counter = value => Number.isFinite(value) && value >= 0 ? value : null;
 const sum = values => values.every(value => counter(value) !== null) ? counter(values.reduce((a, b) => a + b, 0)) : null;
 
-function workerLaunch(provider, executable, { model, effort, review = false, workFolder, promptFile, textOnly = false, checks, images = [], permissions, validationExecutable } = {}) {
+function workerLaunch(provider, executable, { model, effort, review = false, workFolder, promptFile, textOnly = false, checks, images = [], sharedTools = false, permissions, validationExecutable } = {}) {
   // Validate before dispatch so unsupported settings cannot be dropped.
   validateEffort(provider, effort);
   const cleanImages = Array.isArray(images) ? images.filter(img => typeof img === 'string' && img.trim()) : [];
@@ -37,6 +37,7 @@ function workerLaunch(provider, executable, { model, effort, review = false, wor
       '--available-tools', tools.join(','), '--deny-tool', 'shell', ...(review ? ['--deny-tool', 'write'] : []), ...chosen]), effortDispatch: selected.evidence, ...(cleanImages.length ? { images: cleanImages } : {}) };
   }
   if (provider === 'antigravity') {
+    const useSharedTools = sharedTools && !textOnly && !review;
     const extraReads = textOnly ? [] : cleanImages
       .filter(img => {
         if (!workFolder) return true;
@@ -46,8 +47,8 @@ function workerLaunch(provider, executable, { model, effort, review = false, wor
       .map(img => `read_file(${path.resolve(img)})`);
     const settings = { agentMode: review ? 'plan' : 'accept-edits', toolPermission: 'request-review',
       allowNonWorkspaceAccess: false, useG1Credits: false, artifactReviewPolicy: 'always-proceed', notifications: false,
-      permissions: { allow: [...(textOnly ? [] : [`read_file(${workFolder})`, ...extraReads]), ...(review ? [] : [`write_file(${workFolder})`]), ...(check ? [`command(${check})`] : [])],
-        deny: [...(textOnly ? ['read_file(*)'] : []), ...(check ? [] : ['command(*)']), 'mcp(*)', 'read_url(*)', 'execute_url(*)', ...(review ? ['write_file(*)'] : [])] } };
+      permissions: { allow: [...(textOnly ? [] : [`read_file(${workFolder})`, ...extraReads]), ...(review ? [] : [`write_file(${workFolder})`]), ...(check ? [`command(${check})`] : []), ...(useSharedTools ? ['mcp(paddock/*)'] : [])],
+        deny: [...(textOnly ? ['read_file(*)'] : []), ...(check ? [] : ['command(*)']), ...(useSharedTools ? [] : ['mcp(*)']), 'read_url(*)', 'execute_url(*)', ...(review ? ['write_file(*)'] : [])] } };
     return { ...programLaunch(executable, ['--input-format', 'stream-json', '--output-format', 'stream-json',
       '--disable-slash-commands', '--settings', JSON.stringify(settings), ...chosen]), effortDispatch: selected.evidence, ...(cleanImages.length ? { images: cleanImages } : {}) };
   }

@@ -31,6 +31,13 @@ const catalog = [
     prefix: 'skills/latex-document/', entry: 'upstream/SKILL.md',
     group: 'study',
     setup: 'Compiling needs a LaTeX engine on this PC, such as MiKTeX or Tectonic; Paddock does not install one. The upstream setup script supports Linux and macOS only. No API key or automatic hooks. New agent sessions load the installed pack.'
+  },
+  {
+    id: 'humanizer', name: 'Humanizer', size: 33460, archiveSha256: 'c8d2a6969af599df0d1dc1a0f7a6f59f1371054622d4a2a8524a78b5f0e18f63',
+    description: 'Edit drafts for filler, stock phrasing and inflated claims while preserving facts and the author’s voice.',
+    repo: 'blader/humanizer', commit: 'b48c832f0f809c1b5658edbb838c2521b72f2413',
+    prefix: 'SKILL.md', entry: 'upstream/SKILL.md', group: 'other',
+    setup: 'Start a new agent session after installing. Ask the agent to use Humanizer on a draft or file. Follow the project’s writing instructions.'
   }
 ];
 
@@ -60,23 +67,21 @@ function assertNoLinkAncestors(targetPath) {
   }
 }
 
-function matchEntry(fileName, prefix) {
-  if (fileName.endsWith('/')) return null;
-  if (fileName.startsWith(prefix)) {
+function matchAtRoot(fileName, prefix) {
+  if (fileName === prefix) return { kind: 'prefix', sub: fileName };
+  if (prefix.endsWith('/') && fileName.startsWith(prefix)) {
     const sub = fileName.slice(prefix.length);
     if (sub && !sub.endsWith('/')) return { kind: 'prefix', sub };
   }
   if (/^LICENSE(?:[.-].*)?$/i.test(fileName)) return { kind: 'license', name: fileName };
-  const slash = fileName.indexOf('/');
-  if (slash !== -1) {
-    const afterTop = fileName.slice(slash + 1);
-    if (afterTop.startsWith(prefix)) {
-      const sub = afterTop.slice(prefix.length);
-      if (sub && !sub.endsWith('/')) return { kind: 'prefix', sub };
-    }
-    if (/^LICENSE(?:[.-].*)?$/i.test(afterTop)) return { kind: 'license', name: afterTop };
-  }
   return null;
+}
+
+function matchEntry(fileName, prefix) {
+  if (fileName.endsWith('/')) return null;
+  const direct = matchAtRoot(fileName, prefix);
+  const slash = fileName.indexOf('/');
+  return direct || (slash === -1 ? null : matchAtRoot(fileName.slice(slash + 1), prefix));
 }
 
 function validateEntrySecurity(entry) {

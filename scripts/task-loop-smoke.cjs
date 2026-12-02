@@ -58,17 +58,17 @@ let app;
   assert.equal(await page.locator('.task-result-outcome').textContent(), initialTask.outcome.outcome);
   assert.equal(await page.locator('.task-result-files code').textContent(), 'app.js');
   assert.ok((await page.locator('.task-result').textContent()).includes('Checks failed (exit 1).'));
-  assert.ok((await page.locator('.task-result-open').textContent()).includes(initialTask.outcome.unresolved[0]));
+  assert.equal(await page.locator('.task-result-open').count(), 0, 'The failed check is already listed under Checks');
   assert.equal(await page.locator('[data-task-details="result-details"]').getAttribute('open'), null, 'Technical log starts behind Details');
 
   assert.equal(await page.locator('[data-task-action="new"], #task-form').count(), 0, 'Tasks are started by agents');
   const resultDetails = page.locator('[data-task-details="result-details"] > summary');
   await resultDetails.focus(); await page.keyboard.press('Space');
   assert.equal(await page.locator('[data-task-details="result-details"]').getAttribute('open'), '');
-  const summary = page.locator('[data-task-details="check-1"] > summary');
+  const summary = page.locator('[data-task-details="check-output"] > summary');
   await summary.focus(); await page.keyboard.press('Space');
-  assert.equal(await page.locator('[data-task-details="check-1"]').getAttribute('open'), '');
-  assert.equal(await page.getByLabel('Round 1 check output', { exact: true }).textContent(), 'Expected 2.');
+  assert.equal(await page.locator('[data-task-details="check-output"]').getAttribute('open'), '');
+  assert.equal(await page.getByLabel('Check output', { exact: true }).textContent(), 'Expected 2.');
   for (const width of [984, 390]) {
     await page.setViewportSize({ width, height: 820 });
     assert.equal(await page.locator('.task-page').evaluate(node => node.scrollWidth <= node.clientWidth + 1), true, `Result card fits at ${width}px`);
@@ -87,7 +87,7 @@ let app;
   await page.keyboard.press('Shift+Tab');
   assert.equal(await page.evaluate(() => document.activeElement.dataset.taskAction), 'accept');
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => document.querySelector('#task-announcement').textContent === 'Fixture task: Accepted.' && document.activeElement?.dataset.taskAction === 'seen', null, { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelector('#task-announcement').textContent === 'Fixture task. Accepted.' && document.activeElement?.dataset.taskAction === 'seen', null, { timeout: 15000 });
   assert.equal(await page.evaluate(() => document.activeElement.dataset.taskAction), 'seen', 'A removed Accept action hands focus to Mark as seen');
   const acceptedDetails = page.locator('[data-task-details="result-details"] > summary');
   if (await page.locator('[data-task-details="result-details"]').getAttribute('open') === null) { await acceptedDetails.focus(); await page.keyboard.press('Space'); }

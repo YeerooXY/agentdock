@@ -6,6 +6,8 @@ const { Turns } = require('../electron/turns.cjs');
 const { SharedHub } = require('../electron/shared.cjs');
 const { Projects } = require('../electron/projects.cjs');
 const { DOCK_TOOLS } = require('../electron/tool-contract.cjs');
+const { TaskLoop } = require('../electron/task-loop.cjs');
+const { prepareAntigravityWorkerMcp } = require('../electron/cli-launch.cjs');
 
 function fixture(t) {
   const parent = fs.realpathSync(os.tmpdir()), root = fs.mkdtempSync(path.join(parent, 'paddock-context-revision-'));
@@ -23,6 +25,74 @@ function fixture(t) {
   };
   return { root, session, wb, hub, project, context };
 }
+
+test('Antigravity task launch can call configured MCP tools while its bridge grant is active', async t => {
+  const { root, project, hub } = fixture(t);
+  await hub.start();
+  t.after(() => hub.close());
+  const job = { id: 'task', projectId: project.id, title: 'Research timing', workFolder: root, state: 'implementing' };
+  const step = { accountId: 'antigravity:default', provider: 'antigravity', label: 'Antigravity' };
+  const connection = { id: 'fixture', name: 'Fixture tool', type: 'stdio', enabled: true, policy: { access: 'allowed', dailyBudget: 1 } };
+  const tools = [{ name: 'observe', inputSchema: { type: 'object', additionalProperties: false } }];
+  hub.config.connections = [connection];
+  let calls = 0;
+  hub.connect = async () => ({ tools, client: { callTool: async () => {
+    calls++;
+    return { content: [{ type: 'text', text: 'Observed timing' }] };
+  } } });
+  let request;
+  const loop = new TaskLoop(root, {
+    candidates: () => [{ id: step.accountId, executable: 'agy.exe' }],
+    grantWorkerTools: (job, running) => hub.grantWorker(job, running),
+  });
+  loop.process = async (_job, launch, { environment, brief }) => {
+    const { permissions } = JSON.parse(launch.args[launch.args.indexOf('--settings') + 1]);
+    assert.ok(permissions.allow.includes('mcp(paddock/*)'));
+    assert.ok(!permissions.deny.includes('mcp(*)'));
+    assert.ok(permissions.deny.includes('command(*)'));
+    assert.match(brief, /use Paddock dock_tools/);
+    assert.ok(!launch.args.some(arg => arg.includes(environment.PADDOCK_BRIDGE_TOKEN)));
+    request = (name, args = {}) => fetch(environment.PADDOCK_BRIDGE_URL, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + environment.PADDOCK_BRIDGE_TOKEN, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, arguments: args }),
+    });
+    const invoke = async (...args) => (await request(...args)).json();
+    const context = await invoke('dock_context', { includeProject: true });
+    assert.equal(JSON.parse(context.content[0].text.split('\n')[0]).projectId, project.id);
+    const discovery = await invoke('dock_tools', { tool: 'fixture/observe' });
+    assert.equal(JSON.parse(discovery.content[0].text)[0].name, 'fixture/observe');
+    const management = await invoke('dock_call', { tool: 'dock/start_task' });
+    assert.equal(management.isError, true);
+    const call = () => invoke('dock_call', { tool: 'fixture/observe' });
+    connection.policy.access = 'ask';
+    hub.confirm = async () => false;
+    assert.match((await call()).content[0].text, /declined/);
+    connection.policy.access = 'allowed';
+    assert.equal((await call()).content[0].text, 'Observed timing');
+    assert.match((await call()).content[0].text, /budget/);
+    connection.enabled = false;
+    assert.match((await call()).content[0].text, /unavailable/);
+    assert.equal(calls, 1);
+    return { code: 0, native: { complete: true, text: 'Finished.' } };
+  };
+  assert.equal((await loop.providerTurn(job, step, 'Inspect timing', false)).summary, 'Finished.');
+  assert.equal((await request('dock_tools')).status, 403);
+});
+
+test('Antigravity worker setup uses the existing managed bridge and rejects a workspace override', t => {
+  const { root } = fixture(t);
+  const home = path.join(root, 'home');
+  const runtime = { node: process.execPath, tools: path.join(root, 'agent-tools.cjs') };
+  const { file } = prepareAntigravityWorkerMcp(root, runtime, home);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).mcpServers.paddock, {
+    command: runtime.node, args: [runtime.tools],
+  });
+  const override = path.join(root, '.agents', 'mcp_config.json');
+  fs.mkdirSync(path.dirname(override));
+  fs.writeFileSync(override, JSON.stringify({ mcpServers: { paddock: { command: 'custom' } } }));
+  assert.throws(() => prepareAntigravityWorkerMcp(root, runtime, home), /workspace defines/);
+});
 
 test('caller revision omits unchanged instructions without starting a tracked turn', async t => {
   const f = fixture(t), first = await f.context({ includeProject: true });

@@ -6,7 +6,8 @@ const sharp = require('sharp');
 const { slicesFromLegacy } = require('../projections.cjs');
 
 const KINDS = new Set(['page', 'component', 'state']);
-const STEP_KEYS = new Set(['click', 'hover', 'fill', 'press', 'wait']);
+const STEP_KEYS = new Set(['click', 'hover', 'fill', 'press', 'wait', 'expect']);
+const EXPECT_STATES = new Set(['visible', 'hidden', 'focused', 'checked', 'unchecked']);
 const PROFILE_NAMES = new Set(['desktop', 'pc-chromium', 'mac-webkit', 'android', 'iphone']);
 const MAX_VISIBLE_TEXT = 4000;
 
@@ -34,6 +35,15 @@ function validateStep(step, targetId, index) {
   const keys = Object.keys(step).filter(key => STEP_KEYS.has(key));
   if (keys.length !== 1) throw new Error(`Target "${targetId}" step ${index + 1} must specify one action (${[...STEP_KEYS].join(', ')}).`);
   const action = keys[0];
+  if (action === 'expect') {
+    const { selector, state, css, value } = step.expect || {};
+    const validState = EXPECT_STATES.has(state) && css === undefined && value === undefined;
+    const validStyle = state === undefined && typeof css === 'string' && /^[a-z][a-z-]*$/.test(css) && typeof value === 'string' && value.length > 0;
+    if (typeof selector !== 'string' || !selector.trim() || (!validState && !validStyle)) {
+      throw new Error(`Target "${targetId}" step ${index + 1} expect requires a selector and a supported state or CSS property and value.`);
+    }
+    return { expect: validState ? { selector: selector.trim(), state } : { selector: selector.trim(), css, value } };
+  }
   if (action === 'wait') {
     if (typeof step.wait !== 'number' && (typeof step.wait !== 'string' || !step.wait.trim())) {
       throw new Error(`Target "${targetId}" step ${index + 1} wait must be milliseconds or a selector.`);
@@ -84,6 +94,11 @@ function validateRegistry(raw) {
     }
     const alias = item.alias !== undefined ? Number(item.alias) : index + 1;
     if (!Number.isInteger(alias) || alias < 1) throw new Error(`Target "${id}" alias must be a positive integer.`);
+    if (item.references !== undefined && (!Array.isArray(item.references) || item.references.length > 3 ||
+      item.references.some(ref => typeof ref?.id !== 'string' || !/^[0-9A-HJKMNP-TV-Z]{26}$/.test(ref.id) || typeof ref.pattern !== 'string' || !ref.pattern.trim() || ref.pattern.length > 240) ||
+      new Set(item.references.map(ref => ref.id)).size !== item.references.length)) {
+      throw new Error(`Target "${id}" needs up to three distinct UI Catalogue IDs with concrete patterns.`);
+    }
     return {
       alias,
       id,
@@ -92,10 +107,11 @@ function validateRegistry(raw) {
       reach: { url, steps },
       selector: item.selector ? item.selector.trim() : null,
       state: typeof item.state === 'string' && item.state.trim() ? item.state.trim() : 'default',
-      fixture: typeof item.fixture === 'string' && item.fixture.trim() ? item.fixture.trim() : 'artifacts/console-layout/fixture.json',
+      fixture: item.fixture === false ? false : typeof item.fixture === 'string' && item.fixture.trim() ? item.fixture.trim() : 'artifacts/console-layout/fixture.json',
       fullHeight: item.fullHeight === true,
       sources: item.sources.map(normalizePath),
-      profiles: [...profiles]
+      profiles: [...profiles],
+      references: item.references || []
     };
   });
 }
@@ -276,7 +292,8 @@ async function installDockFixture(context, getState) {
 
 async function runSteps(page, steps) {
   for (const step of steps) {
-    if (step.click) await page.locator(step.click).first().click();
+    if (step.expect) await expectStep(page, step.expect);
+    else if (step.click) await page.locator(step.click).first().click();
     else if (step.hover) await page.locator(step.hover).first().hover();
     else if (step.fill) await page.locator(step.fill).first().fill(step.value);
     else if (step.press) {
@@ -287,6 +304,42 @@ async function runSteps(page, steps) {
       else await page.locator(step.wait).first().waitFor({ state: 'visible' });
     }
   }
+}
+
+async function expectStep(page, { selector, state, css, value }) {
+  const control = page.locator(selector).first();
+  const expected = state || `${css}: ${value}`;
+  try {
+    if (state === 'visible' || state === 'hidden') {
+      await control.waitFor({ state, timeout: 5000 });
+      return;
+    }
+    if (state === 'focused') {
+      await control.and(page.locator(':focus')).waitFor({ state: 'attached', timeout: 5000 });
+      return;
+    }
+    if (state === 'checked' || state === 'unchecked') {
+      const matches = await control.evaluate((el, wanted) => el.hasAttribute('aria-checked')
+        ? el.getAttribute('aria-checked') === String(wanted)
+        : !el.indeterminate && el.checked === wanted, state === 'checked', { timeout: 5000 });
+      if (matches) return;
+    } else {
+      const actual = await control.evaluate(async (el, { property, expectedValue }) => {
+        const deadline = performance.now() + 1000;
+        let currentValue = getComputedStyle(el).getPropertyValue(property);
+        while (currentValue !== expectedValue && performance.now() < deadline) {
+          await new Promise(resolve => setTimeout(resolve, 25));
+          currentValue = getComputedStyle(el).getPropertyValue(property);
+        }
+        return currentValue;
+      }, { property: css, expectedValue: value }, { timeout: 5000 });
+      if (actual === value) return;
+      throw new Error(`Observed "${actual}".`);
+    }
+  } catch (error) {
+    throw new Error(`Expected "${selector}" to be ${expected}. ${String(error.message).split('\n')[0]}`);
+  }
+  throw new Error(`Expected "${selector}" to be ${expected}.`);
 }
 
 function prepareFixtureState(base, target) {
@@ -384,14 +437,16 @@ async function capture(projectDir, options = {}) {
             browsers.set(profile.engine, browser);
           }
           const baseViewport = profile.options.viewport || { width: 1440, height: 1000 };
-          let currentState = prepareFixtureState(loadFixture(target.fixture), target);
           context = await browser.newContext({ ...profile.options, viewport: baseViewport });
-          await installDockFixture(context, () => currentState);
+          if (target.fixture !== false) {
+            const currentState = prepareFixtureState(loadFixture(target.fixture), target);
+            await installDockFixture(context, () => currentState);
+          }
           const page = await context.newPage();
           const targetUrl = /^https?:\/\//i.test(target.reach.url) ? target.reach.url : `${distServer.url}${target.reach.url.startsWith('/') ? '' : '/'}${target.reach.url}`;
           await page.goto(targetUrl, { waitUntil: 'load', timeout: 15000 });
-          await page.addStyleTag({ content: '*,*::before,*::after { animation-duration:0s!important; animation-delay:0s!important; transition-duration:0s!important; transition-delay:0s!important; caret-color:transparent!important; }' });
           await runSteps(page, target.reach.steps);
+          await page.addStyleTag({ content: '*,*::before,*::after { animation-duration:0s!important; animation-delay:0s!important; transition-duration:0s!important; transition-delay:0s!important; caret-color:transparent!important; }' });
           await page.evaluate(() => Promise.race([document.fonts?.ready, new Promise(r => setTimeout(r, 500))]));
           if (target.fullHeight && profile.name === 'desktop') {
             const height = await page.evaluate(sel => {
@@ -441,5 +496,6 @@ module.exports = {
   pruneHistory,
   storeCapture,
   resolveProfiles,
+  runSteps,
   capture
 };

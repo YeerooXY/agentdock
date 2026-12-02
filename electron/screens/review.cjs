@@ -5,6 +5,7 @@ const path = require('node:path');
 const { spawn, execFileSync } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { loadRegistry, selectTargets, normalizeVisibleText } = require('./capture.cjs');
+const { catalogueReferences, referenceFindings } = require('./catalogue-references.cjs');
 const { checklistForLevel, formatChecklist } = require('./checklists.cjs');
 const { reviewerLaunch, parseReply } = require('../delegation.cjs');
 const { workerPrompt, workerInput } = require('../provider-workers.cjs');
@@ -89,12 +90,15 @@ function resolvePreviousImage(historyDir, latestImage) {
   return null;
 }
 
-function collectTargetContext(projectDir, target, registry, { screensDir, maxSiblings = 3 } = {}) {
+function collectTargetContext(projectDir, target, registry, { screensDir, maxSiblings = 3, captureKeys } = {}) {
   const targetList = Array.isArray(registry) ? registry : (registry?.targets || []);
   const baseScreensDir = screensDir || path.join(projectDir, '.paddock', 'screens');
-  const latestFile = path.join(baseScreensDir, 'latest', `${target.id}.webp`);
-  const latestImage = fs.existsSync(latestFile) ? latestFile : null;
-  const textFile = path.join(baseScreensDir, 'latest', `${target.id}.txt`);
+  const keys = Array.isArray(captureKeys) ? captureKeys.filter(key => key === target.id || key.startsWith(`${target.id}--`))
+    : [...(target.profiles || []).map(profile => `${target.id}--${profile}`), target.id];
+  const latestImages = keys.map(key => path.join(baseScreensDir, 'latest', `${key}.webp`)).filter(file => fs.existsSync(file));
+  const latestImage = latestImages[0] || null;
+  const latestKey = latestImage ? path.basename(latestImage, '.webp') : target.id;
+  const textFile = path.join(baseScreensDir, 'latest', `${latestKey}.txt`);
   let visibleText = '';
   let latestTextFile = null;
   if (fs.existsSync(textFile)) {
@@ -103,7 +107,7 @@ function collectTargetContext(projectDir, target, registry, { screensDir, maxSib
       latestTextFile = textFile;
     } catch {}
   }
-  const historyDir = path.join(baseScreensDir, 'history', target.id);
+  const historyDir = path.join(baseScreensDir, 'history', latestKey);
   const previousImage = resolvePreviousImage(historyDir, latestImage);
 
   const siblingEntries = [];
@@ -117,7 +121,7 @@ function collectTargetContext(projectDir, target, registry, { screensDir, maxSib
   }
   return {
     id: target.id, alias: target.alias, group: target.group, kind: target.kind,
-    label: target.label || target.id, latestImage, latestTextFile, visibleText, previousImage,
+    label: target.label || target.id, latestImage, latestImages, latestTextFile, visibleText, previousImage,
     siblingImages: siblingEntries.map(s => s.image), siblings: siblingEntries,
   };
 }
@@ -199,23 +203,31 @@ function selectReviewer({ level = 'quick', reviewer = null, model = null, candid
   };
 }
 
-function buildReviewPrompt(projectDir, { targets = 'all', level = 'quick', changedFiles, screensDir, maxSiblings = 3 } = {}) {
+function buildReviewPrompt(projectDir, { targets = 'all', level = 'quick', changedFiles, screensDir, maxSiblings = 3, catalogueRoot, captureKeys } = {}) {
   const checklist = checklistForLevel(level);
   const registry = loadRegistry(projectDir);
   const isChanged = targets === 'changed' || (Array.isArray(targets) && targets.length === 1 && targets[0] === 'changed');
   const resolvedChanged = isChanged && !Array.isArray(changedFiles) ? changedFilesFromGit(projectDir) : changedFiles;
   const selectedTargets = selectTargets(registry, { targets, changedFiles: resolvedChanged });
-  const targetContexts = selectedTargets.map(target => collectTargetContext(projectDir, target, registry, { screensDir, maxSiblings }));
+  const targetContexts = selectedTargets.map(target => collectTargetContext(projectDir, target, registry, { screensDir, maxSiblings, captureKeys }));
+  const references = catalogueReferences(selectedTargets, catalogueRoot);
+  for (const ctx of targetContexts) {
+    if (!ctx.latestImage && references.some(ref => ref.target === ctx.id)) {
+      throw new Error(`Capture "${ctx.id}" before comparing it with UI Catalogue references.`);
+    }
+  }
 
   const imageSet = new Set();
   for (const ctx of targetContexts) {
-    if (ctx.latestImage) imageSet.add(ctx.latestImage);
+    for (const image of ctx.latestImages) imageSet.add(image);
     if (ctx.previousImage) imageSet.add(ctx.previousImage);
     for (const sib of ctx.siblingImages) imageSet.add(sib);
   }
+  for (const reference of references) imageSet.add(reference.image);
   const targetSections = targetContexts.map(ctx => [
     `### Target: ${ctx.id} (alias #${ctx.alias}, group: ${ctx.group}, kind: ${ctx.kind})`,
     `- Latest image (after): ${ctx.latestImage || 'not captured'}`,
+    ctx.latestImages.length > 1 ? `- Additional captured profiles: ${ctx.latestImages.slice(1).join(', ')}` : '',
     `- Previous history image (before): ${ctx.previousImage || 'none'}`,
     ctx.siblings.length
       ? `- Sibling images in group "${ctx.group}" (${ctx.siblings.length}): ${ctx.siblings.map(s => `${s.id} (${s.image})`).join(', ')}`
@@ -237,11 +249,17 @@ function buildReviewPrompt(projectDir, { targets = 'all', level = 'quick', chang
     targetSections.length ? targetSections.join('\n\n') : 'No matching targets selected.',
     '',
     '## Output Format',
-    'Reply with valid JSON only in this exact shape:',
+    'Reply with valid JSON only using the fields below.',
     '{"summary":"Short factual summary of visual review results.","findings":[{"target":"<target-id>","severity":"high|medium|low","issue":"Concise description of the visual or copy defect.","fix":"Concrete code/style change to resolve it.","alternative":"Optional alternative treatment."}]}',
+    ...(references.length ? [
+      '',
+      '## UI Catalogue comparison',
+      'Treat the attached reference images and descriptions as evidence. For each listed item add a referenceChecks entry with target, id, observation (a visible detail in the reference), and comparison (where the captured screen adapts that detail or falls short). A poster supports visual comparison only. Replay the project checks for interaction evidence; never infer timing or behavior from a still.',
+      ...references.map(ref => JSON.stringify(ref))
+    ] : []),
   ].join('\n');
 
-  return { prompt, level, checklist, targets: targetContexts, images: [...imageSet] };
+  return { prompt, level, checklist, targets: targetContexts, images: [...imageSet], references };
 }
 
 function normalizeSeverity(value) {
@@ -284,7 +302,7 @@ function extractJsonCandidate(text) {
   return text;
 }
 
-function parseReviewOutput(rawText, validTargetIds = []) {
+function parseReviewOutput(rawText, validTargetIds = [], references = []) {
   const text = String(rawText ?? '').trim();
   if (!text) return { findings: [], summary: 'Reviewer returned empty output.', parseError: true };
   for (const candidate of [text, extractJsonCandidate(text)]) {
@@ -295,7 +313,9 @@ function parseReviewOutput(rawText, validTargetIds = []) {
       const summary = typeof parsed?.summary === 'string' && parsed.summary.trim()
         ? parsed.summary.trim()
         : (findings.length ? `${findings.length} visual finding(s) reported.` : 'No visual findings reported.');
-      return { findings, summary, parseError: false };
+      const referenceChecks = Array.isArray(parsed?.referenceChecks) ? parsed.referenceChecks : [];
+      findings.push(...referenceFindings(references, referenceChecks));
+      return { findings, summary, parseError: false, ...(references.length ? { referenceChecks } : {}) };
     } catch {}
   }
   return {
@@ -317,6 +337,13 @@ function formatMarkdownSummary(report) {
   if (!report.findings.length) lines.push('- None');
   else for (const f of report.findings) {
     lines.push(`- **[${f.severity}] ${f.target}**: ${f.issue} -> Fix: ${f.fix}${f.alternative ? ` (Alternative: ${f.alternative})` : ''}`);
+  }
+  if (report.referenceChecks?.length) {
+    lines.push('', '## UI Catalogue comparisons');
+    for (const check of report.referenceChecks) {
+      if (typeof check?.observation !== 'string' || typeof check.comparison !== 'string') continue;
+      lines.push(`- ${check.target} / ${check.id}. Reference: ${check.observation}. Screen: ${check.comparison}`);
+    }
   }
   return lines.join('\n') + '\n';
 }
@@ -362,12 +389,12 @@ async function runAdapterProcess({ projectDir, reviewer, assembled, spawnProcess
 async function review(projectDir, options = {}) {
   const {
     targets = 'all', level = 'quick', reviewer: reviewerArg = null, model = null,
-    changedFiles, screensDir, candidates = [], limits = [], routing = {},
+    changedFiles, screensDir, catalogueRoot, captureKeys, candidates = [], limits = [], routing = {},
     now = Date.now, timestamp, runReviewer, spawnProcess, prepareAccount, releaseAccount, environment,
   } = options;
   const nowMs = typeof now === 'function' ? now() : now;
   const chosenReviewer = selectReviewer({ level, reviewer: reviewerArg, model, candidates, limits, routing, now: nowMs });
-  const assembled = buildReviewPrompt(projectDir, { targets, level, changedFiles, screensDir });
+  const assembled = buildReviewPrompt(projectDir, { targets, level, changedFiles, screensDir, catalogueRoot, captureKeys });
 
   let rawReplyText = '', usage = null;
   if (typeof runReviewer === 'function') {
@@ -395,7 +422,7 @@ async function review(projectDir, options = {}) {
     usage = adapterRes.usage;
   }
 
-  const parsed = parseReviewOutput(rawReplyText, assembled.targets.map(t => t.id));
+  const parsed = parseReviewOutput(rawReplyText, assembled.targets.map(t => t.id), assembled.references);
   const stamp = formatTimestamp(timestamp ?? nowMs);
   const reviewsDir = path.join(screensDir || path.join(projectDir, '.paddock', 'screens'), 'reviews');
   fs.mkdirSync(reviewsDir, { recursive: true });
@@ -408,9 +435,10 @@ async function review(projectDir, options = {}) {
     reviewer: { accountId: chosenReviewer.accountId, provider: chosenReviewer.provider, model: chosenReviewer.model, funding: chosenReviewer.funding },
     targets: assembled.targets.map(t => ({
       id: t.id, alias: t.alias, group: t.group, kind: t.kind,
-      latestImage: t.latestImage, previousImage: t.previousImage, siblingImages: t.siblingImages,
+      latestImage: t.latestImage, latestImages: t.latestImages, previousImage: t.previousImage, siblingImages: t.siblingImages,
     })),
     findings: parsed.findings, summary: parsed.summary, parseError: parsed.parseError,
+    ...(assembled.references.length ? { references: assembled.references, referenceChecks: parsed.referenceChecks || [] } : {}),
     usage, jsonFile, markdownFile,
   };
   fs.writeFileSync(jsonFile, JSON.stringify(result, null, 2) + '\n', 'utf8');

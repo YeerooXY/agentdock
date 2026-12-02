@@ -55,11 +55,16 @@ const nativeTools = [
   ['knowledge_read', "Read complete persisted knowledge sections by stable ID for this console's linked project. Pass the directory revision to pin the read. maxBytes is a UTF-8 response budget, not a token estimate. remainingIds and requiredBytes indicate deferred whole sections; no semantic prose is truncated. decompositionRequired flags records exceeding the maximum read budget. recorded fields retain their original claims, with explicit unverified source/semantic assurance.", schema({ ids: { type: 'array', minItems: 1, maxItems: 32, uniqueItems: true, items: { type: 'string', pattern: '^[a-z][a-z0-9_:-]{0,95}$' } }, revision: { type: 'integer', minimum: 0 }, maxBytes: { type: 'integer', minimum: 2048, maximum: 262144 } }, ['ids'])],
   ['task_candidates', 'List accounts once with compact quota windows; implementers/reviewers are account IDs. Unknown quota has a separate short list. Set refresh:true to run the existing Usage refresh before discovery. Automatic free routes are limited to small tasks. Use accountId for full account/model details. Funding, freshness and local readiness remain explicit; assess model capability and context before start_task. Task folders default to the calling console.', schema({ size: { enum: ['small','medium','large'] }, refresh: { type: 'boolean' }, accountId: { type: 'string', minLength: 1, maxLength: 100 } })],
   ['task_status', 'Read task progress, checks, review findings and changes. Use detail for the full view and waitSeconds to wait up to 45 seconds. Use the id returned by start_task and the same repo (defaults to the calling console folder).', schema({ id: string, repo: string, detail: { type: 'boolean' }, waitSeconds: { type: 'integer', minimum: 0, maximum: 45 }, ...reportRead }, ['id'])],
+  ['task_ledger', 'List running, queued, and recent tasks from this repository, with IDs, branches, and commits. The repo defaults to the calling console.', schema({ repo: string })],
+  ['task_snapshot', 'Locate the pre-task snapshot for safe recovery of selected files. Returns a Git revision and a local backup folder for untracked files, when available.', schema({ id: string, repo: string }, ['id'])],
+  ['recover_task_file', 'Copy a file from the pre-task snapshot into a separate local recovery folder. Use staged to recover the saved index version. The working tree and index stay intact.', schema({ id: string, repo: string, file: { type: 'string', maxLength: 1000 }, staged: { type: 'boolean' } }, ['id', 'file'])],
+  ['publish_task_screenshot', 'Copy one selected PNG from a stopped task’s .local/verification folder to docs/verification. Requires owner authorization for the selected screenshot. Existing files are preserved.', schema({ id: string, repo: string, file: { type: 'string', maxLength: 500 } }, ['id', 'file'])],
   ['close_task', 'Close a task this console started once it has stopped: it leaves the Tasks list and attention counts; its technical record stays in execution history. Use after task_status for a failed, superseded or replaced task, with a short reason the owner can read. A task with no live worker console (queued or waiting for an account) is stopped first; one with a running worker console needs the owner to stop it.', schema({ id: string, reason: { type: 'string', minLength: 1, maxLength: 300 }, repo: string }, ['id', 'reason'])],
-  ['start_task', 'Start an agent task. Use title and criteria to describe the goal and acceptance criteria. repo defaults to the calling console folder. Progress shows on the Tasks page, where a split plan may need the user\'s approval before work starts. Use task_candidates for each account’s supported effort settings. Choose installed account IDs; split tasks can use configured routing defaults. Checks run in the task folder. workflow defaults to current; a separate worktree requires the user\'s request. Agents may use subscription or API credits.', schema({ ...taskPermissions, includeUncommitted: taskFiles, title: { type: 'string', minLength: 1, maxLength: 200 }, criteria: { type: 'string', minLength: 1, maxLength: 12000 }, repo: string, implementer: taskAgent, planner: taskAgent, reviewer: { anyOf: [taskAgent, { type: 'null' }] }, split: { type: 'boolean' }, visualReview: { type: 'boolean' }, checks: { type: 'string', maxLength: 4000 }, workflow: { enum: ['current','worktree'] }, owns: { type: 'array', maxItems: 50, items: { type: 'string', maxLength: 500 } }, maxRounds: { type: 'integer', minimum: 1, maximum: 5 }, timeLimitMinutes: { type: 'integer', minimum: 5, maximum: 120 } }, ['title','criteria'])],
+  ['start_task', 'Start or queue a task. Provide title, criteria and a checks command, or set paddock.checks in local Git config. The repository defaults to the calling console. Set paddock.implementer for a default account. Use workflow auto with declared owns patterns to allow isolation on a clean checkout. Review progress in the Tasks page. Split plans may require user approval. Worker routes can use subscription or API credits.', schema({ ...taskPermissions, includeUncommitted: taskFiles, title: { type: 'string', minLength: 1, maxLength: 200 }, criteria: { type: 'string', minLength: 1, maxLength: 12000 }, repo: string, implementer: taskAgent, planner: taskAgent, reviewer: { anyOf: [taskAgent, { type: 'null' }] }, split: { type: 'boolean' }, visualReview: { type: 'boolean' }, checks: { type: 'string', maxLength: 4000 }, workflow: { enum: ['current','worktree','auto'] }, owns: { type: 'array', maxItems: 50, items: { type: 'string', maxLength: 500 } }, maxRounds: { type: 'integer', minimum: 1, maximum: 5 }, timeLimitMinutes: { type: 'integer', minimum: 5, maximum: 120 } }, ['title','criteria'])],
   ['download_tool_repository', 'Download an authorized public GitHub tool repository into Paddock’s managed downloads folder and record its location for manual cleanup at uninstall. Does not build, install or run its code. Do not use this for user projects.', schema({ source: { type: 'string', maxLength: 500 }, name: { type: 'string', minLength: 1, maxLength: 120 } }, ['source'])],
   ['website_guide', 'Read interface design guidance for websites, desktop/Electron/mobile apps, game menus, dashboards and internal tools. Use app for application design. Start with overview, then choose relevant topics. Includes wording, layout, color, fonts, motion, loading and cross-platform verification. Read-only; no network calls.', schema({ topic: { type: 'string', enum: Object.keys(websiteTopics) } })],
   ['setup_status', 'Read compact setup readiness, installed agents, connections, saved key names and pending request IDs. Use detail for full configuration and installation details. Never returns key values.', schema({ detail: { type: 'boolean' } })],
+  ['request_secret', 'Ask the user to enter a secret in the encrypted Tools vault. Pass a key ID and a display name. Refer to the saved key ID in connection settings.', schema({ id: { type: 'string', maxLength: 64 }, name: { type: 'string', maxLength: 70 } }, ['id'])],
   ['prepare_setup', 'Prepare a tool connection, model API, image generator or key-entry request in Tools. The user reviews and applies it there. config uses the Tools form fields: tool {id,name,type,command,args,envKeys} or {id,name,type,url,headerKeys}; API {id,name,protocol,url,keyId}; image {provider,model,url,keyId,previewFirst} with provider agent/openai/gemini/meshy/compatible; key {id,name}. Key bindings use vault IDs, never secret values. Does not install software, send API requests or change an active connection.', schema({ kind: { enum: ['tool','api','key','image'] }, config: { type: 'object' } }, ['kind','config'])],
   ['project_create', 'Save a project for existing local folders. knowledgeMode (inherit, off, read, automatic) can only lower the global mode. Returns the existing project when the first folder is already saved. Not available to task workers.', schema({ name: { type: 'string', maxLength: 64 }, folders: { type: 'array', minItems: 1, maxItems: 20, items: { type: 'string', maxLength: 1000 } }, knowledgeMode: { enum: ['inherit', 'off', 'read', 'automatic'] } }, ['name', 'folders'])],
   ['set_knowledge', 'Set Knowledge modes or the documentation worker when the owner asks. Sets the global mode (off, read, automatic), the worker {accountId, model, funding: included|free|local} and a project mode. Uses the same validation as Settings. Automatic upkeep spends the worker allowance. Not available to task workers.', schema({ knowledgeMode: { enum: ['off', 'read', 'automatic'] }, worker: schema({ accountId: { type: 'string', maxLength: 140 }, model: { type: 'string', maxLength: 120 }, funding: { enum: ['included', 'free', 'local'] } }, ['accountId', 'model', 'funding']), projectId: { type: 'string', maxLength: 100 }, projectMode: { enum: ['inherit', 'off', 'read', 'automatic'] } })],
@@ -223,6 +228,24 @@ class Workbench {
         const repo = args.repo ?? session?.cwd ?? context.project ?? this.getProject();
         return name === 'dock/list_tasks' ? listTasks(tasks, repo, args) : closeStale(tasks, repo, job => ownsTask(job, session), args);
       }
+      case 'dock/task_ledger':
+      case 'dock/publish_task_screenshot':
+      case 'dock/recover_task_file':
+      case 'dock/task_snapshot': {
+        const tasks = this.getTasks?.();
+        if (!tasks) throw new Error('Tasks are unavailable.');
+        const repo = args.repo ?? session?.cwd ?? context.project ?? this.getProject();
+        if (name === 'dock/task_ledger') return tasks.ledger(repo);
+        const job = await tasks.status(args.id, repo, { detail: true });
+        if (name === 'dock/publish_task_screenshot') {
+          if (!job.finishedAt || tasks.pending.has(job.id) || tasks.unconfirmed.has(job.id)) throw new Error('Wait for the task to stop before publishing a screenshot.');
+          return { file: require('./task-checkout.cjs').publishScreenshot(job, args.file) };
+        }
+        if (!job.snapshotSaved && job.workflow !== 'worktree') throw new Error('This task has no saved checkout snapshot.');
+        if (name === 'dock/recover_task_file') return { recovered: await require('./task-checkout.cjs').recoverFile(tasks, job, args.file, args.staged) };
+        const backup = path.join(tasks.root, 'task-snapshots', path.basename(job.snapshotBackup || job.id));
+        return { revision: job.baseline, sourceRevision: job.sourceRevision, indexRevision: job.workflow === 'current' && job.baseline !== job.sourceRevision ? `${job.baseline}^2` : job.sourceRevision, untrackedBackup: fs.existsSync(backup) ? backup : null };
+      }
       case 'dock/stop_task':
       case 'dock/resume_task':
       case 'dock/message_task':
@@ -259,8 +282,8 @@ class Workbench {
       case 'dock/start_task': {
         const tasks = this.getTasks?.();
         if (!tasks) throw new Error('Tasks are unavailable.');
-        const job = await tasks.start({ ...args, repo: args.repo ?? session?.cwd ?? context.project ?? this.getProject(), ...(session?.projectId ? { projectId: session.projectId } : {}), originConsoleId: session?.id || null, originConsoleKey: session?.consoleKey || null });
-        return { id: job.id };
+        const job = await tasks.start({ ...args, repo: args.repo ?? session?.cwd ?? context.project ?? this.getProject(), ...(session?.projectId ? { projectId: session.projectId } : {}), originConsoleId: session?.id || null, originConsoleKey: session?.consoleKey || null }, { requireChecks: true });
+        return { id: job.id, ...(job.state === 'queued' ? { state: job.state, queueReason: job.queueReason || null } : {}) };
       }
       case 'dock/download_tool_repository': {
         if (this.testMode) throw Error('Repository downloads are disabled during tests.');
@@ -268,9 +291,11 @@ class Workbench {
       }
       case 'dock/website_guide': return websiteGuide(args.topic);
       case 'dock/setup_status': return this.setup.status(args);
+      case 'dock/request_secret':
       case 'dock/prepare_setup': {
-        const result = this.setup.prepare(args, context);
-        this.alerts.send({ title: 'Setup ready: ' + (args.config.name || args.config.id || 'Screen previews'), message: result.message, kind: 'question', destination: 'tools' });
+        const request = name === 'dock/request_secret' ? { kind: 'key', config: args } : args;
+        const result = this.setup.prepare(request, context);
+        this.alerts.send({ title: request.config.name || request.config.id || 'Screen previews', message: result.message, kind: 'question', destination: 'tools' });
         return result;
       }
       case 'dock/set_knowledge':

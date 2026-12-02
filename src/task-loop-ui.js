@@ -5,7 +5,7 @@ import { messagePlanUI } from './message-plan-ui.js';
 export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toast }) {
   let choices = null, selected = '', detailStamp = '', listStamp = '', announcement = '', request = 0, bucket = '';
   const planDrafts = new Map();
-  const running = job => ['planning', 'reviewing-plan', 'building', 'implementing', 'checking', 'reviewing'].includes(job.state);
+  const running = job => ['queued', 'planning', 'reviewing-plan', 'building', 'implementing', 'checking', 'reviewing'].includes(job.state);
   const jobs = () => getState()?.tasks || [];
   const messages = messagePlanUI({ call, escape: e, getChoices: () => choices, toast, selectJob(job) {
     getState().tasks = [...jobs().filter(item => item.id !== job.id), job]; selected = job.id; bucket = 'active'; renderPage();
@@ -39,8 +39,11 @@ export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toa
   const options = (items, value) => items.map(item => `<option value="${e(item.id ?? item.path)}" ${(item.id ?? item.path) === value ? 'selected' : ''}>${e(item.label)}</option>`).join('');
   function list() {
     return visibleJobs().map(job => {
-      const summary = (finished(job) ? outcomeFor(job)?.outcome : '') || job.error || job.unresolved?.[0] || (job.state === 'passed' ? 'Checks complete. Ready for review.' : job.state === 'accepted' ? 'Accepted.' : job.state === 'stopped' ? 'Stopped.' : job.criteria);
-      return `<li><button type="button" data-task-action="select" data-id="${e(job.id)}" aria-current="${job.id === selected ? 'true' : 'false'}"><strong>${e(job.title)}</strong>${chip(job.state)}<small>${job.split ? `${(job.subtasks || []).filter(sub => sub.state === 'merged').length}/${job.subtasks?.length || 0} subtasks` : `${job.rounds.length}/${job.maxRounds} rounds`}</small><span class="task-card-summary">${e(clean(summary))}</span></button></li>`;
+      const outcome = finished(job) ? outcomeFor(job) : null;
+      const summary = outcome?.outcome || job.error || job.queueReason || job.unresolved?.[0] || job.criteria;
+      const state = job.state === 'passed' && outcome?.verdict !== 'ready' ? 'needs-you' : job.state;
+      const progress = job.state === 'queued' ? '' : `<small>${job.split ? `${(job.subtasks || []).filter(sub => sub.state === 'merged').length}/${job.subtasks?.length || 0} subtasks` : `${job.rounds.length}/${job.maxRounds} rounds`}</small>`;
+      return `<li><button type="button" data-task-action="select" data-id="${e(job.id)}" aria-current="${job.id === selected ? 'true' : 'false'}"><strong>${e(job.title)}</strong>${chip(state)}${progress}<span class="task-card-summary">${e(clean(summary))}</span></button></li>`;
     }).join('');
   }
   function planDraft(job) {
@@ -77,14 +80,14 @@ export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toa
       ${editable ? `${assignmentFields('task-main', settings.implementer)}<div class="task-field"><label for="task-parallel-limit">Maximum running subtasks</label><input id="task-parallel-limit" data-plan-field="parallelLimit" type="number" min="1" max="4" value="${settings.parallelLimit}"></div><div class="task-actions"><button class="primary" type="button" data-task-action="approvePlan" data-id="${e(job.id)}">Approve plan</button></div>` : ''}
     </section>`;
   }
-  function step(name, value, round) {
+  function step(name, value, round, showOutput = true) {
     if (!value) return `<section class="task-step"><h4>${name}</h4><span class="field-hint">Not run</span></section>`;
     const check = name === 'Checks', review = name === 'Review';
     return `<section class="task-step"><div class="task-step-heading"><h4>${name}</h4>${chip(value.state)}<span ${time(value)}>${e(elapsed(value.elapsedMs))}</span></div>
       ${value.label ? `<p>${e(value.label)} / ${e(value.model || 'CLI default')}</p>${effort(value)}<p class="field-hint">${e(usage(value.usage))}</p>` : ''}
       ${value.summary ? `<p>${e(clean(value.summary))}</p>` : ''}
       ${value.changedFiles?.length ? `<p>Changed files: <code>${e(value.changedFiles.join(', '))}</code></p>` : ''}
-      ${check && value.state !== 'not-set' ? `<p>${value.outcome && value.state === 'stale' ? `${e(status(value.outcome))} when run. ` : ''}Exit code: ${value.exitCode ?? 'not reported'}${value.timedOut ? '. Timed out' : ''}</p><details data-task-details="check-${round}"><summary>Check output</summary><pre tabindex="0" aria-label="Round ${round} check output">${e(value.output || 'No output reported.')}</pre></details>` : ''}
+      ${check && value.state !== 'not-set' ? `<p>${value.outcome && value.state === 'stale' ? `${e(status(value.outcome))} when run. ` : ''}Exit code: ${value.exitCode ?? 'not reported'}${value.timedOut ? '. Timed out' : ''}</p>${showOutput ? `<details data-task-details="check-${round}"><summary>Round ${round} check output</summary><pre tabindex="0" aria-label="Round ${round} check output">${e(value.output || 'No output reported.')}</pre></details>` : ''}` : ''}
       ${review && value.verdict ? `<p>${value.state === 'stale' ? 'Previous verdict' : 'Verdict'}: ${e(status(value.verdict))}</p>${value.findings?.length ? `<ul>${value.findings.map(finding => `<li>${e(clean(String(finding).replace(/^\s*[-*•]\s+/, '')))}</li>`).join('')}</ul>` : ''}` : ''}
     </section>`;
   }
@@ -100,23 +103,24 @@ export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toa
     return `<details data-task-details="criteria"><summary>Acceptance criteria and assignments</summary><p class="task-criteria">${e(job.criteria)}</p><p>Implementer: ${e(job.implementer.label)} / ${e(job.implementer.model || 'CLI default')}. ${e(job.why.implementer)}</p>${effort(job.implementer)}<p>Reviewer: ${e(job.reviewer?.label || 'No review')}${job.reviewer ? ` / ${e(job.reviewer.model || 'CLI default')}` : ''}. ${e(job.why.reviewer)}</p>${effort(job.reviewer)}<p>Checks: <code>${e(job.checks || 'Not set')}</code></p><p>Limits: ${job.maxRounds} rounds, ${job.timeLimitMinutes} minutes</p></details>
       ${!finished(job) && job.unresolved.length ? `<section class="task-unresolved"><h3>Unresolved items</h3><ul>${job.unresolved.map(item => `<li>${e(clean(item))}</li>`).join('')}</ul></section>` : ''}
       ${plan(job)}
-      <ol class="task-rounds">${job.rounds.map(round => `<li><h3>Round ${round.number} <small ${time(round)}>${e(elapsed(round.elapsedMs))}</small></h3>${step('Implement', round.implement, round.number)}${step('Checks', round.check, round.number)}${step('Review', round.review, round.number)}</li>`).join('')}</ol>
+      ${job.state === 'queued' ? '' : `<ol class="task-rounds">${job.rounds.map(round => `<li><h3>Round ${round.number} <small ${time(round)}>${e(elapsed(round.elapsedMs))}</small></h3>${step('Implement', round.implement, round.number)}${step('Checks', round.check, round.number, !finished(job) || round !== job.rounds.at(-1) || !round.check?.output)}${step('Review', round.review, round.number)}</li>`).join('')}</ol>
       <section class="task-progress" ${running(job) || job.log.length ? '' : 'hidden'}><h3>Progress</h3><pre id="task-progress-log" tabindex="0" role="region" aria-label="Task progress">${e(job.log.join('\n'))}</pre></section>
       <section><h3>Diff stat</h3>${job.diffError ? `<p class="form-error">${e(job.diffError)}</p>` : ''}<pre tabindex="0">${e(job.diffStat || (running(job) ? 'Available when the round finishes.' : 'No task changes.'))}</pre></section>
-      <details data-task-details="diff"><summary>Final diff</summary><pre tabindex="0" aria-label="Task diff">${e(job.finalDiff || 'No task changes.')}</pre></details>`;
+      <details data-task-details="diff"><summary>Final diff</summary><pre tabindex="0" aria-label="Task diff">${e(job.finalDiff || 'No task changes.')}</pre></details>`}`;
   }
   function result(job) {
     const outcome = outcomeFor(job), files = outcome?.changedFiles, checks = outcome?.checks;
-    const openItems = (outcome?.unresolved || []).map(clean).filter(Boolean);
+    const run = job.rounds.at(-1)?.check;
+    const openItems = (outcome?.unresolved || []).map(clean).filter(item => item && item !== checks?.summary);
     const outcomeText = clean(outcome?.outcome || (job.reportError ? 'The outcome could not be saved.' : 'The outcome is being saved.'));
     const checkLabels = { passed: 'Passed', failed: 'Failed', stale: 'Out of date', 'not-run': 'Not run', none: 'No checks' };
     const checkState = { passed: 'passed', failed: 'failed', stale: 'stale', 'not-run': 'not-set', none: 'not-set' }[checks?.status] || 'not-set';
-    const withIssues = openItems.length > 0 || checks?.status === 'failed' || (!outcome && job.unresolved?.length);
+    const withIssues = openItems.length > 0 || checks?.status !== 'passed';
     return `<article class="surface task-detail task-result" aria-labelledby="task-detail-title"><header class="task-detail-heading"><h2 id="task-detail-title" tabindex="-1">${e(job.title)}</h2>${verdict(job, outcome)}</header>
       <p class="task-result-outcome">${e(outcomeText)}</p>
       <div class="task-result-grid"><section class="task-result-group"><h3>Changed files${files ? ` (${files.count})` : ''}</h3>${files ? files.top.length ? `<ul class="task-result-files">${files.top.map(file => `<li><code>${e(clean(file))}</code></li>`).join('')}</ul>${files.count > files.top.length ? `<p>Showing the first ${files.top.length} files.</p>` : ''}` : '<p>No files changed.</p>' : '<p>Not reported.</p>'}</section>
-      <section class="task-result-group"><h3>Checks</h3><p>${checks ? `<span class="task-status" data-status="${checkState}">${e(checkLabels[checks.status] || status(checks.status))}</span> ${e(clean(checks.summary))}` : 'Not reported.'}</p></section></div>
-      <section class="task-result-group task-result-open"><h3>Open items</h3>${outcome ? openItems.length ? `<ul>${openItems.map(item => `<li>${e(item)}</li>`).join('')}</ul>` : '<p>None.</p>' : '<p>Not reported.</p>'}</section>
+      <section class="task-result-group"><h3>Checks</h3><p>${checks ? `<span class="task-status" data-status="${checkState}">${e(checkLabels[checks.status] || status(checks.status))}</span>${outcomeText.includes(checks.summary) ? '' : ` ${e(clean(checks.summary))}`}` : 'Not reported.'}</p>${run?.output ? `<details data-task-details="check-output"><summary>Check output</summary><p><code>${e(run.command || job.checks)}</code></p><pre tabindex="0" aria-label="Check output">${e(run.output)}</pre></details>` : ''}</section></div>
+      ${openItems.length ? `<section class="task-result-group task-result-open"><h3>Open items</h3><ul>${openItems.map(item => `<li>${e(item)}</li>`).join('')}</ul></section>` : ''}
       <div class="task-actions task-result-actions">${job.state === 'needs-verification' && job.checks && !job.checkoutAdvancedBy ? `<button type="button" class="primary" data-task-action="verify" data-id="${e(job.id)}">Run checks</button>` : ''}${['passed', 'needs-you'].includes(job.state) ? `<button type="button" class="${withIssues ? 'secondary' : 'primary'}" data-task-action="accept" data-id="${e(job.id)}">${withIssues ? 'Accept with issues' : 'Accept'}</button>` : ''}${job.split && ['needs-you', 'interrupted', 'stopped'].includes(job.state) ? `<button type="button" data-task-action="resume" data-id="${e(job.id)}">Resume</button>` : ''}<button type="button" data-task-action="seen" data-id="${e(job.id)}" ${job.acknowledgedAt ? 'disabled' : ''}>Mark as seen</button><button type="button" data-task-action="close" data-id="${e(job.id)}">Close</button></div>
       ${job.reportError ? `<p class="form-error">${e(clean(job.reportError))}</p>` : ''}${job.error ? `<p class="form-error">${e(clean(job.error))}</p>` : ''}
       <details class="task-result-details" data-task-details="result-details"><summary>Details</summary>
@@ -130,6 +134,7 @@ export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toa
     if (job.kind === 'owner-message') return messages.plan(job);
     if (finished(job)) return result(job);
     return `<article class="surface task-detail" aria-labelledby="task-detail-title"><header class="task-detail-heading"><h2 id="task-detail-title" tabindex="-1">${e(job.title)}</h2>${chip(job.state)}</header>
+      ${job.queueReason ? `<p class="task-queue-reason">${e(job.queueReason)}</p>` : ''}
       ${job.repo !== job.workFolder ? `<p>Repository: <span class="task-folder">${e(job.repo)}</span></p>` : ''}
       <p class="task-folder">${e(job.workFolder)}</p><p>${job.workflow === 'worktree' ? 'Separate worktree' : 'Current branch'}${job.branch ? `, ${e(job.branch)}` : ''}</p>
       <p class="field-hint">Revision: <code>${e(job.sourceRevision)}</code></p>
@@ -163,8 +168,8 @@ export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toa
       node.setAttribute('aria-pressed', String(node.dataset.id === bucket));
     }
     const nextList = JSON.stringify(visibleJobs().map(job => {
-      const { id, state, title, rounds, maxRounds, subtasks, error, unresolved } = job;
-      return [id, state, title, rounds.length, maxRounds, subtasks?.map(sub => sub.state), error, unresolved, outcomeFor(job)];
+      const { id, state, title, rounds, maxRounds, subtasks, error, unresolved, queueReason } = job;
+      return [id, state, title, rounds.length, maxRounds, subtasks?.map(sub => sub.state), error, unresolved, queueReason, outcomeFor(job)];
     })) + selected;
     if (listStamp !== nextList) {
       const focused = listNode.contains(document.activeElement) ? document.activeElement.closest('[data-task-action=select]') : null;
@@ -184,10 +189,11 @@ export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toa
       return;
     }
     const subStatus = job.split ? (job.subtasks || []).map(sub => `${sub.title}: ${status(sub.state)}.`).join(' ') : '';
-    const nextAnnouncement = `${job.id}:${job.state}:${subStatus}`;
+    const queueStatus = job.queueReason || status(job.state);
+    const nextAnnouncement = `${job.id}:${queueStatus}:${subStatus}`;
     if (nextAnnouncement !== announcement) {
       const region = document.querySelector('#task-announcement');
-      if (region) { region.textContent = `${job.title}: ${status(job.state)}.${subStatus ? ' ' + subStatus : ''}`; announcement = nextAnnouncement; }
+      if (region) { region.textContent = `${job.title}. ${queueStatus}.${subStatus ? ' ' + subStatus : ''}`; announcement = nextAnnouncement; }
     }
     const { log, ...rest } = job, stamp = JSON.stringify([rest, outcomeFor(job)]);
     if (stamp !== detailStamp) {
@@ -286,6 +292,6 @@ export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toa
     }
   });
   // Select a job from outside the Tasks page; the caller navigates.
-  function open(job) { getState().tasks = [...jobs().filter(item => item.id !== job.id), job]; selected = job.id; bucket = 'active'; }
+  function open(job) { getState().tasks = [...jobs().filter(item => item.id !== job.id), job]; selected = job.id; bucket = historic(job) ? 'history' : 'active'; }
   return { render, sync, open, mount() { if (getPage() === 'tasks') { if (!choices) loadChoices(); sync(); } } };
 }

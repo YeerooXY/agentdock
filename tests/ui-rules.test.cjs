@@ -69,6 +69,22 @@ test('layout rules measure fixed-bar share, covered last content, field style ou
   } finally { await browser.close(); }
 });
 
+test('crowded first screens and stacked controls without a gap are reported', async () => {
+  const browser = await reviewRuntime().chromium.launch({ headless: true, chromiumSandbox: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const chips = n => Array.from({ length: n }, (_, i) => `<button>Filter ${i}</button>`).join('');
+    const css = '<style>body{margin:0;font:14px Arial}button{margin:0 8px 0 0;padding:8px;transition:background .15s}nav{position:fixed;bottom:0;left:0;right:0}</style>';
+    await page.setContent(`${css}<div>${chips(14)}</div><div><button id="seg">All</button></div><nav>${chips(5)}</nav>`);
+    const bad = await page.evaluate(inspectInterface);
+    assert.equal(bad.findings.find(f => f.id === 'control-overload')?.count, 15);
+    assert.ok(bad.findings.find(f => f.id === 'control-spacing').samples.some(s => /button#seg/.test(s) && /vertically/.test(s)));
+    await page.setContent(`${css}<div style="display:flex;flex-wrap:wrap;gap:8px">${chips(5)}</div><div style="margin-top:12px"><button>All</button></div><nav>${chips(5)}</nav>`);
+    const good = await page.evaluate(inspectInterface);
+    for (const id of ['control-overload', 'control-spacing']) assert.ok(!ids(good).includes(id), id);
+  } finally { await browser.close(); }
+});
+
 test('keyboard probe reports controls without a focus change and focus falling to the body', async () => {
   const browser = await reviewRuntime().chromium.launch({ headless: true, chromiumSandbox: true });
   try {

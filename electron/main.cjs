@@ -15,6 +15,7 @@ const { initialSettings } = require('./settings.cjs');
 const { openCodeSignedIn } = require('./opencode-auth.cjs');
 const { moveSlotTrims } = require('./console-appearance.cjs');
 const { CliSetup } = require('./cli-setup.cjs');
+const { prepareAntigravityWorkerMcp } = require('./cli-launch.cjs');
 const { cells: consoleCells } = require('./console-layout.cjs');
 const { Sessions, validateConsoleDefaults } = require('./sessions.cjs');
 const { Workspace } = require('./workspace.cjs');
@@ -217,7 +218,7 @@ function snapshot() {
 function serviceSnapshot() {
   return { platform: process.platform, mode, transitioning, trayHidden, sessions: sessions?.list() || [], codePanels: sessions?.codePanels() || [], queues: {}, prompts: prompts?.list() || [], codeRevision: codePanel?.revision || 0, limits, accounts: accounts?.allChoices() || [], accountProviders: accounts?.providers() || [], recent, accountError, refreshing, lastRefresh, agents: (cliSetup?.snapshot() || []).map(agent => ({ ...(agent.id === 'opencode' && !openCodeAvailable ? { ...agent, installed: false } : agent), consoleFeatures: consoleFeaturesFor(agent.id) })), agentSetupBusy: !!cliSetup?.running, skills: skillPacks?.snapshot() || { packs: [], busy: false },
     usageAccounts: usageAccounts(), usageChecks: subscriptionUsage?.snapshot() || [], delegations: workbench?.delegation?.snapshot() || [], tasks: tasks?.snapshot() || [],
-    sshHosts: ssh?.list() || [], capabilities, projects: projects?.list() || [], messages: [...(messageUsage?.items || []), ...apiMessages(ledger || [])].sort((a,b) => b.at - a.at).slice(0, 200), mobile: mobile?.snapshot(), workbench: workbench?.snapshot(), vault: { available: vault?.available() || false, entries: vault?.list() || [] },
+    sshHosts: ssh?.list() || [], capabilities, projects: projects?.list({ pictures: true }) || [], messages: [...(messageUsage?.items || []), ...apiMessages(ledger || [])].sort((a,b) => b.at - a.at).slice(0, 200), mobile: mobile?.snapshot(), workbench: workbench?.snapshot(), vault: { available: vault?.available() || false, entries: vault?.list() || [] },
     ledger: ledger || [], summary: ledgerSummary(ledger || []), shared: hub?.snapshot(), updates: updates?.snapshot(), grid: sessions?.grid || settings?.grid, settings, storageError, workspaceError, shortcutAvailable, safeMode, startupNotices: crash.notices,
     integrations: integrations?.snapshot(hub?.config.connections || [], vault?.list() || []), toolCatalog: mcpCatalog?.snapshot(hub?.config.connections || []) || [],
     toolLimits: Object.fromEntries((hub?.config.connections || []).map(x => [x.id, { models: policyLimits[x.id]?.models?.order || [], unit: budgetUnit(x.id) }])), defaultFolder, version: app.getVersion(), screenshot: screenshots?.snapshot() || null };
@@ -533,7 +534,13 @@ app.whenReady().then(() => guardStartup(async () => {
   workbench.delegation.admission = capacityReservations;
   workbench.localAssist.admission = capacityReservations;
   const strataReadiness = new StrataReadiness({ getProfiles: () => hub?.config.profiles || [], onChange: publish });
-  tasks = new TaskLoop(root, { ...taskAccounts, getLeadUsage: job => require('./workflow-usage.cjs').leadUsage(job, messageUsage.items), admission: capacityReservations, getSettings: () => settings, getProfiles: () => hub?.config.profiles || [], candidates: () => {
+  tasks = new TaskLoop(root, { ...taskAccounts, getLeadUsage: job => require('./workflow-usage.cjs').leadUsage(job, messageUsage.items), admission: capacityReservations, getSettings: () => settings, getProfiles: () => hub?.config.profiles || [],
+    grantWorkerTools: (job, running) => {
+      if (!hub?.port || !runtime.node || !projects.get(job.projectId)) return null;
+      prepareAntigravityWorkerMcp(job.workFolder, runtime);
+      return hub.grantWorker(job, running);
+    },
+    candidates: () => {
     if (testMode) return [];
     const choices = taskAccounts.candidates(), executable = cliSetup.executable('opencode', { cached: true });
     if (openCodeAvailable && executable && openCodeSignedIn({ executable })) {
@@ -566,6 +573,7 @@ app.whenReady().then(() => guardStartup(async () => {
   knowledgeUpkeep.reconcile([...tasks.jobs.values()]);
   if (!testMode) knowledgeUpkeep.start();
   tasks.on('changed', () => { writeTasks(); publish(); });
+  tasks.on('completed', item => workbench.alerts.send(item));
   let taskStorageError = null;
   tasks.on('storage-error', ({ error }) => {
     if (error) { storageError = taskStorageError = error; }
@@ -715,7 +723,11 @@ app.whenReady().then(() => guardStartup(async () => {
   } }, { optional: true, skipInSafeMode: false });
   notifications = new DockNotifications({ Notification, getTray: () => tray, getWindow: () => window,
     setMode, reveal: revealWindow, publish, icon: iconFile });
-  workbench.alerts.on('notification', item => { if (settings.notifications && !testMode) notifications.show(item); });
+  workbench.alerts.on('notification', item => {
+    if (!settings.notifications || testMode) return;
+    if (item.taskId && require('./notifications.cjs').isForeground(window)) window.webContents.send('dock:notice', { ...item, passive: true });
+    else notifications.show(item);
+  });
   await startupStep('Keyboard shortcuts', () => {
     shortcutAvailable = !testMode && globalShortcut.register('CommandOrControl+Alt+Space', () => trayHidden ? revealWindow() : hideToTray());
     for (let i = 1; !testMode && i <= 9; i++) globalShortcut.register(`CommandOrControl+Alt+${i}`, () => {

@@ -17,7 +17,7 @@ test('stripToolMarkup removes complete, unclosed and stray tool tags', () => {
 });
 
 test('a clean passed task is ready with a one-sentence outcome and top five files', () => {
-  const o = buildOutcome(base({ rounds: [{ implement: { summary: '<tool_call>x</tool_call>Added the filter. More detail follows.' }, check: { state: 'done', outcome: 'passed' } }] }));
+  const o = buildOutcome(base({ rounds: [{ implement: { summary: '<tool_call>x</tool_call>Added the filter. More detail follows.' }, check: { state: 'done', outcome: 'passed', exitCode: 0 } }] }));
   assert.equal(o.type, 'task'); assert.equal(o.verdict, 'ready'); assert.equal(o.outcome, 'Added the filter.');
   assert.equal(o.taskId, 't1'); assert.equal(o.projectId, 'p1'); assert.equal(o.originConsoleId, 'c1');
   assert.deepEqual(o.changedFiles, { count: 6, top: ['a.js', 'b.js', 'c.js', 'd.js', 'e.js'] });

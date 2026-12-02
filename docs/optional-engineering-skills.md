@@ -59,7 +59,7 @@ absolute entry paths. No project name is part of this policy.
 Paddock resolves the setting again for each worker dispatch. Workers receive the
 root and primary upstream instructions inline, including a revision and digest,
 so their existing filesystem restrictions stay intact. Delivery is bounded to
-32 KiB per pack and 48 KiB total, with at most five applicable packs. Oversize,
+32 KiB per file, 33 KiB per pack and 48 KiB total, with at most five applicable packs. Oversize,
 missing and modified installs are reported unavailable rather than truncated.
 Agents without a file reader can use the read-only `dock/skill_guide` tool for
 bounded installed Markdown. Knowledge Off suppresses project-documentation;

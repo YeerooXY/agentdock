@@ -6,6 +6,7 @@ const { promisify } = require('node:util');
 const execFile = promisify(require('node:child_process').execFile);
 const { atomicJson, readJson } = require('./storage.cjs');
 const { getScheduler } = require('./scheduler.cjs');
+const { localArtifactsPathspec } = require('./capture-files.cjs');
 const { outsideScope } = require('./task-ownership.cjs');
 const { workspacePath } = require('./task-permissions.cjs');
 const { additiveMerge } = require('./additive-merge.cjs');
@@ -85,7 +86,7 @@ class MergeBack {
       this.save(intent, 'checking', { checks });
       if (checks.state === 'blocked') throw Error('Merge-back checks were blocked. The target branch was kept.');
       if (checks.state !== 'passed') throw Error('Merge-back checks failed. The target branch was kept.');
-      if ((await this.git(intent.folder, ['rev-parse', 'HEAD'])).trim() !== merged || (await this.git(intent.folder, ['status', '--porcelain', '--untracked-files=all'])).trim()) throw Error('Checks changed the merged tree. The target branch was kept.');
+      if ((await this.git(intent.folder, ['rev-parse', 'HEAD'])).trim() !== merged || (await this.git(intent.folder, ['status', '--porcelain', '--untracked-files=all', '--', localArtifactsPathspec])).trim()) throw Error('Checks changed the merged tree. The target branch was kept.');
       await this.publish(task, intent);
       return { ...intent };
     } catch (error) {
@@ -105,7 +106,7 @@ class MergeBack {
     const index = path.join(this.dir, `${intent.id}.index`), env = { ...process.env, GIT_INDEX_FILE: index };
     try {
       await this.git(task.workFolder, ['read-tree', intent.head], { env });
-      await this.git(task.workFolder, ['add', '--all', '--', '.'], { env });
+      await this.git(task.workFolder, ['add', '--all', '--', '.', localArtifactsPathspec], { env });
       const tree = (await this.git(task.workFolder, ['write-tree'], { env })).trim();
       const snapshot = (await this.git(task.workFolder, [...identity, 'commit-tree', tree, '-p', intent.head, '-m', `Task ${task.id}`])).trim();
       this.save(intent, 'merging', { snapshot }); return snapshot;

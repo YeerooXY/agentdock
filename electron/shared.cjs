@@ -284,7 +284,7 @@ class SharedHub extends EventEmitter {
   }
   async invoke(name, args = {}, owner = null) {
     const key = owner && typeof owner === 'object' ? `${owner.sessionId}:${owner.launchId}` : null;
-    if (owner && !this.isLaunchCurrent(owner)) throw new Error('This console launch has ended.');
+    if (owner && !this.launchCurrent(owner)) throw new Error(owner.worker ? 'This task launch has ended.' : 'This console launch has ended.');
     if (key) this.launchCalls.set(key, (this.launchCalls.get(key) || 0) + 1);
     try { return await this.invokeForOwner(name, args, owner); }
     finally {
@@ -319,7 +319,8 @@ class SharedHub extends EventEmitter {
   }
   async invokeForOwner(name, args = {}, owner = null) {
     const ownerId = owner && typeof owner === 'object' ? owner.sessionId : owner;
-    if (owner && !this.isLaunchCurrent(owner)) throw new Error('This console launch has ended.');
+    const worker = owner?.worker;
+    if (owner && !this.launchCurrent(owner)) throw new Error(worker ? 'This task launch has ended.' : 'This console launch has ended.');
     if (name === 'dock_context') {
       if (args.sinceReflectionRevision !== undefined && (args.detail !== 'study' || typeof args.sinceReflectionRevision !== 'string' || !/^[a-f0-9]{64}$/.test(args.sinceReflectionRevision))) throw new Error('Use sinceReflectionRevision from your own study response with detail: study.');
       if (args.sinceContextRevision !== undefined) {
@@ -331,7 +332,7 @@ class SharedHub extends EventEmitter {
       }
       if (args.includeProject !== undefined && (args.detail || typeof args.includeProject !== 'boolean')) throw new Error('Use includeProject as a boolean without detail.');
       if (args.detail) {
-        const session = this.workbench?.turns?.session(ownerId);
+        const session = worker || this.workbench?.turns?.session(ownerId);
         if (args.detail === 'study') return textResult(JSON.stringify((this.studyRefresh || studyRefresh)(session, { sinceReflectionRevision: args.sinceReflectionRevision })));
         if (args.detail === 'shared') return textResult(this.fullSummary({ knowledgeEnabled: this.knowledgeEnabled(session?.projectId) }));
         const project = this.workbench?.projects?.get(session?.projectId);
@@ -341,13 +342,13 @@ class SharedHub extends EventEmitter {
         }
         throw new Error('Choose project, shared or study details.');
       }
-      const session = this.workbench?.turns?.session(ownerId);
+      const session = worker || this.workbench?.turns?.session(ownerId);
       const project = this.workbench?.projects?.get(session?.projectId);
       const projectContextIncluded = !!(args.includeProject && project);
       const projectBrief = project ? this.workbench.projects.brief(project.id) : null;
       const projectDetails = projectContextIncluded ? JSON.stringify(this.workbench.projects.brief(project.id)) : '';
       const study = (this.studyContextSnapshot || studyContextSnapshot)(session);
-      const instructions = this.summary({ knowledgeEnabled: this.knowledgeEnabled(session?.projectId) }) + (this.workbench?.projects?.chatSummary(session) || '') + study.instructions + (this.workbench?.knowledgeAccess?.enabled(session?.projectId) ? '\n\nProject knowledge is enabled. Use source tools first; dock/knowledge_context returns bounded exact source and applicable note handles on demand. Notes may be stale or incomplete. Existing task completion queues upkeep; routine coding does not require an inline documentation rewrite.' : '');
+      const instructions = this.summary({ knowledgeEnabled: !worker && this.knowledgeEnabled(session?.projectId) }) + (this.workbench?.projects?.chatSummary(session) || '') + study.instructions + (!worker && this.workbench?.knowledgeAccess?.enabled(session?.projectId) ? '\n\nProject knowledge is enabled. Use source tools first; dock/knowledge_context returns bounded exact source and applicable note handles on demand. Notes may be stale or incomplete. Existing task completion queues upkeep; routine coding does not require an inline documentation rewrite.' : '');
       // Caller-owned receipts avoid one agent consuming another agent's context.
       // Include launch/binding identity and optional policies, but no live timer.
       const hash = value => crypto.createHash('sha256').update(value).digest('hex');
@@ -371,7 +372,9 @@ class SharedHub extends EventEmitter {
       if (args.offset !== undefined && (!Number.isInteger(args.offset) || args.offset < 0)) throw new Error('Use a nonnegative tool offset.');
       if (args.offset !== undefined && !args.connection) throw new Error('Choose a connection when paging tools.');
       if (!args.connection && !args.tool && !args.query) {
-        const overview = this.workbench ? [{ connection: 'dock', displayName: 'Paddock', description: 'Manage worker tasks, reviews, website previews, setup and enabled project Knowledge.', toolCount: this.workbench.tools(ownerId).length }] : [];
+        const native = !worker && this.workbench ? this.workbench.tools(ownerId) : [];
+        const overview = native.length ? [{ connection: 'dock', displayName: 'Paddock', description: 'Manage worker tasks, reviews, website previews, setup and enabled project Knowledge.', toolCount: native.length,
+          startTask: native.find(tool => tool.name === 'dock/start_task') }] : [];
         const connections = await Promise.all(this.config.connections.filter(item => item.enabled).map(async connection => {
           const definition = definitions.find(item => item.id === (connection.integration || connection.id));
           let toolCount = connection.type === 'rest' ? 1 : this.status.get(connection.id)?.count, error;
@@ -392,6 +395,7 @@ class SharedHub extends EventEmitter {
       const builtin = requested && builtins.find(x => [x.id, x.name].some(alias => alias.toLowerCase() === requested.toLowerCase().trim()));
       const saved = this.config.connections.find(item => [item.id, item.name].some(alias => alias?.toLowerCase() === requested.toLowerCase().trim()));
       const connection = saved?.id || builtin?.id || requested;
+      if (worker && connection === 'dock') throw new Error('Task workers can discover connected integrations.');
       let tools = await this.list(connection, ownerId);
       if (args.tool) tools = tools.filter(tool => tool.name === args.tool || tool.error);
       else {
@@ -399,7 +403,8 @@ class SharedHub extends EventEmitter {
           const words = args.query.toLowerCase().trim().split(/\s+/);
           tools = tools.filter(tool => tool.error || words.every(word => `${tool.name} ${tool.description}`.toLowerCase().includes(word)));
         }
-        tools = tools.map(({ name, description, inputSchema, ...rest }) => ({ ...rest, ...(name ? { name, description: discoveryDescription(description, 120) } : {}) }));
+        tools = tools.map(({ name, description, inputSchema, ...rest }) => ({ ...rest, ...(name ? { name, description: discoveryDescription(description, 120),
+          ...(name === 'dock/start_task' ? { inputSchema } : {}) } : {}) }));
       }
       for (const item of builtins.filter(x => (!connection || x.id === connection) && !x.enabled)) {
         tools.push({ connection: item.id, displayName: item.name, state: item.state, ready: item.ready, available: item.available,
@@ -414,6 +419,7 @@ class SharedHub extends EventEmitter {
       return textResult(JSON.stringify(tools));
     }
     if (name !== 'dock_call' || typeof args.tool !== 'string') throw new Error('Unknown shared tool.');
+    if (worker && args.tool.startsWith('dock/')) throw new Error('Task workers can call connected integrations.');
     if (this.workbench && args.tool.startsWith('dock/')) {
       const schema = this.workbench.tools(ownerId).find(x => x.name === args.tool)?.inputSchema;
       if (!schema) throw new Error('Unknown Paddock tool. Refresh dock_tools.');
@@ -439,6 +445,7 @@ class SharedHub extends EventEmitter {
       return typeof value === 'number' ? value : null;
     } : null;
     const { args: sent, counted } = await this.policy.check(connection, toolName, input, { balance, confirm: this.confirm });
+    if (worker && !this.launchCurrent(owner)) throw new Error('This task launch has ended.');
     if (ownerId && this.workbench?.completion?.isStudyConversation(ownerId)) await this.workbench.turns.begin(ownerId);
     try {
       let result;
@@ -467,7 +474,7 @@ class SharedHub extends EventEmitter {
         let body = ''; for await (const chunk of req) { body += chunk; if (body.length > 1024 * 1024) throw new Error('Request too large.'); }
         const data = JSON.parse(body);
         const owner = this.tokens.get(token);
-        if (!this.isLaunchCurrent(owner)) { res.writeHead(403); res.end('{}'); return; }
+        if (!this.launchCurrent(owner)) { res.writeHead(403); res.end('{}'); return; }
         const result = await this.invoke(data.name, data.arguments, owner);
         res.end(JSON.stringify(result));
       } catch (error) { res.end(JSON.stringify(textResult(this.safeError(error), true))); }
@@ -476,7 +483,15 @@ class SharedHub extends EventEmitter {
     await new Promise((resolve, reject) => { this.server.once('error', reject); this.server.listen(0, '127.0.0.1', resolve); });
     this.port = this.server.address().port;
   }
-  grant(sessionId, launchId = null) { const token = crypto.randomBytes(32).toString('hex'); this.tokens.set(token, { sessionId, launchId }); return { PADDOCK_BRIDGE_URL: `http://127.0.0.1:${this.port}/bridge`, PADDOCK_BRIDGE_TOKEN: token, PADDOCK_INSTRUCTIONS: this.summaryPath }; }
+  launchCurrent(owner) { return !!owner && (owner.worker ? owner.active() : this.isLaunchCurrent(owner)); }
+  grant(sessionId, launchId = null, scope = {}) { const token = crypto.randomBytes(32).toString('hex'); this.tokens.set(token, { ...scope, sessionId, launchId }); return { PADDOCK_BRIDGE_URL: `http://127.0.0.1:${this.port}/bridge`, PADDOCK_BRIDGE_TOKEN: token, PADDOCK_INSTRUCTIONS: this.summaryPath }; }
+  grantWorker(job, running) {
+    const launchId = crypto.randomUUID();
+    const worker = { launchId, projectId: job.projectId, name: job.title, cwd: job.workFolder, provider: 'antigravity' };
+    let active = true;
+    const env = this.grant(job.id, launchId, { worker, active: () => active && running() });
+    return { env, revoke: () => { active = false; this.revoke(job.id, launchId); } };
+  }
   revoke(sessionId, launchId = undefined) { for (const [token, owner] of this.tokens) if (owner.sessionId === sessionId && (launchId === undefined || owner.launchId === launchId)) this.tokens.delete(token); }
   async close() { this.tokens.clear(); this.server?.close(); this.server?.closeAllConnections(); await Promise.allSettled([...this.clients.keys()].map(id => this.disconnect(id))); }
 }

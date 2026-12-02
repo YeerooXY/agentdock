@@ -1,6 +1,7 @@
 node_modules/
 dist/
 artifacts/
+.local/
 test-data/
 release/
 .build/

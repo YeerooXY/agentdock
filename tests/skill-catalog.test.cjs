@@ -12,7 +12,7 @@ const { catalog, ensureCatalogPack } = require('../electron/skill-catalog.cjs');
 test.beforeEach(t => {
   const pins = catalog.map(item => item.archiveSha256);
   t.after(() => catalog.forEach((item, i) => { item.archiveSha256 = pins[i]; }));
-  if (!t.name.startsWith('all 4 known')) catalog.forEach(item => { item.archiveSha256 = null; });
+  if (t.name !== 'catalog metadata is complete and pinned') catalog.forEach(item => { item.archiveSha256 = null; });
 });
 
 const CRC_TABLE = new Uint32Array(256);
@@ -105,9 +105,14 @@ function fixture(t) {
   return { base, localRoot };
 }
 
-test('all 4 known metadata entries have complete and pinned specifications', () => {
-  assert.equal(catalog.length, 4);
+test('catalog metadata is complete and pinned', () => {
+  assert.equal(catalog.length, 5);
   const byId = new Map(catalog.map(x => [x.id, x]));
+
+  const humanizer = byId.get('humanizer');
+  assert.equal(humanizer.repo, 'blader/humanizer');
+  assert.match(humanizer.commit, /^[a-f0-9]{40}$/);
+  assert.match(humanizer.archiveSha256, /^[a-f0-9]{64}$/);
 
   const latex = byId.get('latex-document');
   assert.ok(latex, 'latex-document item must exist');
@@ -235,6 +240,21 @@ test('clean install with pinned checksum, provenance, selected tree, license and
   // Verify no temporary staging folders left in localRoot
   const entries = fs.readdirSync(localRoot);
   assert.deepEqual(entries, ['pstack']);
+});
+
+test('installs only the Humanizer root skill and license', async t => {
+  const { localRoot } = fixture(t);
+  const archive = buildZip([
+    { name: 'humanizer-release/SKILL.md', data: '# Humanizer\n' },
+    { name: 'humanizer-release/LICENSE', data: 'MIT License' },
+    { name: 'humanizer-release/SKILL.md.bak', data: 'Backup' },
+    { name: 'humanizer-release/agents/SKILL.md', data: 'Nested skill' },
+    { name: 'humanizer-release/scripts/install.sh', data: 'Installer' }
+  ]);
+  const dir = await ensureCatalogPack({ id: 'humanizer', localRoot, fetchArchive: () => archive });
+  const source = JSON.parse(fs.readFileSync(path.join(dir, 'SOURCE.json'), 'utf8'));
+  assert.deepEqual(Object.keys(source.filehashes).sort(), ['LICENSE', 'SKILL.md', 'upstream/SKILL.md']);
+  assert.equal(fs.readFileSync(path.join(dir, 'upstream', 'SKILL.md'), 'utf8'), '# Humanizer\n');
 });
 
 test('installs thermo review and ponytail with correct relative tree mappings', async t => {

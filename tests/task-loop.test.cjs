@@ -169,7 +169,7 @@ test('stopping a message plan during asynchronous task startup prevents its work
   let release, entered;
   const blocked = new Promise(resolve => { release = resolve; }), reached = new Promise(resolve => { entered = resolve; });
   const git = f.loop.git.bind(f.loop);
-  f.loop.git = async (cwd, args) => { const reply = await git(cwd, args); if (args[0] === 'stash') { entered(); await blocked; } return reply; };
+  f.loop.git = async (cwd, args) => { const reply = await git(cwd, args); if (args[0] === 'branch') { entered(); await blocked; } return reply; };
   const starting = f.loop.start({ repo: f.repo, title: 'First item', criteria: 'Change app.js.', implementer: { accountId: codex.id }, reviewer: null }, { dispatch: { parent, itemId: 'first' } });
   await reached; await f.loop.dispatcher.stop(parent); release();
   const child = await starting;
@@ -584,9 +584,12 @@ test('rejects identical accounts, invalid limits, and folders outside the picker
 
 test('one current-branch task per repository and excess project work queues, including concurrent starts', async t => {
   const f = fixture(t); f.loop.getSettings = () => ({ maxParallelTasks: 2 });
-  const simultaneous = await Promise.allSettled([f.start({ reviewer: null }), f.start({ reviewer: null })]);
-  assert.equal(simultaneous.filter(item => item.status === 'fulfilled').length, 1);
-  assert.match(simultaneous.find(item => item.status === 'rejected').reason.message, /already running/);
+  const simultaneous = await Promise.all([f.start({ reviewer: null }), f.start({ reviewer: null })]);
+  await until(() => simultaneous.some(item => f.loop.jobs.get(item.id).queueReason === 'Waiting for checkout'));
+  await until(() => f.spawned.length === 1);
+  const waiting = simultaneous.find(item => f.loop.jobs.get(item.id).queueReason === 'Waiting for checkout');
+  assert.equal(f.loop.jobs.get(waiting.id).state, 'queued');
+  assert.deepEqual(f.loop.ledger(f.repo).queued.map(item => item.id), [waiting.id]);
   const secondRepo = path.join(f.temp, 'second'), thirdRepo = path.join(f.temp, 'third'); initRepo(secondRepo); initRepo(thirdRepo);
   f.repositories.push({ path: secondRepo, label: 'Second' }, { path: thirdRepo, label: 'Third' });
   await f.start({ repo: secondRepo });
@@ -608,6 +611,90 @@ test('worktree tasks can queue beyond the scheduler limit, default 5', async t =
   assert.doesNotThrow(() => f.loop.checkCapacity('repo', undefined, 'worktree'));
   f.loop.getSettings = () => ({ maxParallelTasks: 99 }); assert.equal(f.loop.maxParallel(), 5, 'an invalid setting falls back to 5');
   for (const id of ['wt-b', 'wt-c', 'wt-d', 'cur']) f.loop.jobs.delete(id);
+});
+
+test('waiting work snapshots the previous task’s final changes and publishes one completion per task', async t => {
+  const f = fixture(t, [{ hold: true }, { code: 0, output: 'first check passed' }, { type: 'implement', edit: cwd => fs.writeFileSync(path.join(cwd, 'local.txt'), 'worker two\n') }, { code: 0, output: 'second check passed' }]);
+  const events = [];
+  f.loop.on('completed', event => events.push(event));
+  const first = await f.start({ reviewer: null });
+  await until(() => f.spawned.length === 1);
+  const second = await f.start({ reviewer: null });
+  assert.equal(f.loop.jobs.get(second.id).state, 'queued');
+  fs.writeFileSync(path.join(f.repo, 'local.txt'), 'first task output\n');
+  f.spawned[0].child.emit('close', 0);
+  const done = await f.done(second);
+  const status = await f.loop.status(done.id, f.repo);
+  assert.equal(status.rounds[0].check.output, undefined);
+  assert.equal((await f.loop.status(done.id, f.repo, { detail: true })).rounds[0].check.output, 'second check passed');
+  assert.equal(status.rounds[0].check.exitCode, 0);
+  assert.equal(fs.readFileSync(path.join(f.root, 'task-snapshots', done.id, 'local.txt'), 'utf8'), 'first task output\n');
+  const { recoverFile } = require('../electron/task-checkout.cjs');
+  const recovered = await recoverFile(f.loop, done, 'local.txt');
+  assert.equal(fs.readFileSync(recovered, 'utf8'), 'first task output\n');
+  assert.equal(fs.readFileSync(path.join(f.repo, 'local.txt'), 'utf8'), 'worker two\n');
+  assert.equal(fs.readFileSync(await recoverFile(f.loop, done, 'app.js'), 'utf8'), 'const a = 1;\nconst b = 1;\n');
+  assert.deepEqual(events.map(event => event.taskId), [first.id, second.id]);
+});
+
+test('agent tasks use owner-configured checks and implementer defaults', async t => {
+  const f = fixture(t, [{ type: 'implement', edit }, { code: 0, output: 'checked' }]);
+  const args = { repo: f.repo, title: 'Configured task', criteria: 'Update app.js.' };
+  await assert.rejects(f.loop.start(args, { requireChecks: true }), /checks command/);
+  git(f.repo, 'config', '--local', 'paddock.implementer', codex.id);
+  git(f.repo, 'config', '--local', 'paddock.checks', 'npm test');
+  const job = await f.done(await f.loop.start(args, { requireChecks: true }));
+  assert.equal(job.implementer.accountId, codex.id);
+  assert.equal(job.rounds[0].check.command, 'npm test');
+  assert.equal((await f.loop.status(job.id, f.repo)).outcome.verdict, 'ready');
+});
+
+test('auto isolation uses a clean worktree for disjoint declared files', async t => {
+  const f = fixture(t, [{ hold: true }, { hold: true }]);
+  const first = await f.start({ workflow: 'auto', owns: ['app.js'], reviewer: null });
+  await until(() => f.spawned.length === 1);
+  const second = await f.start({ workflow: 'auto', owns: ['docs/**'], reviewer: null });
+  const third = await f.start({ workflow: 'auto', owns: ['app.js'], reviewer: null });
+  assert.equal(first.workflow, 'current');
+  assert.equal(second.workflow, 'worktree');
+  assert.equal(third.state, 'queued');
+  assert.notEqual(second.workFolder, first.workFolder);
+  await f.loop.stop(third.id);
+  await f.loop.stop(second.id);
+  await f.loop.stop(first.id);
+});
+
+test('a saved queued task starts after reopening while interrupted work stays interrupted', async t => {
+  const f = fixture(t, [{ hold: true }]);
+  const first = await f.start({ reviewer: null });
+  await until(() => f.spawned.length === 1);
+  const second = await f.start({ reviewer: null });
+  f.loop.interruptAll();
+  await Promise.all(f.loop.pending.values());
+  assert.equal(JSON.parse(fs.readFileSync(path.join(f.root, 'tasks', second.id + '.json'))).state, 'queued');
+  f.script.push({ type: 'implement', edit }, { code: 0 });
+  const reopened = new TaskLoop(f.root, f.options);
+  t.after(async () => { reopened.interruptAll(); await Promise.all(reopened.pending.values()); });
+  await Promise.all(reopened.pending.values());
+  const ledger = reopened.ledger(f.repo);
+  assert.deepEqual(ledger.queued, []);
+  assert.equal(ledger.recent.find(item => item.id === first.id).state, 'interrupted');
+  assert.equal(ledger.recent.find(item => item.id === second.id).state, 'passed');
+  assert.equal(f.spawned.length, 3);
+});
+
+test('local check artifacts keep verification current until a screenshot is selected for publication', async t => {
+  const f = fixture(t, [{ type: 'implement', edit }, { code: 0, inspect: ({ options }) => {
+    fs.mkdirSync(options.env.PADDOCK_ARTIFACTS_DIR, { recursive: true });
+    fs.writeFileSync(path.join(options.env.PADDOCK_ARTIFACTS_DIR, 'screen.png'), Buffer.from('89504e470d0a1a0a', 'hex'));
+  } }]);
+  const job = await f.done(await f.start({ reviewer: null }));
+  assert.equal(job.state, 'passed');
+  assert.deepEqual(job.changedFiles, ['app.js']);
+  const { publishScreenshot } = require('../electron/task-checkout.cjs');
+  assert.equal(publishScreenshot(job, 'screen.png'), 'docs/verification/screen.png');
+  assert.throws(() => publishScreenshot(job, 'screen.png'), { code: 'EEXIST' });
+  assert.throws(() => publishScreenshot(job, '../screen.png'), /relative/);
 });
 
 test('plan-ready tasks hold no running slot or repository lock', async t => {
@@ -856,7 +943,7 @@ test('verification expires before an unreferenced baseline can age out, without 
   assert.equal(f.calls.length, count); assert.equal(job.state, 'needs-you'); assert.equal(job.verificationExpired, true); assert.match(job.error, /expired/);
   assert.equal(job.finalDiff, diff); const saved = f.saved.length;
   at += 40 * 24 * 60 * 60_000; await f.loop.refresh(job.id); assert.equal(f.saved.length, saved); assert.equal(f.calls.length, count);
-  assert.ok(!f.calls.some(args => args.includes('update-ref')));
+  assert.equal(git(f.repo, 'rev-parse', 'refs/paddock/snapshots/' + job.id).trim(), job.baseline);
 });
 
 test('Windows checks encode quotes and Unicode and use process-only script execution policy', () => {
@@ -979,7 +1066,7 @@ test('hashes for baseline and new untracked files are reused until file stats ch
   const f = fixture(t, [{ type: 'implement', edit: cwd => { edit(cwd); fs.writeFileSync(path.join(cwd, 'new-dataset.bin'), Buffer.alloc(2 * 1024 * 1024, 2)); } }, { type: 'check' }]);
   const target = path.join(f.repo, 'dataset.bin'), contents = Buffer.alloc(2 * 1024 * 1024, 1), reads = new Map(), createReadStream = fs.createReadStream;
   fs.writeFileSync(target, contents);
-  t.mock.method(fs, 'createReadStream', function(file, ...args) { const name = path.basename(String(file)); reads.set(name, (reads.get(name) || 0) + 1); return createReadStream.call(fs, file, ...args); });
+  t.mock.method(fs, 'createReadStream', function(file, ...args) { const name = path.dirname(String(file)) === f.repo ? path.basename(String(file)) : String(file); reads.set(name, (reads.get(name) || 0) + 1); return createReadStream.call(fs, file, ...args); });
   const job = await f.done(await f.start({ reviewer: null }));
   assert.equal(reads.get('dataset.bin'), 1); assert.equal(reads.get('new-dataset.bin'), 1);
   for (let index = 0; index < 3; index++) { await f.loop.refresh(job.id); await f.loop.changes(job); }
@@ -1018,7 +1105,9 @@ test('Stop and time-limit cancellation wait for close before capturing final wri
     f.loop.capture = async (...args) => { events.push('capture'); return capture(...args); };
     const stopped = state === 'stopped' ? f.loop.stop(started.id) : f.loop.cancel(f.loop.jobs.get(started.id), state, 'The task reached its time limit.');
     await until(() => events.includes('kill')); assert.deepEqual(events, ['kill']); assert.equal(f.calls.length, count); assert.equal(f.saved.length, 0);
-    await assert.rejects(f.start({ reviewer: null }), /already running/);
+    const next = await f.start({ reviewer: null });
+    assert.equal(f.loop.jobs.get(next.id).state, 'queued');
+    await f.loop.stop(next.id);
     release(); await stopped; const job = await f.done(started);
     assert.deepEqual(events, ['kill', 'write', 'close', 'capture']); assert.equal(job.state, state); assert.match(job.finalDiff, /last agent write/); assert.match(f.loop.executionHistory.get('task', job.id).report, /last agent write/);
   }
@@ -1090,7 +1179,7 @@ test('Kiro implementations report a redacted tail of their plain stdout summary'
 
 test('the task documentation explains starting tasks through dock/start_task', () => {
   const intro = fs.readFileSync(path.join(__dirname, '..', 'docs', 'task-loop.md'), 'utf8').split(/\r?\n\r?\n/)[1];
-  assert.match(intro, /dock\/start_task/); assert.match(intro, /automatic-resolution setting/); assert.match(intro, /completed-unverified/);
+  assert.match(intro, /dock\/start_task/); assert.match(intro, /automatic-resolution setting/); assert.match(intro, /exit code 0/);
 });
 
 const splitPlan = (dependent = false) => ({ contracts: 'Store durations in milliseconds. Use the label Classes.', subtasks: [
@@ -1488,11 +1577,12 @@ test('failed pre-publication verification is internal and never labelled publica
   assert.equal(job.state, 'passed'); assert.equal(job.resolution.phase, 'verification'); assert.equal(job.decisionRequired, undefined);
 });
 
-test('automatic no-check completion is explicitly unverified', async t => {
+test('automatic no-check completion stays open for owner review', async t => {
   const f = fixture(t, [{ type: 'implement', edit }], { getSettings: () => ({ autoResolveTasks: true }) });
   const job = await f.start({ reviewer: null, checks: '', maxRounds: 1 }); const done = await f.done(job);
-  assert.equal(done.state, 'accepted'); assert.equal(done.verificationStatus, 'unverified'); assert.equal(done.verified, false);
-  assert.equal(done.resolution.disposition, 'completed-unverified'); assert.equal(done.acceptedBy, 'system');
+  assert.equal(done.state, 'passed'); assert.equal(done.resolution.reason, 'checks-incomplete');
+  assert.equal(done.acceptedBy, undefined);
+  assert.equal((await f.loop.status(done.id, f.repo)).outcome.verdict, 'needs-decision');
 });
 
 
@@ -1558,9 +1648,11 @@ test('text-only worker responses are supplied to their reviewer as untrusted evi
 test('automatic quick visual review triggers on matching target sources, skips otherwise or on opt-out, records usage, and feeds findings into the next round', async t => {
   const captureCalls = [], reviewCalls = [];
   let reviewRound = 0;
+  let captureFailure;
   const f = fixture(t, [], {
     captureScreens: async (workFolder, opts) => {
       captureCalls.push({ workFolder, opts });
+      if (captureFailure) return { captured: ['settings-tools'], changed: [], unchanged: ['settings-tools'], failed: [captureFailure] };
       return { captured: ['settings-tools'], changed: ['settings-tools'], unchanged: [], failed: [] };
     },
     reviewScreens: async (workFolder, opts) => {
@@ -1662,4 +1754,24 @@ test('automatic quick visual review triggers on matching target sources, skips o
   const cappedJob = await f.done(await f.start({ reviewer: null, maxRounds: 1 }));
   assert.equal(cappedJob.state, 'needs-you');
   assert.ok(cappedJob.unresolved.some(item => item.includes('settings-tools — medium — Header button wraps below count')));
+
+  captureFailure = { id: 'settings-tools--iphone', error: 'Expected "#audio" to be focused.' };
+  const reviewsBeforeFailure = reviewCalls.length;
+  f.script.push({ type: 'implement', edit: editCss(28) }, { type: 'check' });
+  const failedCapture = await f.done(await f.start({ reviewer: null, maxRounds: 1 }));
+  assert.equal(failedCapture.state, 'needs-you');
+  assert.ok(failedCapture.unresolved.some(item => item.includes(captureFailure.error)));
+  assert.equal(reviewCalls.length, reviewsBeforeFailure);
+
+  captureFailure = null;
+  f.script.push({ type: 'implement', edit(cwd) {
+    const registryFile = path.join(cwd, '.paddock', 'screens', 'targets.json');
+    const entries = JSON.parse(fs.readFileSync(registryFile, 'utf8'));
+    entries[0].reach.steps.push({ expect: { selector: '.settings-content', state: 'visible' } });
+    fs.writeFileSync(registryFile, JSON.stringify(entries));
+  } }, { type: 'check' });
+  const updatedCheck = await f.done(await f.start({ reviewer: null, maxRounds: 1 }));
+  assert.equal(updatedCheck.state, 'passed');
+  assert.deepEqual(captureCalls.at(-1).opts.targets, ['settings-tools']);
+  assert.deepEqual(reviewCalls.at(-1).opts.targets, ['settings-tools']);
 });

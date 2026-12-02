@@ -61,6 +61,38 @@ function createFixtureProject(tmpDir) {
   return { paddockScreens, latestDir, historyDir, registry };
 }
 
+it('attaches each catalogue still and requires an observation and comparison for the selected target', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-catalogue-review-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const { paddockScreens, latestDir, registry } = createFixtureProject(root);
+  const id = '01M5PH0WGHQ1F4FG7V4FGQDWFG';
+  registry.targets[0].references = [{ id, pattern: 'Keep loading feedback near the search field.' }];
+  fs.writeFileSync(path.join(paddockScreens, 'targets.json'), JSON.stringify(registry));
+  const catalogueRoot = path.join(root, 'catalogue');
+  const dir = path.join(catalogueRoot, 'media', 'designs', id);
+  const image = path.join(dir, 'poster.webp');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(image, 'local poster fixture');
+  fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify({
+    id, type: 'video', media: { poster: `media/designs/${id}/poster.webp` }
+  }));
+  const captureKeys = ['main-tasks--android', 'main-tasks--iphone'];
+  const captured = captureKeys.map(key => path.join(latestDir, `${key}.webp`));
+  for (const file of captured) fs.writeFileSync(file, 'capture fixture');
+  const assembled = buildReviewPrompt(root, { targets: 'main-tasks', catalogueRoot, captureKeys });
+  assert.ok(assembled.images.includes(image));
+  assert.deepEqual(assembled.targets[0].latestImages, captured);
+  for (const file of captured) assert.ok(assembled.images.includes(file));
+  assert.throws(() => buildReviewPrompt(root, { targets: 'main-tasks', catalogueRoot, captureKeys: [] }), /Capture "main-tasks" before comparing/);
+  assert.match(assembled.prompt, /A poster supports visual comparison only/);
+  const reply = { summary: 'Checked.', findings: [] };
+  assert.match(parseReviewOutput(JSON.stringify(reply), ['main-tasks'], assembled.references).findings[0].issue, /Missing comparison/);
+  reply.referenceChecks = [{ id, target: 'main-tasks', observation: 'A spinner and label sit in a single pill.', comparison: 'The result uses the same grouping next to the field.' }];
+  assert.deepEqual(parseReviewOutput(JSON.stringify(reply), ['main-tasks'], assembled.references).findings, []);
+  fs.unlinkSync(image);
+  assert.throws(() => buildReviewPrompt(root, { targets: 'main-tasks', catalogueRoot }), /no readable local image/);
+});
+
 describe('screens checklists (Phase 2)', () => {
   it('defines 12 quick checklist items and builds thorough from existing page checklist and copy/focus/error guides', () => {
     assert.equal(quick.length, 12);

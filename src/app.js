@@ -110,7 +110,15 @@ window.dock.onSelect(selection => {
   selectSession(id).catch(error => toast(error.message, true));
 });
 window.dock.onNotice?.(item => {
+  if (item.passive) { toast(`${item.title}. ${item.message}`, item.kind === 'error'); return; }
   for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+  if (item.taskId) {
+    const task = getState()?.tasks?.find(job => job.id === item.taskId);
+    if (task) taskLoops.open(task);
+    navigatePage('tasks');
+    (document.querySelector('#task-detail-title') || document.querySelector('.task-tabs button'))?.focus();
+    return;
+  }
   if (item.destination === 'phone-pairing') { phone.open({ pair: true }); return; }
   workbench.openNotice(item).catch(error => toast(error.message, true));
 });
@@ -125,7 +133,13 @@ async function focusConsoleInGrid(id) {
   document.querySelector(`.session-card[data-console-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' });
   await focusTerminal(id);
 }
-const commandSearch = installCommandSearch({ getState, providerName, openConsole: focusConsoleInGrid,
+const commandSearch = installCommandSearch({ getState, providerName, openConsole: focusConsoleInGrid, toast,
+  async openProject(projectId) {
+    const console = getState()?.sessions.find(session => session.projectId === projectId && session.alive && !session.taskId && !session.kind && session.purpose !== 'login');
+    if (!console) return openNew(undefined, { projectId });
+    await focusConsoleInGrid(console.id);
+    return true;
+  },
   openPage: page => { navigatePage(page); setTimeout(() => document.querySelector('#content:not([hidden])')?.focus({ preventScroll: true })); } });
 const names = slotNames({ call, toast, getState });
 const accountMenuActions = installAccountMenus({ call, toast });
@@ -403,6 +417,7 @@ const actions = {
   async dashboard() { navigatePage('consoles'); await call('mode', 'dashboard'); renderPage(); },
   fullscreen: () => call('mode', state.mode === 'fullscreen' ? 'dashboard' : 'fullscreen'),
   'open-search': () => commandSearch.open(),
+  'switch-project': () => commandSearch.open(true),
   minimize: () => call('minimize'),
   tray: () => call('tray'),
   refresh: () => call('refresh'),

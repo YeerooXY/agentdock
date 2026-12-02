@@ -77,6 +77,9 @@ function inspectInterface() {
     const a = clickable[i], b = clickable[j], ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
     if (a.contains(b) || b.contains(a)) continue;
     const overlap = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top), [left, right] = ra.left <= rb.left ? [ra, rb] : [rb, ra], gap = right.left - left.right;
+    // Stacked rows: a control directly above another needs vertical space too.
+    const across = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left), [upper, lower] = ra.top <= rb.top ? [ra, rb] : [rb, ra], below = lower.top - upper.bottom;
+    if (across > 8 && below > -1 && below < 6) cramped.push(`${name(a)} and ${name(b)}: ${Math.max(0, Math.round(below))}px apart vertically`);
     // Same row and close neighbours only; distant controls on one line belong to separate groups.
     if (overlap < Math.min(ra.height, rb.height) / 2 || gap < -1 || gap > 48) continue;
     const centre = Math.abs((ra.top + ra.bottom) / 2 - (rb.top + rb.bottom) / 2);
@@ -98,6 +101,11 @@ function inspectInterface() {
   for (const bar of bars) { const r = bar.getBoundingClientRect(); if (r.top <= 1 || r.bottom >= innerHeight - 1) cover(r.top, r.bottom); }
   const share = covered.filter(Boolean).length / innerHeight;
   if (share > 0.35) findings.push({ id: 'chrome-share', count: 1, threshold: 0.35, message: `Fixed bars take ${Math.round(share * 100)}% of the viewport height, leaving ${Math.round((1 - share) * 100)}% for content.`, samples: bars.slice(0, 8).map(name) });
+
+  // Too many controls on the first screen, outside fixed navigation, crowd out the content they act on.
+  const firstScreen = clickable.filter(el => { const r = el.getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0 && !bars.some(bar => bar.contains(el)); });
+  if (firstScreen.length > 12) findings.push({ id: 'control-overload', count: firstScreen.length, threshold: 12,
+    message: `${firstScreen.length} controls share the first screen. Keep the main action and a few frequent choices visible; move the rest into a menu or filter sheet with an active-filter summary.`, samples: firstScreen.slice(0, 8).map(name) });
 
   // At the end of scrolling, the last content must not sit under a fixed bar.
   const target = scroller || document.scrollingElement, saved = target.scrollTop;

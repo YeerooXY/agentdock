@@ -1,57 +1,130 @@
-// Title bar search (Ctrl+K): jump to an open console or a page. Native dialog,
-// combobox input and listbox; focus returns to the opener when it closes.
 import { escapeHtml as escape } from '../html-escape.js';
 import { icon } from './icons.js';
+import { pictureMarkup } from '../project-picture.js';
 
 const PAGES = [['consoles', 'Consoles', 'terminal'], ['projects', 'Projects', 'folders'], ['usage', 'Usage', 'chart'], ['settings', 'Settings', 'settings']];
+const searchLabel = 'Search projects, consoles and pages';
+const recentKey = 'recent-projects';
 
-export function installCommandSearch({ getState, providerName, openConsole, openPage }) {
-  document.body.insertAdjacentHTML('beforeend', `<dialog id="command-search" class="command-search" aria-label="Search consoles and pages">
-<div class="command-search-field">${icon('search')}<input type="search" role="combobox" aria-expanded="true" aria-controls="command-search-results" aria-autocomplete="list" placeholder="Search consoles and pages" autocomplete="off" spellcheck="false"></div>
-<ul id="command-search-results" role="listbox" aria-label="Results"></ul></dialog>`);
+export function installCommandSearch({ getState, providerName, openConsole, openPage, openProject, toast }) {
+  document.body.insertAdjacentHTML('beforeend', `<dialog id="command-search" class="command-search" aria-label="${searchLabel}">
+    <header class="project-switch-heading" hidden><h2>Switch project</h2><button type="button" class="icon-button" aria-label="Close project switcher">${icon('close')}</button></header>
+    <div class="command-search-field">${icon('search')}<input type="search" role="combobox" aria-expanded="true" aria-controls="command-search-results" aria-autocomplete="list" autocomplete="off" spellcheck="false"></div>
+    <p class="project-switch-label" hidden>Projects</p>
+    <ul id="command-search-results" role="listbox" aria-label="Results"></ul>
+    <p class="sr-only" role="status"></p>
+    <footer class="project-switch-footer" hidden><span aria-hidden="true"><kbd>↑</kbd> <kbd>↓</kbd> Select</span><button type="button" class="primary">Open project</button></footer></dialog>`);
   const dialog = document.querySelector('#command-search'), input = dialog.querySelector('input'), list = dialog.querySelector('ul');
-  let results = [], active = 0, opener = null;
+  const header = dialog.querySelector('header'), closeButton = header.querySelector('button');
+  const label = dialog.querySelector('.project-switch-label'), footer = dialog.querySelector('footer');
+  const openButton = footer.querySelector('button'), status = dialog.querySelector('[role=status]');
+  let results = [], active = 0, opener = null, projectsOnly = false, recent = [];
+  try {
+    const saved = JSON.parse(localStorage.getItem(recentKey));
+    if (Array.isArray(saved)) recent = saved;
+  } catch { /* Use the default project order when storage is unavailable. */ }
 
   function entries() {
-    const state = getState(), projects = new Map((state?.projects || []).map(project => [project.id, project.name]));
+    const state = getState(), saved = state?.projects || [];
+    const recentOrder = new Map(recent.map((id, index) => [id, index]));
+    const projectEntries = saved.filter(project => project.status !== 'archived')
+      .sort((a, b) => (recentOrder.get(a.id) ?? recent.length) - (recentOrder.get(b.id) ?? recent.length))
+      .map(project => ({ kind: 'project', id: project.id, label: project.name, picture: project.picture,
+        detail: project.folders[0]?.label || project.folders[0]?.path || '',
+        search: project.folders.flatMap(folder => [folder.label, folder.path]).join(' ') }));
+    if (projectsOnly) return projectEntries;
+    const projects = new Map(saved.map(project => [project.id, project.name]));
     const consoles = (state?.sessions || []).filter(session => session.alive && !session.taskId && !session.kind && session.purpose !== 'login')
       .sort((a, b) => (a.slot || 99) - (b.slot || 99))
       .map(session => ({ kind: 'console', id: session.id, icon: 'terminal', label: session.name || `Console ${session.slot}`,
         detail: [session.slot ? `Slot ${session.slot}` : '', providerName(session.provider), projects.get(session.projectId) || ''].filter(Boolean).join(', ') }));
-    return [...consoles, ...PAGES.map(([id, label, glyph]) => ({ kind: 'page', id, icon: glyph, label, detail: 'Page' }))];
+    return [...consoles, ...(input.value.trim() ? projectEntries : []), ...PAGES.map(([id, label, glyph]) => ({ kind: 'page', id, icon: glyph, detail: 'Page' }))];
   }
-  function render() {
+
+  function render(announce = false) {
     const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
-    results = entries().filter(item => words.every(word => `${item.label} ${item.detail}`.toLowerCase().includes(word)));
-    active = Math.min(active, Math.max(0, results.length - 1));
-    list.innerHTML = results.length ? results.map((item, index) => `<li id="command-search-${index}" role="option" aria-selected="${index === active}" data-index="${index}">${icon(item.icon)}<span><strong>${escape(item.label)}</strong><small>${escape(item.detail)}</small></span></li>`).join('')
-      : '<li class="command-search-empty" role="presentation">No console or page matches.</li>';
-    input.setAttribute('aria-activedescendant', results.length ? `command-search-${active}` : '');
-    list.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' });
+    results = entries().filter(item => words.every(word => `${item.label} ${item.detail} ${item.search || ''}`.toLowerCase().includes(word)));
+    active = 0;
+    const empty = projectsOnly && !words.length ? 'No open projects. Add a project in Projects.' : 'No matches. Try another search.';
+    label.textContent = !words.length && results.length && results.every(item => recent.includes(item.id)) ? 'Recent' : 'Projects';
+    list.innerHTML = results.length ? results.map((item, index) => `<li id="command-search-${index}" role="option" aria-selected="${index === 0}" data-index="${index}">${item.kind === 'project'
+      ? `<span class="project-picture" aria-hidden="true">${pictureMarkup(item.picture, icon('folder'))}</span>` : icon(item.icon)}
+      <span class="command-search-result"><strong title="${escape(item.label)}">${escape(item.label)}</strong><small title="${escape(item.detail)}">${escape(item.detail)}</small></span></li>`).join('')
+      : `<li class="command-search-empty" role="presentation">${empty}</li>`;
+    input.setAttribute('aria-activedescendant', results.length ? 'command-search-0' : '');
+    openButton.setAttribute('aria-disabled', String(!results.length));
+    if (announce) status.textContent = results.length ? `${results.length} result${results.length === 1 ? '' : 's'}` : empty;
+    if (dialog.open) list.scrollTop = 0;
   }
-  function choose(index) {
-    const item = results[index]; if (!item) return;
-    opener = null; dialog.close();
-    if (item.kind === 'console') openConsole(item.id); else openPage(item.id);
+
+  async function choose(index) {
+    const item = results[index];
+    if (!item) return;
+    dialog.close();
+    try {
+      if (item.kind === 'console') await openConsole(item.id);
+      else if (item.kind === 'page') openPage(item.id);
+      else if (await openProject(item.id)) {
+        recent = [item.id, ...recent.filter(id => id !== item.id)].slice(0, 50);
+        try { localStorage.setItem(recentKey, JSON.stringify(recent)); } catch { /* Keep this session's recent order. */ }
+      }
+    } catch (error) { toast(error.message, true); }
   }
-  function open() {
-    if (dialog.open) { input.select(); return; }
-    opener = document.activeElement; input.value = ''; active = 0; render();
-    dialog.showModal(); input.focus();
+
+  function open(projectMode = false) {
+    if (dialog.open && projectsOnly === projectMode) { input.select(); return; }
+    if (!dialog.open) opener = document.activeElement;
+    projectsOnly = projectMode;
+    dialog.classList.toggle('project-switch', projectsOnly);
+    header.hidden = label.hidden = footer.hidden = !projectsOnly;
+    dialog.setAttribute('aria-label', projectsOnly ? 'Switch project' : searchLabel);
+    input.placeholder = projectsOnly ? 'Find a project…' : searchLabel;
+    input.setAttribute('aria-label', input.placeholder);
+    input.value = '';
+    status.textContent = '';
+    render();
+    if (!dialog.open) dialog.showModal();
+    input.focus();
+    if (!results.length) render(true);
   }
-  input.addEventListener('input', () => { active = 0; render(); });
+  input.addEventListener('input', () => render(true));
   input.addEventListener('keydown', event => {
+    if (event.isComposing) return;
     if (['ArrowDown', 'ArrowUp'].includes(event.key) && results.length) {
-      event.preventDefault(); active = (active + (event.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length; render();
+      event.preventDefault();
+      list.children[active].setAttribute('aria-selected', 'false');
+      const offset = event.key === 'ArrowDown' ? 1 : -1;
+      active = (active + offset + results.length) % results.length;
+      const row = list.children[active];
+      row.setAttribute('aria-selected', 'true');
+      input.setAttribute('aria-activedescendant', row.id);
+      row.scrollIntoView({ block: 'nearest' });
     } else if (event.key === 'Enter') { event.preventDefault(); choose(active); }
   });
   list.addEventListener('click', event => { const row = event.target.closest('[data-index]'); if (row) choose(Number(row.dataset.index)); });
+  closeButton.addEventListener('click', () => dialog.close());
+  openButton.addEventListener('click', () => choose(active));
   dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
-  dialog.addEventListener('close', () => { if (opener?.isConnected) opener.focus({ preventScroll: true }); opener = null; });
+  dialog.addEventListener('keydown', event => {
+    if (event.key !== 'Tab') return;
+    const first = projectsOnly ? closeButton : input;
+    const last = projectsOnly ? openButton : input;
+    if (document.activeElement !== (event.shiftKey ? first : last)) return;
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+  });
+  dialog.addEventListener('close', () => {
+    if (dialog.open) return;
+    const focused = document.activeElement;
+    if (focused === document.body || dialog.contains(focused)) {
+      (opener?.isConnected ? opener : document.querySelector('[data-action="open-search"]'))?.focus({ preventScroll: true });
+    }
+    opener = null;
+  });
   // Ctrl+K stays with a focused terminal, where shells use it to delete to the end of the line.
   document.addEventListener('keydown', event => {
-    if (event.target?.closest?.('.xterm')) return;
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k' && !event.defaultPrevented) { event.preventDefault(); open(); }
+    if (event.target?.closest?.('.xterm') && !event.shiftKey) return;
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k' && !event.defaultPrevented) { event.preventDefault(); open(event.shiftKey); }
   });
   return { open };
 }

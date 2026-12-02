@@ -279,7 +279,12 @@
         { "click": ".sidebar-bottom [data-page=settings]" },
         { "click": ".settings-navigation [data-page=console-settings]" },
         { "click": "[data-action=vim-help]" },
-        { "wait": "#vim-help[open]" }
+        { "expect": { "selector": "#vim-help .vim-close-btn", "state": "focused" } },
+        { "press": "Enter", "selector": "#vim-help .vim-close-btn" },
+        { "expect": { "selector": "#vim-help", "state": "hidden" } },
+        { "expect": { "selector": "[data-action=vim-help]", "state": "focused" } },
+        { "press": "Space", "selector": "[data-action=vim-help]" },
+        { "expect": { "selector": "#vim-help", "state": "visible" } }
       ]
     },
     "selector": "#vim-help",
@@ -297,7 +302,12 @@
       "url": "/",
       "steps": [
         { "click": "[data-action=open-search]" },
-        { "wait": "#command-search[open]" }
+        { "expect": { "selector": "#command-search input", "state": "focused" } },
+        { "press": "Escape" },
+        { "expect": { "selector": "#command-search", "state": "hidden" } },
+        { "expect": { "selector": "[data-action=open-search]", "state": "focused" } },
+        { "press": "Enter", "selector": "[data-action=open-search]" },
+        { "expect": { "selector": "#command-search", "state": "visible" } }
       ]
     },
     "selector": "#command-search",

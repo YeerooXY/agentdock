@@ -2,6 +2,14 @@
 
 Use this step for an open visual brief or a substantial redesign. A concrete repair or already selected direction needs a fidelity check. The creative role can be performed by the main agent or a bounded local helper; it does not require a separate manager or permanent agent.
 
+## UI Catalogue
+
+Start style research with the UI Catalogue checkout at `~/Projects/ui-catalogue` when available. Search `data/designs.jsonl` by tag, category or use case. For application flows, search `data/apps.jsonl` for the app and `data/screens.jsonl` for its screens. Use `data/README.md` for field names and open the selected images or video posters under `media/`. From the checkout, `rg -i -m 8 "dashboard" data/designs.jsonl` finds example records. [UI Catalogue on GitHub](https://github.com/Danil0v3s/ui-catalogue)
+
+When a motion study needs a video from a stills-only checkout, use its indexed `media.file` path. Run `git cat-file -s "HEAD:<video-path>"` to fetch the clip into Git, then `git restore --ignore-skip-worktree-bits -- "<video-path>"` to write the file.
+
+Inspect a few relevant examples. Record the credited creator and original source when available, along with the specific layout, typography, color or motion pattern worth adapting. Use screenshots as visual evidence and create original UI and assets for the project. Verify permissions with the original rights holder before reusing any media. If the checkout or a preview is unavailable, use the catalogue's linked sources or the guide's sources topic. Preserve the project's established or owner-selected direction.
+
 Read the actual brief, assets, visitor task, factual constraints and owner feedback. Produce three short composition ideas before requesting images. Each must change at least two of spatial organization, information order, evidence treatment and interaction. Font and palette changes alone do not qualify. Explain the content-specific idea, how the visitor acts, the phone arrangement and one implementation cost. Keep the notes compact.
 
 Make one distinctive idea carry the screen. For example, a bakery's supplied product cutouts could occupy a continuous counter with an anchored hours/address rail; a music portfolio could organize work as a playable score; a study app could use a large real application view with an adjustable time strip. These are examples, not templates. Do not reuse a motif just because it appeared in this guide. Avoid a stack of interchangeable boxed sections or three equally weighted images without a content reason.

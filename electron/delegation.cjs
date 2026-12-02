@@ -9,6 +9,7 @@ const { randomUUID } = require('node:crypto');
 const { EventEmitter } = require('node:events');
 const { StringDecoder } = require('node:string_decoder');
 const { permitted } = require('./code-panel.cjs');
+const { localArtifactsPathspec } = require('./capture-files.cjs');
 const { programLaunch } = require('./platform.cjs');
 const { names, isNativeWorker, workerLaunch, workerInput, workerPrompt, workerReply, workerProgress } = require('./provider-workers.cjs');
 const { launchArgs: effortLaunchArgs } = require('./task-effort.cjs');
@@ -44,7 +45,7 @@ async function collectChanges(cwd, { base = 'HEAD', files = [], exclude = [], al
     if (error.killed || error.signal || /lock|timed? ?out|timeout/i.test(error.message || '') || !(error.code === 1 || /bad object|unknown revision|not a valid object/i.test(error.message || ''))) throw error;
     throw Object.assign(new Error(`The base ${base} is not a commit in this project.`), { code: 'PADDOCK_BASELINE_MISSING' });
   }
-  const scope = files.length ? ['--', ...files] : [];
+  const scope = ['--', ...files, localArtifactsPathspec];
   const excluded = new Set(exclude);
   const changed = (await git(cwd, ['diff', '--name-only', '-z', '--no-renames', base, ...scope], run)).split('\0').filter(file => file && !excluded.has(file));
   const untracked = (await git(cwd, ['ls-files', '-z', '--others', '--exclude-standard', ...scope], run)).split('\0').filter(file => file && !excluded.has(file));

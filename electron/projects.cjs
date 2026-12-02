@@ -4,6 +4,17 @@ const { EventEmitter } = require('node:events');
 const { readJson, atomicJson } = require('./storage.cjs');
 const { normalizeKnowledgeMode } = require('./knowledge-policy.cjs');
 const projectPalette = ['#89b4ff', '#f19cda', '#8bd6b0', '#f0bf78', '#b8a0f5', '#7ed6d0'];
+const pngPrefix = 'data:image/png;base64,';
+function projectPicture(value) {
+  if (value === '') return '';
+  if (typeof value !== 'string' || value.length > 100_000 || !value.startsWith(pngPrefix)) throw new Error('Choose a valid project picture.');
+  const encoded = value.slice(pngPrefix.length);
+  const png = Buffer.from(encoded, 'base64');
+  if (png.length < 33 || png.toString('base64') !== encoded ||
+    png.toString('hex', 0, 16) !== '89504e470d0a1a0a0000000d49484452' ||
+    png.readUInt32BE(16) !== 128 || png.readUInt32BE(20) !== 128) throw new Error('Choose a valid project picture.');
+  return value;
+}
 function projectColor(color, id) {
   if (/^#[\da-f]{6}$/i.test(color || '')) return color.toLowerCase();
   const index = [...String(id || '')].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 0);
@@ -19,7 +30,7 @@ function folder(value) {
 }
 class Projects extends EventEmitter {
   constructor(root) { super(); this.file = path.join(root, 'projects.json'); this.items = readJson(this.file, []); }
-  list() { return this.items.map(item => this.brief(item.id)).sort((a, b) => b.createdAt - a.createdAt); }
+  list({ pictures = false } = {}) { return this.items.map(item => this.brief(item.id, { picture: pictures })).sort((a, b) => b.createdAt - a.createdAt); }
   get(id) { return this.items.find(x => x.id === id); }
   forFolder(folderPath) {
     if (!folderPath) return null;
@@ -40,6 +51,11 @@ class Projects extends EventEmitter {
     const item = { ...before, id: before?.id || randomUUID(), name, category: text(raw.category || '', 60, 'Category'), status: raw.status || 'active', folders, createdAt: before?.createdAt || Date.now(), updatedAt: Date.now() };
     item.knowledgeMode = before?.knowledgeMode || 'inherit';
     item.color = projectColor(raw.color ?? before?.color, item.id);
+    if (raw.picture !== undefined) {
+      const picture = projectPicture(raw.picture);
+      if (picture) item.picture = picture;
+      else delete item.picture;
+    }
     return this.store(item);
   }
   store(item) {
@@ -57,10 +73,11 @@ class Projects extends EventEmitter {
     return this.store({ ...project, knowledgeMode: mode, updatedAt: Date.now() });
   }
   remove(id) { if (!this.get(id)) throw new Error('Project not found.'); this.commit(this.items.filter(x => x.id !== id)); }
-  brief(id) {
+  brief(id, { picture = false } = {}) {
     const item = this.get(id); if (!item) return null;
     return { id: item.id, name: item.name, category: item.category || '', color: projectColor(item.color, item.id), status: item.status || 'active',
-      folders: item.folders, knowledgeMode: item.knowledgeMode || 'inherit', createdAt: item.createdAt, updatedAt: item.updatedAt };
+      folders: item.folders, knowledgeMode: item.knowledgeMode || 'inherit', createdAt: item.createdAt, updatedAt: item.updatedAt,
+      ...(picture && item.picture ? { picture: item.picture } : {}) };
   }
   launch(raw) {
     if (!raw?.projectId) return { ...raw, projectId: null };

@@ -1,19 +1,44 @@
 import { projectWorkspaceController } from './pages/project-workspace-controller.js';
 import { projectColor } from './project-colors.js';
 import { projectActivity, attentionLabel } from './project-activity.js';
+import { pictureMarkup, readProjectPicture } from './project-picture.js';
 export function projectsUI({ call, getState, escape: e, icon, toast, renderPage, openNew, getPage = () => 'projects' }) {
   const workspace = projectWorkspaceController({ call, getState, getPage, renderPage, escape: e, icon, toast });
-  let query = '', category = '', status = 'open', opener, afterSave;
+  let query = '', category = '', status = 'open', opener, afterSave, picture, removePicture, saving = false;
   const dialog = document.createElement('dialog'); dialog.id = 'project-editor'; dialog.setAttribute('aria-labelledby', 'project-editor-title');
   dialog.innerHTML = `<form id="project-form"><div class="dialog-heading"><h2 id="project-editor-title">New project</h2><button type="button" class="icon-button" data-project-close aria-label="Close project">${icon('close')}</button></div>
     <div class="form-pair"><label>Name<input name="name" maxlength="64" required autocomplete="off"></label><label>Category<input name="category" maxlength="60" list="project-categories" placeholder="Game, app, research…"><datalist id="project-categories"></datalist></label></div>
     <label class="project-color-field">Color<input type="color" name="color" value="#89b4ff" aria-label="Project color"></label>
+    <div class="project-picture-field"><span class="project-picture" aria-hidden="true" data-project-picture-preview></span>
+      <label>Project picture<input type="file" name="picture" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"></label>
+      <button type="button" class="subtle" data-project-picture-remove hidden>Remove picture</button></div>
+    <p class="sr-only" role="status" data-project-picture-status></p>
     <label>Project folders<textarea name="folders" required rows="2" placeholder="One folder per line. Optional label: Game | C:\\Projects\\Game"></textarea></label><button type="button" class="secondary" data-project-folder>${icon('folder')}Add folder</button>
     <label>Status<select name="status"><option value="planning">Planning</option><option value="active">Active</option><option value="paused">Paused</option><option value="complete">Complete</option><option value="archived">Archived</option></select></label>
     <p class="form-error" role="alert"></p><div class="project-dialog-actions"><button type="button" class="subtle danger" data-project-remove hidden>Delete project</button><button type="submit" class="primary">Save project</button></div></form>`;
   document.body.append(dialog);
   const form = dialog.querySelector('form');
-  dialog.addEventListener('close', () => { opener?.isConnected && opener.focus(); afterSave = null; });
+  const pictureInput = form.elements.picture, picturePreview = form.querySelector('[data-project-picture-preview]');
+  const pictureRemove = form.querySelector('[data-project-picture-remove]'), pictureStatus = form.querySelector('[data-project-picture-status]');
+  function showPicture() {
+    picturePreview.innerHTML = pictureMarkup(removePicture ? '' : picture, icon('folder'));
+    pictureRemove.hidden = !picture || removePicture;
+  }
+  pictureRemove.addEventListener('click', () => {
+    removePicture = true;
+    pictureInput.value = '';
+    pictureInput.focus();
+    showPicture();
+    pictureStatus.textContent = 'Picture will be removed when you save.';
+  });
+  pictureInput.addEventListener('change', () => {
+    pictureStatus.textContent = pictureInput.files.length ? 'New picture will be applied when you save.' : '';
+  });
+  dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
+  dialog.addEventListener('close', () => {
+    if (opener?.isConnected && (document.activeElement === document.body || dialog.contains(document.activeElement))) opener.focus();
+    afterSave = null;
+  });
   const projects = () => getState().projects || [];
   function cards() {
     const activity = projectActivity(getState());
@@ -56,11 +81,13 @@ export function projectsUI({ call, getState, escape: e, icon, toast, renderPage,
   function render() {
     const detail = workspace.render(); if (detail) return detail;
     const categories = [...new Set(projects().map(x => x.category).filter(Boolean))].sort();
-    return `<div class="page-heading"><h1>Projects</h1><div class="project-actions"><button type="button" class="secondary" data-page="tasks">Message plans</button><button class="primary" data-project-new>${icon('plus')}New project</button></div></div><div class="project-filters"><label>Find a project<input data-project-search value="${e(query)}" type="search" placeholder="Name or category"></label><label>Category<select data-project-category><option value="">All categories</option>${categories.map(x => `<option ${x === category ? 'selected' : ''}>${e(x)}</option>`).join('')}</select></label><label>Status<select data-project-status>${[['open','Open projects'],['planning','Planning'],['active','Active'],['paused','Paused'],['complete','Complete'],['archived','Archived'],['','All projects']].map(([v, label]) => `<option value="${v}" ${v === status ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div><div class="project-cards" id="project-cards">${cards()}</div>`;
+    return `<div class="page-heading"><h1>Projects</h1><div class="project-actions"><button type="button" class="secondary" data-action="switch-project" aria-haspopup="dialog" aria-keyshortcuts="Control+Shift+K">Switch project</button><button type="button" class="secondary" data-page="tasks">Message plans</button><button class="primary" data-project-new>${icon('plus')}New project</button></div></div><div class="project-filters"><label>Find a project<input data-project-search value="${e(query)}" type="search" placeholder="Name or category"></label><label>Category<select data-project-category><option value="">All categories</option>${categories.map(x => `<option ${x === category ? 'selected' : ''}>${e(x)}</option>`).join('')}</select></label><label>Status<select data-project-status>${[['open','Open projects'],['planning','Planning'],['active','Active'],['paused','Paused'],['complete','Complete'],['archived','Archived'],['','All projects']].map(([v, label]) => `<option value="${v}" ${v === status ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div><div class="project-cards" id="project-cards">${cards()}</div>`;
   }
   function edit(id, callback, trigger = document.activeElement, seed = {}) {
+    if (saving) return;
     const p = projects().find(x => x.id === id); opener = trigger; afterSave = callback;
     form.reset(); form.dataset.id = p?.id || '';
+    picture = p?.picture; removePicture = false; pictureStatus.textContent = ''; showPicture();
     for (const key of ['name','category','status']) form.elements[key].value = p?.[key] || (key === 'status' ? 'active' : '');
     form.elements.color.value = projectColor(p);
     if (!p) { form.elements.name.value = seed.name || ''; }
@@ -74,14 +101,22 @@ export function projectsUI({ call, getState, escape: e, icon, toast, renderPage,
     dialog.showModal(); form.elements.name.focus();
   }
   form.addEventListener('submit', async event => {
-    event.preventDefault(); const button = form.querySelector('[type=submit]'); button.disabled = true;
+    event.preventDefault(); const button = form.querySelector('[type=submit]');
+    if (saving) return;
+    saving = true;
+    button.setAttribute('aria-disabled', 'true');
+    const { id } = form.dataset;
     try {
       const data = Object.fromEntries(new FormData(form));
+      delete data.picture;
+      const file = pictureInput.files[0];
+      const nextPicture = file ? await readProjectPicture(file) : removePicture ? '' : undefined;
+      if (!dialog.open || form.dataset.id !== id) return;
       const folders = data.folders.split('\n').map(x => x.trim()).filter(Boolean).map(line => { const split = line.indexOf('|'); return split < 0 ? { path: line, label: '' } : { label: line.slice(0, split).trim(), path: line.slice(split + 1).trim() }; });
-      const saved = await call('projects.save', { ...data, id: form.dataset.id || undefined, folders });
+      const saved = await call('projects.save', { ...data, id: id || undefined, folders, picture: nextPicture });
       const callback = afterSave; dialog.close(); reveal(saved.id); toast('Project saved.'); callback?.(saved);
     } catch (error) { form.querySelector('.form-error').textContent = error.message; }
-    finally { button.disabled = false; }
+    finally { saving = false; button.removeAttribute('aria-disabled'); }
   });
   document.addEventListener('click', async event => {
     const b = event.target.closest('button'); if (!b) return;
@@ -90,7 +125,7 @@ export function projectsUI({ call, getState, escape: e, icon, toast, renderPage,
       if (b.dataset.projectEdit) edit(b.dataset.projectEdit, undefined, b);
       if (b.dataset.projectOpen) await openNew(undefined, { projectId: b.dataset.projectOpen });
       if (b.dataset.projectFolderOpen) await call('projects.folder', { id: b.dataset.projectFolderOpen, index: Number(b.dataset.folderIndex) });
-      if (b.hasAttribute('data-project-close')) dialog.close();
+      if (b.hasAttribute('data-project-close') && !saving) dialog.close();
       if (b.hasAttribute('data-project-folder')) { const chosen = await call('pickFolder'); if (chosen) form.elements.folders.value = [form.elements.folders.value.trim(), chosen].filter(Boolean).join('\n'); }
       if (b.hasAttribute('data-project-remove')) {
         if (!form.dataset.confirmDelete) { form.dataset.confirmDelete = 'true'; b.textContent = 'Confirm delete'; form.querySelector('.form-error').textContent = 'Deletes this project record. Project files and open consoles stay.'; return; }

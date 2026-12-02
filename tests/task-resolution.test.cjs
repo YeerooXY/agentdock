@@ -19,8 +19,8 @@ test('review findings and old manual jobs never self-approve', () => {
   assert.equal(resolutionCandidate(job, evidence).eligible, false);
   job.rounds[0].review.findings = []; assert.equal(resolutionCandidate(job, evidence).eligible, true);
 });
-test('no-check current work is labelled unverified; publication requires checks', () => {
+test('automatic resolution requires checks in both checkout modes', () => {
   const job = fixture(); job.checks = ''; job.rounds[0].check = { state: 'not-set', fingerprint: 'tree' };
-  assert.equal(resolutionCandidate(job, evidence).disposition, 'completed-unverified');
-  job.workflow = 'worktree'; assert.equal(resolutionCandidate(job, evidence).decisionRequired, true);
+  assert.equal(resolutionCandidate(job, evidence).reason, 'checks-incomplete');
+  job.workflow = 'worktree'; assert.equal(resolutionCandidate(job, evidence).eligible, false);
 });

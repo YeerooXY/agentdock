@@ -27,12 +27,12 @@ function lastStep(job, name, pick) {
   return null;
 }
 function checksSummary(job) {
-  const step = lastStep(job, 'check', s => s.outcome || ['failed', 'stale', 'done'].includes(s.state));
-  if (!job.checks && !step) return { status: 'none', summary: 'No checks command was set.' };
+  const step = job.rounds?.at(-1)?.check;
+  if (!job.checks && (!step || step.state === 'not-set')) return { status: 'none', summary: 'No checks command was set.' };
   if (!step) return { status: 'not-run', summary: 'Checks did not run.' };
   if (step.state === 'stale') return { status: 'stale', summary: 'Checks are out of date for the current files.' };
   if (step.state === 'blocked' || step.failureClass === 'infrastructure') return { status: 'blocked', summary: step.timedOut ? 'Checks timed out.' : 'See the check output for the cause.' };
-  if (step.outcome === 'passed') return { status: 'passed', summary: 'Checks passed.' };
+  if (['passed', 'done'].includes(step.state) && step.outcome === 'passed' && step.exitCode === 0 && !step.timedOut) return { status: 'passed', summary: 'Checks passed (exit 0).' };
   if (step.outcome === 'failed' || step.state === 'failed') return { status: 'failed', summary: step.timedOut ? 'Checks timed out.' : `Checks failed (exit ${step.exitCode ?? 'unknown'}).` };
   return { status: 'not-run', summary: 'Checks did not finish.' };
 }
@@ -41,7 +41,7 @@ function verdictFor(job, checks) {
   if (job.state === 'failed') return 'failed';
   if (checks.status === 'failed') return 'failed-checks';
   const clean = !(job.unresolved || []).length;
-  return ['passed', 'accepted'].includes(job.state) && clean ? 'ready' : 'needs-decision';
+  return ['passed', 'accepted'].includes(job.state) && checks.status === 'passed' && clean ? 'ready' : 'needs-decision';
 }
 function usageSummary(job) {
   try {
@@ -62,7 +62,7 @@ function buildOutcome(job) {
   const baseReady = summary || `${changeText}. Checks and review found nothing open.`;
   const outcome = {
     ready: lowFindings.length ? `${baseReady} Low visual note: ${sentence(lowFindings[0])}` : baseReady,
-    'needs-decision': unresolved.length ? `${changeText}. ${sentence(unresolved[0])}` : `${changeText}. Review the result before accepting.`,
+    'needs-decision': `${changeText}. ${unresolved.length ? sentence(unresolved[0]) : checks.status !== 'passed' ? checks.summary : 'Review the result before accepting.'}`,
     'failed-checks': `${changeText}. ${checks.summary}`,
     failed: sentence(job.error) || 'The task failed before it finished.',
     interrupted: sentence(job.error) || 'The task was stopped before it finished.'

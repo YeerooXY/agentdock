@@ -1,7 +1,7 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { byId } = require('./cli-catalog.cjs');
-const { atomicJson } = require('./storage.cjs');
+const { atomicJson, readJson } = require('./storage.cjs');
 const { STRATA_MODEL, strataConfig } = require('./local-models.cjs');
 const bridgeVariables = ['PADDOCK_BRIDGE_URL', 'PADDOCK_BRIDGE_TOKEN', 'PADDOCK_INSTRUCTIONS'];
 function bridgeConfig(runtime, syntax = 'shell') {
@@ -113,4 +113,11 @@ function prepareCli(id, { directory, runtime, summary, summaryPath, home = os.ho
   }
   return { args, env };
 }
-module.exports = { prepareCli, bridgeConfig, saveManagedMcp };
+function prepareAntigravityWorkerMcp(workFolder, runtime, home = os.homedir()) {
+  const workspaceMcp = readJson(path.join(workFolder, '.agents', 'mcp_config.json'), null);
+  if (workspaceMcp?.mcpServers?.paddock !== undefined) {
+    throw new Error('The workspace defines its own paddock MCP server. Rename that entry to use Paddock tools in task workers.');
+  }
+  return saveManagedMcp(path.join(home, byId.get('antigravity').mcp), bridgeConfig(runtime, 'inherit'));
+}
+module.exports = { prepareCli, bridgeConfig, saveManagedMcp, prepareAntigravityWorkerMcp };

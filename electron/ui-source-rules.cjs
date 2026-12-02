@@ -62,7 +62,8 @@ function cssFindings(file, text) {
     }
   }
   if (/(?:transition|animation)(?:-duration)?\s*:\s*(?!none)[^;}]*\d/.test(css) && !css.includes('prefers-reduced-motion')) found.push({ id: 'reduced-motion-missing', line: 1, detail: 'transitions or animations without a prefers-reduced-motion block' });
-  else found.push(...motionFindings(css));
+  // Loops are reported either way; without any reduced-motion block motionFindings finds no overrides to compare.
+  found.push(...motionFindings(css));
   return found.map(f => ({ ...f, file }));
 }
 
