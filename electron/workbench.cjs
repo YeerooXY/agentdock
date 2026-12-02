@@ -19,6 +19,12 @@ const { capture: captureScreens } = require('./screens/capture.cjs');
 const { listTargets: listScreenTargets, review: reviewScreens, changedFilesFromGit } = require('./screens/review.cjs');
 const reportRead = { includeReport: { type: 'boolean' }, reportOffset: { type: 'integer', minimum: 0 }, reportLimit: { type: 'integer', minimum: 2, maximum: 64000 }, reportRevision: { type: 'integer', minimum: 1 } };
 const taskPermissions = { profile: { enum: taskProfiles }, allowCommands: { type: 'array', maxItems: 20, items: { type: 'string', maxLength: 300 } } };
+const taskFiles = { type: 'array', minItems: 1, maxItems: 20, items: { type: 'string', maxLength: 500 } };
+const coordinatorTools = ['dock/start_task', 'dock/stop_task', 'dock/resume_task', 'dock/message_task', 'dock/close_task', 'dock/publish_task_screenshot', 'dock/recover_task_file'];
+const taskRef = { id: { type: 'string' }, repo: { type: 'string' } };
+const ownsTask = (job, session) => job.originConsoleKey
+  ? !!session?.consoleKey && job.originConsoleKey === session.consoleKey
+  : !!session?.id && job.originConsoleId === session.id;
 const schema = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const string = { type: 'string' };
 const { allEfforts } = require('./task-effort.cjs');
@@ -45,9 +51,12 @@ const nativeTools = [
   ['knowledge_directory', "Read a paged directory of persisted knowledge sections for this console's linked project. Metadata only: source inventory, semantic truth and actual source freshness are not verified. Continue with nextCursor; cursors reject changed revisions. Reads do not initialize or modify projects.", schema({ cursor: { type: 'string', maxLength: 512 }, limit: { type: 'integer', minimum: 1, maximum: 100 } })],
   ['knowledge_read', "Read complete persisted knowledge sections by stable ID for this console's linked project. Pass the directory revision to pin the read. maxBytes is a UTF-8 response budget, not a token estimate. remainingIds and requiredBytes indicate deferred whole sections; no semantic prose is truncated. decompositionRequired flags records exceeding the maximum read budget. recorded fields retain their original claims, with explicit unverified source/semantic assurance.", schema({ ids: { type: 'array', minItems: 1, maxItems: 32, uniqueItems: true, items: { type: 'string', pattern: '^[a-z][a-z0-9_:-]{0,95}$' } }, revision: { type: 'integer', minimum: 0 }, maxBytes: { type: 'integer', minimum: 2048, maximum: 262144 } }, ['ids'])],
   ['task_candidates', 'List accounts once with compact quota windows; implementers/reviewers are account IDs. Unknown quota has a separate short list. Set refresh:true to run the existing Usage refresh before discovery. Automatic free routes are limited to small tasks. Use accountId for full account/model details. Funding, freshness and local readiness remain explicit; assess model capability and context before start_task. Task folders default to the calling console.', schema({ size: { enum: ['small','medium','large'] }, refresh: { type: 'boolean' }, accountId: { type: 'string', minLength: 1, maxLength: 100 } })],
+  ['stop_task', 'Stop a task this console started and preserve its work.', schema(taskRef, ['id'])],
+  ['resume_task', 'Continue a stopped or incomplete worktree task on its existing files. Specify an implementer to switch accounts.', schema({ ...taskRef, implementer: taskAgent }, ['id'])],
+  ['message_task', 'Queue a message for the next turn of a worker this console started. Optional files are copied into ignored scratch storage.', schema({ ...taskRef, text: { type: 'string', minLength: 1, maxLength: 12000 }, files: taskFiles }, ['id', 'text'])],
   ['task_status', 'Read task progress, checks, review findings and changes. Use detail for the full view and waitSeconds to wait up to 45 seconds. Use the id returned by start_task and the same repo (defaults to the calling console folder).', schema({ id: string, repo: string, detail: { type: 'boolean' }, waitSeconds: { type: 'integer', minimum: 0, maximum: 45 }, ...reportRead }, ['id'])],
   ['close_task', 'Close a task this console started once it has stopped: it leaves the Tasks list and attention counts; its technical record stays in execution history. Use after task_status for a failed, superseded or replaced task, with a short reason the owner can read. A task with no live worker console (queued or waiting for an account) is stopped first; one with a running worker console needs the owner to stop it.', schema({ id: string, reason: { type: 'string', minLength: 1, maxLength: 300 }, repo: string }, ['id', 'reason'])],
-  ['start_task', 'Start an agent task. Use title and criteria to describe the goal and acceptance criteria. repo defaults to the calling console folder. Progress shows on the Tasks page, where a split plan may need the user\'s approval before work starts. Use task_candidates for each account’s supported effort settings. Choose installed account IDs; split tasks can use configured routing defaults. Checks run in the task folder. workflow defaults to current; a separate worktree requires the user\'s request. Agents may use subscription or API credits.', schema({ ...taskPermissions, title: { type: 'string', minLength: 1, maxLength: 200 }, criteria: { type: 'string', minLength: 1, maxLength: 12000 }, repo: string, implementer: taskAgent, planner: taskAgent, reviewer: { anyOf: [taskAgent, { type: 'null' }] }, split: { type: 'boolean' }, visualReview: { type: 'boolean' }, checks: { type: 'string', maxLength: 4000 }, workflow: { enum: ['current','worktree'] }, maxRounds: { type: 'integer', minimum: 1, maximum: 5 }, timeLimitMinutes: { type: 'integer', minimum: 5, maximum: 120 } }, ['title','criteria'])],
+  ['start_task', 'Start an agent task. Use title and criteria to describe the goal and acceptance criteria. repo defaults to the calling console folder. Progress shows on the Tasks page, where a split plan may need the user\'s approval before work starts. Use task_candidates for each account’s supported effort settings. Choose installed account IDs; split tasks can use configured routing defaults. Checks run in the task folder. workflow defaults to current; a separate worktree requires the user\'s request. Agents may use subscription or API credits.', schema({ ...taskPermissions, includeUncommitted: taskFiles, title: { type: 'string', minLength: 1, maxLength: 200 }, criteria: { type: 'string', minLength: 1, maxLength: 12000 }, repo: string, implementer: taskAgent, planner: taskAgent, reviewer: { anyOf: [taskAgent, { type: 'null' }] }, split: { type: 'boolean' }, visualReview: { type: 'boolean' }, checks: { type: 'string', maxLength: 4000 }, workflow: { enum: ['current','worktree'] }, maxRounds: { type: 'integer', minimum: 1, maximum: 5 }, timeLimitMinutes: { type: 'integer', minimum: 5, maximum: 120 } }, ['title','criteria'])],
   ['download_tool_repository', 'Download an authorized public GitHub tool repository into Paddock’s managed downloads folder and record its location for manual cleanup at uninstall. Does not build, install or run its code. Do not use this for user projects.', schema({ source: { type: 'string', maxLength: 500 }, name: { type: 'string', minLength: 1, maxLength: 120 } }, ['source'])],
   ['website_guide', 'Read interface design guidance for websites, desktop/Electron/mobile apps, game menus, dashboards and internal tools. Use app for application design. Start with overview, then choose relevant topics. Includes wording, layout, color, fonts, motion, loading and cross-platform verification. Read-only; no network calls.', schema({ topic: { type: 'string', enum: Object.keys(websiteTopics) } })],
   ['setup_status', 'Read compact setup readiness, installed agents, connections, saved key names and pending request IDs. Use detail for full configuration and installation details. Never returns key values.', schema({ detail: { type: 'boolean' } })],
@@ -109,13 +118,14 @@ class Workbench {
   tools(owner) {
     const session = owner ? this.getSessions?.()?.items.get(owner) || this.turns?.session(owner) : null;
     // Project, console and Knowledge administration stays out of task worker tool lists.
-    const admin = ['dock/project_create', 'dock/console_open', 'dock/set_knowledge'];
+    const admin = ['dock/project_create', 'dock/console_open', 'dock/set_knowledge', ...coordinatorTools];
     return nativeTools.filter(tool => !(session?.taskId && admin.includes(tool.name)) && (!tool.name.startsWith('dock/delegat') || this.delegation?.getSettings()?.delegationEnabled === true) &&
       (!tool.name.startsWith('dock/knowledge_') || (session ? this.knowledgeAccess?.enabled(session.projectId) === true : ['read', 'automatic'].includes(this.getSettings?.()?.knowledgeMode))));
   }
   async invoke(name, args, owner) {
     const session = owner ? this.getSessions().items.get(owner) || this.turns?.session(owner) : null;
     if (owner && !session?.alive) throw new Error('This console is no longer open.');
+    if (session?.taskId && coordinatorTools.includes(name)) throw Error('Task tools that change work are available to the coordinating console.');
     if (session?.taskId && ['dock/knowledge_initialize', 'dock/knowledge_write'].includes(name)) {
       const parent = this.getTasks?.()?.jobs.get(session.taskId), job = parent?.subtasks?.find(item => item.id === session.sliceId) || parent;
       if (!job || !['implementing', 'building'].includes(job.state)) throw Error('Documentation writes are unavailable to planning/review workers.');
@@ -198,13 +208,18 @@ class Workbench {
         if (!tasks) throw new Error('Tasks are unavailable.');
         return tasks.status(args.id, args.repo ?? session?.cwd ?? context.project ?? this.getProject(), args);
       }
+      case 'dock/stop_task':
+      case 'dock/resume_task':
+      case 'dock/message_task':
       case 'dock/close_task': {
         const tasks = this.getTasks?.();
         if (!tasks) throw new Error('Tasks are unavailable.');
         // An agent closes only tasks its own console started; others stay with the owner.
         const job = await tasks.status(args.id, args.repo ?? session?.cwd ?? context.project ?? this.getProject());
-        const ownsTask = job.originConsoleKey ? !!session?.consoleKey && job.originConsoleKey === session.consoleKey : !!session?.id && job.originConsoleId === session.id;
-        if (!ownsTask) throw new Error('Only the console that started this task can close it. The owner can close it on the Tasks page.');
+        if (!ownsTask(job, session)) throw Error('Only the console that started this task can manage it.');
+        if (name === 'dock/stop_task') { const stopped = await tasks.stop(args.id); return { id: stopped.id, state: stopped.state, error: stopped.error }; }
+        if (name === 'dock/resume_task') { const resumed = await tasks.resume(args.id, args.implementer); return { id: resumed.id, state: resumed.state }; }
+        if (name === 'dock/message_task') return tasks.message(args.id, args.text, args.files);
         // A task with no live worker console (queued or waiting for an account)
         // is stopped first; a live worker still needs the owner's Stop.
         const live = (this.getSessions()?.list?.() || []).some(item => item.taskId === args.id && item.processAlive);

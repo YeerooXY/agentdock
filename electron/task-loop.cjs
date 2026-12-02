@@ -14,6 +14,7 @@ const { TASK_SCHEMA_VERSION, ATTEMPT_SCHEMA_VERSION, STEERING_SCHEMA_VERSION, at
 const { STRATA_MODEL, strataConfig, validOpenCodeTaskModel } = require('./local-models.cjs');
 const { checkLaunch, checkOutcome } = require('./worker-checks.cjs');
 const { taskPermissions, permissionRoute, sandboxedCheck, validationEnvironment } = require('./task-permissions.cjs');
+const { prepareScratch, importChanges, shareFiles } = require('./task-files.cjs');
 const { taskUsage } = require('./workflow-usage.cjs');
 const { buildOutcome } = require('./task-outcome.cjs');
 const { resolutionCandidate } = require('./task-resolution.cjs');
@@ -64,6 +65,7 @@ const { getScheduler, parallelLimit } = require('./scheduler.cjs');
 const { MergeBack } = require('./merge-back.cjs');
 const REFRESHABLE = new Set(['passed', 'needs-you']), REFRESH_LIMIT = 2, MAX_HISTORY = 20, VERIFICATION_AGE = 7 * 24 * 60 * 60_000;
 class ProviderError extends Error {}
+class QuotaError extends ProviderError {}
 class CheckLaunchError extends Error {}
 const oversizedDiff = error => ['PADDOCK_DIFF_TOO_LARGE', 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'].includes(error?.code) || /^(?:stdout|stderr) maxBuffer length exceeded\b/i.test(error?.message || '');
 const missingBaseline = error => error?.code === 'PADDOCK_BASELINE_MISSING' || (Number.isInteger(error?.code) && /bad object|bad revision|unknown revision|not a valid object|unable to read tree/i.test(error?.message || ''));
@@ -226,6 +228,8 @@ class TaskLoop extends EventEmitter {
   assignment(raw, role, candidates = this.candidates()) {
     const account = candidates.find(choice => TASK_PROVIDERS.includes(choice.provider) && choice.id === raw?.accountId && choice.installed !== false && choice.signedIn !== false && choice.available !== false);
     if (!account) throw new Error(`Choose an available ${role} account. Strata requires a saved local API; cloud agents require sign-in.`);
+    const allowance = accountAllowance(account.id, this.getLimits(), this.now());
+    if (allowance.blocked) throw new QuotaError(`${account.label} has no quota remaining. Choose another account or refresh usage after it resets.`);
     const model = input(raw.model || account.model || '', 120, 'a model');
     if (model && (!/^[\w.:/-]{1,120}$/.test(model) || model.startsWith('-'))) throw new Error('Use a model name with letters, numbers, dots, colons, slashes, underscores or dashes.');
     if (account.provider === 'opencode' && !validOpenCodeTaskModel(account.id, model)) throw new Error('Choose a model supported by this OpenCode account. Strata uses strata/local.');
@@ -235,7 +239,7 @@ class TaskLoop extends EventEmitter {
     const mediumSupported = effortLevels(account.provider).includes('medium') && (Array.isArray(discovered?.efforts) ? discovered.efforts.includes('medium') : ['claude', 'codex'].includes(account.provider));
     const effort = validateEffort(account.provider, raw.effort === undefined && mediumSupported ? 'medium' : raw.effort, { model, models: account.models });
     return { accountId: account.id, provider: account.provider, label: account.label, model,
-      funding: accountFunding(account, accountAllowance(account.id, this.getLimits(), this.now()), this.getSettings().routing), effort, requestedEffort: effort || null };
+      funding: accountFunding(account, allowance, this.getSettings().routing), allowanceStatus: allowance.status, effort, requestedEffort: effort || null };
   }
   // Plan-ready tasks wait for approval and hold no running slot or repository lock.
   occupying(except) { return [...this.jobs.values()].filter(job => job.kind !== 'owner-message' && job.id !== except && (RUNNING.has(job.state) || this.cancelling.has(job.id))); }
@@ -253,7 +257,38 @@ class TaskLoop extends EventEmitter {
   }
   reviewFindings(reply) { return findings(reply); }
   approvePlan(args) { return this.split.approve(args); }
-  resume(id) { return this.split.resume(id); }
+  async resume(id, replacement) {
+    const job = this.jobs.get(String(id));
+    if (job?.split && replacement === undefined) return this.split.resume(id);
+    if (!job || job.split || job.workflow !== 'worktree' || !['failed', 'needs-you', 'interrupted', 'stopped'].includes(job.state)) throw Error('Resume a stopped or incomplete single-worker worktree task.');
+    if (job.supersededBy || job.dismissedAt || this.pending.has(job.id) || this.cancelling.has(job.id) || this.unconfirmed.has(job.id) ||
+      (Number.isInteger(job.processPid) && this.isProcessAlive(job.processPid))) throw Error('The task is closed, superseded or still shutting down.');
+    const implementer = this.assignment(replacement ?? job.implementer, 'implementer');
+    permissionRoute(job.permissions, implementer.provider);
+    if (job.reviewer?.accountId === implementer.accountId) throw Error('Choose an account different from the reviewer.');
+    this.ensureAvailable(job);
+    const state = job.state;
+    await this.split.assertBranch(job);
+    if (job.state !== state || this.closing || this.pending.has(job.id)) throw Error('The task changed before it could resume.');
+    this.ensureAvailable(job);
+    const before = { ...job };
+    Object.assign(job, { implementer, state: 'implementing', finishedAt: null, error: '', blocker: null, unresolved: [],
+      verificationExpired: false, fingerprint: null, runStartedAt: this.now(), deadlineAt: this.now() + job.timeLimitMinutes * 60_000 });
+    if (!this.changed(job)) { Object.assign(job, before); throw Error('The resumed assignment could not be saved.'); }
+    this.launchTask(job, job.checks, { additionalRounds: true });
+    return this.view(job);
+  }
+
+  message(id, text, files) {
+    const job = this.jobs.get(id);
+    const item = this.workers?.sessions.items.get(job?.workerSession?.id);
+    if (!item || !item.steeringSupported || !['implementing', 'checking', 'reviewing'].includes(job.state)) throw Error('Wait for a worker that supports steering.');
+    input(text, 12000, 'a worker message', true);
+    const shared = files === undefined ? [] : shareFiles(job, files);
+    const message = shared.length ? `${text}\n\nShared files:\n${shared.join('\n')}` : text;
+    const delivery = this.workers.submit({ id: item.id, consoleKey: item.consoleKey, launchId: item.launchId, submissionId: randomUUID(), text: message });
+    return { delivery, shared };
+  }
   startSplit(job, planning, command = job.checks) {
     const remaining = Math.max(0, job.timeLimitMinutes * 60_000 - (job.activeElapsedMs || 0)), started = this.now();
     job.deadlineAt = started + remaining;
@@ -329,6 +364,9 @@ class TaskLoop extends EventEmitter {
     });
     return { ...(detail ? view : summary), ...(reportPending ? { reportPending: true } : includeReport ? { report: this.executionHistory.read('task', job.id, { offset: reportOffset, limit: reportLimit, revision: reportRevision }) } : {}) };
   }
+  launchTask(job, command = job.checks, options) {
+    this.pending.set(job.id, this.runTask(job, command, options).catch(error => this.finish(job, error instanceof ProviderError ? 'failed' : 'needs-you', error instanceof ProviderError ? redactText(error.message) : repositoryError(error))).finally(() => this.pending.delete(job.id)));
+  }
   git(cwd, args) { return runGit(cwd, args, this.run); }
   async start(args = {}, { dispatch = null, approvedPlan = null } = {}) {
     if (dispatch && (dispatch.parent !== this.jobs.get(dispatch.parent?.id) || dispatch.parent.kind !== 'owner-message' || dispatch.parent.state !== 'building')) throw Error('The approved message plan is no longer running.');
@@ -340,8 +378,8 @@ class TaskLoop extends EventEmitter {
     if (args.split !== undefined && typeof args.split !== 'boolean') throw new Error('Split into subtasks must be on or off.');
     if (args.visualReview !== undefined && typeof args.visualReview !== 'boolean') throw new Error('Visual review must be on or off.');
     const boundedWorker = [args.implementer?.accountId, args.planner?.accountId].some(id => id === 'opencode:strata' || isNativeWorker(id?.split(':')[0]));
-    const split = args.split === true || !!approvedPlan, workflow = split ? 'worktree' : args.workflow ?? 'current', maxRounds = args.maxRounds ?? (boundedWorker ? 1 : 3), timeLimitMinutes = args.timeLimitMinutes ?? 30;
-    if ((split || workflow === 'worktree') && checks !== redactText(checks)) throw new Error('Use a checks command that can be saved without private text. Read credentials from the environment.');
+    const split = args.split === true || !!approvedPlan, maxRounds = args.maxRounds ?? (boundedWorker ? 1 : 3), timeLimitMinutes = args.timeLimitMinutes ?? 30;
+    let workflow = split ? 'worktree' : args.workflow ?? 'current';
     if (!['current', 'worktree'].includes(workflow)) throw new Error('Choose Current branch or Separate worktree.');
     if (!Number.isInteger(maxRounds) || maxRounds < 1 || maxRounds > 5) throw new Error('Use 1 to 5 rounds.');
     if (!Number.isInteger(timeLimitMinutes) || timeLimitMinutes < 5 || timeLimitMinutes > 120) throw new Error('Use a time limit of 5 to 120 minutes.');
@@ -363,7 +401,9 @@ class TaskLoop extends EventEmitter {
     const permissions = await taskPermissions(this.git.bind(this), repo, policyBase, { ...args, checks });
     permissionRoute(permissions, implementer.provider);
     if (permissions && split) throw Error('Start a single worker task to use a workspace permission profile.');
-    if (permissions && workflow !== 'worktree') throw Error('Choose a worktree for this workspace permission profile.');
+    if (args.includeUncommitted !== undefined && split) throw Error('Select uncommitted files for a single-worker worktree.');
+    if (permissions || args.includeUncommitted !== undefined) workflow = 'worktree';
+    if ((split || workflow === 'worktree') && checks !== redactText(checks)) throw new Error('Use a checks command that can be saved without private text. Read credentials from the environment.');
     this.checkCapacity(repoKey, undefined, workflow);
     // A worktree reservation never blocks the repository's current branch.
     const reservation = workflow === 'worktree' ? `${repoKey}#worktree#${randomUUID()}` : repoKey;
@@ -372,14 +412,22 @@ class TaskLoop extends EventEmitter {
       const id = randomUUID(), sourceRevision = policyBase;
       const targetBranch = workflow === 'worktree' ? (await this.git(repo, ['branch', '--show-current'])).trim() : null;
       if (workflow === 'worktree' && !targetBranch) throw Error('Choose a named target branch before starting a worktree task.');
-      let workFolder = repo, baseline = sourceRevision, baselineUntracked = [], baselineUntrackedState = {}, branch = null;
+      let workFolder = repo, baseline = sourceRevision, baselineUntracked = [], baselineUntrackedState = {}, branch = null, scratch, includedFiles;
       if (workflow === 'worktree') {
         if (approvedPlan && (await this.git(repo, ['status', '--porcelain', '--untracked-files=normal'])).trim()) throw Error('Commit or stash local changes before starting parallel worktrees. No lanes were started.');
         if (dispatch && dispatch.parent.state !== 'building') throw Error('The approved message plan was stopped. No worker started.');
         workFolder = path.join(this.root, 'task-worktrees', id); branch = `paddock/task-${id.slice(0, 8)}`;
         fs.mkdirSync(path.dirname(workFolder), { recursive: true });
         await this.git(repo, ['worktree', 'add', workFolder, '-b', branch, sourceRevision]);
-        if (!permissions) linkDependencies(repo, workFolder);
+        try {
+          scratch = await prepareScratch(this.git.bind(this), { workFolder, id });
+          if (args.includeUncommitted !== undefined) includedFiles = await importChanges(this.git.bind(this), repo, workFolder, sourceRevision, args.includeUncommitted);
+          if (!permissions) linkDependencies(repo, workFolder);
+        } catch (error) {
+          await this.git(repo, ['worktree', 'remove', '--force', workFolder]).catch(() => {});
+          await this.git(repo, ['branch', '-D', branch]).catch(() => {});
+          throw error;
+        }
       } else {
         baselineUntracked = (await this.git(repo, ['ls-files', '-z', '--others', '--exclude-standard'])).split('\0').filter(Boolean);
         const states = [];
@@ -390,7 +438,7 @@ class TaskLoop extends EventEmitter {
       const job = { id, automaticResolution: this.getSettings().autoResolveTasks === true, schemaVersion: TASK_SCHEMA_VERSION, attemptSchemaVersion: ATTEMPT_SCHEMA_VERSION, steeringSchemaVersion: STEERING_SCHEMA_VERSION, eventSequence: 0, steeringSequence: 0,
         repo, repoKey, workFolder, targetBranch, projectId: args.projectId || null, originConsoleId: typeof args.originConsoleId === 'string' ? args.originConsoleId.slice(0, 80) : null, originConsoleKey: typeof args.originConsoleKey === 'string' ? args.originConsoleKey.slice(0, 100) : null, acknowledgedAt: null, dismissedAt: null, supersededBy: null, title: redactText(title), criteria: redactText(criteria), checks: redactText(checks), workflow, branch, sourceRevision, baseline, baselineUntracked, baselineUntrackedState,
         implementer, reviewer, images, ...(permissions ? { permissions } : {}), ...(dispatch ? { dispatchId: dispatch.parent.id } : {}), visualReview: !permissions && args.visualReview !== false, why: { implementer: 'Selected by you.', reviewer: reviewer ? 'Selected by you.' : 'No review selected.' },
-        maxRounds, maxRoundsExplicit: args.maxRounds !== undefined, timeLimitMinutes, startedAt: this.now(), finishedAt: null, state: split ? 'planning' : 'implementing', rounds: [], unresolved: [], log: [], error: '', fingerprint: null, diffStat: '', finalDiff: '', resultId: null,
+        scratch, includedFiles, maxRounds, maxRoundsExplicit: args.maxRounds !== undefined, timeLimitMinutes, startedAt: this.now(), finishedAt: null, state: split ? 'planning' : 'implementing', rounds: [], unresolved: [], log: [], error: '', fingerprint: null, diffStat: '', finalDiff: '', resultId: null,
         ...(split ? { split: true, planner: implementer, planReviewer: reviewer, planRounds: [], subtasks: [], parallelLimit: approvedPlan ? dispatch.parent.parallelLimit : parallelLimit(this.getSettings()), activeElapsedMs: 0, integrationHead: sourceRevision } : {}),
         ...(approvedPlan ? { dispatchParallel: true, size: dispatch.parent.integration.size } : {}) };
       if (approvedPlan) this.split.useApprovedPlan(job, approvedPlan);
@@ -405,7 +453,7 @@ class TaskLoop extends EventEmitter {
       if (this.closing) { await this.finish(job, 'interrupted', 'Paddock closed before this task finished.'); return this.view(job); }
       // The command is held separately while running; agents only receive check output.
       if (split) this.startSplit(job, !approvedPlan, checks);
-      else this.pending.set(id, this.runTask(job, checks).catch(error => this.finish(job, error instanceof ProviderError ? 'failed' : 'needs-you', error instanceof ProviderError ? redactText(error.message) : repositoryError(error))).finally(() => this.pending.delete(id)));
+      else this.launchTask(job, checks);
       return this.view(job);
     } finally { this.reserved.delete(reservation); }
   }
@@ -464,6 +512,7 @@ class TaskLoop extends EventEmitter {
     return [
       `Repository task: ${job.title}`, `Acceptance criteria:\n${job.criteria}`, `Source revision: ${job.sourceRevision}`, `Workflow: ${job.workflow}; work folder: ${job.workFolder}`,
       job.split || job.parentId ? contractPrompt(job) : '',
+      job.scratch ? `Put temporary work in ${job.scratch}. Paddock excludes this folder from integration.` : '',
       `Files changed so far by this task:\n${[...changes.files, ...changes.untracked].join('\n') || '(none)'}`,
       failures.length ? `Previous failed checks:\n${tail(failures.join('\n\n'), 4000)}` : '',
       confirmed.length ? `Confirmed review findings (verify each against the current code and fix remaining problems):\n${confirmed.join('\n')}` : '',
@@ -565,7 +614,8 @@ class TaskLoop extends EventEmitter {
       }
       if (RUNNING.has(job.state)) await this.finish(job, 'needs-you', 'The task used its remaining rounds.');
     } catch (error) {
-      if (RUNNING.has(job.state)) await this.finish(job, error instanceof ProviderError ? 'failed' : 'needs-you', error instanceof ProviderError ? redactText(error.message) : repositoryError(error));
+      if (error instanceof QuotaError) job.blocker = 'quota';
+      if (RUNNING.has(job.state)) await this.finish(job, error instanceof ProviderError && !(error instanceof QuotaError) ? 'failed' : 'needs-you', error instanceof ProviderError ? redactText(error.message) : repositoryError(error));
     } finally {
       clearTimeout(timer);
       const lingering = this.unconfirmed.get(job.id);
@@ -675,7 +725,8 @@ class TaskLoop extends EventEmitter {
       release = await this.acquireProvider(job, step);
       if (!release || !RUNNING.has(job.state)) return {};
       const choice = this.candidates().find(choice => choice.id === step.accountId);
-      if (!choice?.executable) throw new ProviderError(`${step.label} is no longer installed or signed in.`);
+      if (!choice?.executable || choice.installed === false || choice.signedIn === false || choice.available === false) throw new ProviderError(`${step.label} is unavailable. Check installation, sign-in or local readiness.`);
+      if (accountAllowance(step.accountId, this.getLimits(), this.now()).blocked) throw new QuotaError(`${step.label} has no quota remaining. Partial work was kept.`);
       try { await this.prepareAccount(step.accountId, step.provider); prepared = true; }
       catch (error) { throw new ProviderError(error.message); }
       if (job.dispatchParallel || this.jobs.get(job.parentId)?.dispatchParallel) this.dispatcher.checkAssignments(job);
@@ -744,12 +795,13 @@ class TaskLoop extends EventEmitter {
       const result = await this.process(job, launch, { workingDirectory: textDirectory, environment: env, brief: step.provider === 'opencode' ? '' : brief, provider: step.provider, step, worker: !review && !!this.workers });
       if (!RUNNING.has(job.state)) return {};
       if (result.code !== 0 || result.providerError) {
+        if (/rate.?limit|quota|usage limit|limit reached|exceeded.{0,30}limit|hit your limit|\b429\b/i.test(step.provider === 'pi'
+          ? result.native?.failureReason || '' : result.stdout + result.output)) throw new QuotaError(`${step.label} reached its rate limit or quota. Partial work was kept.`);
         if (step.provider === 'pi' && result.native?.failureReason) throw new ProviderError(result.native.failureReason);
         // Pi output includes generated code and briefs. Words such as "author"
         // or "authentication" there do not establish an authentication error.
         const hint = step.provider !== 'pi' && /not (?:logged|signed) in|please (?:log|sign) ?in|please run \/login|run \/login to|(?:log|sign)[ -]?in (?:is )?required|unauthori[sz]ed|authentication (?:failed|required|expired)|session (?:has )?expired|invalid (?:api key|credentials)/i.test(result.stdout + result.output) ? ` Sign in to ${step.label} in a console first.` : '';
-        const quota = /rate.?limit|quota|usage limit|limit reached|exceeded.{0,30}limit|hit your limit|429/i.test(result.stdout + result.output) ? ' Provider quota or rate limit reached.' : '';
-        throw new ProviderError(`${step.label} ${result.code ? `exited with code ${result.code}` : 'could not finish the request'}.${hint}${quota}`);
+        throw new ProviderError(`${step.label} ${result.code ? `exited with code ${result.code}` : 'could not finish the request'}.${hint}`);
       }
       const summaryReply = summary => {
         if (this.workers) progressLog({ brief, environment: env, append: line => this.workers.output(job, line) })(summary);

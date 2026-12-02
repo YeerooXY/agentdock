@@ -63,6 +63,47 @@ function fixture(t, script = [], overrides = {}) {
 }
 const edit = cwd => fs.writeFileSync(path.join(cwd, 'app.js'), 'const a = 1;\nconst b = 2;\n');
 
+test('known exhausted accounts fail before a task is created', async t => {
+  const f = fixture(t, [], { getLimits: () => [{ accountId: codex.id, observedAt: Date.now() - 10, windows: [{ label: 'Weekly', usedPercent: 100 }] }] });
+  await assert.rejects(f.start({ workflow: 'worktree', reviewer: null }), /no quota remaining/);
+  assert.equal(f.loop.jobs.size, 0);
+  assert.equal(f.spawned.length, 0);
+});
+
+test('quota stops preserve a worktree and a new provider continues the same task', async t => {
+  const f = fixture(t, [{ edit, code: 1, stderr: 'Provider quota exhausted' }, { type: 'implement' }, { code: 0 }]);
+  const started = await f.start({ workflow: 'worktree', reviewer: null });
+  const first = await f.done(started);
+  assert.equal(first.state, 'needs-you');
+  assert.equal(first.blocker, 'quota');
+  assert.deepEqual(first.changedFiles, ['app.js']);
+  const resumed = await f.loop.resume(started.id, { accountId: claude.id });
+  const finished = await f.done(resumed);
+  assert.equal(finished.workFolder, started.workFolder);
+  assert.equal(finished.rounds.length, 2);
+  assert.equal(finished.rounds[1].implement.accountId, claude.id);
+  assert.equal(finished.state, 'passed');
+});
+
+test('worktree startup imports only selected local files and keeps shared scratch out of Git', async t => {
+  const f = fixture(t, [{ type: 'implement' }, { code: 0 }]);
+  edit(f.repo);
+  fs.writeFileSync(path.join(f.repo, 'selected.txt'), 'selected');
+  fs.writeFileSync(path.join(f.repo, 'other.txt'), 'other');
+  const staged = git(f.repo, 'status', '--porcelain');
+  const job = await f.start({ workflow: 'worktree', reviewer: null, includeUncommitted: ['app.js', 'selected.txt'] });
+  await f.done(job);
+  assert.match(fs.readFileSync(path.join(job.workFolder, 'app.js'), 'utf8'), /b = 2/);
+  assert.equal(fs.readFileSync(path.join(job.workFolder, 'selected.txt'), 'utf8'), 'selected');
+  assert.equal(fs.existsSync(path.join(job.workFolder, 'other.txt')), false);
+  const { shareFiles } = require('../electron/task-files.cjs');
+  const shared = shareFiles(job, ['other.txt']);
+  assert.equal(fs.readFileSync(path.join(job.workFolder, shared[0]), 'utf8'), 'other');
+  assert.equal(git(job.workFolder, 'check-ignore', '--', shared[0]).trim(), shared[0]);
+  assert.throws(() => shareFiles(job, ['../other.txt']), /regular/);
+  assert.equal(git(f.repo, 'status', '--porcelain'), staged);
+});
+
 test('task startup refuses a failed initial durable save before launching a worker', async t => {
   const f = fixture(t);
   const blocked = path.join(f.temp, 'blocked-storage');
