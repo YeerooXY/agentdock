@@ -23,6 +23,7 @@ const { sessionPolicy } = require('./providers/index.cjs');
 
 const isPanel = item => ['code', 'web', 'review'].includes(item?.kind);
 const MODEL_ID = /^[a-zA-Z0-9][a-zA-Z0-9._:/\[\]@+-]{0,199}$/;
+const lastTypingInteraction = new WeakMap();
 // A model applied through switchSettings stays with the console across restores
 // until the provider reports a different one (an in-CLI change or a fallback).
 function selectedModel(item) {
@@ -237,12 +238,17 @@ class Sessions extends EventEmitter {
     if (item.switching) throw new Error('This console is switching accounts. Your composer draft stays on the phone until switching finishes.');
     if (typeof data !== 'string' || data.length > 65536) throw new Error('Terminal input is too large.');
     if (!sessionPolicy(item.provider).focusReports && (data === '\x1b[I' || data === '\x1b[O')) return;
-    if (!draft && data && (!data.startsWith('\x1b') || data.startsWith('\x1b[200~'))) {
-      this.ownerInteraction(id, 'typing', { ownerTurn: /[\r\n]/.test(data) || undefined });
-    }
     item.terminal.write(data);
+    const ownerTurn = !draft && /[\r\n]/.test(data);
+    if (this.ownerConsoles && !draft && data && (!data.startsWith('\x1b') || data.startsWith('\x1b[200~'))) {
+      const now = Date.now();
+      if (ownerTurn || now - (lastTypingInteraction.get(item) ?? -Infinity) > 1000) {
+        this.ownerInteraction(id, 'typing', { ownerTurn: ownerTurn || undefined });
+        lastTypingInteraction.set(item, now);
+      }
+    }
     if (!draft && !data.startsWith('\x1b')) item.lastInputAt = Date.now();
-    if (!draft && /[\r\n]/.test(data) && cliAgents.has(item.provider) && !item.remote) { item.state = 'active'; item.updatedAt = Date.now(); this.emit('changed'); }
+    if (ownerTurn && cliAgents.has(item.provider) && !item.remote) { item.state = 'active'; item.updatedAt = Date.now(); this.emit('changed'); }
   }
   ownerInteraction(id, kind, flags = {}) {
     const item = this.items.get(id);

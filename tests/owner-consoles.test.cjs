@@ -377,6 +377,27 @@ test('typed and pasted input count; terminal protocol reports and queued deliver
   assert.ok(writes.length > 0);
 });
 
+test('terminal writes precede owner interactions and rapid typing records at most twice including Enter', t => {
+  t.mock.method(Date, 'now', () => 2_000_000);
+  const writes = [], interactions = [];
+  const sessions = new Sessions(process.cwd(), {
+    pty: { spawn() { assert.fail('No process launch'); } },
+    ownerConsoles: { interaction(_key, _launch, kind, flags) {
+      interactions.push({ writeCount: writes.length, kind, ownerTurn: flags.ownerTurn });
+    } }
+  });
+  sessions.items.set('a', { id: 'a', consoleKey: 'key', launchId: 'launch', provider: 'codex', alive: true,
+    terminal: { write: data => writes.push(data) } });
+  const inputs = [...Array(50).fill('x'), '\r'];
+  for (const data of inputs) sessions.write('a', data);
+
+  assert.deepEqual(writes, inputs);
+  assert.deepEqual(interactions, [
+    { writeCount: 1, kind: 'typing', ownerTurn: undefined },
+    { writeCount: 51, kind: 'typing', ownerTurn: true }
+  ]);
+});
+
 
 test('TaskLoop admission waits for owner capacity, persists reason and holds unconfirmed process slots', async t => {
   const f = fixture(t); f.register('owner', { ownerCreated: true }); f.touch('owner', 'typing', { draft: true });
