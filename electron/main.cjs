@@ -588,9 +588,11 @@ app.whenReady().then(() => guardStartup(async () => {
     if (error) {
       storageError = taskStorageError = error;
       publish();
-    } else {
+    } else if (taskStorageError) {
+      // Publish only when a shown task storage error clears, not after every successful save.
       if (storageError === taskStorageError) storageError = null;
       taskStorageError = null;
+      publish();
     }
   });
   // Snapshots no longer refresh; verification runs on its own timer.
