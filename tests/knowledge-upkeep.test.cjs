@@ -424,3 +424,13 @@ test('proof settlement is idempotent and a committed operation is never re-settl
   assert.equal(again.receipt.mode, 'proven-no-change'); assert.equal(again.enqueuedAt, record.enqueuedAt);
   assert.equal(f.queue.revision(f.project.id), revision, 'replays write nothing');
 });
+
+test('an unproven operation is not re-proven on every tick', async t => {
+  const f = fixture(t), job = emptyDelta(f, { mutate: job => { job.baseline = 'not-a-revision'; } }); f.upkeep.getJobs = () => [job];
+  let clock = 1_000_000, proofs = 0; f.upkeep.now = () => clock;
+  const prove = f.upkeep.proveJob.bind(f.upkeep); f.upkeep.proveJob = job => { proofs++; return prove(job); };
+  await f.upkeep.tick(); await f.upkeep.tick(); assert.equal(proofs, 1);
+  clock += 5 * 60_000; await f.upkeep.tick(); assert.equal(proofs, 2);
+  clock += 5 * 60_000; await f.upkeep.tick(); assert.equal(proofs, 2, 'the wait doubles after each failure');
+  clock += 5 * 60_000; await f.upkeep.tick(); assert.equal(proofs, 3);
+});

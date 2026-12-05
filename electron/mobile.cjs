@@ -26,7 +26,15 @@ const match = (value, stored) => {
   const a = Buffer.from(value), b = Buffer.from(stored);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 };
+// os.networkInterfaces() is a slow native call on Windows and snapshot() runs on every publish.
+let interfaceCache = { at: 0, list: [] };
 function interfaces() {
+  const now = Date.now();
+  if (now - interfaceCache.at < 5000) return interfaceCache.list;
+  interfaceCache = { at: now, list: listInterfaces() };
+  return interfaceCache.list;
+}
+function listInterfaces() {
   return Object.entries(os.networkInterfaces()).flatMap(([name, addresses]) => addresses.filter(a => a.family === 'IPv4' && isPrivate(a.address)).map(a => ({ name, address: a.address, tailscale: /^100\./.test(a.address), local: a.internal }))).sort((a, b) => Number(b.tailscale) - Number(a.tailscale));
 }
 function deviceName(value) {

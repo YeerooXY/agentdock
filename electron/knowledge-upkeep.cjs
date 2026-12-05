@@ -18,9 +18,10 @@ function deltaEvidenceFor(job, listed) {
   const positive = evidence?.schemaVersion === 1 && evidence.complete === true && evidence.omittedCount === 0 && evidence.changedCount === listed.length && listed.length <= MAX_TOUCHED_PATHS;
   return { schemaVersion: 1, complete: positive, omittedCount, changedCount: listed.length };
 }
+const PROOF_RETRY_MS = 5 * 60_000, PROOF_RETRY_MAX_MS = 6 * 3_600_000;
 class KnowledgeUpkeep {
   constructor({ access, queue, getSettings, getProjects, getJobs = () => [], runTurn, canRun = () => true, selectWorker = null, onChange = () => {}, now = Date.now }) {
-    Object.assign(this, { access, queue, getSettings, getProjects, getJobs, runTurn, canRun, selectWorker, onChange, now }); this.running = false; this.projectStatus = new Map(); this.stopped = false; this.lastStatus = null; this.dirtyCache = new Map(); this.budgetFile = path.join(access.store.root, 'knowledge-model-budget.json');
+    Object.assign(this, { access, queue, getSettings, getProjects, getJobs, runTurn, canRun, selectWorker, onChange, now }); this.running = false; this.projectStatus = new Map(); this.stopped = false; this.lastStatus = null; this.dirtyCache = new Map(); this.proofRetry = new Map(); this.budgetFile = path.join(access.store.root, 'knowledge-model-budget.json');
     try { this.budget = new KnowledgeBudget(this.budgetFile, now); } catch (error) { this.budgetError = error.message; }
   }
   changed() { this.epoch = (this.epoch || 0) + 1; this.onChange(); }
@@ -95,8 +96,16 @@ class KnowledgeUpkeep {
       try { records = this.queue.dirty(project.id).filter(record => !record.touchedPaths.length); } catch { continue; }
       for (const record of records) {
         const job = pending.get(record.operationId);
-        if (!job || job.id !== record.taskId) continue;
-        try { this.proveJob(job); } catch { /* The operation stays unsettled. */ }
+        if (!job || job.id !== record.taskId || !this.authorized(job)) continue;
+        // A proof walks and hashes the whole repository on the main thread. An unproven
+        // operation waits 5 min, doubling to 6 h, instead of repeating every tick.
+        const retry = this.proofRetry.get(record.operationId), now = this.now();
+        if (retry && now < retry.at) continue;
+        let proven = false;
+        try { proven = this.proveJob(job); } catch { /* The operation stays unsettled. */ }
+        if (proven) { this.proofRetry.delete(record.operationId); continue; }
+        const delay = Math.min(retry ? retry.delay * 2 : PROOF_RETRY_MS, PROOF_RETRY_MAX_MS);
+        this.proofRetry.set(record.operationId, { at: now + delay, delay });
       }
     }
   }
