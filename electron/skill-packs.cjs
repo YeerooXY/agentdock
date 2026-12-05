@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const crypto = require('node:crypto');
-const { readJson, atomicJson } = require('./storage.cjs');
+const { readJson, atomicJson, atomicJsonAsync } = require('./storage.cjs');
 const { catalog, ensureCatalogPack, generateRootSkill } = require('./skill-catalog.cjs');
 const policy = require('./skill-policy.cjs');
 
@@ -29,8 +29,9 @@ function frontmatter(text) {
 }
 // Relative file list with hashes. Links are skipped so a pack cannot pull in
 // files from outside its folder.
-function walk(root, { rejectLinks = false } = {}) {
-  const files = {}; let bytes = 0;
+const fileStamp = stat => [stat.size, stat.mtimeMs, stat.ctimeMs, stat.ino];
+function walk(root, { rejectLinks = false, stampOnly = false } = {}) {
+  const files = {}; let bytes = 0, count = 0;
   const visit = relative => {
     for (const entry of fs.readdirSync(path.join(root, relative), { withFileTypes: true })) {
       const rel = relative ? relative + '/' + entry.name : entry.name;
@@ -38,9 +39,12 @@ function walk(root, { rejectLinks = false } = {}) {
       if (entry.name === MANIFEST || entry.name === '__pycache__') continue;
       if (entry.isDirectory()) { visit(rel); continue; }
       if (!entry.isFile()) continue;
-      const data = fs.readFileSync(path.join(root, rel)); bytes += data.length;
-      if (Object.keys(files).length >= LIMIT.files || bytes > LIMIT.bytes) throw Error('This skill pack is too large to install.');
-      files[rel] = hash(data);
+      const file = path.join(root, rel);
+      const data = stampOnly ? fs.lstatSync(file) : fs.readFileSync(file);
+      if (stampOnly && !data.isFile()) throw Error('Skill content changed while scanning.');
+      bytes += stampOnly ? data.size : data.length;
+      if (++count > LIMIT.files || bytes > LIMIT.bytes) throw Error('This skill pack is too large to install.');
+      files[rel] = stampOnly ? fileStamp(data) : hash(data);
     }
   };
   visit(''); return { files, bytes };
@@ -70,10 +74,10 @@ function rewriteLinks(text, rel, renames) {
 }
 
 class SkillPacks {
-  constructor(root, { home = os.homedir(), bundled = path.join(__dirname, '..', 'skills'), getAgents = () => [], downloads = null, onChange = () => {}, catalogEntries = catalog, ensurePack = ensureCatalogPack, getPreferences = () => ({}) } = {}) {
+  constructor(root, { home = os.homedir(), bundled = path.join(__dirname, '..', 'skills'), getAgents = () => [], downloads = null, onChange = () => {}, catalogEntries = catalog, ensurePack = ensureCatalogPack, getPreferences = () => ({}), deferScan = false } = {}) {
     Object.assign(this, { root, home, bundled, getAgents, downloads, onChange, catalogEntries, ensurePack, getPreferences });
     this.local = path.join(root, 'skill-packs'); this.file = path.join(root, 'skill-packs.json');
-    this.busy = false; this.cache = null; this.overrides = new Map();
+    this.busy = false; this.cache = deferScan ? [] : null; this.overrides = new Map();
   }
   // Effective automatic flag: a pending setAutomatic value, then the saved
   // preference (settings.skillAuto), then the trusted default.
@@ -153,34 +157,42 @@ class SkillPacks {
   }
   list() {
     const applicable = this.applicable();
-    this.cache = this.packs().map(pack => {
-      let version = null, size = 0, error = null, upstreamEntry = null;
-      if (pack.dir) try { const rendered = this.render(pack); version = rendered.version; size = rendered.bytes; upstreamEntry = rendered.upstreamEntry; } catch (e) { error = e.message; }
-      const entry = this.catalogEntries.find(item => item.id === pack.id);
-      const meta = policy.metadata(pack), targetsList = applicable.map(t => ({ id: t.id, path: path.join(t.path, pack.id), agents: t.agentNames, ...this.inspect(pack, t.path, version) }));
-      const ready = targetsList.find(t => t.state === 'installed'), any = targetsList.find(t => t.state !== 'not-installed');
-      const availability = ready ? 'available' : error ? 'unavailable' : any ? (any.state === 'conflict' ? 'conflict' : any.state) : 'not-installed';
-      const availabilityReason = ready ? null : error ? error : any ? `The ${any.state} copy cannot be used for automatic delivery.` : 'The skill is not installed.';
-      return { id: pack.id, name: pack.name, description: pack.description, source: pack.source, version, size, error,
-        automatic: this.automatic(pack), trigger: meta.trigger, roles: meta.roles, defaultAutomatic: meta.defaultAuto,
-        entryPath: ready ? path.join(ready.path, 'SKILL.md') : null, upstreamEntry, availability, availabilityReason,
-        group: entry?.group || (pack.id === 'project-documentation' || entry ? 'engineering' : 'other'),
-        downloadable: pack.source === 'catalog', upstream: entry ? `https://github.com/${entry.repo}/tree/${entry.commit}` : null,
-        setup: entry?.setup || (entry ? 'Uses Paddock routing when available, or the selected native CLI outside Paddock. No additional API key or automatic hooks. New agent sessions load the installed pack.' : pack.id === 'project-documentation' ? 'Maintains numbered source-backed documentation using Paddock Knowledge or standalone repository files. Managed Knowledge stays optional.' : null),
-        targets: targetsList };
-    });
-    return this.cache;
+    return this.cache = this.packs().map(pack => this.describe(pack, applicable));
+  }
+  describe(pack, applicable) {
+    let version = null, size = 0, error = null, upstreamEntry = null;
+    if (pack.dir) try { const rendered = this.render(pack); version = rendered.version; size = rendered.bytes; upstreamEntry = rendered.upstreamEntry; } catch (e) { error = e.message; }
+    const entry = this.catalogEntries.find(item => item.id === pack.id);
+    const meta = policy.metadata(pack), targetsList = applicable.map(t => ({ id: t.id, path: path.join(t.path, pack.id), agents: t.agentNames, ...this.inspect(pack, t.path, version) }));
+    const ready = targetsList.find(t => t.state === 'installed'), any = targetsList.find(t => t.state !== 'not-installed');
+    const availability = ready ? 'available' : error ? 'unavailable' : any ? (any.state === 'conflict' ? 'conflict' : any.state) : 'not-installed';
+    const availabilityReason = ready ? null : error ? error : any ? `The ${any.state} copy cannot be used for automatic delivery.` : 'The skill is not installed.';
+    return { id: pack.id, name: pack.name, description: pack.description, source: pack.source, version, size, error,
+      automatic: this.automatic(pack), trigger: meta.trigger, roles: meta.roles, defaultAutomatic: meta.defaultAuto,
+      entryPath: ready ? path.join(ready.path, 'SKILL.md') : null, upstreamEntry, availability, availabilityReason,
+      group: entry?.group || (pack.id === 'project-documentation' || entry ? 'engineering' : 'other'),
+      downloadable: pack.source === 'catalog', upstream: entry ? `https://github.com/${entry.repo}/tree/${entry.commit}` : null,
+      setup: entry?.setup || (entry ? 'Uses Paddock routing when available, or the selected native CLI outside Paddock. No additional API key or automatic hooks. New agent sessions load the installed pack.' : pack.id === 'project-documentation' ? 'Maintains numbered source-backed documentation using Paddock Knowledge or standalone repository files. Managed Knowledge stays optional.' : null),
+      targets: targetsList };
   }
   snapshot() { if (!this.cache) { try { this.list(); } catch { this.cache = []; } } return { packs: this.cache, busy: this.busy }; }
-  record() {
+  installedCopies() {
     const installed = [];
     for (const pack of this.cache || []) for (const t of pack.targets) if (['installed', 'outdated', 'modified'].includes(t.state)) installed.push({ pack: pack.id, directory: t.path });
-    atomicJson(this.file, installed); this.downloads?.writeReport();
+    return installed;
   }
-  async run(work) {
+  async run(work, { refresh = true } = {}) {
     if (this.busy) throw Error('A skill pack change is already running.');
     this.busy = true; this.onChange();
-    try { return await work(); } finally { this.busy = false; this.list(); this.record(); this.onChange(); }
+    try { return await work(); } finally {
+      this.busy = false;
+      if (refresh) {
+        this.list();
+        atomicJson(this.file, this.installedCopies());
+        this.downloads?.writeReport();
+      }
+      this.onChange();
+    }
   }
   install(id) {
     return this.run(async () => {
@@ -188,15 +200,69 @@ class SkillPacks {
       return this.publish(this.pack(id), this.applicable(), false);
     });
   }
-  updateManaged() {
-    return this.run(() => {
-      const results = [];
-      for (const pack of this.packs().filter(pack => pack.dir)) {
-        try { results.push(...this.publish(pack, targets.map(target => ({ ...target, path: this.targetDir(target) })), true).map(result => ({ pack: pack.id, ...result }))); }
-        catch (error) { results.push({ pack: pack.id, state: 'failed', reason: error.message }); }
+  updateManaged({ update = true } = {}) {
+    return this.run(async () => {
+      const { Worker } = require('node:worker_threads');
+      const { packs, results } = await new Promise((resolve, reject) => {
+        const worker = new Worker(path.join(__dirname, 'skill-startup-worker.cjs'), { workerData: {
+          root: this.root, home: this.home, bundled: this.bundled, catalogEntries: this.catalogEntries,
+          agents: this.getAgents(), preferences: this.getPreferences(), update
+        } });
+        worker.once('message', resolve);
+        worker.once('error', reject);
+        worker.once('exit', () => reject(new Error('Skill scan exited without a result.')));
+      });
+      this.cache = packs;
+      if (update) {
+        await atomicJsonAsync(this.file, this.installedCopies());
+        this.downloads?.writeReport();
       }
       return results;
+    }, { refresh: false });
+  }
+  // A stamp only skips startup work. Explicit reads and replacements still verify hashes.
+  scanStartup(update) {
+    const file = path.join(this.root, 'skill-startup-cache.json');
+    let previous; try { previous = readJson(file, {}); } catch {}
+    const next = {}, results = [], applicable = this.applicable();
+    const folders = targets.map(target => ({ ...target, path: this.targetDir(target) }));
+    const renderer = [__filename, require.resolve('./skill-policy.cjs'), require.resolve('./skill-catalog.cjs')].map(file => hash(fs.readFileSync(file)));
+    const stamp = pack => {
+      try {
+        const trees = [pack.dir, ...folders.map(t => path.join(t.path, pack.id))];
+        const signatures = trees.map(dir => {
+          if (!fs.existsSync(dir)) return [dir];
+          noLinkAncestors(dir);
+          const manifest = fs.lstatSync(path.join(dir, MANIFEST), { throwIfNoEntry: false });
+          if (manifest && !manifest.isFile()) throw Error('Invalid skill manifest.');
+          return [dir, manifest && fileStamp(manifest), walk(dir, { rejectLinks: true, stampOnly: true }).files];
+        });
+        return hash(JSON.stringify([renderer, update, pack, this.catalogEntries.find(item => item.id === pack.id),
+          this.automatic(pack), applicable, signatures]));
+      } catch { return null; }
+    };
+    const packs = this.packs().map(pack => {
+      if (!pack.dir) return this.describe(pack, applicable);
+      const before = stamp(pack), cached = previous?.[pack.id];
+      if (before && before === cached?.stamp && cached.pack?.id === pack.id && Array.isArray(cached.pack.targets) && Array.isArray(cached.results)) {
+        next[pack.id] = cached;
+        results.push(...cached.results);
+        return cached.pack;
+      }
+      let changes = [];
+      if (update && folders.some(t => fs.existsSync(path.join(t.path, pack.id)))) {
+        try { changes = this.publish(pack, folders, true).map(result => ({ pack: pack.id, ...result })); }
+        catch (error) { changes = [{ pack: pack.id, state: 'failed', reason: error.message }]; }
+      }
+      const description = this.describe(pack, applicable);
+      if (before && !changes.some(result => ['failed', 'updated'].includes(result.state)) && before === stamp(pack)) {
+        next[pack.id] = { stamp: before, results: changes, pack: description };
+      }
+      results.push(...changes);
+      return description;
     });
+    if (update) atomicJson(file, next);
+    return { packs, results };
   }
   // Writes the rendered pack to each target. Promotion is per target; there is
   // no atomicity across targets. `existingOnly` refreshes managed installs only.

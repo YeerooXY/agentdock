@@ -20,6 +20,20 @@ function readJson(file, fallback, { recoverCorrupt = false, onRecovery = () => {
     throw new Error(`Cannot read ${path.basename(file)}. The file was preserved.`);
   }
 }
+async function readJsonAsync(file, fallback, { recoverCorrupt = false, onRecovery = () => {} } = {}) {
+  try { return JSON.parse((await fs.promises.readFile(file, 'utf8')).replace(/^\uFEFF/, '')); }
+  catch (error) {
+    if (error.code === 'ENOENT') return fallback;
+    if (recoverCorrupt && error instanceof SyntaxError) {
+      const backup = `${file}.${crypto.randomUUID()}.corrupt`;
+      try { await fs.promises.rename(file, backup); }
+      catch { throw new Error(`Cannot preserve damaged ${path.basename(file)}. The file was not changed.`); }
+      onRecovery(backup);
+      return fallback;
+    }
+    throw new Error(`Cannot read ${path.basename(file)}. The file was preserved.`);
+  }
+}
 function atomicJson(file, data) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const temp = `${file}.${crypto.randomUUID()}.tmp`;
@@ -67,4 +81,4 @@ function validateKeyId(id) {
   if (!/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(id || '') || ['constructor', 'prototype', '__proto__'].includes(id)) throw new Error('Use a key ID with letters, numbers, dashes or underscores.');
   return id;
 }
-module.exports = { readJson, atomicJson, atomicJsonAsync, Vault, validateKeyId };
+module.exports = { readJson, readJsonAsync, atomicJson, atomicJsonAsync, Vault, validateKeyId };

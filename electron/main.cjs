@@ -93,20 +93,24 @@ let modeTarget = null, modeTask, modeSequence = 0, transitioning = false;
 let dashboardRestore = null;
 let trayHidden = false, windowDrag = null, hiddenBounds = null;
 let limits = [], recent = [], accountError = null, capabilities = {}, storageError = null, workspaceError = null, shortcutAvailable = false;
-let pollingSessionEvents = null;
+let pollingSessionEvents = null, startupSkills, consoleRestore, startConsoleRestore;
 const crash = new CrashReport(app.getPath('userData'));
-const stallProfiler = process.env.PADDOCK_STALL_PROFILE === '1'
-  ? require('./stall-profiler.cjs').startStallProfiler(path.join(app.getPath('userData'), 'diagnostics', 'stall-profiles'), message => crash.log('INFO', message)) : null;
-const responsiveness = new (require('./responsiveness.cjs').Responsiveness)({ log: message => { crash.log('WARN', message); if (message.includes('main-loop')) stallProfiler?.stall(); } });
+const stallProfiler = secondInstance ? null : require('./stall-profiler.cjs').startStallProfiler(crash.root, message => crash.log('INFO', message));
+const responsiveness = new (require('./responsiveness.cjs').Responsiveness)({
+  log: message => { crash.log('WARN', message); if (message.startsWith('Responsiveness: main-loop ')) void stallProfiler?.stall(); },
+  onTick: () => stallProfiler?.tick()
+});
 app.on('child-process-gone', (_, details) => {
   crash.log('WARN', `Child process gone: type=${details.type} reason=${details.reason} exitCode=${details.exitCode}`);
 });
-let safeMode = false, windowReady = false, crashing = false, openCodeAvailable = true;
+let safeMode = false, windowReady = false, crashing = false, openCodeAvailable = testMode;
 const isStudyLaunch = arg => arg.startsWith('--study-course=') || arg.startsWith('--study-subject=');
 let pendingStudyArgs = process.argv.filter(arg => isStudyLaunch(arg) || arg.startsWith('--study-data-dir='));
 async function openStudyCourse(args) {
   if (!args.some(isStudyLaunch)) return;
   if (!windowReady || !sessions || !settings) { pendingStudyArgs = args; return; }
+  await consoleRestore;
+  if (quitting) return;
   try {
     const semesterRoot = path.join(process.env.OneDrive || path.join(os.homedir(), 'OneDrive'), 'Dokumentumok', '2026_27_1');
     const course = courseFromArgs(args, semesterRoot);
@@ -451,6 +455,7 @@ async function quit() {
 }
 app.whenReady().then(() => guardStartup(async () => {
   if (secondInstance) return;
+  await stallProfiler?.ready;
   crash.step = 'preparing the data folder';
   safeMode = crash.begin(process.argv.includes('--safe-mode'));
   // The frameless UI supplies its own controls. Electron's default menu would
@@ -509,12 +514,8 @@ app.whenReady().then(() => guardStartup(async () => {
   await startupStep('Codex check', () => { capabilities.codex = !!nativeCodex(); }, { optional: true });
   const savedSettings = readJson(path.join(root, 'settings.json'), {});
   settings = initialSettings(savedSettings, defaultFolder, capabilities);
-  // Saved skill preferences must exist before adapters are rendered and cached.
-  skillPacks = new SkillPacks(root, { home: process.env.PADDOCK_SKILLS_HOME || os.homedir(), getAgents: () => cliSetup.snapshot(), getPreferences: () => settings.skillAuto || {}, downloads: new ManagedDownloads(root), onChange: publish });
-  if (!safeMode && (!testMode || process.env.PADDOCK_SKILLS_HOME)) await startupStep('Managed skill update', async () => {
-    const results = await skillPacks.updateManaged();
-    for (const result of results.filter(result => ['failed', 'skipped'].includes(result.state))) crash.log('WARN', `Skill ${result.pack}: ${result.reason}`);
-  }, { optional: true });
+  const skillsHome = (!startupCheck && process.env.PADDOCK_SKILLS_HOME) || (testMode ? path.join(root, 'test-skills-home') : os.homedir());
+  skillPacks = new SkillPacks(root, { home: skillsHome, deferScan: true, getAgents: () => cliSetup.snapshot(), getPreferences: () => settings.skillAuto || {}, downloads: new ManagedDownloads(root), onChange: publish });
   ledger = readJson(path.join(root, 'ledger.json'), []);
   messageUsage = new MessageUsage(root);
   updates = new Updates(root, app.getVersion(), { onChange: publish });
@@ -551,10 +552,6 @@ app.whenReady().then(() => guardStartup(async () => {
   workbench.delegation = new Delegation(root, { ...taskAccounts, testMode, getSettings: () => settings,
     openPanel: job => sessions?.createReviewPanel(job), panelOpen: id => sessions?.items.get(id)?.kind === 'review' });
   workbench.delegation.on('changed', publish);
-  if (!testMode) {
-    openCodeAvailable = false;
-    await startupStep('OpenCode check', () => { openCodeSignedIn({ executable: cliSetup.executable('opencode') }); openCodeAvailable = true; }, { optional: true, notice: 'OpenCode check failed, so OpenCode is hidden for now. Details are in the log.' });
-  }
   ownerConsoles = new OwnerConsoles(root);
   ownerConsoles.on('persistence-error', () => { storageError = 'Console protection could not be saved.'; publish(); });
   // One scheduler admits every execution path: tasks, subtasks, checks, reviews
@@ -568,7 +565,7 @@ app.whenReady().then(() => guardStartup(async () => {
   workbench.delegation.admission = capacityReservations;
   workbench.localAssist.admission = capacityReservations;
   const strataReadiness = new StrataReadiness({ getProfiles: () => hub?.config.profiles || [], onChange: publish });
-  tasks = new TaskLoop(root, { ...taskAccounts, getLeadUsage: job => require('./workflow-usage.cjs').leadUsage(job, messageUsage.items), admission: capacityReservations, getSettings: () => settings, getProfiles: () => hub?.config.profiles || [],
+  tasks = responsiveness.time('Task service setup', () => new TaskLoop(root, { ...taskAccounts, deferLoad: !startupCheck, getLeadUsage: job => require('./workflow-usage.cjs').leadUsage(job, messageUsage.items), admission: capacityReservations, getSettings: () => settings, getProfiles: () => hub?.config.profiles || [],
     grantWorkerTools: (job, running) => {
       if (!hub?.port || !runtime.node || !projects.get(job.projectId)) return null;
       prepareAntigravityWorkerMcp(job.workFolder, runtime);
@@ -597,16 +594,14 @@ app.whenReady().then(() => guardStartup(async () => {
       for (const session of sessions?.items.values() || []) if (session.alive && !session.remote && !session.kind && session.cwd) folders.push({ path: session.cwd, label: `${session.name}: ${session.cwd}` });
       return folders.filter((folder, index) => folders.findIndex(other => process.platform === 'win32' ? other.path.toLowerCase() === folder.path.toLowerCase() : other.path === folder.path) === index);
     },
-  });
+  }));
   // The tasks slice is written by TaskLoop's events, not by the publish-time sync.
   const writeTasks = () => { try { stateWriters.tasks.set(toCollection(tasks.snapshot())); } catch (error) { stateFailure('tasks', error); } };
   writeTasks();
   knowledgeUpkeep = new KnowledgeUpkeep({ access: workbench.knowledgeAccess, queue: new KnowledgeQueue(root), getSettings: () => settings, getProjects: () => projects, getJobs: () => [...tasks.jobs.values()],
     runTurn: args => tasks.documentationTurn(args), selectWorker: options => require('./documentation-routing.cjs').selectDocumentationWorker(tasks, options), canRun: worker => tasks.documentationEligibility(worker), onChange: publish });
   tasks.documentation = knowledgeUpkeep; workbench.knowledgeAccess.upkeep = knowledgeUpkeep;
-  knowledgeUpkeep.reconcile([...tasks.jobs.values()]);
-  if (!testMode) knowledgeUpkeep.start();
-  tasks.on('changed', () => { writeTasks(); publish(); });
+  tasks.on('changed', () => { if (!tasks.loading) { writeTasks(); publish(); } });
   tasks.on('completed', item => workbench.alerts.send(item));
   let taskStorageError = null;
   tasks.on('storage-error', ({ error }) => {
@@ -620,8 +615,6 @@ app.whenReady().then(() => guardStartup(async () => {
       publish();
     }
   });
-  // Snapshots no longer refresh; verification runs on its own timer.
-  tasks.startVerification();
   // Re-verify tasks when a project's folders change and on window focus,
   // at most every 30 s per repository.
   let projectFolders = new Set(projects.list().flatMap(project => project.folders.map(folder => folder.path)));
@@ -631,13 +624,13 @@ app.whenReady().then(() => guardStartup(async () => {
     for (const folder of projectFolders) if (!next.has(folder)) verifyTasks(folder);
     projectFolders = next;
   });
-  hub = new SharedHub(root, vault, { integrations, workbench, skills: () => skillPacks.snapshot().packs,
+  hub = responsiveness.time('Shared tools setup', () => new SharedHub(root, vault, { integrations, workbench, skills: () => skillPacks.snapshot().packs,
     readSkill: args => skillPacks.readGuide(args),
     knowledgeEnabled: projectId => projectId ? workbench.knowledgeAccess.enabled(projectId) : ['read', 'automatic'].includes(settings.knowledgeMode),
     confirm: confirmToolCall, isLaunchCurrent: owner => {
     const item = sessions?.items.get(owner?.sessionId);
     return !!item?.alive && !item.switching && item.launchId === owner.launchId;
-  } }); await startupStep('Shared tools', () => hub.start(), { optional: true });
+  } })); await startupStep('Shared tools', () => hub.start(), { optional: true });
   ssh = new SshHosts(root);
   const modelChoices = async (provider, accountId = defaultId(provider)) => {
     if (provider === 'codex') return getCodexAccount(accountId).models();
@@ -685,14 +678,12 @@ app.whenReady().then(() => guardStartup(async () => {
   mobile = new MobileCompanion(root, safeStorage, { codePanel, sessions, concepts: workbench.concepts, redactImageText: value => hub.redact(value), results: workbench.results, alerts: workbench.alerts, prompts, getUsage: usageSnapshot, getUsageTurns: () => [...(messageUsage?.items || []), ...apiMessages(ledger || [])], refreshUsage: refreshLimits, getDefaults: () => ({ ...settings.consoleDefaults, permissions: settings.agentPermissions }), worktrees, endMobileSession: (id, choice, valid) => endMobileSession(id, choice, valid, { sessions, getSettings: () => settings, persistSettings, worktrees }), getModels: modelChoices, toolsStatus: true, getSettings: () => { const shared = hub.snapshot(), keys = vault.list(); return { shared, keys, integrations: integrations.snapshot(shared.connections, keys), setupRequests: workbench.snapshot().setupRequests, redact: value => hub.redact(value) }; }, stateSync: { history: phoneHistory, enabled: stateV2Enabled }, getTasks: () => tasks, knowledge: workbench.knowledgeAccess, getKey: id => vault.get(id), networkScript: app.isPackaged ? path.join(process.resourcesPath, 'mobile-network.ps1') : path.join(__dirname, 'mobile-network.ps1'), program: process.execPath, testMode });
   mobile.on('changed', publish);
   mobile.on('pairing-requested', () => { if (settings.notifications && !testMode) notifications?.show({ title: 'Approve a phone?', message: 'Compare the codes on your PC and phone before allowing access.', destination: 'phone-pairing' }); });
-  if (!testMode) void startupStep('Phone connection', () => mobile.start(), { optional: true }).catch(() => {});
   const savedLimits = readJson(path.join(root, 'limits.json'), [], {
     recoverCorrupt: true,
     onRecovery: () => { storageError = 'Cached usage limits were damaged. The original file was kept with a .corrupt suffix. Limits will refresh when available.'; }
   });
   limits = Array.isArray(savedLimits) ? savedLimits.map(item => item?.provider === 'codex' && !item.accountId ? { ...item, accountId: defaultId('codex') } : item) : [];
   subscriptionUsage.seed(limits);
-  await startupStep('Codex sign-in check', () => getCodexAccount(defaultId('codex')), { optional: true });
   sessions.on('changed', publish);
   sessions.on('changed', () => { for (const item of sessions.items.values()) if (!item.alive && turns.active.has(item.id)) turns.finish(item.id).catch(() => {}); });
   sessions.on('output', data => { if (window && !window.isDestroyed()) window.webContents.send('dock:output', data); });
@@ -712,13 +703,30 @@ app.whenReady().then(() => guardStartup(async () => {
   // Smoke tests use an empty folder and no clipboard so results do not depend on the user's screenshots.
   screenshots = new Screenshots(root, testMode ? { nativeImage, folders: [path.join(root, 'test-screenshots')] } : { clipboard: clipboardReader(clipboard, nativeImage), nativeImage });
   screenshots.on('changed', publish);
-  await startupStep('Screenshot checks', () => screenshots.start(), { optional: true });
-  workspace = new Workspace(root, sessions, safeStorage, { enabled: settings.restoreConsoles, readOnly: safeMode, onDiagnostic: error => crash.log('ERROR', `Console restore: ${error?.stack || error}`), onError: message => {
+  workspace = new Workspace(root, sessions, safeStorage, { enabled: settings.restoreConsoles, readOnly: safeMode, deferRestore: !startupCheck, onDiagnostic: error => crash.log('ERROR', `Console restore: ${error?.stack || error}`), onError: message => {
     workspaceError = message;
-    if (message) { crash.log('WARN', message); if (!windowReady && !crash.notices.includes(message)) crash.notices.push(message); }
+    if (message) { crash.log('WARN', message); if ((!windowReady || workspace.loading) && !crash.notices.includes(message)) crash.notices.push(message); }
     publish();
   } });
-  await startupStep('Console restore', () => workspace.restore(), { optional: true, notice: 'Consoles could not be reopened. The saved workspace was kept. Details are in the log.' });
+  const firstPaint = new Promise(resolve => { startConsoleRestore = resolve; });
+  consoleRestore = (startupCheck ? Promise.resolve() : firstPaint).then(() => {
+    if (!quitting) return startupStep('Console restore', () => workspace.restore(), { optional: true, notice: 'Consoles could not be reopened. The saved workspace was kept. Details are in the log.' });
+  });
+  const savedTasks = firstPaint.then(async () => {
+    if (quitting) return;
+    return startupStep('Saved tasks', async () => {
+      const started = performance.now();
+      await tasks.loadSavedTasks();
+      crash.log('INFO', `Saved tasks loaded: ${tasks.jobs.size} records in ${Math.round(performance.now() - started)} ms`);
+      if (quitting) return;
+      responsiveness.time('Task history snapshot', writeTasks);
+      knowledgeUpkeep.reconcile([...tasks.jobs.values()]);
+      if (!testMode) knowledgeUpkeep.start();
+      tasks.startVerification();
+      return true;
+    }, { optional: true, skipInSafeMode: false });
+  });
+  if (startupCheck) await consoleRestore;
   crash.step = 'opening the window'; crash.log('INFO', crash.step);
   const windowIcon = path.join(__dirname, '..', 'assets', process.platform === 'win32' && !app.isPackaged ? 'icon.ico' : 'icon.png');
   // macOS keeps its own window buttons; other systems use Paddock's title bar.
@@ -727,11 +735,6 @@ app.whenReady().then(() => guardStartup(async () => {
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false } });
   if (process.platform === 'win32') {
     const icon = taskbarIcon({ projectDir: app.getAppPath(), dataDir: root, packaged: app.isPackaged });
-    if (!app.isPackaged && !testMode) {
-      try {
-        developmentShortcuts({ shell, desktop: app.getPath('desktop'), programs: path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs'), projectDir: app.getAppPath(), icon });
-      } catch (error) { crash.log('WARN', `shortcuts: ${error?.stack || error}`); }
-    }
     window.setAppDetails({ appIconPath: icon, appIconIndex: 0,
       relaunchCommand: `"${process.execPath}"${app.isPackaged ? '' : ` "${app.getAppPath()}"`}`, relaunchDisplayName: 'Paddock' });
     // Set the identity after its relaunch properties, before the window is shown.
@@ -754,23 +757,24 @@ app.whenReady().then(() => guardStartup(async () => {
     ownerConsoles.freeze(); if (!quitting) window.loadFile(entryFile);
   });
   window.on('close', event => { if (!quitting) { event.preventDefault(); hideToTray(); } });
-  window.on('focus', () => verifyTasks());
+  window.on('focus', () => { if (!tasks.loading) verifyTasks(); });
   window.on('focus', () => { if (!safeMode && !testMode && windowReady) runUsageChecks(); });
-  window.on('focus', () => { if (!safeMode) void startupStep('Screenshot checks', () => screenshots.refresh(), { optional: true }); });
+  window.on('focus', () => { if (!safeMode && windowReady) void startupStep('Screenshot checks', () => screenshots.refresh(), { optional: true }); });
   let readyShown = false, startupComplete = false;
   const finishWindow = async () => {
     if (!readyShown || !startupComplete || crashing || windowReady) return;
-    try { await setMode('dashboard'); crash.ready(); windowReady = true; const args = pendingStudyArgs; pendingStudyArgs = []; void openStudyCourse(args); }
+    try {
+      await setMode('dashboard');
+      crash.ready(); windowReady = true;
+      setImmediate(() => {
+        startConsoleRestore();
+        if (!quitting) void finishStartup().catch(error => crash.log('ERROR', `Background startup: ${error?.stack || error}`));
+      });
+    }
     catch (error) { void startupCrash(error); }
   };
   window.once('ready-to-show', () => { readyShown = true; void finishWindow(); });
   const iconFile = path.join(__dirname, '..', 'assets', 'icon.png');
-  await startupStep('System tray', () => { if (!startupCheck && fs.existsSync(iconFile)) {
-    tray = new Tray(nativeImage.createFromPath(iconFile)); tray.setToolTip('Paddock');
-    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Paddock', click: revealWindow }, { type: 'separator' }, { label: 'Quit Paddock', click: quit }]));
-    tray.on('click', revealWindow); tray.on('double-click', revealWindow);
-    tray.on('balloon-click', () => notifications?.balloonClick?.());
-  } }, { optional: true, skipInSafeMode: false });
   notifications = new DockNotifications({ Notification, getTray: () => tray, getWindow: () => window,
     setMode, reveal: revealWindow, publish, icon: iconFile });
   workbench.alerts.on('notification', item => {
@@ -778,16 +782,48 @@ app.whenReady().then(() => guardStartup(async () => {
     if (item.taskId && require('./notifications.cjs').isForeground(window)) window.webContents.send('dock:notice', { ...item, passive: true });
     else notifications.show(item);
   });
-  await startupStep('Keyboard shortcuts', () => {
-    shortcutAvailable = !testMode && globalShortcut.register('CommandOrControl+Alt+Space', () => trayHidden ? revealWindow() : hideToTray());
-    for (let i = 1; !testMode && i <= 9; i++) globalShortcut.register(`CommandOrControl+Alt+${i}`, () => {
-      const item = sessions.list().find(x => (x.alive || x.restoreError) && consoleCells(x, sessions.grid).includes(i)); if (!item) return;
-      setMode('fullscreen'); window.webContents.send('dock:select', item.id);
-    });
-  }, { optional: true, skipInSafeMode: false });
-  if (!testMode) {
-    await startupStep('Recent chats', async () => { recent = await recentReader.scanAsync(); }, { optional: true });
-    void startupStep('Usage checks', () => refreshLimits({ background: true }), { optional: true }).catch(() => {});
+  async function finishStartup() {
+    void startupStep('System tray', () => {
+      if (startupCheck || !fs.existsSync(iconFile)) return;
+      tray = new Tray(nativeImage.createFromPath(iconFile)); tray.setToolTip('Paddock');
+      tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Paddock', click: revealWindow }, { type: 'separator' }, { label: 'Quit Paddock', click: quit }]));
+      tray.on('click', revealWindow); tray.on('double-click', revealWindow);
+      tray.on('balloon-click', () => notifications?.balloonClick?.());
+    }, { optional: true, skipInSafeMode: false });
+    void startupStep('Keyboard shortcuts', () => {
+      shortcutAvailable = !testMode && globalShortcut.register('CommandOrControl+Alt+Space', () => trayHidden ? revealWindow() : hideToTray());
+      for (let i = 1; !testMode && i <= 9; i++) globalShortcut.register(`CommandOrControl+Alt+${i}`, () => {
+        const item = sessions.list().find(x => (x.alive || x.restoreError) && consoleCells(x, sessions.grid).includes(i)); if (!item) return;
+        setMode('fullscreen'); window.webContents.send('dock:select', item.id);
+      });
+    }, { optional: true, skipInSafeMode: false });
+    if (shortcutAvailable) publish();
+    const updateSkills = !safeMode && !startupCheck && (!testMode || !!process.env.PADDOCK_SKILLS_HOME);
+    startupSkills = startupStep(updateSkills ? 'Managed skill update' : 'Skill inventory', async () => {
+      const results = await skillPacks.updateManaged({ update: updateSkills });
+      for (const result of results.filter(result => ['failed', 'skipped'].includes(result.state))) crash.log('WARN', `Skill ${result.pack}: ${result.reason}`);
+      if (!quitting) { hub.writeSummary(); publish(); }
+    }, { optional: true, skipInSafeMode: false });
+    void startupStep('Screenshot checks', () => screenshots.start(), { optional: true });
+    if (!testMode) {
+      await startupStep('OpenCode check', () => { openCodeSignedIn({ executable: cliSetup.executable('opencode', { cached: true }) }); openCodeAvailable = true; publish(); }, { optional: true, notice: 'OpenCode check failed, so OpenCode is hidden for now. Details are in the log.' });
+      if (quitting) return;
+      void consoleRestore.then(() => { if (!quitting) return startupStep('Phone connection', () => mobile.start(), { optional: true }); });
+      void startupStep('Recent chats', async () => { recent = await recentReader.scanAsync(); if (!quitting) publishUsageHistory(); }, { optional: true });
+      runUsageChecks();
+      if (!safeMode) void strataReadiness.refresh();
+      if (process.platform === 'win32' && !app.isPackaged) {
+        void startupStep('Development shortcuts', () => developmentShortcuts({ shell, desktop: app.getPath('desktop'),
+          programs: path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs'), projectDir: app.getAppPath(),
+          icon: taskbarIcon({ projectDir: app.getAppPath(), dataDir: root, packaged: false }) }), { optional: true, skipInSafeMode: false });
+      }
+    }
+    void startupStep('Codex sign-in check', () => getCodexAccount(defaultId('codex')), { optional: true });
+    const args = pendingStudyArgs; pendingStudyArgs = []; void openStudyCourse(args);
+    if (!startupCheck) {
+      const [loaded] = await Promise.all([savedTasks, startupSkills, consoleRestore]);
+      if (loaded && !quitting) tasks.resumeQueued();
+    }
   }
   const pollSessionEvents = async () => {
     await sessions.pollEvents();
@@ -807,7 +843,6 @@ app.whenReady().then(() => guardStartup(async () => {
     }
   }, 1000).unref();
   if (!testMode && !safeMode) {
-    void strataReadiness.refresh();
     setInterval(() => { responsiveness.time('Local model check', () => { void strataReadiness.refresh(); }); }, 30000).unref();
     let appliedRecent;
     setInterval(() => {
@@ -878,6 +913,8 @@ app.whenReady().then(() => guardStartup(async () => {
     if (!['settings', 'projects.knowledgeMode'].includes(method)) throw new Error('Unsupported knowledge command.');
     return desktopCommands.call(method, payload);
   };
+  const workspaceCommands = new Set(['setup.complete', 'session.create', 'session.retry', 'session.fresh', 'session.move',
+    'session.layout', 'accounts.login', 'accounts.setup', 'accounts.remove', 'grid.configure', 'settings']);
   ipcMain.handle('dock:call', async (event, method, payload) => {
     if (event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame || event.senderFrame.url !== entryUrl) throw new Error('Untrusted client.');
     if (method === 'performance.stall') { responsiveness.report(payload); return { ok: true }; }
@@ -886,6 +923,14 @@ app.whenReady().then(() => guardStartup(async () => {
     // Keystrokes belong to the PTY stream and must not wait for state acknowledgments.
     if (method !== 'session.input' && desktopV2 && !desktopV2.closed) { await new Promise(resolve => queueMicrotask(resolve)); await desktopV2.whenIdle(); }
     try {
+      if (tasks.loading && typeof method === 'string' && method.startsWith('tasks.')) {
+        await savedTasks;
+        if (quitting) throw new Error('Paddock is closing.');
+      }
+      if (workspace.loading && (workspaceCommands.has(method) || typeof method === 'string' && method.startsWith('workbench.'))) {
+        await consoleRestore;
+        if (quitting) throw new Error('Paddock is closing.');
+      }
       const value = await desktopCommands.call(method, payload);
       return value === NO_VALUE ? { ok: true } : { ok: true, value };
     } catch (error) { return { ok: false, error: error.message || 'This action could not be completed.' }; }
@@ -903,13 +948,16 @@ app.on('before-quit', event => {
   event.preventDefault();
   if (cleanupStarted) return;
   cleanupStarted = true; quitting = true;
+  startConsoleRestore?.();
   workPower?.dispose();
   consoleServers?.dispose();
   responsiveness.dispose();
   // Drain ConPTY exits while the event loop is alive, before Electron tears down its workers.
   (async () => {
+    await stallProfiler?.stop();
     await pollingSessionEvents;
     workspace?.freeze();
+    await consoleRestore;
     knowledgeUpkeep?.stop(); tasks?.interruptAll();
     capacityReservations?.dispose();
     ownerConsoles?.dispose();
@@ -920,6 +968,7 @@ app.on('before-quit', event => {
     await sessions?.stop();
     await draftBridge?.close();
     await hub?.close();
+    await startupSkills;
     for (const reader of codexAccounts.values()) reader.stop();
     stopUsageReaders();
     await limitsWrite;

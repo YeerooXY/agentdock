@@ -673,8 +673,24 @@ test('a saved queued task starts after reopening while interrupted work stays in
   await Promise.all(f.loop.pending.values());
   assert.equal(JSON.parse(fs.readFileSync(path.join(f.root, 'tasks', second.id + '.json'))).state, 'queued');
   f.script.push({ type: 'implement', edit }, { code: 0 });
-  const reopened = new TaskLoop(f.root, f.options);
+  const taskDir = path.join(f.root, 'tasks'), readFileSync = fs.readFileSync;
+  const reads = t.mock.method(fs, 'readFileSync', (file, ...args) => {
+    assert.ok(typeof file !== 'string' || path.dirname(file) !== taskDir, 'startup must read saved task records asynchronously');
+    return readFileSync(file, ...args);
+  });
+  const started = performance.now();
+  const reopened = new TaskLoop(f.root, { ...f.options, deferLoad: true });
   t.after(async () => { reopened.interruptAll(); await Promise.all(reopened.pending.values()); });
+  assert.equal(reopened.jobs.size, 0);
+  try {
+    await assert.rejects(reopened.start(), /Saved tasks are loading/);
+    await reopened.loadSavedTasks();
+  }
+  finally { reads.mock.restore(); }
+  t.diagnostic(`Deferred task setup and recovery took ${Math.round(performance.now() - started)} ms in this fixture.`);
+  assert.equal(reopened.jobs.get(second.id).state, 'queued');
+  assert.equal(f.spawned.length, 1);
+  reopened.resumeQueued();
   await Promise.all(reopened.pending.values());
   const ledger = reopened.ledger(f.repo);
   assert.deepEqual(ledger.queued, []);
@@ -1504,12 +1520,13 @@ test('a late child close persists the cleared PID on both tasks and subtasks', a
   }
 });
 
-test('a damaged task record is set aside and the other tasks still load', t => {
+test('a damaged task record is set aside and the other tasks still load', async t => {
   const f = fixture(t);
   const tasks = path.join(f.root, 'tasks');
   fs.writeFileSync(path.join(tasks, 'broken-task.json'), '{"id": "broken-task", "state":');
   fs.writeFileSync(path.join(tasks, 'bom-task.json'), '﻿' + JSON.stringify({ id: 'bom-task', state: 'passed', repo: f.repo, title: 'Kept', startedAt: 1 }));
-  const restored = new TaskLoop(f.root, { ...f.options, saveResult: null });
+  const restored = new TaskLoop(f.root, { ...f.options, saveResult: null, deferLoad: true });
+  await restored.loadSavedTasks();
   assert.equal(restored.jobs.has('broken-task'), false);
   assert.equal(restored.jobs.has('bom-task'), true, 'a byte order mark does not hide a task');
   assert.ok(fs.readdirSync(tasks).some(name => name.startsWith('broken-task.json.') && name.endsWith('.corrupt')), 'the damaged file is kept for inspection');

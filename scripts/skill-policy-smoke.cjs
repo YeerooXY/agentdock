@@ -10,7 +10,13 @@ let app;
 async function start() {
   app = await electron.launch({ args: [root, '--smoke-test', `--data-dir=${profile}`], env: { ...process.env, PADDOCK_SKILLS_HOME: home }, timeout: 30000 });
   const page = await app.firstWindow();
-  try { await page.waitForSelector('.session-grid'); }
+  try {
+    await page.waitForSelector('.session-grid');
+    await page.waitForFunction(async id => {
+      const state = (await window.dock.call('state')).value;
+      return state?.skills.packs.some(pack => pack.id === id) && !state.skills.busy;
+    }, id);
+  }
   catch (error) {
     const log = path.join(profile, 'logs', 'main.log');
     if (fs.existsSync(log)) console.error(fs.readFileSync(log, 'utf8').split('\n').slice(-35).join('\n'));

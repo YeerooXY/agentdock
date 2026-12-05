@@ -4,7 +4,7 @@ const { spawn, execFile } = require('node:child_process');
 const { randomUUID, createHash } = require('node:crypto');
 const { EventEmitter } = require('node:events');
 const { StringDecoder } = require('node:string_decoder');
-const { atomicJson, atomicJsonAsync, readJson } = require('./storage.cjs');
+const { atomicJson, atomicJsonAsync, readJson, readJsonAsync } = require('./storage.cjs');
 const { realRoot, programLaunch } = require('./platform.cjs');
 const { permitted } = require('./code-panel.cjs');
 const { localArtifactsPathspec } = require('./capture-files.cjs');
@@ -120,8 +120,12 @@ function killAndWait(child, kill, timeoutMs) {
   });
 }
 
+const taskFile = file => /^[\w-]+\.json$/.test(file);
+// Preserve damaged records so the rest of the task history can still load.
+const taskRecovery = file => ({ recoverCorrupt: true, onRecovery: backup => console.error(`Task record ${file} could not be read and was moved to ${path.basename(backup)}.`) });
+
 class TaskLoop extends EventEmitter {
-  constructor(root, { candidates = () => [], prepareAccount = async () => {}, releaseAccount = () => {}, getAccounts = null, getLeadUsage = null, repositories = () => [], getLimits = () => [], getSettings = () => ({}), getProfiles = () => [], getInstructions = () => '', grantWorkerTools, documentation = null, environment = () => ({}), admission, spawnProcess = spawn, run = execFile, now = Date.now, killProcess = killTree, platform = process.platform, stopTimeoutMs = 2000, processStartedAt = PROCESS_STARTED_AT, isProcessAlive = processAlive, captureScreens = defaultCaptureScreens, reviewScreens = defaultReviewScreens } = {}) {
+  constructor(root, { candidates = () => [], prepareAccount = async () => {}, releaseAccount = () => {}, getAccounts = null, getLeadUsage = null, repositories = () => [], getLimits = () => [], getSettings = () => ({}), getProfiles = () => [], getInstructions = () => '', grantWorkerTools, documentation = null, environment = () => ({}), admission, spawnProcess = spawn, run = execFile, now = Date.now, killProcess = killTree, platform = process.platform, stopTimeoutMs = 2000, deferLoad = false, processStartedAt = PROCESS_STARTED_AT, isProcessAlive = processAlive, captureScreens = defaultCaptureScreens, reviewScreens = defaultReviewScreens } = {}) {
     super();
     Object.assign(this, { root, candidates, repositories, getLeadUsage, getLimits, getSettings, getProfiles, getInstructions, grantWorkerTools, environment, spawnProcess, run, now, killProcess, platform, stopTimeoutMs, processStartedAt, isProcessAlive, captureScreens, reviewScreens });
     this.admission = admission || getScheduler(root, { getSettings: () => this.getSettings() });
@@ -136,53 +140,78 @@ class TaskLoop extends EventEmitter {
     this.split = new SplitTasks(this); this.unconfirmed = new Map(); this.documentationChecks = new Map(); this.completionKeys = new WeakMap();
     this.applying = new Set();
     this.verificationSignals = new WeakMap();
-    fs.mkdirSync(this.dir, { recursive: true });
-    for (const file of fs.readdirSync(this.dir).filter(file => /^[\w-]+\.json$/.test(file))) {
-      // One damaged task record must not stop Paddock from starting: it is
-      // moved aside as <name>.<id>.corrupt and reported in the log.
-      const job = readJson(path.join(this.dir, file), null, { recoverCorrupt: true, onRecovery: backup => console.error(`Task record ${file} could not be read and was moved to ${path.basename(backup)}.`) });
-      if (!job?.id || path.basename(file, '.json') !== job.id) continue;
-      let migrated = migrateTaskRecord(job);
-      // Row 7 mail is volatile. A saved dispatch or queued text reference has
-      // no recoverable payload after restart and must never be replayed.
-      for (const event of Array.isArray(job.workerSteering) ? job.workerSteering : []) if (['queued', 'delivering'].includes(event?.status)) {
-        event.status = 'uncertain'; migrated = true;
+    this.dispatcher = new (require('./message-dispatcher.cjs').MessageDispatcher)(this);
+    this.loading = deferLoad;
+    if (!deferLoad) {
+      fs.mkdirSync(this.dir, { recursive: true });
+      for (const file of fs.readdirSync(this.dir).filter(taskFile)) {
+        this.recoverTask(file, readJson(path.join(this.dir, file), null, taskRecovery(file)));
       }
-      // Older task files have no recording time. Their PIDs came from an earlier
-      // app instance and cannot identify a process started by this instance.
-      for (const item of [job, ...(job.subtasks || [])]) if (Number.isInteger(item.processPid) && !Number.isFinite(item.processRecordedAt)) item.processRecordedAt = 0;
-      this.jobs.set(job.id, job);
-      if (job.kind === 'owner-message') {
-        if (RUNNING.has(job.state)) { job.state = 'interrupted'; job.error = 'Paddock closed. Remaining plan items have not started.'; job.finishedAt = this.now(); this.persist(job); }
-        continue;
-      }
-      if (job.resolution?.state === 'prepared') {
-        job.resolution.state = 'uncertain'; job.state = 'needs-you';
-        job.decisionRequired = { kind: 'uncertain-resolution', summary: 'An interrupted resolution needs its saved artifact and publication intent reconciled.' }; migrated = true;
-      }
-      if (RUNNING.has(job.state) || job.rebuildReport || job.subtasks?.some(sub => SUB_ACTIVE.has(sub.state))) {
-        if (RUNNING.has(job.state) || !job.finishedAt) job.finishedAt = this.now();
-        job.state = 'interrupted'; job.error = 'Paddock closed before this task finished.';
-        const round = job.rounds.at(-1), step = round && [round.implement, round.check, round.review, round.visualReview].find(step => step?.state === 'running');
-        if (step) { step.state = 'interrupted'; step.elapsedMs = Math.max(0, job.finishedAt - step.startedAt); }
-        if (round) round.elapsedMs = Math.max(0, job.finishedAt - round.startedAt);
-        if (job.split && job.runStartedAt) { job.activeElapsedMs = (job.activeElapsedMs || 0) + Math.max(0, Math.min(this.now(), job.deadlineAt || this.now()) - job.runStartedAt); delete job.runStartedAt; }
-        this.interruptSteps(job, 'interrupted');
-        job.unresolved = [...new Set([...(job.unresolved || []), job.error])]; this.persist(job);
-        const recovered = Promise.resolve().then(async () => {
-          for (const sub of job.subtasks || []) if (sub.workFolder) await this.capture(sub, { final: true });
-          return this.capture(job, { final: true });
-        }).catch(() => { job.diffError = 'The interrupted task diff could not be read.'; })
-          .then(() => { if (!this.closing) { job.rebuildReport = false; this.changed(job); return this.record(job); } }).finally(() => this.pending.delete(job.id));
-        this.pending.set(job.id, recovered);
-      } else if (migrated) this.persist(job);
+      this.recoverMerges();
+      this.resumeQueued();
     }
+  }
+  async loadSavedTasks() {
+    if (!this.loading) return;
+    try {
+      await fs.promises.mkdir(this.dir, { recursive: true });
+      const files = (await fs.promises.readdir(this.dir)).filter(taskFile);
+      for (let offset = 0; offset < files.length && !this.closing; offset += 16) {
+        const batch = files.slice(offset, offset + 16);
+        const records = await Promise.all(batch.map(file => readJsonAsync(path.join(this.dir, file), null, taskRecovery(file))));
+        if (this.closing) return;
+        for (const [index, file] of batch.entries()) this.recoverTask(file, records[index]);
+        // Loading old records can migrate them. Give IPC a turn between batches.
+        await new Promise(resolve => setImmediate(resolve));
+      }
+      if (!this.closing) this.recoverMerges();
+    } finally { this.loading = false; }
+  }
+  recoverTask(file, job) {
+    if (!job?.id || path.basename(file, '.json') !== job.id) return;
+    let migrated = migrateTaskRecord(job);
+    // Row 7 mail is volatile. A saved dispatch or queued text reference has
+    // no recoverable payload after restart and must never be replayed.
+    for (const event of Array.isArray(job.workerSteering) ? job.workerSteering : []) if (['queued', 'delivering'].includes(event?.status)) {
+      event.status = 'uncertain'; migrated = true;
+    }
+    // Older task files have no recording time. Their PIDs came from an earlier
+    // app instance and cannot identify a process started by this instance.
+    for (const item of [job, ...(job.subtasks || [])]) if (Number.isInteger(item.processPid) && !Number.isFinite(item.processRecordedAt)) item.processRecordedAt = 0;
+    this.jobs.set(job.id, job);
+    if (job.kind === 'owner-message') {
+      if (RUNNING.has(job.state)) { job.state = 'interrupted'; job.error = 'Paddock closed. Remaining plan items have not started.'; job.finishedAt = this.now(); this.persist(job); }
+      return;
+    }
+    if (job.resolution?.state === 'prepared') {
+      job.resolution.state = 'uncertain'; job.state = 'needs-you';
+      job.decisionRequired = { kind: 'uncertain-resolution', summary: 'An interrupted resolution needs its saved artifact and publication intent reconciled.' }; migrated = true;
+    }
+    if (RUNNING.has(job.state) || job.rebuildReport || job.subtasks?.some(sub => SUB_ACTIVE.has(sub.state))) {
+      if (RUNNING.has(job.state) || !job.finishedAt) job.finishedAt = this.now();
+      job.state = 'interrupted'; job.error = 'Paddock closed before this task finished.';
+      const round = job.rounds.at(-1), step = round && [round.implement, round.check, round.review, round.visualReview].find(step => step?.state === 'running');
+      if (step) { step.state = 'interrupted'; step.elapsedMs = Math.max(0, job.finishedAt - step.startedAt); }
+      if (round) round.elapsedMs = Math.max(0, job.finishedAt - round.startedAt);
+      if (job.split && job.runStartedAt) { job.activeElapsedMs = (job.activeElapsedMs || 0) + Math.max(0, Math.min(this.now(), job.deadlineAt || this.now()) - job.runStartedAt); delete job.runStartedAt; }
+      this.interruptSteps(job, 'interrupted');
+      job.unresolved = [...new Set([...(job.unresolved || []), job.error])]; this.persist(job);
+      const recovered = Promise.resolve().then(async () => {
+        for (const sub of job.subtasks || []) if (sub.workFolder) await this.capture(sub, { final: true });
+        return this.capture(job, { final: true });
+      }).catch(() => { job.diffError = 'The interrupted task diff could not be read.'; })
+        .then(() => { if (!this.closing) { job.rebuildReport = false; this.changed(job); return this.record(job); } }).finally(() => this.pending.delete(job.id));
+      this.pending.set(job.id, recovered);
+    } else if (migrated) this.persist(job);
+  }
+  recoverMerges() {
     for (const intent of this.mergeBack.snapshot().filter(item => item.state === 'interrupted')) {
       const job = this.jobs.get(intent.taskId);
       if (job) { job.mergeBack = intent; job.error = intent.error; job.state = 'needs-you'; this.persist(job); }
     }
-    this.dispatcher = new (require('./message-dispatcher.cjs').MessageDispatcher)(this);
-    for (const job of [...this.jobs.values()].filter(job => job.state === 'queued').sort((a, b) => a.startedAt - b.startedAt)) this.launchTask(job);
+  }
+  resumeQueued() {
+    for (const job of [...this.jobs.values()].filter(job => job.state === 'queued' && !this.pending.has(job.id)).sort((a, b) => a.startedAt - b.startedAt)) this.launchTask(job);
   }
   choices(implementerId, { size = 'medium', split = false } = {}) {
     if (!['small', 'medium', 'large'].includes(size)) throw new Error('Choose small, medium or large task size.');
@@ -374,6 +403,7 @@ class TaskLoop extends EventEmitter {
     if (dispatch && (dispatch.parent !== this.jobs.get(dispatch.parent?.id) || dispatch.parent.kind !== 'owner-message' || dispatch.parent.state !== 'building')) throw Error('The approved message plan is no longer running.');
     if (approvedPlan && (!dispatch || dispatch.parent.executionMode !== 'parallel')) throw Error('Work lanes require an approved parallel message plan.');
     if (this.closing) throw new Error('Paddock is closing. Start the task after reopening.');
+    if (this.loading) throw new Error('Saved tasks are loading. Try again shortly.');
     const title = input(args.title, 200, 'a task title', true), criteria = input(args.criteria, 12000, 'acceptance criteria', true);
     const images = args.images === undefined ? [] : await require('./message-dispatcher.cjs').imagePaths(args.images);
     if (args.split !== undefined && typeof args.split !== 'boolean') throw new Error('Split into subtasks must be on or off.');

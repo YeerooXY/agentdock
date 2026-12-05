@@ -10,9 +10,10 @@ const { workspaceKey } = require('./antigravity-session.cjs');
 // Only launch details and exact conversation IDs are saved. Agent transcripts stay
 // with their CLI, and terminal input is never replayed into a restored process.
 class Workspace {
-  constructor(root, sessions, crypto, { enabled = true, readOnly = false, onError = () => {}, onDiagnostic = () => {} } = {}) {
+  constructor(root, sessions, crypto, { enabled = true, readOnly = false, deferRestore = false, onError = () => {}, onDiagnostic = () => {} } = {}) {
     this.file = path.join(root, 'workspace.json'); this.sessions = sessions; this.crypto = crypto;
-    this.enabled = enabled; this.readOnly = readOnly; this.onError = onError; this.onDiagnostic = onDiagnostic; this.frozen = false; this.loading = false;
+    this.enabled = enabled; this.readOnly = readOnly; this.onError = onError; this.onDiagnostic = onDiagnostic; this.frozen = false;
+    this.loading = deferRestore && enabled && !readOnly;
     this.blocked = false; this.lastSaved = null; this.timer = null;
     sessions.on('changed', () => this.schedule());
   }
@@ -35,7 +36,7 @@ class Workspace {
     } catch (error) { this.onError(error.message); }
   }
   async restore() {
-    if (this.readOnly || !this.enabled || this.started) return;
+    if (this.readOnly || !this.enabled || this.started || this.frozen) return;
     this.started = true; this.loading = true;
     try {
       const saved = readJson(this.file, null);
@@ -53,6 +54,7 @@ class Workspace {
       if (new Set(area).size !== area.length) throw new Error('Saved consoles overlap.');
       this.sessions.setGrid(grid);
       for (const entry of entries.sort((a, b) => a.slot - b.slot)) {
+        if (this.frozen) return;
         // Older saves had no Antigravity identity. A workspace cache can recover
         // one console, but cannot distinguish concurrent chats in that folder.
         const recoverAntigravity = entry.provider === 'antigravity' && entries.filter(other => other.provider === 'antigravity' && workspaceKey(other.cwd) === workspaceKey(entry.cwd)).length === 1;

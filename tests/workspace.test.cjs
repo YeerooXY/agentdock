@@ -38,7 +38,7 @@ function fixture(t, existingRoot, options = {}) {
       calls.push({ executable, args, config, terminal }); return terminal;
     } }
   });
-  const workspace = new Workspace(root, sessions, options.storage || storage, { enabled: options.enabled ?? true, onError: message => { if (message) errors.push(message); } });
+  const workspace = new Workspace(root, sessions, options.storage || storage, { enabled: options.enabled ?? true, deferRestore: options.deferRestore, onError: message => { if (message) errors.push(message); } });
   t.after(() => { workspace.frozen = true; clearTimeout(workspace.timer); });
   if (!existingRoot) t.after(() => { assert.equal(path.dirname(fs.realpathSync(root)), fs.realpathSync(parent)); fs.rmSync(root, { recursive: true, force: true }); });
   const saved = () => JSON.parse(storage.decryptString(Buffer.from(JSON.parse(fs.readFileSync(workspace.file, 'utf8')).encrypted, 'base64')));
@@ -107,6 +107,18 @@ test('ending a panel removes it from the saved workspace; a crash keeps the othe
   const second = fixture(t, first.root); await second.workspace.restore();
   assert.deepEqual(second.sessions.list().map(x => x.slot), [8]);
   assert.deepEqual(second.errors, []);
+});
+
+test('quitting before deferred console restore preserves the saved workspace', async t => {
+  const first = fixture(t);
+  await first.sessions.create({ slot: 2, provider: 'shell', cwd: first.root });
+  first.workspace.freeze();
+  const before = fs.readFileSync(first.workspace.file, 'utf8');
+  const second = fixture(t, first.root, { deferRestore: true });
+  second.workspace.freeze();
+  await second.workspace.restore();
+  assert.equal(second.calls.length, 0);
+  assert.equal(fs.readFileSync(second.workspace.file, 'utf8'), before);
 });
 
 test('unfinished first turns restore each exact Codex chat, including consoles in the same folder', async t => {

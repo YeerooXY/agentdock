@@ -46,7 +46,11 @@ test('a render failure leaves the saved automatic preference effective', async t
 test('a failed install-record write does not retain an automatic override', async t => {
   const { skills } = managed(t);
   await skills.install('pstack');
-  skills.record = () => { throw Error('Disk full'); };
+  const rename = fs.renameSync;
+  t.mock.method(fs, 'renameSync', (from, to) => {
+    if (to === skills.file) throw Error('Disk full');
+    return rename(from, to);
+  });
   await assert.rejects(skills.setAutomatic('pstack', true), /Disk full/);
   assert.equal(skills.overrides.size, 0);
   assert.equal(skills.list().find(pack => pack.id === 'pstack').automatic, false);
@@ -366,6 +370,15 @@ test('managed startup migration upgrades old versions without downloads, new ins
   const before = fs.readFileSync(path.join(dest('.agents', 'skills'), MANIFEST), 'utf8');
   await skills.updateManaged();
   assert.equal(fs.readFileSync(path.join(dest('.agents', 'skills'), MANIFEST), 'utf8'), before);
+  const render = t.mock.method(skills, 'render');
+  assert.equal(skills.scanStartup(true).packs[0].availability, 'available');
+  assert.equal(render.mock.callCount(), 0, 'unchanged startup scans use file stamps');
+  render.mock.restore();
+  const changed = path.join(dest('.agents', 'skills'), 'SKILL.md');
+  fs.appendFileSync(changed, '\nSecond owner edit');
+  const rescanned = await skills.updateManaged();
+  assert.equal(rescanned.find(result => result.target === 'agents').state, 'skipped');
+  assert.match(fs.readFileSync(changed, 'utf8'), /Second owner edit/);
 });
 
 test('engineering skills include the bundled portable documentation skill', () => {

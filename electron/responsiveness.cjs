@@ -4,9 +4,14 @@ const KINDS = new Set(['main-loop', 'input-roundtrip', 'terminal-write']);
 const isKind = kind => KINDS.has(kind) || /^task:[\w .-]{1,60}$/.test(kind);
 // Timing metadata only: never log keystrokes, terminal output or commands.
 class Responsiveness {
-  constructor({ log, now = () => performance.now(), schedule = setInterval, cancel = clearInterval }) {
+  constructor({ log, onTick, now = () => performance.now(), schedule = setInterval, cancel = clearInterval }) {
     Object.assign(this, { log, now, cancel }); this.last = now(); this.reported = new Map();
-    this.timer = schedule(() => { const at = now(), delay = at - this.last - 1000; this.last = at; this.report({ kind: 'main-loop', durationMs: delay }); }, 1000);
+    this.timer = schedule(() => {
+      const at = now(), delay = at - this.last - 1000;
+      this.last = at;
+      this.report({ kind: 'main-loop', durationMs: delay });
+      onTick?.();
+    }, 1000);
     this.timer.unref?.();
   }
   report(value) {
