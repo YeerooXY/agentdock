@@ -94,7 +94,6 @@ function desktopSettingsCommands(h) {
       }
       if (payload?.explorerWidth !== undefined) next.explorerWidth = validateExplorerWidth(payload.explorerWidth);
       if (typeof payload?.sidebarCollapsed === 'boolean') next.sidebarCollapsed = payload.sidebarCollapsed;
-      if (typeof payload?.vimControls === 'boolean') next.vimControls = payload.vimControls;
       if (typeof payload?.cursorBlink === 'boolean') next.cursorBlink = payload.cursorBlink;
       if (payload?.lighting !== undefined) {
         if (!lightingStyles.includes(payload.lighting)) throw new Error('Choose an available lighting effect.');

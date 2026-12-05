@@ -41,7 +41,6 @@ Status key: **Not seen** · **Looks good** · **Needs work** · **Cut**
 | 2.13 | Preview panel | Shows a local web server inside Paddock | Server not running; wrong port; phone width | Not seen |
 | 2.14 | SSH hosts and remote consoles | Linux machines over SSH | New host key; changed host key; host offline | Not seen |
 | 2.15 | Fullscreen (F11), corner HUD, tray | Window modes | F11 with an expanded console; HUD with alerts | Not seen |
-| 2.16 | Keyboard page shortcuts | Vim-style page keys | Every key; while typing in a console (must not trigger) | Not seen |
 | 2.17 | Explorer (new) | File tree beside the consoles; opens files read-only | Project root; folder expanded; filter; narrow-window drawer; unlinked console | Not seen |
 
 ### 3. Projects

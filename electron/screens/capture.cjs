@@ -2,7 +2,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
-const sharp = require('sharp');
+// Load on first use so a missing image library never stops the app from starting.
+let sharpModule;
+const sharp = (...args) => (sharpModule ??= require('sharp'))(...args);
 const { slicesFromLegacy } = require('../projections.cjs');
 
 const KINDS = new Set(['page', 'component', 'state']);

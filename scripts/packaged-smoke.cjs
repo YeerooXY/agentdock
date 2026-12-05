@@ -42,6 +42,8 @@ async function eventually(predicate) {
   assert.deepEqual(unexpected.slice(0, 20), [], 'Only allowlisted app files and production dependencies are packaged');
   assert.ok(!packaged.some(file => /\/(vault|workspace|settings|ledger)\.json$/.test(file) || /\/(test-data|artifacts|\.git)(\/|$)/.test(file)), 'No user data or development artifacts');
   assert.ok(packaged.some(file => file.endsWith('/electron/pi-worker-runner.mjs')), 'The Pi worker runner ships with the app');
+  assert.ok(packaged.some(file => file.endsWith('/node_modules/sharp/package.json')), 'sharp ships with the app, as screen capture requires it');
+  assert.ok(fs.existsSync(path.join(resources, 'app.asar.unpacked', 'node_modules', 'sharp')), 'sharp native files are unpacked beside the archive');
   const runtime = path.join(resources, 'runtime'), node = path.join(runtime, windows ? 'node.exe' : path.join('bin', 'node'));
   assert.equal(fs.existsSync(path.join(resources, 'mobile-network.ps1')), windows, 'The Windows router and firewall helper ships only on Windows, outside ASAR');
   assert.deepEqual(fs.readdirSync(runtime).sort(), ['agent-event.cjs', 'agent-tools.cjs', 'draft-editor.cjs', 'draft-policy.cjs', 'meshy-cli', 'meshy-mcp.cjs', 'mirofish-mcp.cjs', 'upscayl-mcp.cjs', 'npm', ...(windows ? ['node.exe'] : ['bin', 'node-source.sha256']), 'NODE-LICENSE.txt', 'THIRD-PARTY-NOTICES.txt', 'runtime.json'].sort());

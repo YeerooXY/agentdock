@@ -4,7 +4,6 @@
 // src/console and shared interface helpers in src/ui.
 import '@xterm/xterm/css/xterm.css';
 import './styles.css';
-import { vimControls } from './vim-controls.js';
 import { firstRun } from './first-run.js';
 import { mobileUI } from './mobile-ui.js';
 import { windowDragging } from './window-drag.js';
@@ -63,10 +62,13 @@ let renderedView = null, viewAnimation, pageBeforeSettings = 'consoles';
 let bareFullscreen = false, fullscreenPending = false; // set when F11, not a console expansion, entered fullscreen
 const getState = () => state, getPage = () => view.page;
 // Feature modules created at the end of startup.
-let reviewPanels, setup, workbench, layoutMotion, phone, projects, projectChats, imageGenerator, updates, taskLoops, remoteHosts, vim;
+let reviewPanels, setup, workbench, layoutMotion, phone, projects, projectChats, imageGenerator, updates, taskLoops, remoteHosts;
 const viewFade = [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'translateY(0)' }], viewFadeTiming = { duration: 160, easing: 'cubic-bezier(.22,1,.36,1)' };
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 document.addEventListener('visibilitychange', () => { document.body.dataset.visualPaused = String(document.hidden); });
+// Decorative lighting and stars pause while another window (a game, for example) has focus, so Paddock leaves the GPU to it.
+const syncWindowIdle = () => { document.body.dataset.windowIdle = String(!document.hasFocus()); };
+window.addEventListener('focus', syncWindowIdle); window.addEventListener('blur', syncWindowIdle); syncWindowIdle();
 reducedMotion.addEventListener('change', event => {
   if (event.matches) document.querySelectorAll('.launch-burst,.console-exit').forEach(layer => layer.remove());
   const replay = document.querySelector('[data-preview-opening]');
@@ -155,7 +157,6 @@ const settings = settingsPage({ getState, getPage, call, toast, providerName, co
 function renderPage() {
   if (!state) return;
   if (renderHold.hold()) return;
-  queueMicrotask(() => vim?.refresh());
   applySidebar();
   projectChats?.sync();
   if ($('#workspace-error')) $('#workspace-error').textContent = state.workspaceError || '';
@@ -287,7 +288,6 @@ function receive(next, knownSlices) {
     if (panel) playConsoleStateEffect(panel, effect);
   }
   if (!view.windowMoving) terminals.scheduleFits();
-  vim?.refresh();
 }
 function applySidebar() {
   const sidebar = $('#sidebar'), titlebar = $('.titlebar'), content = $('#content');
@@ -406,8 +406,6 @@ const actions = {
   },
   new: button => openNew(button.dataset.slot),
   'cancel-console'() { if (!view.openingConsole) chooser.close(); },
-  'vim-normal': () => vim.enterNormal(),
-  'vim-help': () => vim.showHelp(),
   async 'pick-folder'(button) {
     const form = button.closest('form');
     const folder = await call('pickFolder', { cwd: form.elements.cwd.value });
@@ -509,39 +507,6 @@ document.addEventListener('pointermove', event => {
 }, { passive: true });
 lights.install();
 
-function focusVimSlot(slot) {
-  slot = coveredSlots(state).get(slot)?.slot || slot;
-  if (!['consoles', 'overview'].includes(view.page)) navigatePage('consoles');
-  const panel = document.querySelector(`.session-card[data-slot="${slot}"]`);
-  panel?.focus({ preventScroll: true });
-}
-async function vimAction(action, value) {
-  if (action === 'page') {
-    navigatePage(value);
-    if (view.page === 'consoles') focusVimSlot(vim.slot); else $('#content').focus({ preventScroll: true });
-    return;
-  }
-  if (action === 'navigation') { $('#sidebar nav [data-page="consoles"]').focus({ preventScroll: true }); return; }
-  if (action === 'fullscreen') { await call('mode', state.mode === 'fullscreen' ? 'dashboard' : 'fullscreen'); return; }
-  const session = coveredSlots(state).get(value);
-  if (action === 'open') { if (session) await selectSession(session.id); else await openNew(value); }
-  else if (action === 'new') await openNew(value);
-  else if (action === 'choose') {
-    const button = document.querySelector(`#consoles-page [data-action="new"][data-slot="${value}"]`);
-    if (button) chooser.choose(button);
-  } else if (action === 'rename') {
-    focusVimSlot(value);
-    document.querySelector(`#consoles-page .console-name[data-name-slot="${value}"]`)?.focus();
-  } else if (action === 'type') {
-    if (!isOpenConsole(session) || !session.alive) { toast('Press n to open a console here.'); return; }
-    focusVimSlot(value); view.selectedId = session.id;
-    await focusTerminal(session.id);
-  }
-}
-vim = vimControls({
-  context: () => ({ enabled: state?.settings.vimControls === true, view: view.expandedId ? 'terminal' : view.page, sessions: state?.sessions || [], grid: gridSize(state), busy: view.windowMoving || view.openingConsole }),
-  focusSlot: focusVimSlot, action: vimAction, onError: message => toast(message, true)
-});
 reviewPanels = reviewPanelUI({ call, getState, escape, icon, resizeHandles, toast });
 phone = mobileUI({ call, escape, icon, getState, toast, navigate: navigatePage });
 projects = projectsUI({ call, getState, escape, icon, toast, renderPage, openNew, preview: value => openFile(null, value), getPage });

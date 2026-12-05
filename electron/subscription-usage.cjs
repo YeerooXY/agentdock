@@ -7,6 +7,11 @@ const { openCodeAllowanceCredential } = require('./opencode-allowance.cjs');
 const { usageSource, sourceForAccount } = require('./providers/index.cjs');
 const { normalizeReading, checkView } = require('./usage-reading.cjs');
 const ownedReaders = new Set();
+// Background readers start CLIs; run them below normal priority so a game or video on this PC is not slowed.
+function ownReader(child) {
+  ownedReaders.add(child);
+  try { if (child?.pid) require('node:os').setPriority(child.pid, require('node:os').constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* The reader may already have exited. */ }
+}
 
 const percent = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
 const date = value => typeof value === 'string' && Number.isFinite(Date.parse(value)) ? Date.parse(value) : null;
@@ -40,7 +45,7 @@ class UsageTransport {
   constructor(executable, args, { env, cwd, format = 'lines', spawnProcess = spawn, timeoutMs = 20000 } = {}) {
     this.format = format; this.pending = new Map(); this.nextId = 0; this.buffer = Buffer.alloc(0); this.timeoutMs = timeoutMs;
     this.child = spawnProcess(executable, args, { env: usageEnvironment(env), cwd, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
-    ownedReaders.add(this.child); this.child.once('exit', () => ownedReaders.delete(this.child));
+    ownReader(this.child); this.child.once('exit', () => ownedReaders.delete(this.child));
     this.child.stdout.on('data', chunk => this.receive(chunk));
     this.child.stderr.on('data', () => {}); // Diagnostics can contain private account information.
     this.child.stdin.on('error', () => this.fail(new UsageError('unavailable', 'The usage reader closed. Try again.')));
@@ -105,7 +110,7 @@ function runUsageCommand(executable, args, { env, cwd, run = execFile, timeoutMs
       if (error) reject(error.killed ? new UsageError('timeout', 'The usage check timed out. Try again.') : responseError(String(stdout) + String(stderr)));
       else resolve(String(stdout));
     });
-    ownedReaders.add(child);
+    ownReader(child);
     child.stdin?.end();
   });
 }
@@ -162,7 +167,7 @@ async function readKimiUsage({ executable, accountId = 'kimi:default', cwd, env,
   // The native CLI owns authentication. Its loopback-only server exposes a
   // documented read-only quota route; no session or prompt is created.
   const child = spawnProcess(executable, ['web', '--port', '0', '--host', '127.0.0.1', '--no-open'], { cwd, env: usageEnvironment(env), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
-  ownedReaders.add(child); child.once('exit', () => ownedReaders.delete(child));
+  ownReader(child); child.once('exit', () => ownedReaders.delete(child));
   const controller = new AbortController(); let timer;
   try {
     return await new Promise((resolve, reject) => {
@@ -410,5 +415,5 @@ function usageHelp(provider) {
   return source?.nativeHint ? `This CLI has no connected background quota reader. Check ${source.nativeHint}.` : 'This CLI uses its selected provider’s allowance. Its account quota is not available through this CLI.';
 }
 function stopUsageReaders() { for (const child of ownedReaders) { try { child.kill(); } catch {} } ownedReaders.clear(); }
-function trackUsageReader(child) { ownedReaders.add(child); return () => ownedReaders.delete(child); }
+function trackUsageReader(child) { ownReader(child); return () => ownedReaders.delete(child); }
 module.exports = { UsageError, UsageTransport, SubscriptionUsage, usageEnvironment, responseError, claudeReading, copilotReading, copilotExecutable, readClaudeUsage, readClaudeModels, readCopilotUsage, runUsageCommand, kiroReading, readKiroUsage, kimiReading, readKimiUsage, opencodeReading, opencodeStats, readOpenCodeAccount, readOpenCodeUsage, usageHelp, stopUsageReaders, trackUsageReader };

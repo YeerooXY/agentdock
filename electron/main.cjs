@@ -120,7 +120,7 @@ async function openStudyCourse(args) {
 async function startupStep(name, fn, options = {}) {
   if (crashing) throw new Error('Startup stopped.');
   const before = crash.notices.length;
-  const result = await crash.startupStep(name, fn, { ...options, safeMode });
+  const result = await crash.startupStep(name, () => responsiveness.time(name, fn), { ...options, safeMode });
   if (crashing) throw new Error('Startup stopped.');
   if (windowReady && crash.notices.length > before) { try { publish(); } catch {} }
   return result;
@@ -370,6 +370,12 @@ function saveUsage(account, values) {
   try { atomicJson(path.join(root, 'limits.json'), limits); } catch (error) { storageError = error.message; }
   publish(); mobile?.scheduleState();
 }
+let lastUsageStart = 0, usageChangeTimer = null;
+function runUsageChecks() {
+  if (Date.now() - lastUsageStart < 120000) return;
+  lastUsageStart = Date.now();
+  void startupStep('Usage checks', () => refreshLimits({ background: true }), { optional: true }).catch(() => {});
+}
 function refreshLimits({ background = false } = {}) {
   if (testMode || safeMode || !subscriptionUsage) return Promise.resolve();
   if (usageRefresh) return !background && usageRefreshBackground ? usageRefresh.then(() => refreshLimits()) : usageRefresh;
@@ -469,7 +475,7 @@ app.whenReady().then(() => guardStartup(async () => {
         return readings.map(row => ({ ...row, models }));
       },
     }),
-    onReading: saveUsage, onChange: () => { publish(); mobile?.scheduleState(); },
+    onReading: saveUsage, onChange: () => { clearTimeout(usageChangeTimer); usageChangeTimer = setTimeout(() => { publish(); mobile?.scheduleState(); }, 250); },
   });
   capabilities = { codex: false, claude: !!claude, claudeLocation: claude?.label, node: !!runtime.node, shell: true };
   await startupStep('Codex check', () => { capabilities.codex = !!nativeCodex(); }, { optional: true });
@@ -619,7 +625,7 @@ app.whenReady().then(() => guardStartup(async () => {
   workPower = new WorkPower(powerSaveBlocker);
   sessions.on('changed', updatePower);
   // Shell output does not change session state; recheck so a running build keeps the PC awake.
-  setInterval(updatePower, 30000).unref();
+  setInterval(() => responsiveness.time('Power check', updatePower), 30000).unref();
   sessions.on('name-changed', item => {
     try { persistSettings({ ...settings, slotNames: { ...settings.slotNames, [item.slot]: item.name } }); }
     catch { storageError = 'The chat title could not be saved to this slot.'; }
@@ -706,6 +712,7 @@ app.whenReady().then(() => guardStartup(async () => {
   });
   window.on('close', event => { if (!quitting) { event.preventDefault(); hideToTray(); } });
   window.on('focus', () => verifyTasks());
+  window.on('focus', () => { if (!safeMode && !testMode && windowReady) runUsageChecks(); });
   window.on('focus', () => { if (!safeMode) void startupStep('Screenshot checks', () => screenshots.refresh(), { optional: true }); });
   let readyShown = false, startupComplete = false;
   const finishWindow = async () => {
@@ -739,10 +746,10 @@ app.whenReady().then(() => guardStartup(async () => {
     await startupStep('Recent chats', () => { recent = recentReader.scan(); }, { optional: true });
     void startupStep('Usage checks', () => refreshLimits({ background: true }), { optional: true }).catch(() => {});
   }
-  setInterval(() => { sessions.scanEvents(); }, 1000).unref();
+  setInterval(() => { responsiveness.time('Session events', () => sessions.scanEvents()); }, 1000).unref();
   if (!testMode && !safeMode) {
     void strataReadiness.refresh();
-    setInterval(() => { void strataReadiness.refresh(); }, 30000).unref();
+    setInterval(() => { responsiveness.time('Local model check', () => { void strataReadiness.refresh(); }); }, 30000).unref();
     // Rebuilding and sending the whole app state is costly; only do it when a recent chat changed.
     let recentSignature = '';
     setInterval(() => { void startupStep('Recent chats', () => {
@@ -751,7 +758,8 @@ app.whenReady().then(() => guardStartup(async () => {
       if (signature === recentSignature) return;
       recentSignature = signature; sessions.updateUsage(recent); publish();
     }, { optional: true, quiet: true }); }, 12000).unref();
-    setInterval(() => { void startupStep('Usage checks', () => refreshLimits({ background: true }), { optional: true }); }, 120000).unref();
+    // Checks start several CLIs. While another window has focus (a game, for example) they run every 10 minutes; focusing Paddock refreshes at once.
+    setInterval(() => { if (window?.isFocused() || Date.now() - lastUsageStart >= 600000) runUsageChecks(); }, 120000).unref();
   }
   ipcMain.on('dock:owner-activity', (event, payload) => {
     if (event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame || event.senderFrame.url !== entryUrl) return;

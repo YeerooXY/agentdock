@@ -6,7 +6,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const shellCommand = require('./shell-commands.cjs');
-const { checkVimControls } = require('./vim-check.cjs');
 const { checkFirstRun } = require('./first-run-check.cjs');
 const { checkToolsAndWindow } = require('./tool-window-check.cjs');
 const { checkWindowsIdentity } = require('./windows-identity-check.cjs');
@@ -214,8 +213,6 @@ async function eventually(predicate, message) {
   assert.equal((await invoke('state')).sessions[0].alive, true);
   assert.ok((await invoke('session.buffer', session.id)).sequence >= before.sequence);
   checks.push('Mode changes between dashboard and fullscreen keep the process and buffer');
-  await checkVimControls({ page, app, invoke, eventually, capture: file => capture({ path: path.join(artifacts, file) }) });
-  checks.push('Optional Vim controls navigate the grid, rename and launch consoles, switch pages and show help; terminals and forms retain their keys, and the preference survives reload');
   // Keys are pasted where they are used: here, on the OpenAI API connection.
   await openPage(page, 'api-settings');
   assert.equal((await invoke('state')).vault.available, true);

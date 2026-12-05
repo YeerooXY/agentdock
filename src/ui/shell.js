@@ -46,7 +46,6 @@ export function mountShell(root, { consoleProviders, providerName }) {
   </form>
 </dialog>`;
   const titlebar = root.querySelector('.titlebar');
-  titlebar.insertAdjacentHTML('afterbegin', '<button class="vim-mode" data-action="vim-normal" hidden></button>');
   titlebar.querySelector('.window-actions').insertAdjacentHTML('beforebegin', '<button id="screenshot-spot" class="screenshot-spot" data-action="paste-screenshot" draggable="true" hidden><img alt="" width="48" height="27"><span>Paste screenshot</span></button>');
   // Rail buttons show their name as a tooltip; the label stays for screen readers.
   root.querySelectorAll('.sidebar [data-page]').forEach(button => {

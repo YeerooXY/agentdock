@@ -51,7 +51,6 @@ test('validates seeded Paddock targets registry and rejects invalid entries', ()
   assert.ok(registry.length >= 24, `expected at least 24 targets, got ${registry.length}`);
   assert.equal(registry[0].alias, 1);
   assert.ok(registry.some(t => t.id === 'settings-general' && t.group === 'settings'));
-  assert.ok(registry.some(t => t.id === 'vim-controls-overlay' && t.kind === 'component'));
   assert.ok(registry.some(t => t.id === 'tools-empty-state' && t.kind === 'state'));
   assert.ok(registry.some(t => t.id === 'tool-key-error' && t.kind === 'state'));
 

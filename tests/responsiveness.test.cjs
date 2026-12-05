@@ -12,3 +12,10 @@ test('stall logging distinguishes main-loop and terminal delays without input co
   assert.equal(lines.length, 2); assert.doesNotMatch(lines.join(''), /PRIVATE|arbitrary/);
   monitor.dispose(); assert.equal(canceled, true);
 });
+test('a slow task is logged by name and a fast one is not', () => {
+  let now = 0; const lines = [];
+  const monitor = new Responsiveness({ now: () => now, log: line => lines.push(line), schedule: () => ({}), cancel() {} });
+  assert.equal(monitor.time('Fast', () => { now += 20; return 7; }), 7);
+  assert.throws(() => monitor.time('Recent chats', () => { now += 400; throw new Error('boom'); }), /boom/);
+  assert.equal(lines.length, 1); assert.match(lines[0], /task:Recent chats stalled 400 ms/);
+});

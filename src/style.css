@@ -637,7 +637,6 @@ button[data-action="new"].is-holding .new-console-mark>.icon { transform:scale(1
 @media(prefers-reduced-motion:reduce) {
   input.console-name,input.console-name::placeholder,.consoles-only .session-card.empty,button[data-action="new"],button[data-action="new"]::before,.new-console-mark>.icon,.new-console-label { transition:none!important }
 }
-.vim-mode { flex-shrink:0; border:1px solid #443b64; border-radius:4px; padding:4px 7px; color:#c5b2ef; font:9px/1.3 Consolas,monospace; letter-spacing:.5px; white-space:nowrap }
 #first-run { width:540px; max-width:calc(100vw - 32px); max-height:calc(100dvh - 32px); overflow:auto; padding:34px; background:radial-gradient(ellipse at 100% 0%,#151027 0,transparent 55%),#030408; border:1px solid #57517b; box-shadow:0 24px 120px #000b; color:#e9eaf5 }
 #first-run::backdrop { background:#010103dc; backdrop-filter:blur(5px) }
 #first-run .setup-close { position:absolute; right:14px; top:14px }
@@ -708,31 +707,7 @@ button[data-action="new"].is-holding .new-console-mark>.icon { transform:scale(1
   .setup-footer { align-items:flex-start; flex-direction:column }
   .setup-footer .primary { width:100%; justify-content:center }
 }
-.vim-mode:hover { background:#13101f; border-color:#8372b6 }
-[data-vim-mode=insert] .vim-mode { border-color:#293247; color:#99aac7 }
-.session-card.vim-selected { outline:2px solid #b7a1f0; outline-offset:-4px }
-.session-card:focus:not(.vim-selected) { outline:none }
-#vim-help { width:min(820px,calc(100vw - 28px)); max-height:calc(100dvh - 28px); max-width:calc(100vw - 28px); overflow:auto; background:#0c0f1a; border:1px solid #2b324b; border-radius:14px; padding:0; box-shadow:0 28px 80px rgba(0,0,0,.78) }
-#vim-help .vim-modal-head { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:20px 24px 16px; border-bottom:1px solid #1d2233; background:#0e1220 }
-#vim-help .vim-title-group { display:flex; align-items:center; gap:14px; flex-wrap:wrap }
-#vim-help h2 { margin:0; font-size:20px; font-weight:650; letter-spacing:-.015em; color:#f1f3fa }
-#vim-help .vim-mode-pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:99px; background:rgba(137,180,255,.12); border:1px solid rgba(137,180,255,.34); color:#eef2ff; font-size:12px; font-weight:550 }
-#vim-help .vim-close-btn { display:inline-flex; align-items:center; gap:8px; min-height:36px; padding:6px 12px; border-radius:8px; border:1px solid #272d42; background:#141827; color:#eef0fa; font-size:12.5px; font-weight:550; flex-shrink:0 }
-#vim-help .vim-modal-body { padding:20px 24px 24px; display:grid; grid-template-columns:1fr 1fr; gap:16px }
-#vim-help .vim-group { background:#090b14; border:1px solid #1c2132; border-radius:10px; padding:14px 16px; display:flex; flex-direction:column; gap:10px; margin:0 }
-#vim-help .vim-group.full-span { grid-column:1 / -1 }
-#vim-help .vim-group-head { padding-bottom:6px; border-bottom:1px solid #171c2b }
-#vim-help .vim-group-title { margin:0; font-size:13.5px; font-weight:650; color:#eef1fb }
-#vim-help .vim-list { display:flex; flex-direction:column; gap:7px }
-#vim-help .vim-list.two-col { display:grid; grid-template-columns:1fr 1fr; gap:7px 24px }
-#vim-help .vim-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:3px 0 }
-#vim-help .vim-desc { font-size:13px; color:#dce1f0; font-weight:450 }
-#vim-help .key-seq { display:inline-flex; align-items:center; gap:4px; flex-shrink:0 }
-#vim-help kbd { display:inline-flex; align-items:center; justify-content:center; min-width:26px; height:26px; padding:0 8px; border-radius:6px; background:#151a2b; border:1px solid #2e3652; box-shadow:inset 0 -2px 0 #0a0d17; font-family:var(--font-mono,Consolas,monospace); font-size:12.5px; font-weight:600; color:#f4f6ff; line-height:1 }
-#vim-help .key-sep { color:#8f98b4; font-size:11.5px; padding:0 2px }
-@media(max-width:680px) {
-  #vim-help .vim-modal-body, #vim-help .vim-list.two-col { grid-template-columns:1fr }
-}
+.session-card:focus { outline:none }
 /* Settings categories share the existing form and surface components. */
 .settings-workspace { max-width: 1480px }
 .settings-navigation { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 16px; margin-bottom: 20px; border-bottom: 1px solid var(--line) }

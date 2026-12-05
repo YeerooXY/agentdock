@@ -269,31 +269,6 @@
     "profiles": ["desktop"]
   },
   {
-    "alias": 16,
-    "id": "vim-controls-overlay",
-    "kind": "component",
-    "group": "overlays",
-    "reach": {
-      "url": "/",
-      "steps": [
-        { "click": ".sidebar-bottom [data-page=settings]" },
-        { "click": ".settings-navigation [data-page=console-settings]" },
-        { "click": "[data-action=vim-help]" },
-        { "expect": { "selector": "#vim-help .vim-close-btn", "state": "focused" } },
-        { "press": "Enter", "selector": "#vim-help .vim-close-btn" },
-        { "expect": { "selector": "#vim-help", "state": "hidden" } },
-        { "expect": { "selector": "[data-action=vim-help]", "state": "focused" } },
-        { "press": "Space", "selector": "[data-action=vim-help]" },
-        { "expect": { "selector": "#vim-help", "state": "visible" } }
-      ]
-    },
-    "selector": "#vim-help",
-    "state": "default",
-    "fixture": "artifacts/console-layout/fixture.json",
-    "sources": ["src/vim-controls.js", "src/styles.css"],
-    "profiles": ["desktop"]
-  },
-  {
     "alias": 17,
     "id": "command-search-overlay",
     "kind": "component",

@@ -13,7 +13,8 @@ module.exports = {
     '!node_modules/node-pty/**/*.pdb'
   ],
   asar: true,
-  asarUnpack: ['node_modules/node-pty/**/*'],
+  // Native addons and their DLLs cannot load from inside the archive.
+  asarUnpack: ['node_modules/node-pty/**/*', 'node_modules/sharp/**/*', 'node_modules/@img/**/*'],
   extraResources: [
     { from: '.build/runtime', to: 'runtime', filter: ['**/*', '!review/browsers/**/*'] },
     { from: '.build/runtime/review/browsers/${arch}', to: 'runtime/review/browsers/${arch}', filter: ['**/*', '!chromium-[0-9]*/**/*'] },

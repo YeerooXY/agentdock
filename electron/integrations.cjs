@@ -9,7 +9,7 @@ const { mirofishEndpoint, checkMiroFish } = require('./mirofish.cjs');
 const { ManagedDownloads } = require('./managed-downloads.cjs');
 const { discoverUpscayl, installUpscayl, VERSION: UPSCAYL_VERSION } = require('./upscayl-install.cjs');
 const BLENDER_VERSION = '2.1.9';
-const MESHY_VERSION = '0.6.4';
+const MESHY_VERSION = '0.6.13';
 const REA_VERSION = '6.7.0';
 const definitions = [
   { id: 'blender', name: 'Blender', description: 'Create and edit scenes, materials and models in Blender.', version: BLENDER_VERSION, docs: 'https://github.com/ahujasid/mcp-for-blender' },

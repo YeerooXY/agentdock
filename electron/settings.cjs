@@ -16,7 +16,7 @@ function initialSettings(saved, folder, capabilities) {
   try { skillAuto = normalizeSkillAuto(saved.skillAuto || {}, { recover: true }); } catch { skillAuto = {}; }
   const defaults = {
     autoResolveTasks: true, autoApproveSmallPlans: false, notifications: true, restoreConsoles: true, confirmConsoleEnd: true, keepAwakeWhileWorking: true, suggestProjects: true, delegationPanels: true,
-    agentPermissions: 'default', codexScrollback: true, sidebarCollapsed: false, vimControls: false, trimStyle: 'classic', trimWidth: 1, lighting: 'static', lightingSpeed: 'normal', starDensity: 2, ambientMotion: true, launchEffect: true, cursorBlink: false,
+    agentPermissions: 'default', codexScrollback: true, sidebarCollapsed: false, trimStyle: 'classic', trimWidth: 1, lighting: 'static', lightingSpeed: 'normal', starDensity: 2, ambientMotion: true, launchEffect: true, cursorBlink: false,
     slotNames: {}, slotTrims: {}, rates: {}, grid: { columns: 3, rows: 3 },
     consoleDefaults: { provider: capabilities.codex ? 'codex' : capabilities.claude ? 'claude' : 'shell', cwd: folder, name: '', command: '' }
   };

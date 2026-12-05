@@ -341,3 +341,9 @@ body[data-textures=off] #content>.page-background-layer>.page-backdrop { backgro
 #content>.page-background-layer>.panel-sky { position:absolute; inset:0; z-index:1; width:100%; height:100%; border-radius:0; opacity:.7 }
 body[data-stars=off] #content>.page-background-layer>.panel-sky { opacity:0 }
 @container console (max-width:300px) { .console-tools .text-size-buttons { display:none } }
+
+/* Pause decorative motion while the window is not focused. Status dots and progress keep running. */
+body[data-window-idle=true],
+body[data-window-idle=true] :is(.theme-wave,.theme-halo,.theme-trace,.sidebar-edge,.panel-stars,.panel-stars i),
+body[data-window-idle=true] :is(.theme-wave,.theme-halo,.sidebar-edge,.console-skin)::before,
+body[data-window-idle=true] :is(.theme-wave,.theme-halo,.sidebar-edge,.console-skin)::after { animation-play-state:paused !important }

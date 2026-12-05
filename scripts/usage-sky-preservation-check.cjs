@@ -108,7 +108,7 @@ await context.addInitScript(installFixture, fixture);
       'The retained particle pool continues from its elapsed phase');
 
     // Model an unrelated Settings update arriving while Usage is active.
-    await page.evaluate(() => window.fixtureBroadcastSettings({ vimControls: true }));
+    await page.evaluate(() => window.fixtureBroadcastSettings({ sidebarCollapsed: true }));
     assert.equal(await page.evaluate(node => document.querySelector('#content > .page-background-layer > .panel-sky') === node, canvas), true,
       'An unrelated Settings broadcast preserves the Usage sky');
     await page.waitForTimeout(180);
