@@ -6,7 +6,7 @@ const { promisify } = require('node:util');
 const execFile = promisify(require('node:child_process').execFile);
 const { atomicJson, readJson } = require('./storage.cjs');
 const { getScheduler } = require('./scheduler.cjs');
-const { localArtifactsPathspec } = require('./capture-files.cjs');
+const { localArtifactsPathspec, localArtifactsAddExclusions } = require('./capture-files.cjs');
 const { outsideScope } = require('./task-ownership.cjs');
 const { workspacePath } = require('./task-permissions.cjs');
 const { additiveMerge } = require('./additive-merge.cjs');
@@ -106,7 +106,7 @@ class MergeBack {
     const index = path.join(this.dir, `${intent.id}.index`), env = { ...process.env, GIT_INDEX_FILE: index };
     try {
       await this.git(task.workFolder, ['read-tree', intent.head], { env });
-      await this.git(task.workFolder, ['add', '--all', '--', '.', localArtifactsPathspec], { env });
+      await this.git(task.workFolder, ['add', '--all', '--', '.', ...localArtifactsAddExclusions], { env });
       const tree = (await this.git(task.workFolder, ['write-tree'], { env })).trim();
       const snapshot = (await this.git(task.workFolder, [...identity, 'commit-tree', tree, '-p', intent.head, '-m', `Task ${task.id}`])).trim();
       this.save(intent, 'merging', { snapshot }); return snapshot;

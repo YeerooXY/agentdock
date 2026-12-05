@@ -188,6 +188,7 @@ function slicesFromLegacy(raw, onError = (slice, error) => { throw error; }) {
   };
   const values = {};
   for (const [slice, build] of Object.entries(builders)) {
+    if (slice === 'tasks' && !Object.hasOwn(raw, 'tasks')) continue;
     try { values[slice] = build(); } catch (error) { onError(slice, error); }
   }
   return values;

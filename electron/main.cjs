@@ -195,8 +195,8 @@ function stateFailure(slice, error) {
   if (testMode) throw new Error(message);
   if (!stateFailures.has(message)) { stateFailures.add(message); crash.log('ERROR', message); }
 }
-function syncState() {
-  const raw = serviceSnapshot();
+function syncState(includeTasks = false) {
+  const raw = serviceSnapshot(includeTasks);
   const values = slicesFromLegacy(raw, stateFailure);
   if (tasks) delete values.tasks;
   stateStore.transaction(() => {
@@ -208,7 +208,7 @@ function syncState() {
   return raw;
 }
 function snapshot() {
-  const raw = syncState();
+  const raw = syncState(true);
   const built = legacySnapshot(desktopState.state(), ephemeralFromLegacy(raw));
   // Parity check for the legacy adapter: tests fail if the store changes what the renderer sees.
   if (testMode && !jsonEqual(built, raw)) {
@@ -217,9 +217,10 @@ function snapshot() {
   }
   return built;
 }
-function serviceSnapshot() {
+function serviceSnapshot(includeTasks) {
   return { platform: process.platform, mode, transitioning, trayHidden, sessions: sessions?.list() || [], codePanels: sessions?.codePanels() || [], queues: {}, prompts: prompts?.list() || [], codeRevision: codePanel?.revision || 0, limits, accounts: accounts?.allChoices() || [], accountProviders: accounts?.providers() || [], recent, accountError, refreshing, lastRefresh, agents: (cliSetup?.snapshot() || []).map(agent => ({ ...(agent.id === 'opencode' && !openCodeAvailable ? { ...agent, installed: false } : agent), consoleFeatures: consoleFeaturesFor(agent.id) })), agentSetupBusy: !!cliSetup?.running, skills: skillPacks?.snapshot() || { packs: [], busy: false },
-    usageAccounts: usageAccounts(), usageChecks: subscriptionUsage?.snapshot() || [], delegations: workbench?.delegation?.snapshot() || [], tasks: tasks?.snapshot() || [],
+    usageAccounts: usageAccounts(), usageChecks: subscriptionUsage?.snapshot() || [], delegations: workbench?.delegation?.snapshot() || [],
+    ...(includeTasks && { tasks: tasks?.snapshot() || [] }),
     sshHosts: ssh?.list() || [], capabilities, projects: projects?.list({ pictures: true }) || [], messages: [...(messageUsage?.items || []), ...apiMessages(ledger || [])].sort((a,b) => b.at - a.at).slice(0, 200), mobile: mobile?.snapshot(), workbench: workbench?.snapshot(), vault: { available: vault?.available() || false, entries: vault?.list() || [] },
     ledger: ledger || [], summary: ledgerSummary(ledger || []), shared: hub?.snapshot(), updates: updates?.snapshot(), grid: sessions?.grid || settings?.grid, settings, storageError, workspaceError, shortcutAvailable, safeMode, startupNotices: crash.notices,
     integrations: integrations?.snapshot(hub?.config.connections || [], vault?.list() || []), toolCatalog: mcpCatalog?.snapshot(hub?.config.connections || []) || [],
@@ -584,9 +585,13 @@ app.whenReady().then(() => guardStartup(async () => {
   tasks.on('completed', item => workbench.alerts.send(item));
   let taskStorageError = null;
   tasks.on('storage-error', ({ error }) => {
-    if (error) { storageError = taskStorageError = error; }
-    else if (storageError === taskStorageError) { storageError = taskStorageError = null; }
-    publish();
+    if (error) {
+      storageError = taskStorageError = error;
+      publish();
+    } else {
+      if (storageError === taskStorageError) storageError = null;
+      taskStorageError = null;
+    }
   });
   // Snapshots no longer refresh; verification runs on its own timer.
   tasks.startVerification();

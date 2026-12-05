@@ -37,6 +37,23 @@ test('checks see the exact combined tree before a clean checked-out target advan
   assert.match(git(f.workFolder, 'status', '--porcelain'), /task.txt/);
   assert.equal(f.admission.active.size, 0);
 });
+
+test('merge-back excludes .local whether or not it is ignored', async t => {
+  for (const ignored of [true, false]) {
+    const f = fixture(t);
+    const ignore = ['ignored.txt', ...(ignored ? ['.local'] : [])].join('\n') + '\n';
+    fs.writeFileSync(path.join(f.workFolder, '.gitignore'), ignore);
+    fs.writeFileSync(path.join(f.workFolder, 'ignored.txt'), 'ignored');
+    const scratch = path.join(f.workFolder, '.local', 'nested');
+    fs.mkdirSync(scratch, { recursive: true });
+    fs.writeFileSync(path.join(scratch, 'private.txt'), 'local only');
+
+    assert.equal((await f.merger.accept(f.task)).state, 'completed');
+    assert.equal(git(f.repo, 'ls-tree', '-r', '--name-only', 'HEAD', '--', '.local', 'ignored.txt'), '');
+    assert.match(git(f.repo, 'show', 'HEAD:task.txt'), /task/);
+    assert.equal(fs.readFileSync(path.join(scratch, 'private.txt'), 'utf8'), 'local only');
+  }
+});
 test('failing checks preserve target ref, index and working files', async t => {
   const f = fixture(t, async () => ({ code: 1, output: 'failed test' }));
   const before = git(f.repo, 'rev-parse', 'HEAD');

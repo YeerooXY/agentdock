@@ -135,6 +135,7 @@ class TaskLoop extends EventEmitter {
     this.generations = new Map(); this.storageErrors = new Map(); this.verifyTimer = null; this.fileCache = new Map(); this.cancelling = new Set(); this.cancellations = new Map();
     this.split = new SplitTasks(this); this.unconfirmed = new Map(); this.documentationChecks = new Map(); this.completionKeys = new WeakMap();
     this.applying = new Set();
+    this.verificationSignals = new WeakMap();
     fs.mkdirSync(this.dir, { recursive: true });
     for (const file of fs.readdirSync(this.dir).filter(file => /^[\w-]+\.json$/.test(file))) {
       // One damaged task record must not stop Paddock from starting: it is
@@ -203,14 +204,14 @@ class TaskLoop extends EventEmitter {
   }
   // Single persistence path: resolve the owning parent, write atomically, then
   // emit once with the saved view. A failed write emits 'storage-error' only.
-  persist(job) {
+  persist(job, { notify = true } = {}) {
     const owner = job?.parentId ? this.jobs.get(job.parentId) : job;
     if (!owner?.id) { this.storageFailed(job?.id, new Error('The parent task is missing.')); return false; }
     this.generations.set(owner.id, (this.generations.get(owner.id) || 0) + 1);
     try { atomicJson(path.join(this.dir, `${owner.id}.json`), owner); }
     catch (error) { this.storageFailed(owner.id, error); return false; }
     if (this.storageErrors.delete(owner.id)) this.emit('storage-error', { id: owner.id, error: '' });
-    this.emit('changed', { id: owner.id, view: this.listenerCount('changed') ? this.view(owner) : null });
+    if (notify) this.emit('changed', { id: owner.id });
     return true;
   }
   changed(job) { return this.persist(job); }
@@ -450,7 +451,7 @@ class TaskLoop extends EventEmitter {
     if (approvedPlan) this.split.useApprovedPlan(job, approvedPlan);
     await atomicJsonAsync(path.join(this.dir, `${id}.json`), job);
     this.jobs.set(id, job); this.generations.set(id, 1);
-    this.emit('changed', { id, view: this.listenerCount('changed') ? this.view(job) : null });
+    this.emit('changed', { id });
     if (dispatch) {
       if (dispatch.parent.state !== 'building') { job.state = 'stopped'; job.finishedAt = this.now(); this.changed(job); return this.view(job); }
       dispatch.parent.dispatchTasks.push({ itemId: dispatch.itemId, taskId: id });
@@ -506,6 +507,29 @@ class TaskLoop extends EventEmitter {
       if (stamp) hash.update(JSON.stringify([file, stamp]));
     }
     return hash.digest('hex');
+  }
+  async verificationSignal(job) {
+    try {
+      const status = await this.git(job.workFolder, [
+        '--no-optional-locks', 'status', '--porcelain=v2', '--branch', '--no-renames',
+        '--untracked-files=all', '--ignore-submodules=none', '-z', '--', localArtifactsPathspec,
+      ]);
+      if (!status.startsWith('# branch.oid ') || status.includes('\ufffd')) return;
+      const hash = createHash('sha256').update(JSON.stringify([job.workFolder, job.baseline, status]));
+      // Status identifies dirty paths. Their timestamps distinguish successive edits with the same status.
+      for (const entry of status.split('\0')) {
+        if (!entry || entry.startsWith('# ')) continue;
+        const tracked = /^1 \S+ N\.\.\. \S+ \S+ (\S+) \S+ \S+ ([\s\S]+)$/.exec(entry);
+        const file = entry.startsWith('? ') ? entry.slice(2) : tracked?.[2];
+        if (!file) return; // Unmerged entries and dirty submodules need a full fingerprint.
+        if (tracked?.[1] === '000000') continue;
+        const stat = await fs.promises.lstat(path.join(job.workFolder, file), { bigint: true });
+        hash.update(`${stat.ino}:${stat.size}:${stat.mode}:${stat.mtimeNs}:${stat.ctimeNs}\0`);
+      }
+      return hash.digest('hex');
+    } catch {
+      // A failed probe leaves error classification to the full fingerprint.
+    }
   }
   prompt(job, changes) {
     const latest = job.rounds.at(-1);
@@ -1217,12 +1241,12 @@ class TaskLoop extends EventEmitter {
     this.workers?.dispose();
   }
   refreshable(job) { return !this.closing && !this.cancelling.has(job?.id) && REFRESHABLE.has(job?.state) && !!job.fingerprint && !job.verificationExpired && !job.checkoutAdvancedBy; }
-  async refresh(id) {
+  async refresh(id, { background = false } = {}) {
     if (id === undefined) {
       const slots = Math.max(0, REFRESH_LIMIT - this.refreshing.size);
       const jobs = [...this.jobs.values()].filter(job => this.refreshable(job) && !this.refreshing.has(job.id) && this.now() - (this.refreshedAt.get(job.id) || 0) > 5000)
         .sort((a, b) => (this.refreshedAt.get(a.id) || 0) - (this.refreshedAt.get(b.id) || 0)).slice(0, slots);
-      await Promise.all(jobs.map(job => this.refresh(job.id))); return;
+      await Promise.all(jobs.map(job => this.refresh(job.id, { background: true }))); return;
     }
     if (this.refreshing.has(id)) return this.refreshing.get(id);
     const job = this.jobs.get(id);
@@ -1231,32 +1255,56 @@ class TaskLoop extends EventEmitter {
     this.refreshedAt.set(id, this.now());
     const pending = (async () => {
       const expired = this.now() - (job.finishedAt || job.startedAt) > VERIFICATION_AGE;
-      let current = null, captured, error = expired ? 'Verification expired after seven days. Inspect the saved diff before accepting this task.' : '';
+      const observed = job.observedFingerprint ?? job.fingerprint;
+      let current = null, captured, signal, error = expired ? 'Verification expired after seven days. Inspect the saved diff before accepting this task.' : '';
       if (!expired) try {
+        if (background) {
+          signal = await this.verificationSignal(job);
+          const previous = this.verificationSignals.get(job);
+          if (!this.refreshable(job) || this.generation(id) !== generation) return;
+          if (!this.applying.has(id) && signal && previous?.signal === signal && previous.fingerprint === observed) return true;
+          this.verificationSignals.delete(job);
+        }
         current = await this.fingerprint(job);
-        if (current !== (job.observedFingerprint ?? job.fingerprint)) captured = await this.capture(job, { apply: false });
+        if (current !== observed) captured = await this.capture(job, { apply: false });
+        if (signal && signal !== await this.verificationSignal(job)) signal = undefined;
       } catch (failure) {
         if (!permanentRepositoryError(failure)) return false;
         error = repositoryError(failure);
       }
       if (!this.refreshable(job) || this.generation(id) !== generation) return;
       if (error) {
-        job.verificationExpired = true; job.state = 'needs-you'; job.error = error;
-        for (const round of job.rounds) for (const step of [round.check, round.review]) if (step?.fingerprint && step.state !== 'not-set') step.state = 'stale';
-        job.unresolved = [...new Set([...this.unresolved(job), error])]; this.changed(job); await this.record(job); return true;
+        job.verificationExpired = true;
+        job.state = 'needs-you';
+        job.error = error;
+        for (const round of job.rounds) for (const step of [round.check, round.review]) {
+          if (step?.fingerprint && step.state !== 'not-set') step.state = 'stale';
+        }
+        job.unresolved = [...new Set([...this.unresolved(job), error])];
+      } else if (current === observed) {
+        if (signal) this.verificationSignals.set(job, { signal, fingerprint: current });
+        return true;
+      } else {
+        if (!captured) return false;
+        let changed = false;
+        for (const round of job.rounds) for (const step of [round.check, round.review]) {
+          if (step?.fingerprint && step.fingerprint !== current && !['stale', 'not-set'].includes(step.state)) {
+            step.state = 'stale';
+            changed = true;
+          }
+        }
+        job.observedFingerprint = current;
+        Object.assign(job, captured);
+        if (changed && job.state === 'passed') job.state = job.workflow === 'worktree' && !job.split ? 'needs-verification' : 'needs-you';
+        job.unresolved = [...new Set([...this.unresolved(job), ...(job.error ? [job.error] : [])])];
       }
-      if (current === (job.observedFingerprint ?? job.fingerprint)) return true;
-      if (!captured) return false;
-      let changed = false;
-      for (const round of job.rounds) for (const step of [round.check, round.review]) {
-        if (step?.fingerprint && step.fingerprint !== current && !['stale', 'not-set'].includes(step.state)) { step.state = 'stale'; changed = true; }
-      }
-      job.observedFingerprint = current;
-      Object.assign(job, captured);
-      if (changed && job.state === 'passed') job.state = job.workflow === 'worktree' && !job.split ? 'needs-verification' : 'needs-you';
-      job.unresolved = [...new Set([...this.unresolved(job), ...(job.error ? [job.error] : [])])];
       if (this.closing) return;
-      this.changed(job); await this.record(job); return true;
+      // Save the evidence before archiving, then publish once the archive pointer has been saved.
+      const saved = this.persist(job, { notify: false });
+      const recorded = await this.record(job);
+      if (recorded === false && saved && !this.closing) this.emit('changed', { id });
+      if (!error && signal && job.observedFingerprint === current) this.verificationSignals.set(job, { signal, fingerprint: current });
+      return true;
     })().finally(() => this.refreshing.delete(id));
     this.refreshing.set(id, pending); return pending;
   }
@@ -1348,8 +1396,11 @@ class TaskLoop extends EventEmitter {
         const archived = this.executionHistory.put({ kind: 'task', id: job.id, title: boundedText(job.title, 200),
           report: this.archivedReport(job), outcome: buildOutcome(job) });
         job.executionHistory = { kind: 'task', id: job.id, revision: archived.revision, updatedAt: archived.updatedAt };
-        job.reportError = ''; this.changed(job);
-      } catch { job.reportError = 'Execution history could not be saved.'; this.changed(job); }
+        job.reportError = '';
+      } catch {
+        job.reportError = 'Execution history could not be saved.';
+      }
+      return this.changed(job);
     });
     this.records.set(job.id, pending); return pending;
   }

@@ -78,6 +78,17 @@ function publish(env, raw) {
   env.store.commit();
 }
 
+test('publishing without Tasks preserves the event-written slice for desktop and phone', () => {
+  const env = environment('task-event');
+  const { tasks, ...raw } = base();
+  const current = [{ ...tasks[0], state: 'passed' }];
+  env.writers.tasks.set(J.slicesFromLegacy({ ...raw, tasks: current }).tasks);
+  assert.equal(Object.hasOwn(J.slicesFromLegacy(raw), 'tasks'), false);
+  publish(env, raw);
+  assert.deepEqual(J.legacySnapshot(env.desktop.state()).tasks, current);
+  assert.equal(env.phone.state().tasks.byId.t1.state, 'passed');
+});
+
 // The renderer client over an IPC-like connection (structured clones, no framing).
 function desktopWire(S, env, current, { drop = () => false } = {}) {
   const handlers = new Set(), snapshots = [], fallbacks = [];

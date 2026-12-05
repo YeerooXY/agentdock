@@ -873,11 +873,67 @@ test('automatic verification refresh is capped at two tasks per cycle', async t 
   for (let index = 0; index < 6; index++) f.loop.jobs.set(`copy-${index}`, { ...structuredClone(job), id: `copy-${index}` });
   f.loop.refreshedAt.clear();
   let release; const waiting = new Promise(resolve => { release = resolve; }), reads = [];
+  f.loop.verificationSignal = async () => undefined;
   f.loop.fingerprint = async item => { reads.push(item.id); await waiting; return item.fingerprint; };
   const first = f.loop.refresh(); f.loop.snapshot(); const concurrent = f.loop.refresh();
+  await Promise.resolve();
   assert.equal(reads.length, 2); release(); await Promise.all([first, concurrent]);
   assert.equal(reads.length, 2);
   await f.loop.refresh(); assert.equal(reads.length, 4);
+});
+
+test('verification ticks skip unchanged dirty files and publish once when their evidence changes', async t => {
+  let at = 1_800_000_000_000;
+  const f = fixture(t, [{ type: 'implement', edit: cwd => {
+    edit(cwd);
+    fs.writeFileSync(path.join(cwd, 'new.js'), 'const c = 1;\n');
+  } }, { type: 'check' }], { now: () => at });
+  const job = await f.done(await f.start({ reviewer: null }));
+  const target = path.join(job.workFolder, 'app.js');
+  const capture = t.mock.method(f.loop, 'capture');
+  const record = t.mock.method(f.loop, 'record');
+  const persist = t.mock.method(f.loop, 'persist');
+  const events = [];
+  f.loop.on('changed', event => events.push(event));
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  at += 6_000;
+  await f.loop.startVerification();
+  const tick = async (ms = 30_000) => {
+    const start = f.calls.length;
+    at += ms;
+    t.mock.timers.tick(30_000);
+    await Promise.all(f.loop.refreshing.values());
+    return f.calls.slice(start).map(args => args[2] === '--no-optional-locks' ? args[3] : args[2]);
+  };
+
+  assert.deepEqual(await tick(), ['status']);
+  assert.equal(capture.mock.callCount(), 0);
+  assert.equal(record.mock.callCount(), 0);
+  assert.equal(persist.mock.callCount(), 0);
+  assert.deepEqual(events, []);
+
+  fs.writeFileSync(target, 'const a = 1;\nconst b = 3;\n');
+  assert.ok((await tick()).includes('diff'));
+  assert.equal(job.rounds[0].check.state, 'stale');
+  assert.match(job.finalDiff, /const b = 3/);
+  assert.equal(capture.mock.callCount(), 1);
+  assert.equal(record.mock.callCount(), 1);
+  assert.deepEqual(events, [{ id: job.id }]);
+  const saved = JSON.parse(fs.readFileSync(path.join(f.root, 'tasks', job.id + '.json'), 'utf8'));
+  assert.deepEqual(saved.executionHistory, job.executionHistory);
+  assert.equal(saved.finalDiff, job.finalDiff);
+  assert.equal(saved.rounds[0].check.state, 'stale');
+  assert.deepEqual(await tick(), ['status']);
+  assert.equal(events.length, 1);
+
+  fs.writeFileSync(path.join(job.workFolder, 'new.js'), 'const c = 2;\n');
+  assert.ok((await tick()).includes('diff'));
+  assert.match(job.finalDiff, /const c = 2/);
+  assert.equal(events.length, 2);
+
+  assert.deepEqual(await tick(7 * 24 * 60 * 60_000), []);
+  assert.equal(job.verificationExpired, true);
+  assert.equal(events.length, 3);
 });
 
 test('modified and deleted baseline untracked files reach review, fix prompts and reports', async t => {

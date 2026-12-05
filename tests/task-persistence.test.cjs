@@ -14,10 +14,12 @@ function loopFixture(t) {
   return { loop, job, root, events, errors, file: path.join(root, 'tasks', 'parent.json') };
 }
 
-test('persist writes the parent once and emits one id/view event', t => {
+test('persist writes the parent once and emits one id without building a view', t => {
   const f = loopFixture(t);
+  const view = t.mock.method(f.loop, 'view');
   assert.equal(f.loop.persist(f.job), true);
-  assert.equal(f.events.length, 1); assert.equal(f.events[0].id, 'parent'); assert.equal(f.events[0].view.id, 'parent');
+  assert.deepEqual(f.events, [{ id: 'parent' }]);
+  assert.equal(view.mock.callCount(), 0);
   assert.equal(JSON.parse(fs.readFileSync(f.file, 'utf8')).id, 'parent');
 });
 

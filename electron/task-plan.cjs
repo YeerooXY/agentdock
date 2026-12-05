@@ -2,6 +2,7 @@
 const fs = require('node:fs'), path = require('node:path');
 const { suggestAssignment, defaults } = require('./task-routing.cjs');
 const { redactText } = require('./delegation.cjs');
+const { localArtifactsAddExclusions } = require('./capture-files.cjs');
 
 const ACTIVE = new Set(['planning', 'reviewing-plan', 'building', 'implementing', 'checking', 'reviewing']);
 const SUB_ACTIVE = new Set(['implementing', 'checking', 'reviewing']);
@@ -291,7 +292,7 @@ class SplitTasks {
       const hooks = path.join(loop.root, 'task-hooks'); fs.mkdirSync(hooks, { recursive: true });
       const config = [...identity, '-c', `core.hooksPath=${hooks}`, '-c', 'commit.gpgsign=false'];
       if (!sub.committed) {
-        await loop.git(sub.workFolder, ['add', '--all', '--', '.', ':(exclude,top).local/**']);
+        await loop.git(sub.workFolder, ['add', '--all', '--', '.', ...localArtifactsAddExclusions]);
         if (!ACTIVE.has(job.state)) return;
         await loop.git(sub.workFolder, [...config, 'commit', '--allow-empty', '-m', `Subtask ${sub.subtaskId}: ${sub.title}`]);
         sub.committed = sub.commit = (await loop.git(sub.workFolder, ['rev-parse', 'HEAD'])).trim(); loop.changed(sub);
