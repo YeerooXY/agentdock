@@ -24,16 +24,42 @@ export function mountShell(root, { consoleProviders, providerName }) {
     <div id="terminal-cache" hidden></div>
   </div>
 </div>
-<dialog id="console-chooser" aria-labelledby="console-chooser-title" aria-describedby="console-chooser-hint">
+<dialog id="console-chooser" aria-labelledby="console-chooser-title">
   <form id="one-off-console-form">
-    <div class="dialog-heading"><div><h2 id="console-chooser-title">Open console</h2><p id="console-chooser-hint">Just for this console.</p></div><button type="button" class="icon-button" data-action="cancel-console" aria-label="Close chooser">${icon('close')}</button></div>
-    <label>Computer<select name="remoteHostId"><option value="">This PC</option></select></label><label id="chooser-remote-folder" hidden>Linux folder<input name="remoteFolder" value="."></label><div class="chooser-project"><label>Project<div class="folder-input"><select name="projectId"><option value="">No project</option></select><button type="button" class="secondary" id="chooser-new-project">New project</button></div></label><label id="chooser-project-folders" hidden>Start in<select name="projectFolder"></select></label></div>
-    <label>Name <span class="optional">optional</span><input name="name" maxlength="64" placeholder="Uses the folder name" autocomplete="off"></label>
-    <div class="form-pair"><div class="shell-field"><span>Agent or shell</span><select name="provider" aria-label="Agent or shell">${consoleProviders().map(provider => `<option value="${provider}">${providerName(provider)}</option>`).join('')}</select><input type="hidden" name="accountId"></div><label id="one-off-model">Model<select name="model"><option value="">Agent default</option><option value="__custom__">Enter a model…</option></select></label></div>
-    <label id="one-off-custom-model" hidden>Model name<input name="customModel" maxlength="200" spellcheck="false" autocomplete="off" placeholder="Model name or alias"></label>
-    <label>Project folder<div class="folder-input"><input name="cwd" required><button type="button" data-action="pick-folder" aria-label="Choose project folder for this console">${icon('folder')}</button></div></label>
-    <label id="one-off-command" hidden>Command<textarea name="command" rows="3" maxlength="4000" spellcheck="false" placeholder="The command to run"></textarea></label>
-    <details class="console-options"><summary>Options</summary><label id="one-off-permissions">Permissions<select name="permissions"><option value="unrestricted">Unrestricted</option><option value="default">Agent defaults</option></select></label><label class="chooser-check" id="one-off-worktree"><input type="checkbox" name="worktree" value="1"><span>Work in a new Git worktree<small>Its own branch and folder, so agents working in parallel don’t overwrite each other.</small></span></label></details>
+    <header class="chooser-heading"><span class="chooser-badge">${icon('terminal')}</span><h2 id="console-chooser-title">Open console</h2><button type="button" class="icon-button" data-action="cancel-console" aria-label="Close chooser">${icon('close')}</button></header>
+    <section class="chooser-section" aria-labelledby="chooser-where">
+      <h3 id="chooser-where">Where</h3>
+      <div class="chooser-grid">
+        <label>Computer<select name="remoteHostId" autofocus><option value="">This PC</option></select></label>
+        <div class="chooser-field"><label for="chooser-project">Project</label><div class="chooser-project">
+          <select id="chooser-project" name="projectId"><option value="">No project</option></select>
+          <button type="button" class="secondary" id="chooser-new-project" aria-label="New project" title="New project">${icon('plus')}</button>
+        </div></div>
+        <label id="chooser-project-folders" class="chooser-wide" hidden>Start in<select name="projectFolder"></select></label>
+        <div id="chooser-local-folder" class="chooser-field chooser-wide"><label for="chooser-cwd">Folder</label><div class="folder-input">
+          <input id="chooser-cwd" name="cwd" required><button type="button" data-action="pick-folder" aria-label="Choose project folder for this console">${icon('folder')}</button>
+        </div></div>
+        <label id="chooser-remote-folder" class="chooser-wide" hidden>Linux folder<input name="remoteFolder" value="."></label>
+      </div>
+    </section>
+    <section class="chooser-section" aria-labelledby="chooser-agent">
+      <h3 id="chooser-agent">Agent</h3>
+      <div class="chooser-grid">
+        <div class="shell-field"><span>Agent or shell</span><select name="provider" aria-label="Agent or shell">${consoleProviders().map(provider => `<option value="${provider}">${providerName(provider)}</option>`).join('')}</select><input type="hidden" name="accountId"></div>
+        <label id="one-off-model">Model<select name="model"><option value="">Agent default</option><option value="__custom__">Enter a model</option></select></label>
+        <label id="one-off-custom-model" class="chooser-wide" hidden>Model name<input name="customModel" maxlength="200" spellcheck="false" autocomplete="off"></label>
+        <label id="one-off-command" class="chooser-wide" hidden>Command<textarea name="command" rows="3" maxlength="4000" spellcheck="false"></textarea></label>
+      </div>
+    </section>
+    <section class="chooser-section" aria-labelledby="chooser-options">
+      <h3 id="chooser-options">Options</h3>
+      <fieldset id="one-off-permissions"><legend>Permissions</legend>
+        <div class="chooser-segments">
+          <label><input type="radio" name="permissions" value="unrestricted"><span>Unrestricted</span></label>
+          <label><input type="radio" name="permissions" value="default" checked><span>Agent defaults</span></label>
+        </div>
+      </fieldset>
+    </section>
     <p class="form-error" role="alert"></p><div class="dialog-footer"><button type="button" class="secondary" data-action="cancel-console">Cancel</button><button type="submit" class="primary">Open console</button></div>
   </form>
 </dialog>

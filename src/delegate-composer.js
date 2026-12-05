@@ -2,7 +2,7 @@
 // the configured dispatcher, which splits it into worker tasks; the owner approves the plan here.
 // The field keeps its node, draft and plan status through output and status re-renders.
 export function delegateComposer({ call, escape: e, toast, openTask, icon = () => '' }) {
-  const drafts = new Map(), plans = new Map(), forms = new Map(), open = new Set();
+  const drafts = new Map(), attachments = new Map(), plans = new Map(), forms = new Map(), open = new Set();
   let nextId = 0;
   const items = job => (job.plan?.subtasks || []).filter(sub => sub.kind !== 'question').length;
   const tasks = count => `${count} ${count === 1 ? 'task' : 'tasks'}`;
@@ -19,6 +19,12 @@ export function delegateComposer({ call, escape: e, toast, openTask, icon = () =
       if (hadFocus && !ready) form.querySelector('textarea').focus({ preventScroll: true });
     }
     form.querySelector('textarea').disabled = !!plan?.busy;
+    const images = attachments.get(key) || [];
+    const attach = form.querySelector('[data-delegate="attach"]'), remove = form.querySelector('[data-delegate="remove-images"]');
+    attach.setAttribute('aria-disabled', String(!!plan?.busy || !!form.attaching || images.length >= 10));
+    if (!images.length && document.activeElement === remove) attach.focus({ preventScroll: true });
+    remove.hidden = !images.length;
+    remove.textContent = images.length === 1 ? 'Remove screenshot' : `Remove ${images.length} screenshots`;
     // A waiting plan stays visible on the header button while the field is closed.
     form.toggle?.classList.toggle('has-plan', !!plan?.busy || ready);
   }
@@ -27,18 +33,38 @@ export function delegateComposer({ call, escape: e, toast, openTask, icon = () =
 
   async function send(key, session, text) {
     set(key, { busy: true, job: null, status: 'Planning…' });
+    const images = attachments.get(key);
     try {
-      const job = await call('tasks.planMessage', { text, repo: session.cwd, executionMode: 'serial', ...(session.accountId ? { accountId: session.accountId } : {}) });
+      const job = await call('tasks.planMessage', { text, repo: session.cwd, executionMode: 'serial',
+        ...(session.accountId ? { accountId: session.accountId } : {}), ...(images?.length ? { images } : {}) });
       const count = items(job);
       if (job.autoApproved) set(key, { busy: false, job, status: `Started automatically: ${tasks(count)}.` });
       else if (job.state === 'plan-ready') set(key, { busy: false, job, status: job.error || (count ? `Plan ready: ${tasks(count)}.` : 'Answered. Review the plan for the reply.') });
       else set(key, { busy: false, job, status: job.error || 'Planning stopped.' });
       const form = forms.get(key), input = form?.querySelector('textarea');
       // A failed plan keeps the message so the owner can retry.
-      if (input && (job.state === 'plan-ready' || job.autoApproved) && input.value.trim() === text) { input.value = ''; drafts.delete(key); fit(input); }
-      // Disabling the field during planning can drop focus to the body in some engines; return it to the field.
-      if (form?.isConnected && !form.hidden && (document.activeElement === document.body || document.activeElement === input)) input.focus({ preventScroll: true });
+      if (job.state === 'plan-ready' || job.autoApproved) {
+        attachments.delete(key); show(key);
+        if (input?.value.trim() === text) { input.value = ''; drafts.delete(key); fit(input); }
+      }
     } catch (error) { set(key, { busy: false, status: error.message }); }
+    finally {
+      const form = forms.get(key);
+      if (form?.isConnected && !form.hidden && document.activeElement === document.body) form.querySelector('textarea').focus({ preventScroll: true });
+    }
+  }
+
+  async function attachImage(form, key, clipboard = false) {
+    const images = attachments.get(key) || [], id = form.session.id;
+    if (form.attaching || plans.get(key)?.busy || images.length >= 10) return;
+    form.attaching = true; show(key);
+    try {
+      const image = await call('screenshot.attach', { id, clipboard });
+      if (!form.isConnected || form.session.id !== id) return;
+      if (!images.includes(image)) attachments.set(key, [...images, image]);
+      set(key, { status: `${attachments.get(key).length} ${attachments.get(key).length === 1 ? 'screenshot' : 'screenshots'} attached.` });
+    } catch (error) { set(key, { status: error.message }); }
+    finally { form.attaching = false; show(key); }
   }
 
   async function approve(key) {
@@ -79,10 +105,15 @@ export function delegateComposer({ call, escape: e, toast, openTask, icon = () =
     form.dataset.delegateComposer = key; form.className = 'delegate-composer'; form.hidden = true; form.id = `delegate-composer-${++nextId}`;
     toggle.setAttribute('aria-controls', form.id);
     form.innerHTML = `<textarea rows="1" maxlength="16000" aria-label="Plan a longer task from ${label}" title="Enter sends, Shift+Enter adds a line" placeholder="Plan a longer task"></textarea>
-      <div class="delegate-footer"><span role="status" aria-live="polite"></span><span class="delegate-actions" hidden><button type="button" class="primary" data-delegate="approve">Approve</button><button type="button" class="secondary" data-delegate="review">Review plan</button></span></div>`;
+      <div class="delegate-footer"><span role="status" aria-live="polite"></span><span class="delegate-actions" hidden><button type="button" class="primary" data-delegate="approve">Approve</button><button type="button" class="secondary" data-delegate="review">Review plan</button></span>
+      <button type="button" class="secondary" data-delegate="attach">Attach latest screenshot</button><button type="button" class="secondary" data-delegate="remove-images" hidden>Remove screenshots</button></div>`;
     form.toggle = toggle;
     const input = form.querySelector('textarea'); input.value = drafts.get(key) || '';
     input.addEventListener('input', () => { drafts.set(key, input.value); fit(input); });
+    input.addEventListener('paste', event => {
+      if (!Array.from(event.clipboardData?.items || []).some(item => item.type.startsWith('image/'))) return;
+      event.preventDefault(); attachImage(form, key, true);
+    });
     form.addEventListener('keydown', event => {
       if (event.key === 'Escape') { event.preventDefault(); setOpen(key, false); return; }
       if (event.target !== input || event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
@@ -91,13 +122,17 @@ export function delegateComposer({ call, escape: e, toast, openTask, icon = () =
     form.addEventListener('submit', event => {
       event.preventDefault();
       const text = input.value.trim();
-      if (!text || plans.get(key)?.busy) return;
+      if (!text || form.attaching || plans.get(key)?.busy) return;
       send(key, form.session, text);
     });
     form.addEventListener('click', event => {
       const action = event.target.closest('[data-delegate]')?.dataset.delegate;
       if (action === 'approve') approve(key);
       if (action === 'review' && plans.get(key)?.job) openTask(plans.get(key).job);
+      if (action === 'attach') attachImage(form, key);
+      if (action === 'remove-images' && !form.attaching && !plans.get(key)?.busy) {
+        attachments.delete(key); set(key, { status: '' });
+      }
     });
     toggle.addEventListener('click', () => setOpen(key, form.hidden));
     const header = card.querySelector('.console-panel-header'), anchor = header?.querySelector('[data-action="toggle-console"]');
@@ -110,7 +145,7 @@ export function delegateComposer({ call, escape: e, toast, openTask, icon = () =
 
   function sync(card, session) {
     // Worker consoles have their own composer; review panels and closed consoles get none.
-    if (session.taskId || session.kind === 'review' || !session.alive || !session.cwd) { remove(card); return; }
+    if (session.taskId || session.kind === 'review' || !session.alive || !session.cwd || session.remote || session.remoteHostId) { remove(card); return; }
     const key = session.consoleKey || session.id;
     let form = card.querySelector('[data-delegate-composer]');
     if (form && form.dataset.delegateComposer !== key) { remove(card); form = null; }

@@ -26,7 +26,7 @@ const server = http.createServer((req, res) => {
 });
 const copy = value => JSON.parse(JSON.stringify(value));
 const now = Date.now(), hour = 3600000;
-const agent = (id, name, installed) => ({ id, name, installed, model: '--model', unrestricted: ['--x'] });
+const agent = (id, name, installed) => ({ id, name, installed, model: '--model', unrestricted: ['--x'], consoleFeatures: { model: true, permissions: true } });
 const windows = (fiveHour, weekly) => [{ minutes: 300, usedPercent: 100 - fiveHour, resetsAt: now + 2 * hour }, { minutes: 10080, usedPercent: 100 - weekly, resetsAt: now + 3 * 24 * hour }];
 function makeState() {
   return {
@@ -108,17 +108,11 @@ await context.addInitScript(at => { localStorage.setItem('console-recent', JSON.
     assert.equal(await list.evaluate(el => el.matches(':popover-open')), false);
     assert.equal(await chooser.locator('[name=accountId]').inputValue(), 'codex:default');
     assert.match(await chooser.locator('.shell-picker-trigger').innerText(), /Codex · Personal/);
-    // Worktree option sits in Options and is sent with the launch.
-    await chooser.locator('.console-options>summary').click();
-    const worktreeOption = chooser.locator('#one-off-worktree');
-    await worktreeOption.waitFor();
-    assert.ok(await worktreeOption.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `${name}: worktree option text wraps inside the dialog`);
-    await worktreeOption.locator('input').check();
-    await page.screenshot({ path: path.join(out, `${name}-worktree-option.png`) });
+    await chooser.getByRole('radio', { name: 'Agent defaults' }).check();
     await chooser.locator('[name=cwd]').fill('C:\\Workspace');
     await chooser.locator('[type=submit]').click();
     await chooser.locator('.form-error').filter({ hasText: 'Fixture stops' }).waitFor();
-    assert.equal(creates.at(-1).provider, 'codex'); assert.equal(creates.at(-1).accountId, 'codex:default'); assert.equal(creates.at(-1).worktree, '1');
+    assert.equal(creates.at(-1).provider, 'codex'); assert.equal(creates.at(-1).accountId, 'codex:default'); assert.equal(creates.at(-1).permissions, 'default');
     await page.screenshot({ path: path.join(out, `${name}-chosen.png`) });
     assert.deepEqual(errors, [], name);
     record.push(`${name}: ${rows.length} rows; layout unchanged; list ${Math.round(box.width)}x${Math.round(box.height)} inside ${viewport.width}x${viewport.height}`);

@@ -48,11 +48,11 @@ const started = { at: new Date().toISOString(), branch: execFileSync('git', ['br
   await page.locator('.session-card[data-slot="2"] [data-action=new]').click({ button: 'right' });
   await page.locator('#console-chooser[open]').waitFor();
   await capture('05-one-time-options', 'several-projects', 'Right-click another plus panel', { labels: await page.locator('#console-chooser').innerText() }, 'Evaluator knows the right-click gesture; discoverability is a judgment to validate with people.');
-  await page.locator('#one-off-console-form [name=name]').fill('Docs');
-  await page.locator('#one-off-console-form [name=provider]').selectOption('shell');
+  await page.locator('#console-chooser .shell-picker-trigger').click();
+  await page.locator('#console-chooser .shell-picker-options [data-choice]').filter({ hasText: /^(PowerShell|Shell)$/ }).click();
   await page.locator('#one-off-console-form [type=submit]').click();
   await until(async () => (await call('state')).sessions.filter(s => s.alive).length === 2);
-  await capture('05b-two-consoles', 'several-projects', 'Open a second named shell in the same folder', { names: (await call('state')).sessions.filter(s => s.alive).map(s => s.name), sameFolder: (await call('state')).sessions.every(s => s.cwd === project) });
+  await capture('05b-two-consoles', 'several-projects', 'Open a second shell in the same folder', { names: (await call('state')).sessions.filter(s => s.alive).map(s => s.name), sameFolder: (await call('state')).sessions.every(s => s.cwd === project) });
   await openPage(page, 'projects'); await page.locator('[data-project-new]').first().click();
   await capture('06-new-project', 'several-projects', 'Create a project for the existing Website folder', { labels: await page.locator('#project-editor').innerText() });
   await page.locator('#project-form [name=name]').fill('Website'); await page.locator('#project-form [name=folders]').fill(project);

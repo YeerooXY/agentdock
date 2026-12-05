@@ -883,7 +883,7 @@ test('phones plan a message from the selected console and approve ready plans', 
   const created = [], approved = [];
   const jobs = new Map([['split-1', { split: true, state: 'plan-ready' }], ['msg-1', { kind: 'owner-message', state: 'plan-ready' }], ['done', { state: 'passed' }]]);
   const tasks = { jobs,
-    dispatcher: { create: async args => { created.push(args); jobs.set('new', { kind: 'owner-message', state: 'planning' }); return new Promise(() => {}); },
+    dispatcher: { create: async (args, { onStarted }) => { created.push(args); jobs.set('new', { kind: 'owner-message', state: 'planning' }); onStarted('new'); return new Promise(() => {}); },
       approve: async ({ id }) => { approved.push(['message', id]); } },
     approvePlan: async ({ id }) => { approved.push(['split', id]); } };
   f.m.getTasks = () => tasks;
@@ -893,6 +893,13 @@ test('phones plan a message from the selected console and approve ready plans', 
   await assert.rejects(c.call('tasks.plan', { consoleId: session.id, text: '  ' }), /Enter what/);
   assert.deepEqual(await c.call('tasks.plan', { consoleId: session.id, text: 'Split this work' }), { id: 'new' }, 'returns while planning continues');
   assert.deepEqual(created, [{ text: 'Split this work', repo: f.root, executionMode: 'serial', accountId: 'claude:default' }]);
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0uUAAAAASUVORK5CYII=', 'base64');
+  const upload = await c.call('attachment.begin', { id: session.id, size: png.length });
+  await c.call('attachment.chunk', { ...upload, offset: 0, data: png.toString('base64') });
+  const image = (await c.call('attachment.finish', upload)).path;
+  const text = `Read this screenshot\nInspect the attached image file: ${image}\nInspect the attached image file: ${path.join(f.root, 'private.png')}`;
+  assert.deepEqual(await c.call('tasks.plan', { consoleId: session.id, text }), { id: 'new' });
+  assert.deepEqual(created[1].images, [image]);
   assert.equal(await c.call('tasks.approve', { id: 'msg-1' }), true);
   assert.equal(await c.call('tasks.approve', { id: 'split-1' }), true);
   assert.deepEqual(approved, [['message', 'msg-1'], ['split', 'split-1']]);

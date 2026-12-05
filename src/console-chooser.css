@@ -1,0 +1,210 @@
+#console-chooser {
+  --chooser-field: color-mix(in oklab, var(--theme-surface) 94%, var(--frame-a));
+  --chooser-line: color-mix(in oklab, var(--theme-text) 14%, transparent);
+  --chooser-muted: color-mix(in oklab, var(--theme-text) 72%, var(--theme-surface));
+  --chooser-spring: cubic-bezier(.2, 1.38, .4, 1);
+  width: 500px;
+  max-width: calc(100vw - 28px);
+  max-height: calc(100dvh - 28px);
+  overflow: auto;
+  padding: clamp(14px, 4vw, 24px);
+  border: 0;
+  border-radius: 26px;
+  color: var(--theme-text);
+  color-scheme: dark;
+  background: linear-gradient(160deg, color-mix(in oklab, var(--theme-surface) 75%, transparent),
+    color-mix(in oklab, var(--theme-surface) 93%, transparent));
+  backdrop-filter: blur(22px) saturate(140%);
+  box-shadow: 0 40px 90px -24px #000d, inset 0 0 0 1px var(--chooser-line);
+}
+#console-chooser::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(140deg, var(--frame-a), transparent 38% 60%, var(--frame-b));
+  opacity: .58;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+#console-chooser::backdrop {
+  background:
+    radial-gradient(ellipse 430px 330px at calc(50% - 230px) calc(50% - 200px), color-mix(in oklab, var(--frame-a) 48%, transparent), transparent),
+    radial-gradient(ellipse 390px 320px at calc(50% + 245px) calc(50% + 220px), color-mix(in oklab, var(--frame-b) 50%, transparent), transparent),
+    color-mix(in oklab, var(--theme-surface) 78%, transparent);
+  backdrop-filter: blur(7px);
+}
+#console-chooser[open] { animation: chooser-open 290ms var(--chooser-spring) both }
+#console-chooser[open] .chooser-section { animation: chooser-rise 230ms var(--chooser-spring) both }
+#console-chooser[open] .chooser-section:nth-of-type(2) { animation-delay: 35ms }
+#console-chooser[open] .chooser-section:nth-of-type(3) { animation-delay: 70ms }
+@keyframes chooser-open { from { opacity: 0; transform: translateY(14px) scale(.94) } }
+@keyframes chooser-rise { from { opacity: 0; transform: translateY(8px) } }
+
+#console-chooser .chooser-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 18px }
+#console-chooser h2 { flex: 1; margin: 0; font-size: 21px; line-height: 1.2; letter-spacing: -.02em }
+#console-chooser :is(.chooser-badge, .chooser-heading button) {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  margin: 0;
+  border-radius: 12px;
+}
+#console-chooser .chooser-badge {
+  color: #14101c;
+  background: linear-gradient(140deg, var(--frame-a), color-mix(in oklab, var(--frame-b) 75%, white));
+  box-shadow: 0 8px 20px -8px var(--frame-a);
+}
+#console-chooser .chooser-heading button {
+  color: var(--chooser-muted);
+  background: color-mix(in oklab, var(--theme-text) 8%, transparent);
+}
+#console-chooser :is(.chooser-heading, .chooser-project, .folder-input) .icon { stroke: currentColor }
+#console-chooser .chooser-section {
+  padding: 14px;
+  margin-top: 12px;
+  border: 1px solid var(--chooser-line);
+  border-radius: 20px;
+  background: color-mix(in oklab, var(--theme-text) 4%, transparent);
+}
+#console-chooser h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: var(--theme-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+#console-chooser h3::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: linear-gradient(140deg, var(--frame-a), var(--frame-b));
+  box-shadow: 0 0 9px var(--frame-a);
+}
+#console-chooser .chooser-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+#console-chooser .chooser-wide { grid-column: 1 / -1 }
+#console-chooser :is(.chooser-grid label, .chooser-field, .shell-field) {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  margin: 0;
+}
+#console-chooser :is(label, legend, .shell-field > span) { color: var(--chooser-muted); font-size: 12px; font-weight: 600 }
+#console-chooser :is(input:not([type]), select, textarea, .shell-picker-trigger) {
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 10px;
+  margin: 0;
+  border: 1px solid var(--chooser-line) !important;
+  border-radius: 13px;
+  background-color: var(--chooser-field) !important;
+  color: var(--theme-text);
+  font-size: 13px;
+  transition: box-shadow 180ms ease;
+}
+#console-chooser select { padding-right: 32px }
+#console-chooser .shell-picker { min-width: 0 }
+#console-chooser .shell-picker-trigger { min-height: 44px }
+#console-chooser .shell-picker-chevron { stroke: var(--chooser-muted) }
+#console-chooser .shell-picker-detail { color: var(--chooser-muted); font-size: 11px }
+#console-chooser .chooser-project { display: flex; gap: 6px }
+#console-chooser .chooser-project select { flex: 1; min-width: 0 }
+#console-chooser #chooser-new-project {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  padding: 0;
+  border-radius: 13px;
+  color: var(--frame-a);
+}
+#console-chooser .folder-input input { padding-right: 44px; font-family: 'Cascadia Mono', Consolas, monospace }
+#console-chooser .folder-input button { inset: 1px 1px 1px auto; height: auto; color: var(--chooser-muted); border-radius: 12px }
+#console-chooser :is(.chooser-heading button, .folder-input button):hover { background: color-mix(in oklab, var(--theme-text) 14%, transparent) }
+#console-chooser :is(button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--frame-a);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px color-mix(in oklab, var(--frame-a) 24%, transparent);
+}
+
+#one-off-permissions { min-width: 0; padding: 0; margin: 0; border: 0 }
+#one-off-permissions legend { padding: 0 0 5px }
+#one-off-permissions:disabled .chooser-segments { opacity: .55 }
+#one-off-permissions:disabled input { cursor: default }
+#console-chooser .chooser-segments {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 44px;
+  padding: 3px;
+  border: 1px solid var(--chooser-line);
+  border-radius: 999px;
+  background: var(--chooser-field);
+}
+#console-chooser .chooser-segments::before {
+  content: '';
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: calc(50% - 3px);
+  border-radius: inherit;
+  background: linear-gradient(135deg, color-mix(in oklab, var(--frame-a) 36%, transparent), color-mix(in oklab, var(--frame-b) 40%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--frame-a) 65%, transparent), 0 4px 12px -5px var(--frame-a);
+  transition: transform 260ms var(--chooser-spring);
+}
+#console-chooser .chooser-segments:has([value="default"]:checked)::before { transform: translateX(100%) }
+#console-chooser .chooser-segments label { display: grid; position: relative; margin: 0; text-align: center }
+#console-chooser .chooser-segments input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
+#console-chooser .chooser-segments span { display: grid; place-items: center; padding: 3px; border-radius: 999px }
+#console-chooser .chooser-segments input:checked + span { color: var(--theme-text) }
+#console-chooser .chooser-segments input:focus-visible + span { outline: 2px solid var(--frame-a); outline-offset: 2px }
+#console-chooser .form-error:empty { display: none }
+#console-chooser .dialog-footer { justify-content: flex-end; gap: 10px; margin-top: 20px }
+#console-chooser .dialog-footer button { min-height: 44px; padding: 0 18px; border-radius: 999px; font-weight: 650 }
+#console-chooser .secondary {
+  background: color-mix(in oklab, var(--theme-text) 8%, transparent);
+  border: 1px solid var(--chooser-line);
+  color: var(--theme-text);
+}
+#console-chooser .secondary:hover { background: color-mix(in oklab, var(--theme-text) 15%, transparent) }
+#console-chooser .primary {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--frame-a) 65%, transparent);
+  background: linear-gradient(135deg, color-mix(in oklab, var(--frame-a) 49%, #101018), color-mix(in oklab, var(--frame-b) 63%, #101018));
+  color: #fff;
+  box-shadow: 0 8px 22px -8px var(--frame-a);
+}
+#console-chooser .primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(110deg, transparent 30%, #fff4 50%, transparent 70%);
+  transform: translateX(-120%);
+}
+#console-chooser .primary:is(:hover, :focus-visible)::after { animation: chooser-sweep 280ms ease-out }
+@keyframes chooser-sweep { to { transform: translateX(120%) } }
+
+@media (max-width: 400px) {
+  #console-chooser .chooser-grid { grid-template-columns: minmax(0, 1fr) }
+}
+@media (max-height: 640px) {
+  #console-chooser { padding: 14px }
+  #console-chooser .chooser-heading { margin-bottom: 12px }
+  #console-chooser .chooser-section { padding: 10px; margin-top: 8px }
+  #console-chooser .dialog-footer { margin-top: 12px }
+}
+@media (prefers-reduced-motion: reduce) {
+  #console-chooser, #console-chooser *, #console-chooser *::before, #console-chooser *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

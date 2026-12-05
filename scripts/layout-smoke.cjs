@@ -82,12 +82,11 @@ async function resize(id, edge, dx, dy, cancel = false, snapshot) {
   await call('session.input', { id: first.id, data: shellCommand.shortPrompt(shellCommand.say('FROZEN_TERMINAL_PREVIEW_421')) + '\r' });
   await until(async () => (await call('session.buffer', first.id)).data.includes('FROZEN_TERMINAL_PREVIEW_421'));
   await page.locator('[data-action=new][data-slot="5"]').click({ button: 'right' });
-  assert.equal(await page.locator('#one-off-console-form [name=name]').isVisible(), true);
-  await page.locator('#one-off-console-form [name=name]').fill('Robonslaught');
+  assert.equal(await page.locator('#one-off-console-form [name=name]').count(), 0);
   await page.locator('#one-off-console-form [type=submit]').click();
   await until(async () => (await call('state')).sessions.filter(x => x.alive).length === 2);
   const second = (await call('state')).sessions.find(x => x.id !== first.id);
-  assert.equal(second.name, 'Robonslaught'); assert.equal((await call('state')).settings.consoleDefaults.name, 'Trader');
+  assert.equal(second.name, path.basename(root)); assert.equal((await call('state')).settings.consoleDefaults.name, 'Trader');
   const beforePreview = (await call('state')).sessions;
   await call('session.layout.preview', { id: first.id, width: 3, height: 1 });
   assert.deepEqual((await call('state')).sessions.map(x => [x.id, x.slot, x.width, x.height]), beforePreview.map(x => [x.id, x.slot, x.width, x.height]), 'Preview does not mutate sessions');
@@ -189,7 +188,7 @@ async function resize(id, edge, dx, dy, cancel = false, snapshot) {
   assert.equal(await page.locator('#ready-count').isVisible(), false);
   await secondPanel.locator('[data-action="toggle-console"]').click();
   await call('session.end', second.id); await until(async () => !(await call('state')).sessions.find(x => x.id === second.id)?.alive);
-  assert.ok(!Object.values((await call('state')).settings.slotNames).includes('Robonslaught'), 'Ending a console clears its slot name');
+  assert.ok(!Object.values((await call('state')).settings.slotNames).includes(second.name), 'Ending a console clears its slot name');
   await page.locator('.sidebar-bottom [data-page=settings]').click(); await openPage(page, 'appearance'); await page.locator('.theme-choice[data-frame=blue]').click();
   await until(async () => (await call('state')).settings.trimStyle === 'blue');
   await page.locator('[data-setting=lighting]').selectOption('wave'); await until(async () => (await call('state')).settings.lighting === 'wave');

@@ -46,3 +46,6 @@ release/
 
 # Experiment and benchmark output (screenshots, zips); kept locally, too large for the repository.
 verification/
+!/docs/verification/
+/docs/verification/*
+!/docs/verification/console-chooser/

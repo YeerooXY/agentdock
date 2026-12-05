@@ -114,6 +114,7 @@ function desktopSessionCommands(h) {
     'session.switch': async payload => sessions.switchAccount(payload),
     'screenshot.path': async payload => screenshots.pathFor(sessions.items.get(payload?.id)),
     'screenshot.clipboard': async payload => screenshots.paste(sessions.items.get(payload?.id)),
+    'screenshot.attach': async payload => screenshots.attachment(sessions.items.get(payload?.id), payload?.clipboard === true),
     'file.preview': async payload => {
       const item = sessions.items.get(payload?.id);
       if (item?.remote) throw new Error('This file is on the Linux machine. View it from that console, for example with cat.');

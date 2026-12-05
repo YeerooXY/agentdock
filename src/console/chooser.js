@@ -79,8 +79,7 @@ export function consoleChooser({ call, getState, view, providerName, consoleProv
     const agent = consoleFeatures(provider).model === true, customModel = agent && form.elements.model.value === '__custom__';
     $('#one-off-model').hidden = !agent; form.elements.model.disabled = !agent;
     $('#one-off-custom-model').hidden = !customModel; form.elements.customModel.disabled = !customModel; form.elements.customModel.required = customModel;
-    const permissions = consoleFeatures(provider).permissions === true;
-    $('#one-off-permissions').hidden = !permissions; form.elements.permissions.disabled = !permissions;
+    $('#one-off-permissions').disabled = !!form.elements.remoteHostId.value || consoleFeatures(provider).permissions !== true;
     $('#one-off-command').hidden = provider !== 'custom'; form.elements.command.disabled = provider !== 'custom'; form.elements.command.required = provider === 'custom';
   }
   async function models() {
@@ -104,36 +103,41 @@ export function consoleChooser({ call, getState, view, providerName, consoleProv
     form.reset(); form.dataset.slot = slot || '';
     form.elements.remoteHostId.innerHTML = '<option value="">This PC</option>' + (state.sshHosts || []).map(h => `<option value="${escape(h.id)}">${escape(h.name)} (SSH)</option>`).join('');
     $('#chooser-remote-folder').hidden = true;
-    form.elements.cwd.closest('label').hidden = false;
+    $('#chooser-local-folder').hidden = false;
+    form.elements.cwd.required = true;
     form.elements.provider.innerHTML = consoleProviders().map(p => `<option value="${p}">${providerName(p)}</option>`).join('');
     form.elements.projectId.innerHTML = '<option value="">No project</option>' + (state.projects || []).filter(x => x.status !== 'archived').map(x => `<option value="${escape(x.id)}">${escape(x.name)}${x.category ? ', ' + escape(x.category) : ''}</option>`).join('');
     markProjectSelect(form.elements.projectId);
     $('#chooser-project-folders').hidden = true;
-    for (const key of ['provider', 'cwd', 'name', 'command']) form.elements[key].value = state.settings.consoleDefaults[key] || '';
+    for (const key of ['provider', 'cwd', 'command']) form.elements[key].value = state.settings.consoleDefaults[key] || '';
     form.elements.accountId.value = consoleChoices().find(row => row.provider === form.elements.provider.value)?.accountId || '';
-    form.elements.name.value = state.settings.slotNames?.[slot] || form.elements.name.value;
-    form.elements.permissions.value = state.settings.agentPermissions;
-    form.querySelector('details').open = false; form.querySelector('.form-error').textContent = '';
+    form.elements.permissions.value = state.settings.agentPermissions || 'default';
+    form.querySelector('.form-error').textContent = '';
     $('#console-chooser-title').textContent = slot ? `Console ${slot}` : 'New console';
-    chooserOpener = button; dialog.showModal(); models(); form.elements.name.focus();
+    chooserOpener = button; dialog.showModal(); models(); form.elements.remoteHostId.focus();
   }
   const launchGesture = holdToChoose({ onChoose: choose, disabled: () => view.openingConsole || dialog.open });
-  function selectProject(id) {
-    const project = getState().projects?.find(x => x.id === id);
-    form.elements.projectId.value = id || '';
-    markProjectSelect(form.elements.projectId, project);
+  function selectProject(id, project = getState().projects?.find(x => x.id === id)) {
+    const select = form.elements.projectId;
+    if (project && !Array.from(select.options).some(option => option.value === id)) select.add(new Option(project.name, id));
+    select.value = id || '';
+    markProjectSelect(select, project);
     $('#chooser-project-folders').hidden = !project;
     if (!project) return;
     form.elements.projectFolder.innerHTML = project.folders.map(x => `<option value="${escape(x.path)}">${escape(x.label || x.path)}</option>`).join('');
-    form.elements.cwd.value = project.folders[0].path; form.elements.name.value = project.name;
+    form.elements.cwd.value = project.folders[0].path;
     call('projects.opened', { id }).catch(error => toast(error.message, true));
   }
   $('#chooser-new-project').addEventListener('click', () => {
-    const slot = form.dataset.slot; dialog.close();
-    projects().edit(undefined, project => { choose({ dataset: { slot } }); selectProject(project.id); });
+    const opener = chooserOpener, slot = form.dataset.slot; dialog.close();
+    projects().edit(undefined, project => {
+      choose(opener?.isConnected ? opener : { dataset: { slot } });
+      if (dialog.open) selectProject(project.id, project);
+    }, opener);
   });
   dialog.addEventListener('cancel', event => { if (view.openingConsole) event.preventDefault(); });
   dialog.addEventListener('close', () => {
+    if (dialog.open) return;
     ++chooserModelRequest; launchGesture.cancel();
     if (!view.openingConsole) {
       const slot = form.dataset.slot;
@@ -149,10 +153,11 @@ export function consoleChooser({ call, getState, view, providerName, consoleProv
     if (input.name === 'remoteHostId') {
       const host = state.sshHosts?.find(h => h.id === input.value);
       $('#chooser-remote-folder').hidden = !host;
-      form.elements.cwd.closest('label').hidden = !!host;
+      $('#chooser-local-folder').hidden = !!host;
+      form.elements.cwd.required = !host;
       form.elements.remoteFolder.value = host?.folder || '.';
       form.elements.provider.innerHTML = (host ? ['shell', ...(host.agents || [])] : consoleProviders()).map(p => `<option value="${p}">${providerName(p)}</option>`).join('');
-      form.elements.accountId.value = ''; form.elements.permissions.value = 'default'; $('#one-off-worktree').hidden = !!host; form.elements.worktree.checked = false; models();
+      form.elements.accountId.value = ''; form.elements.permissions.value = 'default'; models();
     } else if (input.name === 'provider') {
       // Keep the account only while it belongs to the chosen agent.
       const account = input.form.elements.accountId;
@@ -179,7 +184,7 @@ export function consoleChooser({ call, getState, view, providerName, consoleProv
       const { customModel, projectFolder, ...overrides } = data;
       if (overrides.model === '__custom__') overrides.model = customModel;
       if (!overrides.accountId) delete overrides.accountId;
-      await openNew(target.dataset.slot, overrides);
+      await openNew(target.dataset.slot, { ...overrides, name: '' });
       rememberChoice(data.provider, data.accountId);
     }
   };

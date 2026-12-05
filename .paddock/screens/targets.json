@@ -20,7 +20,7 @@
     "selector": "#content",
     "state": "default",
     "fullHeight": true,
-    "fixture": "artifacts/console-layout/fixture.json",
+    "fixture": ".paddock/screens/fixture.json",
     "sources": ["src/pages/usage-page.js", "src/usage-analytics.js", "src/quota-state.js", "src/styles.css"],
     "profiles": ["desktop"]
   },
@@ -32,7 +32,7 @@
     "reach": { "url": "/", "steps": [{ "click": ".sidebar nav [data-page=projects]" }, { "wait": "#project-cards" }] },
     "selector": "#content",
     "state": "default",
-    "fixture": "artifacts/console-layout/fixture.json",
+    "fixture": ".paddock/screens/fixture.json",
     "sources": ["src/projects-ui.js", "src/project-activity.js", "src/project-colors.js", "src/styles.css"],
     "profiles": ["desktop"]
   },
@@ -51,7 +51,7 @@
     },
     "selector": "#content",
     "state": "default",
-    "fixture": "artifacts/console-layout/fixture.json",
+    "fixture": ".paddock/screens/fixture.json",
     "sources": ["src/projects-ui.js", "src/pages/project-workspace-controller.js", "src/pages/project-workspace.js", "src/styles.css"],
     "profiles": ["desktop"]
   },
@@ -64,7 +64,7 @@
     "selector": ".settings-content",
     "state": "default",
     "fullHeight": true,
-    "fixture": "artifacts/console-layout/fixture.json",
+    "fixture": ".paddock/screens/fixture.json",
     "sources": ["src/pages/settings-page.js", "src/settings-ui.js", "src/updates-ui.js", "src/styles.css"],
     "profiles": ["desktop"]
   },
@@ -84,7 +84,7 @@
     "selector": ".settings-content",
     "state": "default",
     "fullHeight": true,
-    "fixture": "artifacts/console-layout/fixture.json",
+    "fixture": ".paddock/screens/fixture.json",
     "sources": ["src/pages/settings-page.js", "src/console-appearance.js", "src/console-themes.js", "src/styles.css"],
     "profiles": ["desktop"]
   },
@@ -104,7 +104,7 @@
     "selector": ".settings-content",
     "state": "default",
     "fullHeight": true,
-    "fixture": "artifacts/console-layout/fixture.json",
+    "fixture": ".paddock/screens/fixture.json",
     "sources": ["src/pages/settings-page.js", "src/settings-ui.js", "src/styles.css"],
     "profiles": ["desktop"]
   },
@@ -124,7 +124,7 @@
     "selector": ".settings-content",
     "state": "default",
     "fullHeight": true,
-    "fixture": "artifacts/console-layout/fixture.json",
+    "fixture": ".paddock/screens/fixture.json",
     "sources": ["src/pages/settings-page.js", "src/pages/accounts-settings.js", "src/pages/routing-controls.js", "src/styles.css"],
     "profiles": ["desktop"]
   },
@@ -144,7 +144,7 @@
     "selector": ".settings-content",
     "state": "default",
     "fullHeight": true,
-    "fixture": "artifacts/console-layout/fixture.json",
+    "fixture": ".paddock/screens/fixture.json",
     "sources": ["src/pages/settings-page.js", "src/settings-ui.js", "src/styles.css"],
     "profiles": ["desktop"]
   },
@@ -164,7 +164,7 @@
     "selector": ".settings-content",
     "state": "default",
     "fullHeight": true,
-    "fixture": "artifacts/console-layout/fixture.json",
+    "fixture": ".paddock/screens/fixture.json",
     "sources": ["src/pages/settings-page.js", "src/ssh-ui.js", "src/mobile-ui.js", "src/styles.css"],
     "profiles": ["desktop"]
   },
@@ -184,7 +184,7 @@
     "selector": ".settings-content",
     "state": "connected-tools",
     "fullHeight": true,
-    "fixture": "artifacts/console-layout/fixture.json",
+    "fixture": ".paddock/screens/fixture.json",
     "sources": ["src/pages/tools-page.js", "src/shared-ui.js", "src/tool-features.js", "src/styles.css"],
     "profiles": ["desktop"]
   },
@@ -204,7 +204,7 @@
     "selector": ".settings-content",
     "state": "default",
     "fullHeight": true,
-    "fixture": "artifacts/console-layout/fixture.json",
+    "fixture": ".paddock/screens/fixture.json",
     "sources": ["src/pages/tools-page.js", "src/shared-ui.js", "src/tool-features.js", "src/setup-ui.js", "src/styles.css"],
     "profiles": ["desktop"]
   },
@@ -224,7 +224,7 @@
     "selector": ".settings-content",
     "state": "default",
     "fullHeight": true,
-    "fixture": "artifacts/console-layout/fixture.json",
+    "fixture": ".paddock/screens/fixture.json",
     "sources": ["src/pages/tools-page.js", "src/shared-ui.js", "src/tool-features.js", "src/setup-ui.js", "src/styles.css"],
     "profiles": ["desktop"]
   },
@@ -244,7 +244,7 @@
     "selector": ".settings-content",
     "state": "default",
     "fullHeight": true,
-    "fixture": "artifacts/console-layout/fixture.json",
+    "fixture": ".paddock/screens/fixture.json",
     "sources": ["src/pages/tools-page.js", "src/shared-ui.js", "src/tool-features.js", "src/styles.css"],
     "profiles": ["desktop"]
   },
@@ -264,7 +264,7 @@
     "selector": ".settings-content",
     "state": "default",
     "fullHeight": true,
-    "fixture": "artifacts/console-layout/fixture.json",
+    "fixture": ".paddock/screens/fixture.json",
     "sources": ["src/pages/settings-page.js", "src/pages/tools-page.js", "src/image-generation-ui.js", "src/styles.css"],
     "profiles": ["desktop"]
   },
@@ -287,7 +287,7 @@
     },
     "selector": "#command-search",
     "state": "default",
-    "fixture": "artifacts/console-layout/fixture.json",
+    "fixture": ".paddock/screens/fixture.json",
     "sources": ["src/ui/command-search.js", "src/styles.css"],
     "profiles": ["desktop"]
   },
@@ -305,7 +305,7 @@
     },
     "selector": "#console-color-dialog",
     "state": "default",
-    "fixture": "artifacts/console-layout/fixture.json",
+    "fixture": ".paddock/screens/fixture.json",
     "sources": ["src/console-appearance.js", "src/console-themes.js", "src/styles.css"],
     "profiles": ["desktop"]
   },
@@ -325,7 +325,7 @@
     },
     "selector": "#first-run",
     "state": "default",
-    "fixture": "artifacts/console-layout/fixture.json",
+    "fixture": ".paddock/screens/fixture.json",
     "sources": ["src/first-run.js", "src/setup-agent-state.mjs", "src/styles.css"],
     "profiles": ["desktop"]
   },
@@ -345,7 +345,7 @@
     },
     "selector": "dialog.mobile-setup",
     "state": "default",
-    "fixture": "artifacts/console-layout/fixture.json",
+    "fixture": ".paddock/screens/fixture.json",
     "sources": ["src/mobile-ui.js", "src/styles.css"],
     "profiles": ["desktop"]
   },
@@ -365,7 +365,7 @@
     },
     "selector": "#ssh-dialog",
     "state": "default",
-    "fixture": "artifacts/console-layout/fixture.json",
+    "fixture": ".paddock/screens/fixture.json",
     "sources": ["src/ssh-ui.js", "src/styles.css"],
     "profiles": ["desktop"]
   },
@@ -384,7 +384,7 @@
     },
     "selector": "#project-editor",
     "state": "default",
-    "fixture": "artifacts/console-layout/fixture.json",
+    "fixture": ".paddock/screens/fixture.json",
     "sources": ["src/projects-ui.js", "src/styles.css"],
     "profiles": ["desktop"]
   },
@@ -403,7 +403,7 @@
     },
     "selector": ".integrations",
     "state": "empty",
-    "fixture": "artifacts/console-layout/fixture.json",
+    "fixture": ".paddock/screens/fixture.json",
     "sources": ["src/pages/tools-page.js", "src/shared-ui.js", "src/styles.css"],
     "profiles": ["desktop"]
   },
@@ -418,6 +418,7 @@
         { "click": ".sidebar-bottom [data-page=settings]" },
         { "click": ".settings-navigation [data-page=add-tools]" },
         { "fill": "#tool-form [name=id]", "value": "bad-tool" },
+        { "click": "#tool-form .advanced-fields > summary" },
         { "fill": "#tool-form [name=extraKeys]", "value": "{invalid" },
         { "click": "#tool-form [type=submit]" },
         { "wait": "#tool-form .form-error:not(:empty)" }
@@ -425,7 +426,7 @@
     },
     "selector": "#tool-form",
     "state": "error",
-    "fixture": "artifacts/console-layout/fixture.json",
+    "fixture": ".paddock/screens/fixture.json",
     "sources": ["src/pages/tools-page.js", "src/shared-ui.js", "src/ui/form-submit.js", "src/styles.css"],
     "profiles": ["desktop"]
   },
@@ -444,8 +445,35 @@
     },
     "selector": ".usage-subscriptions",
     "state": "expanded",
-    "fixture": "artifacts/console-layout/fixture.json",
+    "fixture": ".paddock/screens/fixture.json",
     "sources": ["src/pages/usage-page.js", "src/styles.css"],
     "profiles": ["desktop"]
+  },
+  {
+    "alias": 26,
+    "id": "open-console-chooser",
+    "kind": "component",
+    "group": "overlays",
+    "reach": {
+      "url": "/",
+      "steps": [
+        { "press": "Shift+Enter", "selector": ".session-card.empty:not([hidden]) [data-action=new]" },
+        { "expect": { "selector": "#console-chooser [name=remoteHostId]", "state": "focused" } },
+        { "click": "#console-chooser [name=permissions][value=unrestricted]" },
+        { "expect": { "selector": "#console-chooser [name=permissions][value=unrestricted]", "state": "checked" } },
+        { "click": "#console-chooser [name=permissions][value=default]" },
+        { "expect": { "selector": "#console-chooser [name=permissions][value=default]", "state": "checked" } },
+        { "press": "Escape" },
+        { "expect": { "selector": "#console-chooser", "state": "hidden" } },
+        { "expect": { "selector": ".session-card.empty:not([hidden]) [data-action=new]", "state": "focused" } },
+        { "press": "Shift+Enter", "selector": ".session-card.empty:not([hidden]) [data-action=new]" },
+        { "expect": { "selector": "#console-chooser [name=remoteHostId]", "state": "focused" } }
+      ]
+    },
+    "selector": "#console-chooser",
+    "state": "open",
+    "fixture": ".paddock/screens/fixture.json",
+    "sources": ["src/ui/shell.js", "src/console/chooser.js", "src/console-chooser.css", "src/ui/theme-sync.js"],
+    "profiles": ["desktop", "android", "iphone"]
   }
 ]

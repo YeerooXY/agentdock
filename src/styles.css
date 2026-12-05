@@ -28,6 +28,7 @@
 @import './settings-system.css';
 @import './routing-controls.css';
 @import './selection.css';
+@import './console-chooser.css';
 
 /* Project workspace uses the existing surfaces and controls. */
 .project-workspace { padding: clamp(16px, 3vw, 32px); }

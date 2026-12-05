@@ -77,18 +77,18 @@ function mobileContentCommands(h) {
       if (!tasks?.dispatcher) throw new Error('Plan mode is unavailable on this PC.');
       if (typeof payload.consoleId !== 'string' || client.selected !== payload.consoleId) throw new Error('Select an open console first.');
       const session = h.sessions.items.get(payload.consoleId);
-      if (!session?.cwd || session.remoteHostId) throw new Error('Plan mode needs a local console folder.');
-      if (typeof payload.text !== 'string' || !payload.text.trim()) throw new Error('Enter what you want planned.');
-      const before = new Set(tasks.jobs.keys());
+      if (!session?.cwd || !session.alive || session.dismissed || session.remote || session.remoteHostId) throw new Error('Plan mode needs an open local console.');
+      if (typeof payload.text !== 'string' || !payload.text.trim() || payload.text.length > 16000) throw new Error('Enter what you want planned, up to 16,000 characters.');
+      const launchId = session.launchId;
+      const images = await h.attachments.forPlan(client, session, payload.text);
+      if (!h.authorized(client) || client.selected !== session.id || h.sessions.items.get(session.id) !== session ||
+          !session.alive || session.dismissed || session.launchId !== launchId) throw new Error('Connection or console changed.');
+      let onStarted;
+      const started = new Promise(resolve => { onStarted = resolve; });
       const planning = tasks.dispatcher.create({ text: payload.text, repo: session.cwd, executionMode: 'serial',
-        ...(session.accountId ? { accountId: session.accountId } : {}), ...(session.projectId ? { projectId: session.projectId } : {}) });
-      planning.catch(() => {});
-      // create() records the job before the model request starts; an early error (bad folder,
-      // no planner route) rejects before that, so report it instead of a silent no-op.
-      const started = await Promise.race([planning.then(job => job.id), new Promise(resolve => setImmediate(() => resolve(null)))]);
-      const id = started || [...tasks.jobs.keys()].find(key => !before.has(key));
-      if (!id) await planning;
-      return { id };
+        ...(session.accountId ? { accountId: session.accountId } : {}), ...(session.projectId ? { projectId: session.projectId } : {}),
+        ...(images.length ? { images } : {}) }, { onStarted });
+      return { id: await Promise.race([started, planning.then(job => job.id)]) };
     },
     'tasks.approve': async (_client, payload) => {
       const tasks = h.tasks();

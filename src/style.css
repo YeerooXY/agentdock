@@ -564,31 +564,7 @@ input:not([type="checkbox"]),textarea,select { background:#030407!important }
 button[data-action="new"] { touch-action:none; -webkit-touch-callout:none; user-select:none }
 button[data-action="new"]>.icon { transition:transform .18s ease,color .18s ease,filter .18s ease }
 button[data-action="new"].is-holding>.icon { transform:scale(1.2); color:#c79cff; filter:drop-shadow(0 0 9px #8c8cffaa) }
-#console-chooser { width:510px; max-width:calc(100vw - 28px); max-height:calc(100dvh - 28px); overflow:auto; padding:25px; border:1px solid #6761a4; background:#05060b; color:#e5e7ef; box-shadow:0 20px 100px #000c,0 0 36px #677cf514 }
-#console-chooser::backdrop { background:#010103b8; backdrop-filter:blur(5px) }
-#console-chooser[open] { animation:console-chooser-in .16s ease-out }
-#console-chooser .dialog-heading { margin-bottom:23px }
-#console-chooser .dialog-heading h2 { margin:0; font-size:23px }
-#console-chooser-hint { margin-top:7px; color:var(--muted); font-size:12px }
-#console-chooser .dialog-heading .icon-button { margin-top:-4px; color:#a7acc3 }
-#console-chooser label { margin-top:17px }
-#console-chooser .form-pair>label { margin-top:0 }
-#console-chooser .form-pair { gap:14px }
-#console-chooser .console-options { margin-top:20px; color:#aeb5d0; font-size:12px }
-#console-chooser summary { cursor:pointer; width:fit-content; padding:2px 0 }
-#console-chooser .dialog-footer { justify-content:flex-end; margin-top:22px }
-#console-chooser .form-error:empty { display:none }
-@keyframes console-chooser-in {
-  from { opacity:0; transform:translateY(5px) scale(.985) }
-  to { opacity:1; transform:none }
-}
-@media(max-width:500px) {
-  #console-chooser { padding:18px }
-  #console-chooser .form-pair { grid-template-columns:1fr }
-  #console-chooser .form-pair>label+label { margin-top:15px }
-}
 @media(prefers-reduced-motion:reduce) {
-  #console-chooser[open] { animation:none }
   button[data-action="new"]>.icon { transition:none }
 }
 #account-rename-dialog { width:420px; max-width:calc(100vw - 28px); padding:23px; border:1px solid #6761a4; background:#05060b; color:#e5e7ef; box-shadow:0 20px 100px #000c }

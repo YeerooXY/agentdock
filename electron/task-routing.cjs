@@ -184,7 +184,7 @@ function routingPool(size, candidates, rules, now = Date.now()) {
   }
   return pool;
 }
-function suggestAssignment({ size, candidates = [], limits = [], rules = defaults, now = Date.now(), selectedImplementer, assignmentCounts = {}, preferDifferentVendor = false }) {
+function suggestAssignment({ size, candidates = [], limits = [], rules = defaults, now = Date.now(), selectedImplementer, assignmentCounts = {}, preferDifferentVendor = false, eligible = () => true }) {
   const warnings = [], reasons = [], available = [];
   const room = id => accountAllowance(id, limits, now);
   const missingSuggestion = role => {
@@ -202,6 +202,7 @@ function suggestAssignment({ size, candidates = [], limits = [], rules = default
     const funding = route?.funding || accountFunding(candidate, usage, rules);
     if (funding === 'metered') continue; // Metered accounts require an explicit task assignment.
     if (size !== 'small' && funding === 'free') continue;
+    if (!eligible(entry)) continue;
     available.push({ ...entry, candidate, usage, funding });
   }
   const preferFree = size === 'small' && rules.discoverAccounts && rules.preferFree !== false;

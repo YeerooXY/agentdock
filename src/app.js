@@ -463,7 +463,11 @@ document.addEventListener('click', async event => {
 // Form submits by form id. Projects, console projects and image generation handle their own.
 const submits = {
   ...accounts.submits, ...tools.submits, ...settings.submits,
-  'one-off-console-form': (form, data) => submitForm(form, () => chooser.submit(form, data))
+  'one-off-console-form': (form, data) => submitForm(form, () => chooser.submit(form, data), {
+    onDone: submit => {
+      if (chooser.isOpen() && !form.contains(document.activeElement)) submit?.focus({ preventScroll: true });
+    }
+  })
 };
 document.addEventListener('submit', async event => {
   if (['project-form', 'console-project-form', 'image-generation-form'].includes(event.target.id)) return;

@@ -202,7 +202,3 @@ body[data-textures=off] #dashboard .settings-backdrop { background:var(--window-
 #command-search.project-switch input::placeholder { color:#bdbdbd }
 /* Console chooser: "New project" is a text button beside the project select,
    not an icon inside the field like the folder picker. */
-.chooser-project .folder-input { gap:8px; align-items:stretch }
-.chooser-project .folder-input select { flex:1; width:0; min-width:0 }
-.chooser-project .folder-input button { position:static; flex:none; width:auto; height:auto; padding:0 14px; white-space:nowrap }
-.chooser-project .folder-input { align-items:center } .chooser-project .folder-input button { height:38px; margin:0 }

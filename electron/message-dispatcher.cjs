@@ -4,7 +4,7 @@ const { randomUUID } = require('node:crypto');
 const { validatePlan, overlap } = require('./task-plan.cjs');
 const { defaults, suggestAssignment, accountAllowance } = require('./task-routing.cjs');
 const { redactText } = require('./delegation.cjs');
-const { selectModel } = require('./routing-models.cjs');
+const { FRESH_MS, selectModel } = require('./routing-models.cjs');
 
 function normalizeDispatcher(value) {
   if (value == null) return null;
@@ -76,9 +76,9 @@ class MessageDispatcher {
       }
     });
   }
-  route(size, assignmentCounts = {}) {
+  route(size, assignmentCounts = {}, eligible) {
     const loop = this.loop;
-    return suggestAssignment({ size, candidates: loop.candidates(), limits: loop.getLimits(), rules: loop.getSettings().routing || defaults, now: loop.now(), assignmentCounts });
+    return suggestAssignment({ size, candidates: loop.candidates(), limits: loop.getLimits(), rules: loop.getSettings().routing || defaults, now: loop.now(), assignmentCounts, eligible });
   }
   checkAssignments(sub) {
     for (const [role, raw] of [['implementer', sub.implementer], ['reviewer', sub.reviewer]]) {
@@ -91,23 +91,37 @@ class MessageDispatcher {
   }
   // Without a chosen dispatcher, the account of the console that sent the message plans it with its
   // lightest discovered model (an Opus console plans with Haiku). Small routing is the fallback.
-  consoleRoute(accountId) {
-    const candidate = accountId && this.loop.candidates().find(choice => choice.id === accountId);
-    if (!candidate || accountAllowance(accountId, this.loop.getLimits(), this.loop.now()).blocked) return null;
-    const { model, tier, blocked } = selectModel(candidate, { size: 'small', now: this.loop.now() });
+  consoleRoute(candidate, now) {
+    if (!candidate) return null;
+    const { model, tier, blocked } = selectModel(candidate, { size: 'small', now });
     // Only a discovered light model; an undiscovered account default could be Opus.
     if (blocked || !model || tier !== 1) return null;
-    try { return ['local', 'included', 'free'].includes(this.loop.assignment({ accountId, model }, 'dispatcher').funding) ? { accountId, model } : null; } catch { return null; }
+    return { accountId: candidate.id, model };
   }
-  dispatcher(consoleAccountId) {
-    const raw = normalizeDispatcher(this.loop.getSettings().dispatcher) || this.consoleRoute(consoleAccountId) || this.route('small').implementer;
-    if (!raw) throw Error('No eligible Small dispatcher route. Check Settings > Agents and account allowance.');
-    if (accountAllowance(raw.accountId, this.loop.getLimits(), this.loop.now()).blocked) throw Error('The dispatcher account allowance is exhausted.');
-    const step = this.loop.assignment(raw, 'dispatcher');
-    if (!['local', 'included', 'free'].includes(step.funding)) throw Error('Choose a dispatcher with local, free or included funding.');
-    return { ...step, role: 'planner', state: 'running', startedAt: this.loop.now() };
+  dispatcher(consoleAccountId, hasImages, attempted = []) {
+    const loop = this.loop, candidates = loop.candidates(), now = loop.now(), limits = loop.getLimits();
+    const eligible = raw => {
+      if (!raw) return null;
+      const account = candidates.find(choice => choice.id === raw.accountId);
+      if (!account || account.installed === false || account.signedIn === false || account.available === false ||
+          (hasImages && account.provider !== 'codex')) return null;
+      if (accountAllowance(account.id, limits, now).blocked) return null;
+      let step;
+      try { step = loop.assignment(raw, 'dispatcher', candidates); } catch { return null; }
+      if (attempted.some(prior => prior.accountId === step.accountId && prior.model === step.model)) return null;
+      const fresh = account.models?.filter(model => model.observedAt <= now && now - model.observedAt <= FRESH_MS) || [];
+      const match = fresh.find(model => model.id === step.model);
+      if (match?.available === false || match?.funding === 'metered') return null;
+      if (step.model && !match && step.model !== account.model && (fresh.length || account.provider === 'pi')) return null;
+      const funding = match?.funding || step.funding;
+      if (!['local', 'included', 'free'].includes(funding)) return null;
+      return { ...step, funding, role: 'planner', state: 'running', startedAt: now };
+    };
+    return eligible(normalizeDispatcher(loop.getSettings().dispatcher)) ||
+      eligible(this.consoleRoute(candidates.find(account => account.id === consoleAccountId), now)) ||
+      eligible(this.route('small', {}, eligible).implementer);
   }
-  async create(args = {}) {
+  async create(args = {}, { onStarted } = {}) {
     const loop = this.loop;
     if (loop.closing) throw Error('Paddock is closing.');
     if (typeof args.text !== 'string' || !args.text.trim() || args.text.length > 16000 || args.text.includes('\0')) throw Error('Enter an owner message of up to 16,000 characters.');
@@ -117,14 +131,33 @@ class MessageDispatcher {
     if (!['parallel', 'serial'].includes(executionMode)) throw Error('Choose parallel worktrees or sequential work.');
     if (args.checks !== undefined && (typeof args.checks !== 'string' || args.checks.length > 4000 || args.checks.includes('\0'))) throw Error('Enter a checks command of up to 4,000 characters.');
     if (args.accountId !== undefined && args.accountId !== null && (typeof args.accountId !== 'string' || !/^[\w:.-]{1,100}$/.test(args.accountId))) throw Error('Unknown console account.');
-    const step = this.dispatcher(args.accountId);
-    if (images.length && step.provider !== 'codex') throw Error('Attached images currently require a Codex dispatcher. Choose one in Settings > Agents.');
+    let step = this.dispatcher(args.accountId, images.length > 0);
+    if (!step) throw Error(images.length ? 'No eligible Codex dispatcher for attached images. Check Settings > Agents and account allowance.' :
+      'No eligible Small dispatcher route. Check Settings > Agents and account allowance.');
     const job = { id: randomUUID(), kind: 'owner-message', title: args.text.replace(/\s+/g, ' ').trim().slice(0, 100), criteria: redactText(args.text), repo: args.repo, workFolder: args.repo,
       projectId: args.projectId || null, images: [...new Set(images)], workflow: 'current', state: 'planning', startedAt: loop.now(), rounds: [{ number: 1, startedAt: loop.now(), implement: step }], log: [], unresolved: [], maxRounds: 1, checks: args.checks || '', timeLimitMinutes: 5,
       implementer: step, reviewer: null, executionMode, parallelLimit: 6, why: { implementer: 'Dispatcher', reviewer: 'Item routing' }, dispatchTasks: [], automaticResolution: false };
     loop.jobs.set(job.id, job); if (loop.changed(job) === false) throw Error('The message plan could not be saved. No model request started.');
-    const running = Promise.resolve().then(() => this.request(job, step, messagePrompt(job.criteria, job.images)));
+    const prompt = messagePrompt(job.criteria, job.images);
+    const running = Promise.resolve().then(async () => {
+      for (;;) {
+        try { return await this.request(job, step, prompt); }
+        catch (error) {
+          if (job.state !== 'planning' || loop.unconfirmed?.has(job.id) || !error?.plannerRouteUnavailable) throw error;
+          step.state = 'failed'; step.error = redactText(error.message);
+          step.elapsedMs = Math.max(0, loop.now() - step.startedAt);
+          job.rounds.at(-1).elapsedMs = step.elapsedMs;
+          const attempted = job.rounds.map(round => round.implement);
+          const next = this.dispatcher(args.accountId, images.length > 0, attempted);
+          if (!next) throw error;
+          step = next; job.implementer = next;
+          job.rounds.push({ number: job.rounds.length + 1, startedAt: loop.now(), implement: next });
+          if (loop.changed(job) === false) throw Error('The fallback route could not be saved. No model request started.');
+        }
+      }
+    });
     loop.pending.set(job.id, running);
+    onStarted?.(job.id);
     const timer = setTimeout(() => loop.cancel(job, 'failed', 'Dispatcher exceeded five minutes.').catch(() => {}), 300000); timer.unref?.();
     try {
       const reply = await running;

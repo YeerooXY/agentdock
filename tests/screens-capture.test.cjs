@@ -53,6 +53,9 @@ test('validates seeded Paddock targets registry and rejects invalid entries', ()
   assert.ok(registry.some(t => t.id === 'settings-general' && t.group === 'settings'));
   assert.ok(registry.some(t => t.id === 'tools-empty-state' && t.kind === 'state'));
   assert.ok(registry.some(t => t.id === 'tool-key-error' && t.kind === 'state'));
+  for (const fixture of new Set(registry.map(target => target.fixture).filter(Boolean))) {
+    assert.ok(JSON.parse(fs.readFileSync(path.resolve(root, fixture), 'utf8')).settings, fixture);
+  }
 
   assert.throws(() => validateRegistry([]), /non-empty array/);
   assert.throws(() => validateRegistry([{ ...sampleTargets[0], id: 'bad id!' }]), /Invalid target id/);

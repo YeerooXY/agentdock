@@ -1,0 +1,41 @@
+{
+  "transitioning": false,
+  "trayHidden": false,
+  "grid": { "columns": 3, "rows": 3 },
+  "defaultFolder": "C:/Projects/Paddock",
+  "settings": {
+    "trimStyle": "classic",
+    "agentPermissions": "default",
+    "slotNames": {},
+    "slotTrims": {},
+    "grid": { "columns": 3, "rows": 3 },
+    "consoleDefaults": { "provider": "codex", "cwd": "C:/Projects/Paddock", "name": "", "command": "" }
+  },
+  "sessions": [{
+    "id": "session-1",
+    "consoleKey": "session-1",
+    "launchId": "launch-1",
+    "slot": 1,
+    "width": 1,
+    "height": 1,
+    "name": "Paddock",
+    "provider": "shell",
+    "cwd": "C:/Projects/Paddock",
+    "state": "ready",
+    "alive": true,
+    "cols": 80,
+    "rows": 24
+  }],
+  "agents": [{
+    "id": "codex",
+    "name": "Codex",
+    "installed": true,
+    "consoleFeatures": { "model": true, "permissions": true }
+  }],
+  "capabilities": { "codex": true },
+  "mobile": { "enabled": false, "interfaces": [], "devices": [], "network": {} },
+  "workbench": { "results": [], "concepts": [], "setupRequests": [] },
+  "shared": { "connections": [], "profiles": [], "instructions": "" },
+  "vault": { "available": false, "entries": [] },
+  "summary": { "requests": 0, "tokens": 0 }
+}

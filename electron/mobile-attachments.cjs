@@ -11,17 +11,35 @@ function imageType(bytes) {
   throw new Error('Choose a PNG or JPEG image.');
 }
 class MobileAttachments {
+  uploaded = new WeakMap();
+
+  async forPlan(client, session, text) {
+    const uploads = this.uploaded.get(client.device || client);
+    const images = [];
+    for (const match of text.matchAll(/^Inspect the attached image file: (.+)$/gm)) {
+      const file = match[1];
+      const upload = uploads?.get(file);
+      if (upload?.session !== session || upload.launchId !== session.launchId) continue;
+      if (images.includes(file)) continue;
+      if (images.length === 10) throw new Error('Use up to 10 attached images.');
+      const stat = await fs.lstat(file).catch(() => null);
+      if (!stat?.isFile() || await fs.realpath(file).catch(() => null) !== file) throw new Error('An attached image moved or was deleted. Choose it again.');
+      images.push(file);
+    }
+    return images;
+  }
+
   begin(client, session, size) {
     if (client.uploadFinishing) throw new Error('Wait for the image transfer to finish.');
     if (!session?.alive || session.remote || !Number.isSafeInteger(size) || size < 4 || size > MAX_IMAGE) throw new Error('Choose a local console and an image up to 4 MB.');
-    const upload = { id: randomUUID(), session, size, bytes: 0, chunks: [], expires: Date.now() + 120000 };
+    const upload = { id: randomUUID(), session, launchId: session.launchId, size, bytes: 0, chunks: [], expires: Date.now() + 120000 };
     client.upload = upload;
     return { uploadId: upload.id };
   }
   current(client, payload) {
     const upload = client.upload;
     if (!upload || upload.id !== payload.uploadId || upload.expires < Date.now() ||
-        client.selected !== upload.session.id || !upload.session.alive || upload.session.dismissed) {
+        client.selected !== upload.session.id || upload.launchId !== upload.session.launchId || !upload.session.alive || upload.session.dismissed) {
       delete client.upload; throw new Error('Attachment expired or console changed. Choose the image again.');
     }
     return upload;
@@ -59,12 +77,18 @@ class MobileAttachments {
     let used = 0;
     for (const name of names) used += (await fs.lstat(path.join(folder, name))).size;
     if (used + bytes.length > 64 * 1024 * 1024) throw new Error('This project has 64 MB of phone attachments. Remove older copies on the PC first.');
-    if (!authorized() || client.selected !== upload.session.id || !upload.session.alive || upload.session.dismissed) throw new Error('Connection or console changed.');
+    const current = () => authorized() && client.selected === upload.session.id && upload.launchId === upload.session.launchId && upload.session.alive && !upload.session.dismissed;
+    if (!current()) throw new Error('Connection or console changed.');
     const file = path.join(folder, randomUUID() + ext);
     await fs.writeFile(file, bytes, { flag: 'wx', mode: 0o600 });
-    if (!authorized() || client.selected !== upload.session.id || !upload.session.alive || upload.session.dismissed) {
+    if (!current()) {
       await fs.unlink(file); throw new Error('Connection or console changed.');
     }
+    const owner = client.device || client;
+    const uploads = this.uploaded.get(owner) || new Map();
+    uploads.set(file, { session: upload.session, launchId: upload.launchId });
+    if (uploads.size > 128) uploads.delete(uploads.keys().next().value);
+    this.uploaded.set(owner, uploads);
     return { path: file, size: bytes.length };
   }
 }

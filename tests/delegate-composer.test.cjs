@@ -1,7 +1,12 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict');
-const fs = require('node:fs'), path = require('node:path');
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { reviewRuntime } = require('../electron/review-browser.cjs');
+const { TaskLoop } = require('../electron/task-loop.cjs');
+const { defaults } = require('../electron/task-routing.cjs');
+const { desktopTaskCommands } = require('../electron/desktop-task-commands.cjs');
+const { desktopSessionCommands } = require('../electron/desktop-session-commands.cjs');
+const { Screenshots } = require('../electron/screenshots.cjs');
 
 const source = fs.readFileSync(path.join(__dirname, '../src/delegate-composer.js'), 'utf8').replace('export function', 'function');
 
@@ -11,7 +16,7 @@ async function setup(page) {
     window.calls = []; window.opened = []; window.toasts = [];
     window.reply = { id: 'plan-1', state: 'plan-ready', plan: { subtasks: [{ kind: 'code' }, { kind: 'code' }, { kind: 'question' }] } };
     window.composer = delegateComposer({ escape: s => String(s), toast: m => toasts.push(m), openTask: job => opened.push(job.id), icon: () => '<svg></svg>',
-      call: async (name, args) => { calls.push([name, args]); if (name === 'tasks.planMessage') { await new Promise(r => window.release = r); return window.reply; } return true; } });
+      call: async (name, args) => { calls.push([name, args]); if (window.planThroughHost) return window.planThroughHost(name, args); if (name === 'tasks.planMessage') { await new Promise(r => window.release = r); return window.reply; } return true; } });
     window.session = { id: 's1', consoleKey: 'k1', name: 'Console 1', cwd: 'C:/repo', alive: true, accountId: 'claude:default' };
     window.card = document.querySelector('.session-card');
     composer.sync(card, session);` });
@@ -107,5 +112,61 @@ test('a failed plan keeps the message and shows the dispatcher error', async () 
     await page.waitForFunction(() => document.querySelector('.delegate-composer [role=status]').textContent.includes('selected model'));
     assert.equal(await box.inputValue(), 'Do the thing');
     assert.equal(await page.locator('.delegate-actions').isHidden(), true);
+  } finally { await browser.close(); }
+});
+
+test('one Plan mode message sends its screenshot through the desktop command and Codex adapter', async t => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-plan-image-'));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  const image = path.join(folder, 'plan screenshot.png');
+  fs.writeFileSync(image, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0uUAAAAASUVORK5CYII=', 'base64'));
+  const route = { accountId: 'codex:default', model: 'test-mini' };
+  const unavailable = { accountId: 'codex:old', model: 'retired-mini' };
+  const tasks = new TaskLoop(folder, {
+    candidates: () => [unavailable, route].map(({ accountId }) => ({
+      id: accountId, provider: 'codex', label: 'Codex', executable: 'fake-codex.exe', funding: 'included'
+    })),
+    repositories: () => [{ path: folder }],
+    getSettings: () => ({ dispatcher: unavailable, routing: { ...defaults, discoverAccounts: false, small: [route] } })
+  });
+  let attached;
+  const attempts = [];
+  tasks.process = async (_job, launch, { brief, step }) => {
+    attempts.push(step.accountId);
+    attached = launch.args[launch.args.indexOf('-i') + 1];
+    assert.match(brief, /Read the screenshot/);
+    assert.equal(attached, image);
+    if (step.accountId === unavailable.accountId) {
+      return { code: 1, providerError: true, stdout: '{"type":"turn.failed","error":{"message":"The selected model is not supported."}}', output: '' };
+    }
+    fs.writeFileSync(launch.args[launch.args.indexOf('-o') + 1], JSON.stringify({ contracts: 'Read only', subtasks: [
+      { id: 'answer', title: 'What is shown?', criteria: 'Inspect the screenshot.', kind: 'question', size: 'small', owns: [], dependsOn: [], images: [attached], answer: 'One pixel.' }
+    ] }));
+    return { code: 0, stdout: '', output: '' };
+  };
+  const screenshots = new Screenshots(folder);
+  screenshots.latest = { source: 'file', file: image };
+  const commands = {
+    ...desktopTaskCommands({ tasks, projects: { forFolder: () => null } }),
+    ...desktopSessionCommands({ screenshots, sessions: { items: new Map([['s1', { alive: true }]]) } })
+  };
+  const browser = await launch();
+  try {
+    const page = await browser.newPage(); await setup(page);
+    await page.exposeFunction('planThroughHost', (method, args) => commands[method](args));
+    await page.evaluate(cwd => composer.sync(card, { ...session, cwd }), folder);
+    await page.locator('[data-delegate-toggle]').click();
+    await page.getByRole('button', { name: 'Attach latest screenshot' }).click();
+    await page.getByRole('button', { name: 'Remove screenshot' }).waitFor();
+    const box = page.locator('.delegate-composer textarea');
+    await box.fill('Read the screenshot');
+    await box.press('Enter');
+    await page.getByRole('button', { name: 'Review plan' }).waitFor();
+    assert.equal(attached, image);
+    assert.deepEqual(attempts, [unavailable.accountId, route.accountId]);
+    const [job] = tasks.jobs.values();
+    assert.deepEqual(job.plan.subtasks[0].images, [image]);
+    assert.equal(job.plan.subtasks[0].answer, 'One pixel.');
+    assert.equal(await page.getByRole('button', { name: 'Remove screenshot' }).count(), 0);
   } finally { await browser.close(); }
 });

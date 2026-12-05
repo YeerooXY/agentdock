@@ -22,7 +22,6 @@ input.console-name { color:var(--accent-pink); font-weight:550 }
 .console-close:hover { background:#432130; color:#ffc1d3 }
 .shell-field { position:relative; min-width:0; font-size:12px; color:var(--muted); display:flex; flex-direction:column; gap:7px }
 .shell-picker-value { position:absolute; width:1px!important; height:1px!important; padding:0!important; margin:0!important; border:0; opacity:0; pointer-events:none }
-#console-chooser .shell-picker { margin:0; color:#e5e7ef; font-size:14px; min-width:0 }
 .shell-picker-trigger { display:flex; align-items:center; gap:9px; width:100%; min-height:44px; padding:9px 12px; color:#e5e7ef; border:1px solid #444256; border-radius:7px; background:#08090f; text-align:left; font-weight:500 }
 .shell-picker-chevron { width:12px; height:12px; flex:none; margin-left:auto; fill:none; stroke:#cbb1e2; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; transition:transform .15s }
 .shell-picker-trigger[aria-expanded=true] .shell-picker-chevron { transform:rotate(180deg) }
@@ -150,9 +149,7 @@ button:focus-visible { outline:2px solid var(--accent-pink); outline-offset:2px 
   .usage-grid,.price-grid { grid-template-columns:minmax(0,1fr) }
   .page-heading { flex-wrap:wrap }
   .form-pair { grid-template-columns:minmax(0,1fr) }
-  .console-chooser .form-pair { gap:12px }
 }
-#one-off-console-form>.form-pair { margin-top:18px }
 @media(prefers-reduced-motion:reduce) {
   .console-resize,.console-resize::after,.resize-footprint { transition:none }
   .consoles-only .session-card.ready,.status.ready .dot,.dot.ready { animation:none }
@@ -181,10 +178,6 @@ body.console-expanded #sidebar-toggle { display:none }
 #consoles-page.has-expanded-console .session-grid>.session-card:not(.console-expanded) :is(.theme-wave,.theme-trace)::after { animation-play-state:paused!important }
 
 /* Options in the console chooser and the worktree branch in a console header. */
-.chooser-check { display:flex; gap:10px; align-items:flex-start; margin-top:12px; cursor:pointer }
-.chooser-check input { flex:none; width:16px; height:16px; margin:3px 0 0; padding:0; accent-color:var(--accent) }
-.chooser-check>span { flex:1; min-width:0; overflow-wrap:anywhere }
-.chooser-check small { display:block; margin-top:2px; color:var(--muted); font-size:12px }
 /* Narrow consoles show only the branch icon (name in the tooltip); wide ones add the name. */
 .worktree-badge { flex:none; display:inline-flex; align-items:center; gap:4px; max-width:150px; height:20px; padding:0 5px; border:1px solid #3b5d4f; border-radius:999px; color:#7fd1a8; font-size:11px }
 .worktree-badge svg { width:12px; height:12px; flex:none; fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round }

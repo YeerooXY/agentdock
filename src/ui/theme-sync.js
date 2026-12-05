@@ -1,6 +1,7 @@
 // Applies the theme, lighting and sky settings from state to the document.
 import { mountSky, setSkyLevel } from '../console-sky.js';
 import { gridSize } from '../console/panels.js';
+import { consoleTheme } from '../console-themes.js';
 
 export function starLevel(settings) {
   const value = settings.starDensity;
@@ -27,6 +28,13 @@ export function applyTheme(state, { settingsOpen, appearance, lightingChanged })
   const settings = state.settings, body = document.body;
   body.style.setProperty('--grid-columns', gridSize(state).columns); body.style.setProperty('--grid-rows', gridSize(state).rows);
   body.dataset.trim = settings.trimStyle || 'classic';
+  const chooser = document.querySelector('#console-chooser');
+  if (chooser) {
+    const { a, b, background, foreground } = consoleTheme(body.dataset.trim);
+    for (const [variable, color] of Object.entries({ '--frame-a': a, '--frame-b': b, '--theme-surface': background, '--theme-text': foreground })) {
+      chooser.style.setProperty(variable, color);
+    }
+  }
   ensureBackdropSky(document.querySelector('#sidebar'), 56, settings);
   if (!settingsOpen) ensureBackdropSky(document.querySelector('#content'), 57, settings);
   ensureBackdropSky(document.querySelector('#consoles-page'), 55, settings);

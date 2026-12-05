@@ -112,7 +112,7 @@ await context.addInitScript(() => {
     }
     const plus = page.locator('#consoles-page .session-card:not([hidden]) [data-action=new]').first();
     await plus.click({ button: 'right' }); await capture('chooser');
-    assert.equal(await page.locator('#one-off-console-form [name=name]').isVisible(), true); await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#one-off-console-form [name=cwd]').isVisible(), true); await page.keyboard.press('Escape');
     for (const view of ['results', 'usage', 'api', 'vault', 'tools', 'instructions', 'settings']) {
       await openPage(page, view); await capture(view);
       if (view === 'results') {

@@ -69,7 +69,8 @@ const { getScheduler, parallelLimit } = require('./scheduler.cjs');
 const { MergeBack } = require('./merge-back.cjs');
 const REFRESH_LIMIT = 2, MAX_HISTORY = 20, VERIFICATION_AGE = 7 * 24 * 60 * 60_000;
 class ProviderError extends Error {}
-class QuotaError extends ProviderError {}
+class RouteUnavailableError extends ProviderError { plannerRouteUnavailable = true; }
+class QuotaError extends RouteUnavailableError {}
 class CheckLaunchError extends Error {}
 const oversizedDiff = error => ['PADDOCK_DIFF_TOO_LARGE', 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'].includes(error?.code) || /^(?:stdout|stderr) maxBuffer length exceeded\b/i.test(error?.message || '');
 const missingBaseline = error => error?.code === 'PADDOCK_BASELINE_MISSING' || (Number.isInteger(error?.code) && /bad object|bad revision|unknown revision|not a valid object|unable to read tree/i.test(error?.message || ''));
@@ -831,10 +832,10 @@ class TaskLoop extends EventEmitter {
       release = await this.acquireProvider(job, step);
       if (!release || !RUNNING.has(job.state)) return {};
       const choice = this.candidates().find(choice => choice.id === step.accountId);
-      if (!choice?.executable || choice.installed === false || choice.signedIn === false || choice.available === false) throw new ProviderError(`${step.label} is unavailable. Check installation, sign-in or local readiness.`);
+      if (!choice?.executable || choice.installed === false || choice.signedIn === false || choice.available === false) throw new RouteUnavailableError(`${step.label} is unavailable. Check installation, sign-in or local readiness.`);
       if (accountAllowance(step.accountId, this.getLimits(), this.now()).blocked) throw new QuotaError(`${step.label} has no quota remaining. Partial work was kept.`);
       try { await this.prepareAccount(step.accountId, step.provider); prepared = true; }
-      catch (error) { throw new ProviderError(error.message); }
+      catch (error) { throw new RouteUnavailableError(error.message); }
       if (job.dispatchParallel || this.jobs.get(job.parentId)?.dispatchParallel) this.dispatcher.checkAssignments(job);
       const env = { ...this.environment(step.accountId, step.provider) };
       const beforeKnowledge = step.provider === 'opencode' && job.kind !== 'knowledge-maintenance' ? await this.fingerprint(job) : null;
@@ -913,11 +914,17 @@ class TaskLoop extends EventEmitter {
       if (result.code !== 0 || result.providerError) {
         if (/rate.?limit|quota|usage limit|limit reached|exceeded.{0,30}limit|hit your limit|\b429\b/i.test(step.provider === 'pi'
           ? result.native?.failureReason || '' : result.stdout + result.output)) throw new QuotaError(`${step.label} reached its rate limit or quota. Partial work was kept.`);
-        if (step.provider === 'pi' && result.native?.failureReason) throw new ProviderError(result.native.failureReason);
+        if (step.provider === 'pi' && result.native?.failureReason) {
+          const Failure = /^Pi (?:does not offer|could not run)/.test(result.native.failureReason) ? RouteUnavailableError : ProviderError;
+          throw new Failure(result.native.failureReason);
+        }
         // Pi output includes generated code and briefs. Words such as "author"
         // or "authentication" there do not establish an authentication error.
         const hint = step.provider !== 'pi' && /not (?:logged|signed) in|please (?:log|sign) ?in|please run \/login|run \/login to|(?:log|sign)[ -]?in (?:is )?required|unauthori[sz]ed|authentication (?:failed|required|expired)|session (?:has )?expired|invalid (?:api key|credentials)/i.test(result.stdout + result.output) ? ` Sign in to ${step.label} in a console first.` : '';
-        throw new ProviderError(`${step.label} ${result.code ? `exited with code ${result.code}` : 'could not finish the request'}.${hint}`);
+        const modelUnavailable = /model[_ -]not[_ -]found|model[^\n]{0,100}(?:is unavailable|is not supported|does not exist)/i.test(
+          result.providerError ? result.stdout + '\n' + result.output : result.output);
+        const Failure = hint || modelUnavailable || step.provider === 'pi' && result.code === 1 ? RouteUnavailableError : ProviderError;
+        throw new Failure(`${step.label} ${result.code ? `exited with code ${result.code}` : 'could not finish the request'}.${hint}`);
       }
       const summaryReply = summary => {
         if (this.workers) progressLog({ brief, environment: env, append: line => this.workers.output(job, line) })(summary);
@@ -951,7 +958,14 @@ class TaskLoop extends EventEmitter {
       }
       if (step.provider === 'kiro') return summaryReply(tail(redactText(result.stdout, env).trim(), 4000) || 'No summary reported.');
       return summaryReply(result.summary || 'No summary reported.');
-    } catch (error) { throw error instanceof ProviderError ? error : new ProviderError(`${step.label} could not complete the request.`); }
+    } catch (error) {
+      if (error instanceof ProviderError) throw error;
+      if (error?.code === 'ENOENT' && error.syscall?.startsWith('spawn') ||
+          step.provider === 'pi' && error?.message === 'This Pi installation has no supported SDK for bounded workers.') {
+        throw new RouteUnavailableError(`${step.label} is unavailable. Check the installation.`);
+      }
+      throw new ProviderError(`${step.label} could not complete the request.`);
+    }
     finally { toolGrant?.revoke(); release?.(); if (prepared) { try { this.releaseAccount(step.accountId, step.provider); } catch {} } try { fs.unlinkSync(outFile); } catch {} if (tempDir) fs.rmSync(tempDir, { recursive: true, force: true }); if (textDirectory) fs.rmSync(textDirectory, { recursive: true, force: true }); }
   }
   queued(job, reason, position) {

@@ -92,7 +92,7 @@ class Screenshots extends EventEmitter {
     }
     return this.save(this.clip.image, item.hash);
   }
-  save(image, hash) {
+  save(image, hash = crypto.createHash('sha1').update(image.toBitmap()).digest('hex')) {
     // Reusing the same clipboard image must keep its path across clock ticks.
     // If that saved file was removed, the next paste recreates it normally.
     if (this.savedClip?.hash === hash && fs.existsSync(this.savedClip.file)) return this.savedClip.file;
@@ -119,10 +119,16 @@ class Screenshots extends EventEmitter {
     const image = await this.clipboard?.image();
     if (image && !image.isEmpty()) {
       this.check(session);
-      const hash = crypto.createHash('sha1').update(image.toBitmap()).digest('hex');
-      return this.format(session, this.save(image, hash));
+      return this.format(session, this.save(image));
     }
     return (await this.clipboard?.text()) || '';
+  }
+  async attachment(session, fromClipboard) {
+    if (!session?.alive || session.remote || session.remoteHostId) throw new Error('Choose an open local console first.');
+    if (!fromClipboard) return this.file();
+    const image = await this.clipboard?.image();
+    if (!image || image.isEmpty()) throw new Error('Copy a screenshot first.');
+    return this.save(image);
   }
   // Only screenshots this app saved from the clipboard are ever removed.
   prune() {

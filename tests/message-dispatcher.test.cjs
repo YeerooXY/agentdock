@@ -121,10 +121,48 @@ test('design concepts gate is visible before approval and never starts an implem
 });
 test('configured dispatcher is used and invalid saved routes recover to Small tier', async () => {
   const configured = { accountId: 'codex:other', model: 'configured-small' }, f = fixture(plan(item('one')), { dispatcher: configured });
+  const candidates = f.loop.candidates();
+  f.loop.candidates = () => [...candidates, { ...candidates[0], id: configured.accountId }];
   await f.service.create(f.args); assert.equal(f.requests[0].step.model, 'configured-small');
   assert.deepEqual(normalizeDispatcher(configured), configured); assert.equal(normalizeDispatcher(null), null);
   assert.throws(() => normalizeDispatcher({ ...configured, model: '-unsafe' }), /Choose/);
   assert.equal(initialSettings({ dispatcher: { invalid: true } }, os.tmpdir(), {}).dispatcher, null);
+});
+test('planner skips exhausted, unavailable, unsupported and metered routes before falling back', async () => {
+  const f = fixture(plan(item('one')));
+  const good = f.loop.candidates()[0], model = 'small-code';
+  const accounts = [
+    { ...good, id: 'pi:missing', provider: 'pi', model: 'different' },
+    { ...good, id: 'closed', available: false },
+    { ...good, id: 'empty' },
+    { ...good, id: 'paid', models: [{ id: model, available: true, observedAt: f.loop.now(), funding: 'metered' }] },
+    good
+  ];
+  f.loop.candidates = () => accounts;
+  f.loop.getLimits = () => accounts.map(({ id }, index) => ({ accountId: id, observedAt: f.loop.now(), funding: 'included', windows: [{ key: 'account', usedPercent: id === 'empty' ? 100 : index * 10 }] }));
+  const settings = f.loop.getSettings();
+  f.loop.getSettings = () => ({ ...settings, dispatcher: { accountId: 'pi:missing', model }, routing: { ...settings.routing, small: accounts.map(({ id }) => ({ accountId: id, model })) } });
+  const job = await f.service.create(f.args);
+  assert.equal(job.state, 'plan-ready');
+  assert.deepEqual(f.requests.map(({ step }) => step.accountId), [good.id]);
+});
+test('a provider route rejected during planning falls back once in the same saved job', async () => {
+  const pi = { accountId: 'pi:default', model: 'openrouter/code-mini:free' };
+  const f = fixture(plan(item('one')), { dispatcher: pi });
+  const candidates = f.loop.candidates();
+  f.loop.candidates = () => [...candidates, { id: pi.accountId, model: pi.model, available: true, provider: 'pi' }];
+  const assignment = f.loop.assignment, request = f.service.request, attempted = [];
+  f.loop.assignment = raw => raw.accountId === pi.accountId ? { ...raw, provider: 'pi', label: 'Pi', funding: 'free' } : assignment(raw);
+  f.service.request = (job, step, prompt) => {
+    attempted.push(step.accountId);
+    if (step.provider === 'pi') throw Object.assign(Error('Pi does not offer the selected model.'), { plannerRouteUnavailable: true });
+    return request(job, step, prompt);
+  };
+  const job = await f.service.create(f.args);
+  assert.equal(job.state, 'plan-ready');
+  assert.equal(f.loop.jobs.size, 1);
+  assert.deepEqual(attempted, [pi.accountId, 'codex:default']);
+  assert.deepEqual(job.rounds.map(round => round.implement.state), ['failed', 'done']);
 });
 test('failed durable plan or approval save never launches model or implementation', async () => {
   const f = fixture(plan(item('one'))); f.loop.changed = () => false;
