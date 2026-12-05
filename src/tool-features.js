@@ -51,7 +51,7 @@ export function integrationCards(state, e) {
   const items = state.integrations || []; if (!items.length) return '';
   return `<section class="integrations" aria-label="Built-in tools"><div class="section-label"><h2>Built-in tools</h2><button type="button" class="subtle" data-integration-refresh>Check installed apps</button></div><div class="integration-grid">${items.map(item => {
     const note = integrationNote(item), status = integrationStatus(item), fields = integrationFields(item, state, e);
-    return `<article class="integration-card tool-panel${item.id === 'meshy' ? ' metered' : ''}" data-integration="${e(item.id)}"><div class="zone-identity">${toolLogo(item.id, item.name)}<div class="zone-identity-text"><div class="title-line"><h3>${e(item.name)}</h3><span class="tool-status-pill${item.ready || item.connected ? ' ready' : ''}" data-integration-status role="status">${e(status)}</span></div><p class="tool-description">${e(item.description)}</p><p class="field-hint">${e(note)}</p></div></div><div class="zone-config">${fields ? `<div class="integration-fields">${fields}</div>` : ''}</div><div class="zone-actions button-row"><button type="button" class="secondary" data-integration-setup="${e(item.id)}" ${!item.available || item.job?.busy ? 'disabled' : ''}>${integrationActionLabel(item)}</button><button type="button" class="subtle" data-docs="${e(item.id)}">Setup guide</button></div></article>`;
+    return `<article class="integration-card tool-panel${item.id === 'meshy' ? ' metered' : ''}" data-integration="${e(item.id)}"><div class="zone-identity">${toolLogo(item.id, item.name)}<div class="zone-identity-text"><div class="title-line"><h3>${e(item.name)}</h3><span class="tool-status-pill${item.ready || item.connected ? ' ready' : ''}" data-integration-status role="status">${e(status)}</span></div><p class="tool-description">${e(item.description)}</p><p class="field-hint">${e(note)}</p></div></div><div class="zone-config">${fields ? `<div class="integration-fields">${fields}</div>` : ''}</div><div class="zone-actions button-row"><button type="button" class="secondary" data-integration-setup="${e(item.id)}" ${!item.available ? 'disabled' : ''}${item.job?.busy ? ' aria-disabled="true"' : ''}>${integrationActionLabel(item)}</button><button type="button" class="subtle" data-docs="${e(item.id)}">Setup guide</button></div></article>`;
   }).join('')}</div></section>`;
 }
 
@@ -107,7 +107,9 @@ export function syncIntegrationJobs(state) {
     const card = document.querySelector(`[data-integration="${item.id}"]`);
     if (!card) continue;
     if (item.job) card.querySelector('[data-integration-status]').textContent = item.job.message;
-    card.querySelector('[data-integration-setup]').disabled = !item.available || !!item.job?.busy;
+    // aria-disabled keeps keyboard focus on the button while the job runs.
+    const setup = card.querySelector('[data-integration-setup]');
+    setup.disabled = !item.available; if (item.job?.busy) setup.setAttribute('aria-disabled', 'true'); else setup.removeAttribute('aria-disabled');
   }
 }
 
@@ -194,10 +196,11 @@ export function toolFeatures({ call, getState, navigate, render, toast, escape: 
       if (button.dataset.integrationSetup) {
         const card = button.closest('[data-integration]');
         const payload = { id: button.dataset.integrationSetup, projectPath: card.querySelector('[name=projectPath]')?.value, backendUrl: card.querySelector('[name=backendUrl]')?.value };
-        button.disabled = true;
+        if (button.hasAttribute('aria-disabled')) return;
+        button.setAttribute('aria-disabled', 'true');
         try { payload.keyId = await storeKey(card, call) || undefined; await call('integrations.setup', payload); render(button); toast('Tool connected.'); }
         catch (error) { card.querySelector('[data-integration-status]').textContent = error.message; }
-        finally { if (button.isConnected) button.disabled = false; }
+        finally { if (button.isConnected) { button.removeAttribute('aria-disabled'); button.focus({ preventScroll: true }); } }
       }
       if (button.dataset.browseTool) {
         const connection = getState().shared.connections.find(x => x.id === button.dataset.browseTool);
