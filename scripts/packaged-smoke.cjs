@@ -46,7 +46,7 @@ async function eventually(predicate) {
   assert.ok(fs.existsSync(path.join(resources, 'app.asar.unpacked', 'node_modules', 'sharp')), 'sharp native files are unpacked beside the archive');
   const runtime = path.join(resources, 'runtime'), node = path.join(runtime, windows ? 'node.exe' : path.join('bin', 'node'));
   assert.equal(fs.existsSync(path.join(resources, 'mobile-network.ps1')), windows, 'The Windows router and firewall helper ships only on Windows, outside ASAR');
-  assert.deepEqual(fs.readdirSync(runtime).sort(), ['agent-event.cjs', 'agent-tools.cjs', 'draft-editor.cjs', 'draft-policy.cjs', 'meshy-cli', 'meshy-mcp.cjs', 'mirofish-mcp.cjs', 'upscayl-mcp.cjs', 'npm', ...(windows ? ['node.exe'] : ['bin', 'node-source.sha256']), 'NODE-LICENSE.txt', 'THIRD-PARTY-NOTICES.txt', 'runtime.json'].sort());
+  assert.deepEqual(fs.readdirSync(runtime).sort(), ['agent-event.cjs', 'agent-tools.cjs', 'draft-editor.cjs', 'draft-policy.cjs', 'meshy-cli', 'meshy-mcp.cjs', 'mirofish-mcp.cjs', 'upscayl-mcp.cjs', 'npm', ...(windows ? ['node.exe'] : ['bin', 'node-source.sha256']), 'NODE-LICENSE.txt', 'THIRD-PARTY-NOTICES.txt', 'review', 'runtime.json'].sort());
   assert.equal(execFileSync(node, [path.join(runtime, 'npm', 'bin', 'npm-cli.js'), '--version'], { env, windowsHide: true, encoding: 'utf8' }).trim(), require('npm/package.json').version, 'Bundled installer runs without system Node/npm');
   const localPackage = path.join(work, 'fixture-cli'), installedCli = path.join(work, 'installed-cli');
   fs.mkdirSync(localPackage); fs.writeFileSync(path.join(localPackage, 'package.json'), JSON.stringify({ name: 'dock-offline-fixture', version: '1.0.0', bin: { 'dock-fixture': 'cli.js' } }));
