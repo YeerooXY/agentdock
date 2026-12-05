@@ -1,11 +1,73 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { Projects } = require('../electron/projects.cjs');
+const { projectPalette } = require('../electron/project-palette.mjs');
 const { Sessions } = require('../electron/sessions.cjs');
 const { cells, occupied, planOpening, planLayout, planGrid } = require('../electron/console-layout.cjs');
 const { MessageUsage, apiMessages, codexMessages, claudeMessage } = require('../electron/message-usage.cjs');
 const { runApi } = require('../electron/api-run.cjs');
 const temp = t => { const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dock-project-test-')); t.after(() => fs.rmSync(root, { recursive: true, force: true })); return root; };
+
+test('new projects use the first free swatch and keep explicitly chosen colors', t => {
+  const root = temp(t), projects = new Projects(root), folders = [{ path: root }];
+  const colors = projectPalette.map(([, color]) => color);
+  assert.ok(new Set(colors).size >= 12);
+  projects.save({ name: 'Archived', status: 'archived', color: colors[0], folders });
+  for (const [index, color] of colors.entries()) {
+    assert.equal(projects.save({ name: `Project ${index}`, status: index === 1 ? 'planning' : 'active', folders }).color, color);
+  }
+  const extra = projects.save({ name: 'Extra', folders });
+  assert.match(extra.color, /^#[\da-f]{6}$/);
+  assert.ok(!colors.includes(extra.color));
+  assert.equal(projects.save({ ...extra, color: '#AABBCC' }).color, '#aabbcc');
+  assert.equal(projects.save({ id: extra.id, name: extra.name, folders }).color, '#aabbcc');
+});
+
+test('legacy color migration keeps the most recently opened duplicate and runs once', t => {
+  const root = temp(t), file = path.join(root, 'projects.json');
+  const legacy = [
+    { id: 'older', color: '#7ED6D0', updatedAt: 50, lastOpenedAt: 10 },
+    { id: 'recent', color: '#7ed6d0', status: 'planning', updatedAt: 20, lastOpenedAt: 40 },
+    { id: 'unique', color: '#89b4ff', updatedAt: 25 },
+    { id: 'missing', updatedAt: 30 },
+    { id: 'archived', status: 'archived', color: '#7ed6d0', updatedAt: 100 },
+  ].map(item => ({ name: item.id, createdAt: 1, status: 'active', folders: [{ path: root }], ...item }));
+  fs.writeFileSync(file, JSON.stringify(legacy));
+  const projects = new Projects(root);
+  assert.deepEqual(projects.list().map(project => [project.id, project.color]), [
+    ['recent', '#7ed6d0'], ['missing', '#f19cda'], ['unique', '#89b4ff'], ['older', '#8bd6b0'], ['archived', '#7ed6d0'],
+  ]);
+  assert.equal(projects.get('older').updatedAt, 50);
+  projects.save({ ...projects.get('older'), color: '#7ed6d0' });
+  assert.equal(new Projects(root).get('older').color, '#7ed6d0');
+});
+
+test('a successful console launch records the matching folder without binding the chat', async t => {
+  const root = temp(t), child = path.join(root, 'child'), other = path.join(root, 'other');
+  fs.mkdirSync(child); fs.mkdirSync(other);
+  const projects = new Projects(root);
+  const parent = projects.save({ name: 'Parent', folders: [{ path: root }] });
+  const nested = projects.save({ name: 'Nested', folders: [{ path: child }] });
+  const selected = projects.save({ name: 'Selected', folders: [{ path: other }] });
+  projects.markOpened(selected.id);
+  assert.equal(projects.list()[0].id, selected.id);
+  let canSpawn = false;
+  const sessions = new Sessions(root, { projects, pty: { spawn() {
+    if (!canSpawn) throw new Error('Could not launch');
+    return { onData() {}, onExit() {} };
+  } } });
+  await assert.rejects(sessions.create({ provider: 'shell', cwd: child }), /Could not launch/);
+  assert.equal(projects.get(nested.id).lastOpenedAt, undefined);
+  canSpawn = true;
+  const opened = await sessions.create({ provider: 'shell', cwd: child });
+  assert.equal(opened.projectId, null);
+  assert.equal(projects.get(parent.id).lastOpenedAt, undefined);
+  assert.equal(projects.get(nested.id).updatedAt, nested.updatedAt);
+  const [first, second] = new Projects(root).list();
+  assert.equal(first.id, nested.id);
+  assert.equal(second.id, selected.id);
+  assert.ok(first.lastOpenedAt >= second.lastOpenedAt);
+});
 
 test('project configuration and multiple folders persist without progress; deletion leaves files', t => {
   const root = temp(t), other = path.join(root, 'website'), sub = path.join(other, 'src'); fs.mkdirSync(sub, { recursive: true });

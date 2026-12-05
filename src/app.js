@@ -127,7 +127,7 @@ window.dock.onNotice?.(item => {
 const store = createStateClient();
 connectStateV2({ transport: window.dock.state, read: method => call(method), onSnapshot: receive,
   onError: error => toast('State updates stopped: ' + error.message, true) });
-const chooser = consoleChooser({ call, getState, view: readView, providerName, consoleProviders, shellMark, openSetup: () => setup.open(), projects: () => projects, openNew });
+const chooser = consoleChooser({ call, getState, view: readView, providerName, consoleProviders, shellMark, openSetup: () => setup.open(), projects: () => projects, openNew, toast });
 async function focusConsoleInGrid(id) {
   if (!['consoles', 'overview'].includes(view.page) || view.expandedId) navigatePage('consoles');
   view.selectedId = id;
@@ -140,7 +140,7 @@ const commandSearch = installCommandSearch({ getState, providerName, openConsole
     const console = getState()?.sessions.find(session => session.projectId === projectId && session.alive && !session.taskId && !session.kind && session.purpose !== 'login');
     if (!console) return openNew(undefined, { projectId });
     await focusConsoleInGrid(console.id);
-    return true;
+    await call('projects.opened', { id: projectId });
   },
   openPage: page => { navigatePage(page); setTimeout(() => document.querySelector('#content:not([hidden])')?.focus({ preventScroll: true })); } });
 const names = slotNames({ call, toast, getState });

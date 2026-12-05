@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../console_actions.dart';
 import '../../dock_client.dart';
+import '../../dock_style.dart';
 import 'command_target.dart';
 import 'composer_controller.dart';
 
@@ -238,6 +239,10 @@ class ConsoleCommands {
             ])
               ListTile(
                 title: Text(project['name'] as String),
+                leading: project['id'] == null ? null : CircleAvatar(
+                  radius: 5,
+                  backgroundColor: projectColor(project['color']) ?? blue,
+                ),
                 selected: project['id'] == session['projectId'],
                 trailing: project['id'] == session['projectId']
                     ? const Icon(Icons.check)

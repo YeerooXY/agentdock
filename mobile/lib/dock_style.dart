@@ -18,6 +18,13 @@ Color get blue => DockAccent.primary;
 Color get pink => DockAccent.secondary;
 LinearGradient get dockGradient => LinearGradient(colors: [blue, pink]);
 
+Color? projectColor(Object? value) {
+  if (value is! String || !RegExp(r'^#[a-fA-F0-9]{6}$').hasMatch(value)) {
+    return null;
+  }
+  return Color(0xff000000 | int.parse(value.substring(1), radix: 16));
+}
+
 /// A quiet accent border shared by the console and usage cards.
 class DockFrame extends StatelessWidget {
   final Widget child;

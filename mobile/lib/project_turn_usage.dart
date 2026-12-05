@@ -123,17 +123,40 @@ class _ProjectTurnUsageState extends State<ProjectTurnUsage> {
   @override
   Widget build(BuildContext context) {
     if (!supported) return const SizedBox.shrink();
-    final names = <String, String>{
-      for (final p in (widget.client.state['projects'] as List? ?? []).whereType<Map>()) '${p['id']}': '${p['name']}',
-      for (final p in projects) '${p['id']}': '${p['name']}',
+    final options = <String, Map>{
+      for (final p in (widget.client.state['projects'] as List? ?? []).whereType<Map>()) '${p['id']}': p,
     };
+    for (final project in projects) {
+      options.putIfAbsent('${project['id']}', () => project);
+    }
     if (filter.isNotEmpty && filter != 'unassigned') {
-      names.putIfAbsent(filter, () => 'Removed project');
+      options.putIfAbsent(filter, () => {'name': 'Removed project'});
     }
     final groups = <String, List<Map>>{};
     for (final turn in turns) {
       final id = '${turn['projectId'] ?? 'unassigned'}';
       (groups[id] ??= []).add(turn);
+      if (id != 'unassigned') {
+        options.putIfAbsent(id, () => {'name': turn['projectName'] ?? 'Removed project'});
+      }
+    }
+    Widget projectLabel(String id, {int maxLines = 1, Key? key}) {
+      final project = options[id];
+      final color = projectColor(project?['color']);
+      return Row(
+        key: key,
+        children: [
+          if (color != null) ...[
+            CircleAvatar(radius: 5, backgroundColor: color),
+            const SizedBox(width: 8),
+          ],
+          Flexible(child: Text(
+            id == 'unassigned' ? 'Unassigned' : '${project?['name'] ?? 'Removed project'}',
+            maxLines: maxLines,
+            overflow: TextOverflow.ellipsis,
+          )),
+        ],
+      );
     }
     return Padding(
       padding: const EdgeInsets.only(top: 14),
@@ -151,13 +174,14 @@ class _ProjectTurnUsageState extends State<ProjectTurnUsage> {
             decoration: const InputDecoration(labelText: 'Project'),
             items: [
               const DropdownMenuItem(value: '', child: Text('All')),
-              for (final p in names.entries)
-                DropdownMenuItem(value: p.key, child: Text(p.value, maxLines: 2, overflow: TextOverflow.ellipsis)),
+              for (final id in options.keys)
+                DropdownMenuItem(value: id, child: projectLabel(id, maxLines: 2)),
               const DropdownMenuItem(value: 'unassigned', child: Text('Unassigned')),
             ],
             selectedItemBuilder: (context) => [
-              for (final name in ['All', ...names.values, 'Unassigned'])
-                Align(alignment: AlignmentDirectional.centerStart, child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              const Align(alignment: AlignmentDirectional.centerStart, child: Text('All')),
+              for (final id in [...options.keys, 'unassigned'])
+                Align(alignment: AlignmentDirectional.centerStart, child: projectLabel(id)),
             ],
             onChanged: loading || !widget.client.connected ? null : (value) {
               setState(() { filter = value ?? ''; turns = []; before = null; });
@@ -167,10 +191,13 @@ class _ProjectTurnUsageState extends State<ProjectTurnUsage> {
           const SizedBox(height: 12),
           const Text('Quota changes are observed per account and may include other use.', style: TextStyle(color: muted)),
           if (!widget.client.connected) const Text('Connect to your PC to update turns. Previous data may be stale.'),
-          for (final group in groups.entries) ...[
+          for (final id in [...options.keys, 'unassigned']) if (groups.containsKey(id)) ...[
             const SizedBox(height: 20),
-            Text(group.key == 'unassigned' ? 'Unassigned' : names[group.key] ?? 'Removed project', key: ValueKey('turn-project-${group.key}'), style: const TextStyle(fontWeight: FontWeight.w600)),
-            for (final row in group.value) _TurnRow(row: row),
+            DefaultTextStyle.merge(
+              style: const TextStyle(fontWeight: FontWeight.w600),
+              child: projectLabel(id, key: ValueKey('turn-project-$id')),
+            ),
+            for (final row in groups[id]!) _TurnRow(row: row),
           ],
           if (widget.client.connected && started && !loading && error.isEmpty && turns.isEmpty) const Padding(
             padding: EdgeInsets.only(top: 12), child: Text('No recorded turns for this project.'),

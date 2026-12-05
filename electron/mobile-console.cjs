@@ -14,7 +14,7 @@ function consoleChoices(sessions, defaults) {
     defaultFolder: defaults.cwd || '',
     agents: catalog.map(({ id, name }) => ({ id, name, installed: installed.has(id), consoleFeatures: consoleFeaturesFor(id) })),
     projects: (sessions.projects?.list() || []).filter(x => x.status !== 'archived')
-      .map(({ id, name, folders }) => ({ id, name, folders: folders.map(({ label, path }) => ({ label, path })) })),
+      .map(({ id, name, color, folders }) => ({ id, name, color, folders: folders.map(({ label, path }) => ({ label, path })) })),
     hosts: sessions.ssh?.listMobile() || [],
   };
 }

@@ -1,14 +1,15 @@
 import { projectWorkspaceController } from './pages/project-workspace-controller.js';
-import { projectColor } from './project-colors.js';
+import { nextProjectColor, projectColor, projectDot, projectPalette } from './project-colors.js';
 import { projectActivity, attentionLabel } from './project-activity.js';
 import { pictureMarkup, readProjectPicture } from './project-picture.js';
 export function projectsUI({ call, getState, escape: e, icon, toast, renderPage, openNew, getPage = () => 'projects' }) {
   const workspace = projectWorkspaceController({ call, getState, getPage, renderPage, escape: e, icon, toast });
-  let query = '', category = '', status = 'open', opener, afterSave, picture, removePicture, saving = false;
+  let query = '', category = '', status = 'open', opener, afterSave, picture, removePicture, colorChanged, saving = false;
   const dialog = document.createElement('dialog'); dialog.id = 'project-editor'; dialog.setAttribute('aria-labelledby', 'project-editor-title');
   dialog.innerHTML = `<form id="project-form"><div class="dialog-heading"><h2 id="project-editor-title">New project</h2><button type="button" class="icon-button" data-project-close aria-label="Close project">${icon('close')}</button></div>
     <div class="form-pair"><label>Name<input name="name" maxlength="64" required autocomplete="off"></label><label>Category<input name="category" maxlength="60" list="project-categories" placeholder="Game, app, research…"><datalist id="project-categories"></datalist></label></div>
-    <label class="project-color-field">Color<input type="color" name="color" value="#89b4ff" aria-label="Project color"></label>
+    <div class="project-color-controls"><div class="project-swatches" role="group" aria-label="Project color palette">${projectPalette.map(([name, color]) => `<button type="button" data-project-swatch="${color}" aria-label="${name}" aria-pressed="false" title="${name}">${projectDot({ color })}</button>`).join('')}</div>
+    <label class="project-color-field">Custom color<input type="color" name="color"></label></div>
     <div class="project-picture-field"><span class="project-picture" aria-hidden="true" data-project-picture-preview></span>
       <label>Project picture<input type="file" name="picture" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"></label>
       <button type="button" class="subtle" data-project-picture-remove hidden>Remove picture</button></div>
@@ -18,6 +19,15 @@ export function projectsUI({ call, getState, escape: e, icon, toast, renderPage,
     <p class="form-error" role="alert"></p><div class="project-dialog-actions"><button type="button" class="subtle danger" data-project-remove hidden>Delete project</button><button type="submit" class="primary">Save project</button></div></form>`;
   document.body.append(dialog);
   const form = dialog.querySelector('form');
+  const colorInput = form.elements.color;
+  const swatches = [...form.querySelectorAll('[data-project-swatch]')];
+  function syncSwatches() {
+    for (const swatch of swatches) swatch.setAttribute('aria-pressed', String(swatch.dataset.projectSwatch === colorInput.value));
+  }
+  colorInput.addEventListener('input', () => { colorChanged = true; syncSwatches(); });
+  for (const swatch of swatches) swatch.addEventListener('click', () => {
+    colorInput.value = swatch.dataset.projectSwatch; colorChanged = true; syncSwatches();
+  });
   const pictureInput = form.elements.picture, picturePreview = form.querySelector('[data-project-picture-preview]');
   const pictureRemove = form.querySelector('[data-project-picture-remove]'), pictureStatus = form.querySelector('[data-project-picture-status]');
   function showPicture() {
@@ -47,7 +57,7 @@ export function projectsUI({ call, getState, escape: e, icon, toast, renderPage,
       const current = activity.get(p.id);
       return `<article class="surface project-card" data-project-id="${e(p.id)}" style="--project-color:${projectColor(p)}">
         <header class="project-card-heading"><span class="project-card-icon" aria-hidden="true">${icon(p.category?.toLowerCase() === 'game' ? 'grid' : 'folder')}</span><span class="project-state" data-status="${e(p.status)}">${e(p.status)}</span></header>
-        <h2>${e(p.name)}</h2>
+        <h2>${projectDot(p)}${e(p.name)}</h2>
         <div class="project-tags">${[p.category, ...p.folders.map(f => f.label)].filter(Boolean).slice(0, 3).map(tag => `<span>${e(tag)}</span>`).join('')}</div>
         <div class="project-activity"><span>${current.running} running</span>${current.consoles ? `<span>${current.consoles} console${current.consoles === 1 ? '' : 's'}</span>` : ''}${current.attention ? `<span class="project-attention">${attentionLabel(current.attention)}</span>` : ''}</div>
         <footer class="project-card-footer">
@@ -70,13 +80,19 @@ export function projectsUI({ call, getState, escape: e, icon, toast, renderPage,
     host.dataset.fingerprint = fingerprint;
     const open = [...host.querySelectorAll('details[open]')].map(x => [x.closest('[data-project-id]').dataset.projectId, x.className]);
     const focused = document.activeElement, focusId = focused?.closest('[data-project-id]')?.dataset.projectId;
-    const focusAttribute = [...(focused?.attributes || [])].find(attribute => attribute.name.startsWith('data-'));
+    const focusAttributes = [...(focused?.attributes || [])].filter(attribute => attribute.name.startsWith('data-'));
     const focusSelector = focused?.matches('summary') && focused.parentElement.className
       ? `details.${CSS.escape(focused.parentElement.className)} > summary`
-      : focusAttribute ? `[${focusAttribute.name}="${CSS.escape(focusAttribute.value)}"]` : null;
+      : focusAttributes.map(attribute => `[${attribute.name}="${CSS.escape(attribute.value)}"]`).join('');
     host.innerHTML = cards();
     for (const [id, kind] of open) { const details = host.querySelector(`[data-project-id="${id}"] details.${kind}`); if (details) details.open = true; }
-    if (focusId && focusSelector) host.querySelector(`[data-project-id="${CSS.escape(focusId)}"] ${focusSelector}`)?.focus({ preventScroll: true });
+    if (focusId && focusSelector) {
+      const card = host.querySelector(`[data-project-id="${CSS.escape(focusId)}"]`);
+      if (focused.matches('.project-card') && card) {
+        card.tabIndex = -1;
+        card.focus({ preventScroll: true });
+      } else card?.querySelector(focusSelector)?.focus({ preventScroll: true });
+    }
   }
   function render() {
     const detail = workspace.render(); if (detail) return detail;
@@ -89,7 +105,9 @@ export function projectsUI({ call, getState, escape: e, icon, toast, renderPage,
     form.reset(); form.dataset.id = p?.id || '';
     picture = p?.picture; removePicture = false; pictureStatus.textContent = ''; showPicture();
     for (const key of ['name','category','status']) form.elements[key].value = p?.[key] || (key === 'status' ? 'active' : '');
-    form.elements.color.value = projectColor(p);
+    colorChanged = false;
+    colorInput.value = p ? projectColor(p) : nextProjectColor(projects());
+    syncSwatches();
     if (!p) { form.elements.name.value = seed.name || ''; }
     form.elements.folders.value = p ? p.folders.map(x => (x.label ? x.label + ' | ' : '') + x.path).join('\n') : seed.cwd || getState().settings.consoleDefaults.cwd;
     form.querySelector('.form-error').textContent = '';
@@ -109,6 +127,7 @@ export function projectsUI({ call, getState, escape: e, icon, toast, renderPage,
     try {
       const data = Object.fromEntries(new FormData(form));
       delete data.picture;
+      if (!colorChanged) delete data.color;
       const file = pictureInput.files[0];
       const nextPicture = file ? await readProjectPicture(file) : removePicture ? '' : undefined;
       if (!dialog.open || form.dataset.id !== id) return;

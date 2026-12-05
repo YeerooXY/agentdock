@@ -67,6 +67,7 @@ export function projectWorkspaceController({ call, getState, getPage, renderPage
       await loadWorkspace();
       if (ticket !== request || getPage() !== 'projects') return;
       selected = id; observePolicy(); renderPage(); heading()?.focus();
+      call('projects.opened', { id }).catch(error => toast(error.message, true));
     } catch { toast('Project view could not load. Restart Paddock and try again.', true); }
   }
   document.addEventListener('click', async event => {

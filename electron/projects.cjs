@@ -3,7 +3,7 @@ const fs = require('node:fs'), path = require('node:path'), { randomUUID } = req
 const { EventEmitter } = require('node:events');
 const { readJson, atomicJson } = require('./storage.cjs');
 const { normalizeKnowledgeMode } = require('./knowledge-policy.cjs');
-const projectPalette = ['#89b4ff', '#f19cda', '#8bd6b0', '#f0bf78', '#b8a0f5', '#7ed6d0'];
+const { projectPalette, normalizedColor, openProjectStatus, unusedProjectColor, compareProjects } = require('./project-palette.mjs');
 const pngPrefix = 'data:image/png;base64,';
 function projectPicture(value) {
   if (value === '') return '';
@@ -16,9 +16,11 @@ function projectPicture(value) {
   return value;
 }
 function projectColor(color, id) {
-  if (/^#[\da-f]{6}$/i.test(color || '')) return color.toLowerCase();
+  const saved = normalizedColor(color);
+  if (saved) return saved;
   const index = [...String(id || '')].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 0);
-  return projectPalette[index % projectPalette.length];
+  // Keep the original display fallback for records outside the color migration.
+  return projectPalette[index % 6][1];
 }
 const text = (value, max, label) => {
   if (typeof value !== 'string' || value.length > max || value.includes('\0')) throw new Error(`${label} is too long or invalid.`);
@@ -29,28 +31,54 @@ function folder(value) {
   return path.resolve(value);
 }
 class Projects extends EventEmitter {
-  constructor(root) { super(); this.file = path.join(root, 'projects.json'); this.items = readJson(this.file, []); }
-  list({ pictures = false } = {}) { return this.items.map(item => this.brief(item.id, { picture: pictures })).sort((a, b) => b.createdAt - a.createdAt); }
+  constructor(root) {
+    super(); this.file = path.join(root, 'projects.json'); this.items = readJson(this.file, []);
+    if (this.items.some(project => !project.colorMigrated)) this.migrateColors();
+  }
+  migrateColors() {
+    const open = this.items.filter(openProjectStatus).sort(compareProjects);
+    const used = new Set(open.map(project => normalizedColor(project.color)).filter(Boolean));
+    const seen = new Set(open.filter(project => project.colorMigrated).map(project => normalizedColor(project.color)));
+    const replacements = new Map();
+    for (const project of open) {
+      if (project.colorMigrated) continue;
+      const current = normalizedColor(project.color);
+      if (!current || seen.has(current)) {
+        const color = unusedProjectColor(used);
+        used.add(color);
+        replacements.set(project.id, color);
+      } else seen.add(current);
+    }
+    this.commit(this.items.map(project => project.colorMigrated ? project : {
+      ...project, colorMigrated: true, ...(replacements.has(project.id) ? { color: replacements.get(project.id) } : {})
+    }));
+  }
+  list({ pictures = false } = {}) { return this.items.map(item => this.brief(item.id, { picture: pictures })).sort(compareProjects); }
   get(id) { return this.items.find(x => x.id === id); }
   forFolder(folderPath) {
     if (!folderPath) return null;
     const key = value => { const resolved = path.resolve(value); return process.platform === 'win32' ? resolved.toLowerCase() : resolved; };
-    const target = key(folderPath), matches = this.items.flatMap(p => p.folders.map(f => ({ p, folder: key(f.path) }))).filter(x => target === x.folder || target.startsWith(x.folder + path.sep)).sort((a, b) => b.folder.length - a.folder.length);
+    const target = key(folderPath), matches = this.items.flatMap(p => p.folders.map(f => ({ p, folder: key(f.path) }))).filter(x => target === x.folder || target.startsWith(x.folder.endsWith(path.sep) ? x.folder : x.folder + path.sep)).sort((a, b) => b.folder.length - a.folder.length);
     if (!matches.length || matches.some(x => x.folder.length === matches[0].folder.length && x.p.id !== matches[0].p.id)) return null;
     return matches[0].p;
   }
   commit(items) { atomicJson(this.file, items); this.items = items; this.emit('changed'); }
+  markOpened(id) {
+    const project = this.get(id);
+    if (project) this.commit([{ ...project, lastOpenedAt: Date.now() }, ...this.items.filter(item => item !== project)]);
+  }
   save(raw) {
     const before = raw.id ? this.get(raw.id) : null;
     if (raw.id && !before) throw new Error('Project not found.');
     const name = text(raw.name, 64, 'Name'); if (!name) throw new Error('Give the project a name.');
-    if (raw.color !== undefined && (typeof raw.color !== 'string' || !/^#[\da-f]{6}$/i.test(raw.color))) throw new Error('Choose a valid project color.');
+    if (raw.color !== undefined && !normalizedColor(raw.color)) throw new Error('Choose a valid project color.');
     if (!['planning', 'active', 'paused', 'complete', 'archived'].includes(raw.status || 'active')) throw new Error('Choose a project status.');
     if (!Array.isArray(raw.folders) || raw.folders.length < 1 || raw.folders.length > 20) throw new Error('Add 1 to 20 project folders.');
     const folders = raw.folders.map(x => ({ label: text(x.label || '', 64, 'Folder label'), path: folder(x.path) }));
     const item = { ...before, id: before?.id || randomUUID(), name, category: text(raw.category || '', 60, 'Category'), status: raw.status || 'active', folders, createdAt: before?.createdAt || Date.now(), updatedAt: Date.now() };
     item.knowledgeMode = before?.knowledgeMode || 'inherit';
-    item.color = projectColor(raw.color ?? before?.color, item.id);
+    item.colorMigrated = true;
+    item.color = normalizedColor(raw.color ?? before?.color) || unusedProjectColor(new Set(this.items.filter(openProjectStatus).map(project => normalizedColor(project.color))));
     if (raw.picture !== undefined) {
       const picture = projectPicture(raw.picture);
       if (picture) item.picture = picture;
@@ -77,6 +105,7 @@ class Projects extends EventEmitter {
     const item = this.get(id); if (!item) return null;
     return { id: item.id, name: item.name, category: item.category || '', color: projectColor(item.color, item.id), status: item.status || 'active',
       folders: item.folders, knowledgeMode: item.knowledgeMode || 'inherit', createdAt: item.createdAt, updatedAt: item.updatedAt,
+      ...(item.lastOpenedAt != null ? { lastOpenedAt: item.lastOpenedAt } : {}),
       ...(picture && item.picture ? { picture: item.picture } : {}) };
   }
   launch(raw) {

@@ -75,8 +75,9 @@ test('main turn callback merges log and API records and resolves API project nam
   const callback = main.match(/getUsageTurns:\s*(\(\)\s*=>[\s\S]*?), refreshUsage:/);
   assert.ok(callback, 'Main must provide the turn records callback');
   f.m.getUsageTurns = require('node:vm').runInNewContext(`(${callback[1]})`, { messageUsage, ledger, apiMessages });
-  f.sessions.projects = { list: () => [{ id: 'p', name: 'Project' }] };
+  f.sessions.projects = { list: () => [{ id: 'p', name: 'Project', color: '#89b4ff' }] };
   const page = await c.call('usage.turns', { projectId: 'p' });
+  assert.deepEqual(page.projects, [{ id: 'p', name: 'Project', color: '#89b4ff' }]);
   assert.deepEqual(page.turns.map(row => row.id), ['api-turn', 'log-turn']);
   assert.equal(page.turns[0].projectName, 'Project');
   assert.equal(page.turns[0].source, 'Dock API');
@@ -173,6 +174,9 @@ test('projects read RPCs advertise support, exclude archives and expose only sum
   const detail = await c.call('projects.detail', { id: 'project' });
   assert.equal(detail.color, '#89b4ff');
   assert.deepEqual(detail.consoles, [{ id: 'console-1', name: 'Console 1' }]);
+  assert.equal(store.get('project').lastOpenedAt, undefined);
+  await c.call('projects.detail', { id: 'project', opened: true });
+  assert.ok(Number.isFinite(store.get('project').lastOpenedAt));
   assert.deepEqual(f.sessions.writes, []);
 });
 

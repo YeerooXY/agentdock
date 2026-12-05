@@ -10,6 +10,7 @@ function desktopProjectCommands({ projects, sessions, shell, publish, workbench 
     'knowledge.initialize': async payload => { const value = workbench.knowledgeAccess.initialize(payload?.id, { folderIndex: payload?.folderIndex ?? 0, ...(payload?.paths ? { paths: payload.paths } : {}) }); publish(); return value; },
     'knowledge.state': async payload => workbench.knowledgeAccess.state(payload?.id),
     'projects.save': async payload => { const project = projects.save(payload); publish(); return project; },
+    'projects.opened': async payload => { projects.markOpened(payload?.id); return NO_VALUE; },
     'open.link': async payload => {
       let url; try { url = new URL(String(payload)); } catch { throw new Error('That link is not valid.'); }
       if (!['https:', 'http:'].includes(url.protocol)) throw new Error('Only web links can be opened.');

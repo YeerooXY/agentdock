@@ -121,7 +121,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
     if (reconnected && canReadProjects(client)) load();
   }
 
-  Future<void> load() async {
+  Future<void> load({bool opened = false}) async {
     knowledgeSerial++;
     readSerial++;
     final client = widget.client;
@@ -141,7 +141,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
       }
       final value = await client.request(
         selected == null ? 'projects.list' : 'projects.detail',
-        selected == null ? {} : {'id': selected},
+        selected == null ? {} : {'id': selected, if (opened) 'opened': true},
       );
       if (!acceptResponse(request, pc, generation)) return;
       setState(() {
@@ -399,8 +399,6 @@ class _ProjectsPageState extends State<ProjectsPage> {
   );
 
   Widget projectTitle(Map project) {
-    final hex = '${project['color'] ?? ''}'.replaceFirst('#', '');
-    final color = hex.length == 6 ? int.tryParse(hex, radix: 16) : null;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -408,7 +406,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
           padding: const EdgeInsets.only(top: 6, right: 10),
           child: CircleAvatar(
             radius: 6,
-            backgroundColor: color == null ? blue : Color(0xff000000 | color),
+            backgroundColor: projectColor(project['color']) ?? blue,
           ),
         ),
         Expanded(
@@ -431,7 +429,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
           detail = null;
           knowledgeData = null;
         });
-        load();
+        load(opened: true);
       },
       child: Padding(
         padding: const EdgeInsets.all(16),

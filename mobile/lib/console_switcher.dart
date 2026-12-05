@@ -33,18 +33,33 @@ class _ConsoleSwitcherState extends State<ConsoleSwitcher> {
   String pc = '';
   int generation = -1;
 
-  String? activeProjectName(Map<String, dynamic> session) {
+  Map? activeProject(Map<String, dynamic> session) {
     final id = session['projectId'];
     if (id == null) return null;
     return (widget.client.state['projects'] as List? ?? [])
         .whereType<Map>()
         .where((project) => project['id'] == id)
-        .firstOrNull?['name'] as String?;
+        .firstOrNull;
   }
-  String? projectName(Map<String, dynamic> session) =>
-      session['projectId'] == null
-          ? null
-          : activeProjectName(session) ?? 'Archived project';
+
+  Widget projectLabel(Map<String, dynamic> session) {
+    final project = activeProject(session);
+    final color = projectColor(project?['color']);
+    return Row(
+      children: [
+        if (color != null) ...[
+          CircleAvatar(radius: 4, backgroundColor: color),
+          const SizedBox(width: 6),
+        ],
+        Flexible(child: Text(
+          project?['name'] as String? ?? 'Archived project',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 12, height: 1.3, color: muted),
+        )),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) => PopupMenuButton<String>(
@@ -98,7 +113,7 @@ class _ConsoleSwitcherState extends State<ConsoleSwitcher> {
       ],
       for (final session in widget.client.sessions.where(
         (session) =>
-            session['projectId'] == null || activeProjectName(session) != null,
+            session['projectId'] == null || activeProject(session) != null,
       ))
         PopupMenuItem(
           value: session['id'] as String,
@@ -125,13 +140,7 @@ class _ConsoleSwitcherState extends State<ConsoleSwitcher> {
                         overflow: TextOverflow.ellipsis,
                       ),
                       if (session['worktree'] != null) WorktreeBadge(session: session),
-                      if (projectName(session) case final name?)
-                        Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12, color: muted),
-                        ),
+                      if (session['projectId'] != null) projectLabel(session),
                     ],
                   ),
                 ),
@@ -172,10 +181,8 @@ class _ConsoleSwitcherState extends State<ConsoleSwitcher> {
                 final session = widget.client.sessions
                     .where((s) => s['id'] == widget.client.selected)
                     .firstOrNull;
-                final project = session == null || !widget.showProjectName
-                    ? null : projectName(session);
                 final scaler = MediaQuery.textScalerOf(context);
-                final showProject = project != null &&
+                final showProject = widget.showProjectName && session?['projectId'] != null &&
                     constraints.maxWidth >= 100 &&
                     constraints.maxHeight >=
                         scaler.scale(18) * 1.3 + scaler.scale(12) * 1.3;
@@ -200,17 +207,7 @@ class _ConsoleSwitcherState extends State<ConsoleSwitcher> {
                         Flexible(child: WorktreeBadge(session: session!)),
                       ],
                     ]),
-                    if (showProject)
-                      Text(
-                        project,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          height: 1.3,
-                          color: muted,
-                        ),
-                      ),
+                    if (showProject) projectLabel(session!),
                   ],
                 );
               },

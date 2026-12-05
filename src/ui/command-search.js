@@ -1,10 +1,10 @@
 import { escapeHtml as escape } from '../html-escape.js';
 import { icon } from './icons.js';
 import { pictureMarkup } from '../project-picture.js';
+import { projectDot } from '../project-colors.js';
 
 const PAGES = [['consoles', 'Consoles', 'terminal'], ['projects', 'Projects', 'folders'], ['usage', 'Usage', 'chart'], ['settings', 'Settings', 'settings']];
 const searchLabel = 'Search projects, consoles and pages';
-const recentKey = 'recent-projects';
 
 export function installCommandSearch({ getState, providerName, openConsole, openPage, openProject, toast }) {
   document.body.insertAdjacentHTML('beforeend', `<dialog id="command-search" class="command-search" aria-label="${searchLabel}">
@@ -18,18 +18,12 @@ export function installCommandSearch({ getState, providerName, openConsole, open
   const header = dialog.querySelector('header'), closeButton = header.querySelector('button');
   const label = dialog.querySelector('.project-switch-label'), footer = dialog.querySelector('footer');
   const openButton = footer.querySelector('button'), status = dialog.querySelector('[role=status]');
-  let results = [], active = 0, opener = null, projectsOnly = false, recent = [];
-  try {
-    const saved = JSON.parse(localStorage.getItem(recentKey));
-    if (Array.isArray(saved)) recent = saved;
-  } catch { /* Use the default project order when storage is unavailable. */ }
+  let results = [], active = 0, opener = null, projectsOnly = false;
 
   function entries() {
     const state = getState(), saved = state?.projects || [];
-    const recentOrder = new Map(recent.map((id, index) => [id, index]));
     const projectEntries = saved.filter(project => project.status !== 'archived')
-      .sort((a, b) => (recentOrder.get(a.id) ?? recent.length) - (recentOrder.get(b.id) ?? recent.length))
-      .map(project => ({ kind: 'project', id: project.id, label: project.name, picture: project.picture,
+      .map(project => ({ kind: 'project', id: project.id, label: project.name, picture: project.picture, color: project.color,
         detail: project.folders[0]?.label || project.folders[0]?.path || '',
         search: project.folders.flatMap(folder => [folder.label, folder.path]).join(' ') }));
     if (projectsOnly) return projectEntries;
@@ -46,10 +40,9 @@ export function installCommandSearch({ getState, providerName, openConsole, open
     results = entries().filter(item => words.every(word => `${item.label} ${item.detail} ${item.search || ''}`.toLowerCase().includes(word)));
     active = 0;
     const empty = projectsOnly && !words.length ? 'No open projects. Add a project in Projects.' : 'No matches. Try another search.';
-    label.textContent = !words.length && results.length && results.every(item => recent.includes(item.id)) ? 'Recent' : 'Projects';
     list.innerHTML = results.length ? results.map((item, index) => `<li id="command-search-${index}" role="option" aria-selected="${index === 0}" data-index="${index}">${item.kind === 'project'
       ? `<span class="project-picture" aria-hidden="true">${pictureMarkup(item.picture, icon('folder'))}</span>` : icon(item.icon)}
-      <span class="command-search-result"><strong title="${escape(item.label)}">${escape(item.label)}</strong><small title="${escape(item.detail)}">${escape(item.detail)}</small></span></li>`).join('')
+      ${item.kind === 'project' ? projectDot(item) : ''}<span class="command-search-result"><strong title="${escape(item.label)}">${escape(item.label)}</strong><small title="${escape(item.detail)}">${escape(item.detail)}</small></span></li>`).join('')
       : `<li class="command-search-empty" role="presentation">${empty}</li>`;
     input.setAttribute('aria-activedescendant', results.length ? 'command-search-0' : '');
     openButton.setAttribute('aria-disabled', String(!results.length));
@@ -64,10 +57,7 @@ export function installCommandSearch({ getState, providerName, openConsole, open
     try {
       if (item.kind === 'console') await openConsole(item.id);
       else if (item.kind === 'page') openPage(item.id);
-      else if (await openProject(item.id)) {
-        recent = [item.id, ...recent.filter(id => id !== item.id)].slice(0, 50);
-        try { localStorage.setItem(recentKey, JSON.stringify(recent)); } catch { /* Keep this session's recent order. */ }
-      }
+      else await openProject(item.id);
     } catch (error) { toast(error.message, true); }
   }
 

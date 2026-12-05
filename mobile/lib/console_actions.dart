@@ -215,19 +215,39 @@ class _NewConsoleSheetState extends State<NewConsoleSheet> {
                   for (final p in projects)
                     DropdownMenuItem(
                       value: p['id'] as String,
-                      child: Text(
-                        p['name'] as String,
-                        overflow: TextOverflow.ellipsis,
+                      child: Row(
+                        children: [
+                          CircleAvatar(radius: 5, backgroundColor: projectColor(p['color']) ?? blue),
+                          const SizedBox(width: 8),
+                          Flexible(child: Text(p['name'] as String, overflow: TextOverflow.ellipsis)),
+                        ],
                       ),
                     ),
                 ],
                 onChanged: current
-                    ? (value) {
+                    ? (value) async {
                         setState(() {
                           project = value!;
                           folderIndex = 0;
                         });
-                        loadRoot();
+                        unawaited(loadRoot());
+                        if (project.isEmpty ||
+                            !(widget.client.state['capabilities'] as List? ?? [])
+                                .contains('projects.read')) {
+                          return;
+                        }
+                        try {
+                          await widget.client.request('projects.detail', {
+                            'id': project,
+                            'opened': true,
+                          });
+                        } catch (_) {
+                          if (mounted && current && project == value) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Could not save when the project was opened.')),
+                            );
+                          }
+                        }
                       }
                     : null,
               ),

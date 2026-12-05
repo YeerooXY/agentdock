@@ -180,7 +180,7 @@ class Sessions extends EventEmitter {
     const pin = selectedModel({ ...entry, requestedSettings: entry.selection });
     try {
       if (recoverAntigravity && entry.provider === 'antigravity' && !entry.providerSessionId) entry = { ...entry, providerSessionId: cachedAntigravityConversation(entry.cwd, this.agentHome) };
-      const opened = await this.create({ ...entry, permissions: entry.permissions === 'system' ? 'default' : entry.permissions }, { resumeId: entry.providerSessionId, claudeTarget: entry.claudeTarget, accountId: entry.accountId, resumeModel: pin?.model || null });
+      const opened = await this.createOne({ ...entry, permissions: entry.permissions === 'system' ? 'default' : entry.permissions }, { resumeId: entry.providerSessionId, claudeTarget: entry.claudeTarget, accountId: entry.accountId, resumeModel: pin?.model || null });
       const item = pin && this.items.get(opened?.id);
       if (!item) return opened;
       // Launch arguments do not prove the effective model.
@@ -203,7 +203,17 @@ class Sessions extends EventEmitter {
     this.items.delete(id);
     return this.restore(entry);
   }
-  create(raw, options) { return this.createOne(raw, options); }
+  async create(raw, options) {
+    const opened = await this.createOne(raw, options);
+    if (this.projects?.markOpened && (opened.purpose ?? 'agent') === 'agent') {
+      try {
+        const cwd = opened.worktree ? path.resolve(opened.worktree.repository, path.relative(opened.worktree.path, opened.cwd)) : opened.cwd;
+        const projectId = opened.projectId || (!opened.remote && this.projects.forFolder(cwd)?.id);
+        if (projectId) this.projects.markOpened(projectId);
+      } catch { this.emit('project-recency-error', 'The console opened. Paddock could not save the project’s last opened time.'); }
+    }
+    return opened;
+  }
   createOne(raw, options) { return this.launcher.createOne(raw, options); }
   createLoginConsole(accountId, cwd) { return this.launcher.createLoginConsole(accountId, cwd); }
   createRemote(raw) { return this.launcher.createRemote(raw); }
@@ -321,6 +331,10 @@ class Sessions extends EventEmitter {
     else if (item.nameMode === 'project') item.nameMode = 'folder';
     this.syncProjects();
     this.emit('changed');
+    if (projectId) {
+      try { this.projects.markOpened?.(projectId); }
+      catch { this.emit('project-recency-error', 'The console was linked. Paddock could not save the project’s last opened time.'); }
+    }
     return this.list().find(x => x.id === id);
   }
   move(id, slot, beforeMove = () => {}) {

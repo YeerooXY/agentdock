@@ -14,6 +14,7 @@ function mobileContentCommands(h) {
     'projects.list': async () => mobileProjects.readProjects(h.sessions),
     'projects.detail': async (_client, payload) => {
       const value = mobileProjects.readProjects(h.sessions, payload.id, true);
+      if (payload.opened === true) h.sessions.projects.markOpened?.(payload.id);
       return h.knowledge ? { ...value, workspace: true, knowledge: { mode: h.knowledge.enabled(payload.id) ? h.knowledge.automatic(payload.id) ? 'automatic' : 'read' : 'off', ...(h.knowledge.enabled(payload.id) && typeof h.knowledge.state === 'function' ? { application: h.knowledge.state(payload.id) } : {}), items: [], status: 'idle' } } : value;
     },
     'projects.knowledge': async (_client, payload) => workspace.knowledge(h, payload.id, payload),

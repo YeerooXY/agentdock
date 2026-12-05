@@ -16,10 +16,17 @@
 #project-editor{width:min(620px,calc(100vw - 32px));max-height:calc(100dvh - 40px);overflow:auto}#project-editor details{margin-top:20px}#project-editor details label{margin-top:14px}#project-editor summary{color:#c9bddf}
 #project-editor .field-hint{display:block;color:#b7c2d9;font-size:12px;line-height:1.6;margin-top:7px}.project-folder-links button{justify-content:flex-start;padding-left:0}
 @media(max-width:650px){.project-folder-links button{min-height:44px}.project-actions button{min-height:44px}}
-.project-color-dot{display:inline-block;flex:none;width:11px;height:11px;border-radius:50%;background:var(--project-color,#89b4ff);border:1px solid #aab3c8;vertical-align:middle;margin-right:9px}
+.project-color-dot{display:inline-block;flex:none;width:11px;height:11px;border-radius:50%;background:var(--project-color,#89b4ff);border:1px solid #252b39;outline:1px solid #d5dbea;vertical-align:middle;margin-right:9px}
 .project-card h2 .project-color-dot{width:12px;height:12px}
+.project-color-controls{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.project-swatches{display:flex;flex-wrap:wrap;width:min(100%,252px);gap:4px}
+.project-swatches button{display:grid;place-items:center;width:28px;height:28px;padding:0;border:1px solid transparent;border-radius:6px}
+.project-swatches button[aria-pressed=true]{border-color:var(--accent);background:var(--soft)}
+.project-swatches .project-color-dot{width:18px;height:18px;margin:0}
 .project-color-field{display:flex;align-items:center;gap:12px;width:fit-content}
 .project-color-field input[type=color]{width:56px;height:38px;padding:3px;border-radius:7px;cursor:pointer}
+.project-color-select{padding-left:27px;--select-mark:radial-gradient(circle,var(--project-color) 4px,#252b39 4px 5px,#d5dbea 5px 6px,transparent 6px)}
+.command-search .project-color-dot{margin-right:0}
 .project-picture-field { display:flex; flex-wrap:wrap; align-items:end; gap:10px }
 .project-picture-field label { min-width:0; flex:1 1 180px }
 .project-picture-field input { max-width:100% }

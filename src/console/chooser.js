@@ -7,6 +7,7 @@ import { shellPicker } from '../shell-picker.js';
 import { number } from '../ui/format.js';
 import { limitAccountId } from '../ui/providers.js';
 import { gridCapacity, coveredSlots } from './panels.js';
+import { markProjectSelect } from '../project-colors.js';
 
 const RECENT_KEY = 'console-recent';
 const recentChoices = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '{}'); } catch { return {}; } };
@@ -20,7 +21,7 @@ function shortReset(at) {
   return at - Date.now() < 86400000 ? date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : date.toLocaleDateString([], { weekday: 'short' });
 }
 
-export function consoleChooser({ call, getState, view, providerName, consoleProviders, shellMark, openSetup, projects, openNew }) {
+export function consoleChooser({ call, getState, view, providerName, consoleProviders, shellMark, openSetup, projects, openNew, toast }) {
   const $ = selector => document.querySelector(selector);
   const dialog = $('#console-chooser'), form = $('#one-off-console-form');
   let chooserOpener = null, chooserModelRequest = 0;
@@ -106,6 +107,7 @@ export function consoleChooser({ call, getState, view, providerName, consoleProv
     form.elements.cwd.closest('label').hidden = false;
     form.elements.provider.innerHTML = consoleProviders().map(p => `<option value="${p}">${providerName(p)}</option>`).join('');
     form.elements.projectId.innerHTML = '<option value="">No project</option>' + (state.projects || []).filter(x => x.status !== 'archived').map(x => `<option value="${escape(x.id)}">${escape(x.name)}${x.category ? ', ' + escape(x.category) : ''}</option>`).join('');
+    markProjectSelect(form.elements.projectId);
     $('#chooser-project-folders').hidden = true;
     for (const key of ['provider', 'cwd', 'name', 'command']) form.elements[key].value = state.settings.consoleDefaults[key] || '';
     form.elements.accountId.value = consoleChoices().find(row => row.provider === form.elements.provider.value)?.accountId || '';
@@ -119,10 +121,12 @@ export function consoleChooser({ call, getState, view, providerName, consoleProv
   function selectProject(id) {
     const project = getState().projects?.find(x => x.id === id);
     form.elements.projectId.value = id || '';
+    markProjectSelect(form.elements.projectId, project);
     $('#chooser-project-folders').hidden = !project;
     if (!project) return;
     form.elements.projectFolder.innerHTML = project.folders.map(x => `<option value="${escape(x.path)}">${escape(x.label || x.path)}</option>`).join('');
     form.elements.cwd.value = project.folders[0].path; form.elements.name.value = project.name;
+    call('projects.opened', { id }).catch(error => toast(error.message, true));
   }
   $('#chooser-new-project').addEventListener('click', () => {
     const slot = form.dataset.slot; dialog.close();

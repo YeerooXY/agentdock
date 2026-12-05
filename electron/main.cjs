@@ -657,6 +657,7 @@ app.whenReady().then(() => guardStartup(async () => {
     catch { storageError = 'The chat title could not be saved to this slot.'; }
   });
   sessions.on('context-error', message => { storageError = message; publish(); });
+  sessions.on('project-recency-error', message => { storageError = message; publish(); });
   let usageHistoryPublish = null;
   sessions.on('message-usage', ({ session, messages }) => {
     try {

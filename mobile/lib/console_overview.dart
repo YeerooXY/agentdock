@@ -139,8 +139,7 @@ class _ConsoleOverviewState extends State<ConsoleOverview> {
                     .whereType<Map>()
                     .where((p) => p['id'] == session['projectId'])
                     .firstOrNull;
-                final hex = '${project?['color'] ?? ''}'.replaceFirst('#', '');
-                final color = hex.length == 6 ? int.tryParse(hex, radix: 16) : null;
+                final color = projectColor(project?['color']);
                 final (label, statusColor) = switch (consoleOverviewState(session)) {
                   'working' || 'active' => ('Working', blue),
                   'ready' => ('Ready', const Color(0xff74c69a)),
@@ -190,7 +189,7 @@ class _ConsoleOverviewState extends State<ConsoleOverview> {
                                           children: [
                                             if (color != null) ...[
                                               CircleAvatar(radius: 4,
-                                                  backgroundColor: Color(0xff000000 | color)),
+                                                  backgroundColor: color),
                                               const SizedBox(width: 6),
                                             ],
                                             Expanded(child: Text('${project?['name'] ?? 'Archived project'}',

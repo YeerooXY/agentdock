@@ -7,7 +7,7 @@ body[data-accent=pink] { --accent-blue:#daa8ed }
 .brand-mark .icon { width:26px; height:26px; filter:drop-shadow(0 0 4px #c29cda38) }
 body,.app-shell,.workspace { background:var(--window-black) }
 html,body { height:100%; overflow:hidden }
-select { appearance:none; -webkit-appearance:none; line-height:1.4; padding-right:34px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m2 2 4 4 4-4' stroke='%23cbb1e2' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")!important; background-repeat:no-repeat!important; background-position:right 12px center!important; background-size:12px 8px!important }
+select { appearance:none; -webkit-appearance:none; line-height:1.4; padding-right:34px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m2 2 4 4 4-4' stroke='%23cbb1e2' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"),var(--select-mark,none)!important; background-repeat:no-repeat!important; background-position:right 12px center,left 9px center!important; background-size:12px 8px,12px 12px!important }
 .titlebar { background:var(--window-black) }
 .sidebar { background:#08090e }
 .launch-folder span,.project-label { color:var(--accent-blue) }
