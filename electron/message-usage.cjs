@@ -1,6 +1,6 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path');
-const { readJson, atomicJson } = require('./storage.cjs');
+const { readJson, atomicJsonAsync } = require('./storage.cjs');
 const { normalizeUsage } = require('./domain.cjs');
 const valid = n => Number.isFinite(n) && n >= 0;
 function quotaWindows(raw) {
@@ -84,29 +84,62 @@ function claudeMessage(file) {
   return { ...current, ...(valid(lastResponseAt) ? { finishedAt: lastResponseAt } : {}), model: [...new Set(values.map(x => x.model).filter(Boolean))].join(', '), usage, status: 'completed', source: 'Claude transcript · main agent' };
 }
 class MessageUsage {
-  constructor(root) { this.file = path.join(root, 'message-usage.json'); this.items = readJson(this.file, []); }
+  constructor(root) {
+    this.file = path.join(root, 'message-usage.json');
+    this.items = readJson(this.file, []);
+    this.byId = new Map(this.items.map(row => [row.id, row]));
+    this.saved = this.items;
+    this.saving = null;
+  }
+
   record(session, messages) {
-    let changed = false; const map = new Map(this.items.map(x => [x.id, x]));
+    const updates = new Map();
     for (const message of messages || []) {
       if (!message?.id || !valid(message.at)) continue;
       const id = `${session.provider}:${session.providerSessionId || session.id}:${String(message.id).slice(0, 150)}`;
       const usage = message.usage && ['input','output','total'].every(x => valid(message.usage[x])) ? Object.fromEntries(['input','output','total','cached','cacheWrite'].filter(x => valid(message.usage[x])).map(x => [x, message.usage[x]])) : null;
-      const prior = map.get(id);
+      const prior = updates.get(id) || this.byId.get(id);
       const quota = Array.isArray(message.quota) && message.quota.length ? message.quota.slice(0, 4).filter(x => valid(x.minutes) && x.minutes > 0 && valid(x.resetsAt) && valid(x.after) && x.after <= 100).map(x => ({ minutes: x.minutes, limitId: String(x.limitId || 'account').slice(0, 100), resetsAt: x.resetsAt, before: valid(x.before) && x.before <= 100 ? x.before : null, after: x.after, changePercent: valid(x.changePercent) && x.changePercent <= 100 ? x.changePercent : null, reason: String(x.reason || '').slice(0, 80), scope: 'account', attribution: 'estimate' })) : prior?.quota || [];
-      for (let index = 0; index < quota.length; index++) {
-        const reading = quota[index];
-        if (reading.changePercent !== null || reading.reason !== 'No starting reading') continue;
-        const known = prior?.quota?.find(x => x.minutes === reading.minutes && x.resetsAt === reading.resetsAt && (x.limitId || 'account') === reading.limitId && valid(x.changePercent));
-        if (known) quota[index] = known;
+      if (quota !== prior?.quota) {
+        for (let index = 0; index < quota.length; index++) {
+          const reading = quota[index];
+          if (reading.changePercent !== null || reading.reason !== 'No starting reading') continue;
+          const known = prior?.quota?.find(x => x.minutes === reading.minutes && x.resetsAt === reading.resetsAt && (x.limitId || 'account') === reading.limitId && valid(x.changePercent));
+          if (known) quota[index] = known;
+        }
       }
       // A later scan can start mid-turn. Preserve measured history, and keep
       // an already attributed turn with its original project when a chat moves.
       const projectId = prior?.projectId || session.projectId || null;
       const projectName = prior?.projectId ? prior.projectName || '' : session.projectName || prior?.projectName || '';
       const row = { id, at: message.at, finishedAt: valid(message.finishedAt) ? message.finishedAt : prior?.finishedAt || null, consoleKey: prior?.consoleKey || session.consoleKey || null, provider: session.provider, model: String(message.model || prior?.model || session.model || session.launchModel || '').slice(0, 200), consoleName: prior?.consoleName || session.name, projectId, projectName, usage: usage || prior?.usage || null, quota, estimatedCost: null, status: message.status, source: String(message.source || 'Codex log').slice(0, 100) };
-      if (JSON.stringify(map.get(id)) !== JSON.stringify(row)) { map.set(id, row); changed = true; }
+      if (JSON.stringify(prior) !== JSON.stringify(row)) {
+        updates.set(id, row);
+      }
     }
-    if (changed) { const items = [...map.values()].sort((a,b) => b.at - a.at).slice(0, 5000); atomicJson(this.file, items); this.items = items; }
+    if (!updates.size) return false;
+    for (const [id, row] of updates) this.byId.set(id, row);
+    const items = [...this.byId.values()].sort((a, b) => b.at - a.at);
+    items.length = Math.min(items.length, 5000);
+    this.byId = new Map(items.map(row => [row.id, row]));
+    if (items.length === this.items.length && items.every((row, index) => row === this.items[index])) return false;
+    this.items = items;
+    return true;
+  }
+
+  flush() {
+    if (this.saving) return this.saving;
+    if (this.items === this.saved) return Promise.resolve();
+    this.saving = this.savePending().finally(() => { this.saving = null; });
+    return this.saving;
+  }
+
+  async savePending() {
+    while (this.items !== this.saved) {
+      const items = this.items;
+      await atomicJsonAsync(this.file, items);
+      this.saved = items;
+    }
   }
 }
 function apiMessages(entries) {

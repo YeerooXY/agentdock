@@ -363,7 +363,8 @@ class Sessions extends EventEmitter {
     this.emit('changed');
   }
   scanEvents() { this.eventRuntime.scanEvents(); }
-  updateUsage(recent) { this.eventRuntime.updateUsage(recent); }
+  pollEvents() { return this.eventRuntime.pollEvents(); }
+  updateUsage(recent) { return this.eventRuntime.updateUsage(recent); }
   async stop() {
     this.stopping = true;
     this.projects?.off('changed', this.refreshProjectContext);

@@ -6,7 +6,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 const { pathToFileURL } = require('node:url');
-const { Vault, readJson, atomicJson } = require('./storage.cjs');
+const { Vault, readJson, atomicJson, atomicJsonAsync } = require('./storage.cjs');
 const { SshHosts } = require('./ssh-hosts.cjs');
 const { CodexAccount, RecentCodex, findProgram, nativeCodex, findClaude } = require('./adapters.cjs');
 const { strataTaskCandidates, StrataReadiness } = require('./local-models.cjs');
@@ -93,6 +93,7 @@ let modeTarget = null, modeTask, modeSequence = 0, transitioning = false;
 let dashboardRestore = null;
 let trayHidden = false, windowDrag = null, hiddenBounds = null;
 let limits = [], recent = [], accountError = null, capabilities = {}, storageError = null, workspaceError = null, shortcutAvailable = false;
+let pollingSessionEvents = null;
 const crash = new CrashReport(app.getPath('userData'));
 const stallProfiler = process.env.PADDOCK_STALL_PROFILE === '1'
   ? require('./stall-profiler.cjs').startStallProfiler(path.join(app.getPath('userData'), 'diagnostics', 'stall-profiles'), message => crash.log('INFO', message)) : null;
@@ -217,12 +218,28 @@ function snapshot() {
   }
   return built;
 }
+function usageHistorySnapshot() {
+  const entries = ledger || [];
+  const messages = [...(messageUsage?.items || []), ...apiMessages(entries)].sort((a, b) => b.at - a.at).slice(0, 200);
+  return { recent, messages, ledger: entries, summary: ledgerSummary(entries) };
+}
+function publishUsageHistory(includeSessions = false) {
+  stateStore.transaction(() => {
+    try { stateWriters.usageHistory.set(usageHistorySnapshot()); }
+    catch (error) { stateFailure('usageHistory', error); }
+    if (includeSessions) {
+      try { stateWriters.sessions.set(toCollection(sessions.list())); }
+      catch (error) { stateFailure('sessions', error); }
+    }
+  });
+  stateStore.commit();
+}
 function serviceSnapshot(includeTasks) {
-  return { platform: process.platform, mode, transitioning, trayHidden, sessions: sessions?.list() || [], codePanels: sessions?.codePanels() || [], queues: {}, prompts: prompts?.list() || [], codeRevision: codePanel?.revision || 0, limits, accounts: accounts?.allChoices() || [], accountProviders: accounts?.providers() || [], recent, accountError, refreshing, lastRefresh, agents: (cliSetup?.snapshot() || []).map(agent => ({ ...(agent.id === 'opencode' && !openCodeAvailable ? { ...agent, installed: false } : agent), consoleFeatures: consoleFeaturesFor(agent.id) })), agentSetupBusy: !!cliSetup?.running, skills: skillPacks?.snapshot() || { packs: [], busy: false },
+  return { platform: process.platform, mode, transitioning, trayHidden, sessions: sessions?.list() || [], codePanels: sessions?.codePanels() || [], queues: {}, prompts: prompts?.list() || [], codeRevision: codePanel?.revision || 0, limits, accounts: accounts?.allChoices() || [], accountProviders: accounts?.providers() || [], accountError, refreshing, lastRefresh, agents: (cliSetup?.snapshot() || []).map(agent => ({ ...(agent.id === 'opencode' && !openCodeAvailable ? { ...agent, installed: false } : agent), consoleFeatures: consoleFeaturesFor(agent.id) })), agentSetupBusy: !!cliSetup?.running, skills: skillPacks?.snapshot() || { packs: [], busy: false },
     usageAccounts: usageAccounts(), usageChecks: subscriptionUsage?.snapshot() || [], delegations: workbench?.delegation?.snapshot() || [],
     ...(includeTasks && { tasks: tasks?.snapshot() || [] }),
-    sshHosts: ssh?.list() || [], capabilities, projects: projects?.list({ pictures: true }) || [], messages: [...(messageUsage?.items || []), ...apiMessages(ledger || [])].sort((a,b) => b.at - a.at).slice(0, 200), mobile: mobile?.snapshot(), workbench: workbench?.snapshot(), vault: { available: vault?.available() || false, entries: vault?.list() || [] },
-    ledger: ledger || [], summary: ledgerSummary(ledger || []), shared: hub?.snapshot(), updates: updates?.snapshot(), grid: sessions?.grid || settings?.grid, settings, storageError, workspaceError, shortcutAvailable, safeMode, startupNotices: crash.notices,
+    sshHosts: ssh?.list() || [], capabilities, projects: projects?.list({ pictures: true }) || [], mobile: mobile?.snapshot(), workbench: workbench?.snapshot(), vault: { available: vault?.available() || false, entries: vault?.list() || [] },
+    ...usageHistorySnapshot(), shared: hub?.snapshot(), updates: updates?.snapshot(), grid: sessions?.grid || settings?.grid, settings, storageError, workspaceError, shortcutAvailable, safeMode, startupNotices: crash.notices,
     integrations: integrations?.snapshot(hub?.config.connections || [], vault?.list() || []), toolCatalog: mcpCatalog?.snapshot(hub?.config.connections || []) || [],
     toolLimits: Object.fromEntries((hub?.config.connections || []).map(x => [x.id, { models: policyLimits[x.id]?.models?.order || [], unit: budgetUnit(x.id) }])), defaultFolder, version: app.getVersion(), screenshot: screenshots?.snapshot() || null };
 }
@@ -231,7 +248,7 @@ async function confirmToolCall({ connection, tool, args }) {
   if (testMode || !window) return false;
   if (!window.isVisible()) window.show();
   const preview = JSON.stringify(args, null, 1);
-  const { response } = await dialog.showMessageBox(window, { type: 'question', buttons: ['Allow once', 'Deny'], defaultId: 1, cancelId: 1, noLink: true, title: 'Allow tool call?', message: `An agent wants to use ${connection}: ${tool}`, detail: preview.length > 1500 ? preview.slice(0, 1500) + '…' : preview });
+  const { response } = await dialog.showMessageBox(window, { type: 'question', buttons: ['Allow once', 'Deny'], defaultId: 1, cancelId: 1, noLink: true, title: 'Allow tool call?', message: `An agent wants to use ${connection}: ${tool}`, detail: preview.length > 1500 ? preview.slice(0, 1500) + 'â€¦' : preview });
   return response === 0;
 }
 function publish() { syncState(); }
@@ -368,9 +385,17 @@ function usageAccounts() {
   return choices.map(choice => ({ ...choice, hasUsage: choice.provider === 'opencode' || !!known(choice), inUse: !!active(choice) }))
     .sort((a, b) => Number(b.hasUsage) - Number(a.hasUsage) || Number(b.inUse) - Number(a.inUse));
 }
+let limitsWrite = Promise.resolve();
+function persistLimits() {
+  const values = limits;
+  limitsWrite = limitsWrite.then(() => atomicJsonAsync(path.join(root, 'limits.json'), values)).catch(error => {
+    storageError = error.message;
+    if (!quitting) publish();
+  });
+}
 function saveUsage(account, values) {
   limits = [...limits.filter(item => limitAccountId(item) !== account.id), ...values];
-  try { atomicJson(path.join(root, 'limits.json'), limits); } catch (error) { storageError = error.message; }
+  persistLimits();
   publish(); mobile?.scheduleState();
 }
 let lastUsageStart = 0, usageChangeTimer = null;
@@ -408,7 +433,7 @@ function getCodexAccount(id = defaultId('codex')) {
   for (const key of Object.keys(env)) if (/^(?:OPENAI_API_KEY|CODEX_API_KEY|CODEX_ACCESS_TOKEN|ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|CLAUDE_CODE_OAUTH_TOKEN|GOOGLE_API_KEY|GEMINI_API_KEY)$/i.test(key) || key.toLowerCase() === 'electron_run_as_node') delete env[key];
   const reader = new CodexAccount(values => {
     limits = [...limits.filter(item => (item.accountId || (item.provider === 'codex' ? defaultId('codex') : item.accountId)) !== id), ...values];
-    try { atomicJson(path.join(root, 'limits.json'), limits); } catch (error) { storageError = error.message; }
+    persistLimits();
     publish();
   }, { env, accountId: id, sqliteHome: profile.profile ? path.join(profile.configDir, 'sqlite') : null });
   codexAccounts.set(id, reader);
@@ -432,7 +457,7 @@ app.whenReady().then(() => guardStartup(async () => {
   // otherwise take editor keys such as Ctrl+W, Ctrl+R and Ctrl+A from terminals.
   Menu.setApplicationMenu(null);
   if (process.platform === 'darwin') {
-    // macOS routes ⌘C, ⌘V and ⌘Q through the menu bar. Keep only those roles,
+    // macOS routes âŒ˜C, âŒ˜V and âŒ˜Q through the menu bar. Keep only those roles,
     // so terminal keys such as Ctrl+W still reach the consoles.
     Menu.setApplicationMenu(Menu.buildFromTemplate([
       { label: 'Paddock', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { type: 'separator' }, { label: 'Quit Paddock', accelerator: 'Command+Q', click: () => quit() }] },
@@ -640,7 +665,16 @@ app.whenReady().then(() => guardStartup(async () => {
     catch { storageError = 'The chat title could not be saved to this slot.'; }
   });
   sessions.on('context-error', message => { storageError = message; publish(); });
-  sessions.on('message-usage', ({ session, messages }) => { try { messageUsage.record({ ...session, projectName: projects.get(session.projectId)?.name || '' }, messages); } catch { storageError = 'Message usage could not be saved.'; } });
+  let usageHistoryPublish = null;
+  sessions.on('message-usage', ({ session, messages }) => {
+    try {
+      if (!messageUsage.record({ ...session, projectName: projects.get(session.projectId)?.name || '' }, messages)) return;
+      if (!usageHistoryPublish && !quitting) usageHistoryPublish = setImmediate(() => {
+        usageHistoryPublish = null;
+        if (!quitting) publishUsageHistory();
+      });
+    } catch { storageError = 'Message usage could not be saved.'; }
+  });
   turns = new Turns({ getSession: id => sessions.items.get(id) });
   if (!testMode) consoleServers = new (require('./console-servers.cjs').ConsoleServers)({ turns, sessions, log: (level, message) => crash.log(level.toUpperCase(), message) });
   workbench.turns = turns;
@@ -752,21 +786,46 @@ app.whenReady().then(() => guardStartup(async () => {
     });
   }, { optional: true, skipInSafeMode: false });
   if (!testMode) {
-    await startupStep('Recent chats', () => { recent = recentReader.scan(); }, { optional: true });
+    await startupStep('Recent chats', async () => { recent = await recentReader.scanAsync(); }, { optional: true });
     void startupStep('Usage checks', () => refreshLimits({ background: true }), { optional: true }).catch(() => {});
   }
-  setInterval(() => { responsiveness.time('Session events', () => sessions.scanEvents()); }, 1000).unref();
+  const pollSessionEvents = async () => {
+    await sessions.pollEvents();
+    try { await messageUsage.flush(); }
+    catch (error) {
+      if (storageError !== 'Message usage could not be saved.') {
+        storageError = 'Message usage could not be saved.';
+        crash.log('ERROR', `Message usage: ${error.message}`);
+        if (!quitting) publish();
+      }
+    }
+  };
+  setInterval(() => {
+    if (!quitting && !pollingSessionEvents) {
+      pollingSessionEvents = pollSessionEvents().catch(error => crash.log('ERROR', `Session events: ${error.message}`))
+        .finally(() => { pollingSessionEvents = null; });
+    }
+  }, 1000).unref();
   if (!testMode && !safeMode) {
     void strataReadiness.refresh();
     setInterval(() => { responsiveness.time('Local model check', () => { void strataReadiness.refresh(); }); }, 30000).unref();
-    // Rebuilding and sending the whole app state is costly; only do it when a recent chat changed.
-    let recentSignature = '';
-    setInterval(() => { void startupStep('Recent chats', () => {
-      recent = recentReader.scan();
-      const signature = JSON.stringify(recent.map(item => [item.id, item.state, item.model, item.effort, item.usage?.total, item.messages?.length, item.eventAt]));
-      if (signature === recentSignature) return;
-      recentSignature = signature; sessions.updateUsage(recent); publish();
-    }, { optional: true, quiet: true }); }, 12000).unref();
+    let appliedRecent;
+    setInterval(() => {
+      if (quitting) return;
+      void startupStep('Recent chats', async () => {
+        const next = await recentReader.scanAsync();
+        if (quitting) return;
+        responsiveness.time('Recent chats update', () => {
+          recent = next;
+          const sessionsChanged = sessions.updateUsage(recent);
+          if (next === appliedRecent && !sessionsChanged) return;
+          clearImmediate(usageHistoryPublish);
+          usageHistoryPublish = null;
+          publishUsageHistory(sessionsChanged);
+          appliedRecent = next;
+        });
+      }, { optional: true, quiet: true });
+    }, 12000).unref();
     // Checks start several CLIs. While another window has focus (a game, for example) they run every 10 minutes; focusing Paddock refreshes at once.
     setInterval(() => { if (window?.isFocused() || Date.now() - lastUsageStart >= 600000) runUsageChecks(); }, 120000).unref();
   }
@@ -847,19 +906,23 @@ app.on('before-quit', event => {
   workPower?.dispose();
   consoleServers?.dispose();
   responsiveness.dispose();
-  workspace?.freeze();
-  knowledgeUpkeep?.stop(); tasks?.interruptAll();
-  capacityReservations?.dispose();
-  ownerConsoles?.dispose();
-  workbench?.stop();
   // Drain ConPTY exits while the event loop is alive, before Electron tears down its workers.
   (async () => {
+    await pollingSessionEvents;
+    workspace?.freeze();
+    knowledgeUpkeep?.stop(); tasks?.interruptAll();
+    capacityReservations?.dispose();
+    ownerConsoles?.dispose();
+    workbench?.stop();
+    try { await messageUsage?.flush(); }
+    catch (error) { crash.log('ERROR', `Message usage: ${error.message}`); }
     await mobile?.stop();
     await sessions?.stop();
     await draftBridge?.close();
     await hub?.close();
     for (const reader of codexAccounts.values()) reader.stop();
     stopUsageReaders();
+    await limitsWrite;
     globalShortcut.unregisterAll();
   })().finally(() => { cleanupDone = true; app.quit(); });
 });

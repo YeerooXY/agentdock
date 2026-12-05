@@ -64,57 +64,110 @@ class SessionEventRuntime {
     });
   }
 
-  scanEvents() {
+  *eventFiles() {
     const h = this.host;
-    let changed = false;
     for (const item of h.items.values()) {
       const policy = sessionPolicy(item.provider);
       if (item.taskId || ['login', 'setup'].includes(item.purpose) || !item.launchId || item.switching) continue;
       for (const kind of ['identity', 'state', 'usage']) {
         const file = path.join(h.root, 'events', `${item.id}.${item.launchId}.${kind}.json`);
-        try {
-          const stat = fs.statSync(file);
-          if (h.eventTimes.get(file) === stat.mtimeMs) continue;
-          h.eventTimes.set(file, stat.mtimeMs);
-          const event = readJson(file, {});
-          if (event.session !== item.id || event.launchId !== item.launchId) continue;
-          if (kind === 'identity') {
-            if (policy.identityEvents === 'none' || (policy.identityEvents === 'tagged-uuid' && event.provider !== item.provider) || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(event.providerSessionId || '')) continue;
-            h.codexIdentities.set(item.id, event.providerSessionId);
-            if (item.providerSessionId !== event.providerSessionId) { item.providerSessionId = event.providerSessionId; delete item.model; delete item.modelId; delete item.effort; delete item.settingsAt; changed = true; }
-            continue;
-          }
-          if (policy.identityEvents !== 'none' && h.codexIdentities.has(item.id) && event.providerSessionId && event.providerSessionId !== h.codexIdentities.get(item.id)) continue;
-          if (event.providerSessionId && event.providerSessionId !== item.providerSessionId) {
-            item.providerSessionId = event.providerSessionId;
-            delete item.model; delete item.modelId; delete item.effort; delete item.settingsAt;
-          }
-          if (event.usage) item.usage = event.usage;
-          if (event.messageUsage) h.emit('message-usage', { session: item, messages: [event.messageUsage] });
-          if (event.model) { item.model = event.model; item.modelId = event.modelId || event.model; item.effort = event.effort || null; item.settingsAt = event.at; }
-          if (event.contextPercent !== undefined) item.contextPercent = event.contextPercent;
-          if (event.state && item.alive) {
-            if (event.studyContinuation && !h.getHub()?.workbench?.completion?.canContinueStudy(item.id, event.turnId || null)) { changed = true; continue; }
-            item.state = event.state; item.updatedAt = event.at;
-            if (['ready', 'attention'].includes(event.state)) h.emit('attention', { ...h.listItem(item.id), turnId: event.turnId || null, summary: typeof event.summary === 'string' ? event.summary.slice(0, 200) : '' });
-          }
-          if (event.limits) h.emit('limits', event.limits);
-          changed = true;
-        } catch {}
+        yield { file, item, policy, kind };
       }
+    }
+  }
+
+  applyEvent({ item, policy, kind }, event) {
+    const h = this.host;
+    if (item.switching || h.items.get(item.id) !== item || event.session !== item.id || event.launchId !== item.launchId) return false;
+    if (kind === 'identity') {
+      if (policy.identityEvents === 'none' || (policy.identityEvents === 'tagged-uuid' && event.provider !== item.provider) || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(event.providerSessionId || '')) return false;
+      h.codexIdentities.set(item.id, event.providerSessionId);
+    } else if (policy.identityEvents !== 'none' && h.codexIdentities.has(item.id) && event.providerSessionId && event.providerSessionId !== h.codexIdentities.get(item.id)) return false;
+    let changed = false;
+    if (event.providerSessionId && event.providerSessionId !== item.providerSessionId) {
+      item.providerSessionId = event.providerSessionId;
+      delete item.model; delete item.modelId; delete item.effort; delete item.settingsAt;
+      changed = true;
+    }
+    if (kind === 'identity') return changed;
+    if (event.usage) { item.usage = event.usage; changed = true; }
+    if (event.messageUsage) h.emit('message-usage', { session: item, messages: [event.messageUsage] });
+    if (event.model) {
+      item.model = event.model; item.modelId = event.modelId || event.model; item.effort = event.effort || null; item.settingsAt = event.at;
+      changed = true;
+    }
+    if (event.contextPercent !== undefined && item.contextPercent !== event.contextPercent) {
+      item.contextPercent = event.contextPercent;
+      changed = true;
+    }
+    if (event.state && item.alive) {
+      if (event.studyContinuation && !h.getHub()?.workbench?.completion?.canContinueStudy(item.id, event.turnId || null)) return changed;
+      item.state = event.state; item.updatedAt = event.at;
+      changed = true;
+      if (['ready', 'attention'].includes(event.state)) h.emit('attention', { ...h.listItem(item.id), turnId: event.turnId || null, summary: typeof event.summary === 'string' ? event.summary.slice(0, 200) : '' });
+    }
+    if (event.limits) h.emit('limits', event.limits);
+    return changed;
+  }
+
+  scanEvents() {
+    const h = this.host;
+    let changed = false;
+    for (const entry of this.eventFiles()) {
+      try {
+        const { mtimeMs } = fs.statSync(entry.file);
+        if (h.eventTimes.get(entry.file) === mtimeMs) continue;
+        h.eventTimes.set(entry.file, mtimeMs);
+        changed = this.applyEvent(entry, readJson(entry.file, {})) || changed;
+      } catch {}
+    }
+    if (changed) h.emit('changed');
+  }
+
+  pollEvents() {
+    return this.polling ||= this.readEvents().finally(() => { this.polling = null; });
+  }
+
+  async readEvents() {
+    const h = this.host;
+    let changed = false;
+    for (const entry of this.eventFiles()) {
+      try {
+        const previous = h.eventTimes.get(entry.file);
+        const { mtimeMs } = await fs.promises.stat(entry.file);
+        if (previous === mtimeMs || h.eventTimes.get(entry.file) !== previous) continue;
+        const raw = await fs.promises.readFile(entry.file, 'utf8');
+        if (h.eventTimes.get(entry.file) !== previous) continue;
+        h.eventTimes.set(entry.file, mtimeMs);
+        changed = this.applyEvent(entry, JSON.parse(raw.replace(/^\uFEFF/, ''))) || changed;
+      } catch {}
     }
     if (changed) h.emit('changed');
   }
 
   updateUsage(recent) {
     const h = this.host;
+    let changed = false;
     for (const session of h.items.values()) {
       if (['login', 'setup'].includes(session.purpose) || (sessionPolicy(session.provider).recentUsageDefaultOnly && (session.accountId || `${session.provider}:default`) !== `${session.provider}:default`)) continue;
       const match = recent.find(x => x.id === session.providerSessionId);
-      if (match?.usage) session.usage = match.usage;
-      if (match?.model) { session.model = match.model; session.modelId = match.model; session.effort = match.effort || null; session.settingsAt = match.settingsAt; }
+      if (match?.usage && match.usage !== session.usage) {
+        session.usage = match.usage;
+        changed = true;
+      }
+      if (match?.model) {
+        const effort = match.effort || null;
+        if (session.model !== match.model || session.modelId !== match.model || session.effort !== effort || session.settingsAt !== match.settingsAt) {
+          session.model = match.model;
+          session.modelId = match.model;
+          session.effort = effort;
+          session.settingsAt = match.settingsAt;
+          changed = true;
+        }
+      }
       if (match?.messages?.length) h.emit('message-usage', { session, messages: match.messages });
     }
+    return changed;
   }
 }
 

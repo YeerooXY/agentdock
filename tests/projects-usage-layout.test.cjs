@@ -78,14 +78,18 @@ test('Codex per-turn counters include all tool steps, deduplicate updates and le
   const partial = codexMessages(lines); assert.equal(partial[0].usage,null); assert.equal(partial[1].usage.total,20);
   const reset = codexMessages([tokens(200,100),...lines]); assert.equal(reset[0].usage,null);
 });
-test('Claude message totals include tool rounds and cache tokens once without retaining transcript text', t => {
+test('Claude message totals include tool rounds and cache tokens once without retaining transcript text', async t => {
   const root=temp(t), file=path.join(root,'transcript.jsonl'), at=new Date().toISOString();
   const user = id => ({type:'user',uuid:id,timestamp:at,message:{role:'user',content:'PRIVATE_PROMPT'}});
   const assistant = (id, output) => ({type:'assistant',message:{id,model:'test-model',content:[{type:'text',text:'PRIVATE_ANSWER'}],usage:{input_tokens:10,output_tokens:output,cache_read_input_tokens:4,cache_creation_input_tokens:2}}});
   const lines=[user('old'),assistant('old',100),user('new'),assistant('a',1),assistant('a',3),{type:'user',message:{role:'user',content:[{type:'tool_result',content:'PRIVATE_TOOL'}]}},assistant('b',5)];
   fs.writeFileSync(file,lines.map(x=>JSON.stringify(x)).join('\n'));
   const result=claudeMessage(file); assert.equal(result.id,'new'); assert.equal(result.usage.input,32); assert.equal(result.usage.output,8); assert.equal(result.usage.total,40); assert.ok(!JSON.stringify(result).includes('PRIVATE_'));
-  const store=new MessageUsage(root), session={id:'s',provider:'claude',name:'Trader'};store.record(session,[result,result]); assert.equal(store.items.length,1); assert.equal(new MessageUsage(root).items.length,1);
+  const store = new MessageUsage(root), session = { id: 's', provider: 'claude', name: 'Trader' };
+  store.record(session, [result, result]);
+  assert.equal(store.items.length, 1);
+  await store.flush();
+  assert.equal(new MessageUsage(root).items.length, 1);
 });
 test('API model/tool rounds share one message and unknown billing never becomes zero', async () => {
   let calls=0;

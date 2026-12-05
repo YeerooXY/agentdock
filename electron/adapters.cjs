@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { spawn, spawnSync } = require('node:child_process');
+const { Worker } = require('node:worker_threads');
 const { codexLimits } = require('./domain.cjs');
 function findProgram(name) {
   if (process.platform === 'win32') {
@@ -172,7 +173,12 @@ function summarizeLog(file, stat) {
   return { id: meta.id || path.basename(file), cwd: meta.cwd || '', provider: 'codex', name: path.basename(meta.cwd || 'Codex session'), usage, messages: require('./message-usage.cjs').codexMessages(lines, { complete: offset === 0 }), state, model, effort, settingsAt, updatedAt: stat.mtimeMs, eventAt };
 }
 class RecentCodex {
-  constructor(root = path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'sessions')) { this.root = root; this.cache = new Map(); }
+  constructor(root = path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'sessions')) {
+    this.root = root;
+    this.cache = new Map();
+    this.results = [];
+  }
+
   scan() {
     const files = [];
     for (let days = 0; days < 2; days++) {
@@ -181,16 +187,46 @@ class RecentCodex {
       try { for (const entry of fs.readdirSync(dir, { withFileTypes: true })) if (entry.isFile() && entry.name.endsWith('.jsonl')) { const file = path.join(dir, entry.name); files.push({ file, stat: fs.statSync(file) }); } } catch {}
     }
     files.sort((a, b) => b.stat.mtimeMs - a.stat.mtimeMs);
-    const result = [];
-    for (const { file, stat } of files.slice(0, 64)) {
+    const newest = files.slice(0, 64), nextCache = new Map(), result = [];
+    for (const { file, stat } of newest) {
       try {
         const cached = this.cache.get(file);
-        if (!cached || cached.mtime !== stat.mtimeMs) this.cache.set(file, { mtime: stat.mtimeMs, value: summarizeLog(file, stat) });
-        result.push(this.cache.get(file).value);
+        const key = `${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}:${stat.ino}`;
+        const entry = cached?.key === key ? cached : { key, value: summarizeLog(file, stat) };
+        nextCache.set(file, entry);
+        result.push(entry.value);
       } catch {}
     }
-    for (const file of this.cache.keys()) if (!files.slice(0, 64).some(x => x.file === file)) this.cache.delete(file);
-    return result;
+    this.cache = nextCache;
+    if (result.length !== this.results.length || result.some((item, index) => item !== this.results[index])) this.results = result;
+    return this.results;
+  }
+
+  scanAsync() {
+    if (this.pending) return this.pending.promise;
+    if (!this.worker) {
+      const worker = new Worker(path.join(__dirname, 'recent-codex-worker.cjs'), { workerData: this.root });
+      this.worker = worker;
+      worker.on('message', results => {
+        if (results !== null) this.results = results;
+        this.pending?.resolve(this.results);
+        this.pending = null;
+        worker.unref();
+      });
+      worker.on('error', error => this.pending?.reject(error));
+      worker.on('exit', code => {
+        this.pending?.reject(new Error(`Recent chat reader exited (${code}).`));
+        this.pending = null;
+        this.worker = null;
+      });
+    }
+    this.worker.ref();
+    const promise = new Promise((resolve, reject) => {
+      this.pending = { resolve, reject };
+      this.worker.postMessage(null);
+    });
+    this.pending.promise = promise;
+    return promise;
   }
 }
 module.exports = { findProgram, nativeCodex, findClaude, wslPath, consoleModels, CodexAccount, RecentCodex, summarizeLog };
