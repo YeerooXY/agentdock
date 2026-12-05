@@ -208,3 +208,5 @@
     transition: none !important;
   }
 }
+/* The project colour mark sits left of the selected project name. */
+#console-chooser select.project-color-select { padding-left: 28px }
