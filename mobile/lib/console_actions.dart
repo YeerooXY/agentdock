@@ -236,6 +236,7 @@ class _NewConsoleSheetState extends State<NewConsoleSheet> {
                                 .contains('projects.read')) {
                           return;
                         }
+                        final messenger = ScaffoldMessenger.of(context);
                         try {
                           await widget.client.request('projects.detail', {
                             'id': project,
@@ -243,7 +244,7 @@ class _NewConsoleSheetState extends State<NewConsoleSheet> {
                           });
                         } catch (_) {
                           if (mounted && current && project == value) {
-                            ScaffoldMessenger.of(context).showSnackBar(
+                            messenger.showSnackBar(
                               const SnackBar(content: Text('Could not save when the project was opened.')),
                             );
                           }

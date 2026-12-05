@@ -142,7 +142,7 @@ void main() {
       expect(find.text('Planning'), findsOneWidget);
       expect(find.text('Read project progress'), findsNothing);
       expect(find.text('Latest progress note'), findsNothing);
-      expect(client.payloads.last, {'id': 'phone'});
+      expect(client.payloads.last, {'id': 'phone', 'opened': true});
     },
   );
 
