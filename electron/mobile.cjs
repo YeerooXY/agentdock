@@ -156,7 +156,7 @@ class MobileCompanion extends EventEmitter {
     if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Use a port from 1024 to 65535.');
     if (!this.available()) throw new Error(encryptionUnavailable());
     const options = connectionOptions(remote);
-    if (!interfaces().some(x => x.address === host) || !this.tailnet(host)) throw new Error('Choose this PC’s Tailscale address (100.x). Install Tailscale and sign in if none is listed.');
+    if (!listInterfaces().some(x => x.address === host) || !this.tailnet(host)) throw new Error('Choose this PC’s Tailscale address (100.x). Install Tailscale and sign in if none is listed.');
     if (name !== undefined) options.name = deviceName(name);
     const changed = host !== this.config.host || port !== this.config.port || ['mode', 'publicHost', 'externalPort'].some(key => options[key] !== this.config[key]);
     if (changed) { for (const device of this.private.devices) delete device.lastInternetAt; }
@@ -173,7 +173,7 @@ class MobileCompanion extends EventEmitter {
     if (!this.config.enabled || this.server) return;
     if (!this.available()) throw new Error(encryptionUnavailable());
     if (!this.tailnet(this.config.host)) { this.error = 'Phones connect only through Tailscale. Choose this PC’s Tailscale address in Phone setup.'; this.emit('changed'); return; }
-    if (!interfaces().some(x => x.address === this.config.host)) { this.error = 'This PC’s Tailscale address is unavailable. Paddock keeps trying; turn on Tailscale on this PC if it is off.'; this.emit('changed'); this.retryStart(); return; }
+    if (!listInterfaces().some(x => x.address === this.config.host)) { this.error = 'This PC’s Tailscale address is unavailable. Paddock keeps trying; turn on Tailscale on this PC if it is off.'; this.emit('changed'); this.retryStart(); return; }
     if (!this.private.identity) {
       const pems = await require('selfsigned').generate([{ name: 'commonName', value: 'Paddock' }], { keyType: 'ec', curve: 'P-256', algorithm: 'sha256', notBeforeDate: new Date(Date.now() - 60000), notAfterDate: new Date(Date.now() + 5 * 365 * 86400000) });
       this.private.identity = { cert: pems.cert, key: pems.private }; this.persist();
