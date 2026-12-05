@@ -94,7 +94,9 @@ let dashboardRestore = null;
 let trayHidden = false, windowDrag = null, hiddenBounds = null;
 let limits = [], recent = [], accountError = null, capabilities = {}, storageError = null, workspaceError = null, shortcutAvailable = false;
 const crash = new CrashReport(app.getPath('userData'));
-const responsiveness = new (require('./responsiveness.cjs').Responsiveness)({ log: message => crash.log('WARN', message) });
+const stallProfiler = process.env.PADDOCK_STALL_PROFILE === '1'
+  ? require('./stall-profiler.cjs').startStallProfiler(path.join(app.getPath('userData'), 'diagnostics', 'stall-profiles'), message => crash.log('INFO', message)) : null;
+const responsiveness = new (require('./responsiveness.cjs').Responsiveness)({ log: message => { crash.log('WARN', message); if (message.includes('main-loop')) stallProfiler?.stall(); } });
 app.on('child-process-gone', (_, details) => {
   crash.log('WARN', `Child process gone: type=${details.type} reason=${details.reason} exitCode=${details.exitCode}`);
 });
