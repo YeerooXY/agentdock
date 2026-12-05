@@ -2,6 +2,8 @@
 const { randomUUID } = require('node:crypto');
 const { sessionPolicy } = require('./providers/index.cjs');
 
+const finishedStates = new Set(['passed', 'failed', 'stopped', 'cancelled', 'interrupted', 'accepted', 'merged']);
+
 function ordinaryConsole(item) {
   if (item?.taskId) throw new Error('Use the worker composer or Stop worker.');
 }
@@ -13,7 +15,7 @@ const steeringSupported = provider => sessionPolicy(provider).steering;
 // deliveries are never replayed on restart. Durable encrypted mail is row 9.
 class WorkerSessions {
   constructor(sessions, loop, { placement = null } = {}) {
-    this.sessions = sessions; this.loop = loop; this.mail = new Map(); this.history = new Map(); this.outcomes = new Set();
+    this.sessions = sessions; this.loop = loop; this.mail = new Map(); this.history = new Map(); this.outcomes = new Map();
     // Production stays headless until row 6 supplies its complete presentation
     // adapter. Tests can inject the existing placement prototype.
     this.placement = placement;
@@ -23,7 +25,7 @@ class WorkerSessions {
       this.reconciling = true;
       try {
         for (const parent of loop.jobs.values()) for (const job of [parent, ...(parent.subtasks || [])]) {
-          if (['passed', 'needs-you', 'needs-verification', 'failed', 'stopped', 'interrupted', 'accepted', 'merged'].includes(job.state)) this.complete(job);
+          this.complete(job);
         }
       } finally { this.reconciling = false; }
     };
@@ -33,6 +35,7 @@ class WorkerSessions {
     let item = this.sessions.items.get(job.workerSession?.id);
     if (item) {
       if (item.processAlive || this.loop.unconfirmed.has(job.id)) throw new Error('This worker is still running. Stop it explicitly or wait for process exit.');
+      this.outcomes.delete(job.id);
       item.attemptId = job.rounds.at(-1)?.attemptId;
       item.model = step.model; item.level = job.currentLevel || job.startingLevel || null;
       Object.assign(item, { provider: step.provider, accountId: step.accountId, quotaGroupId: step.quotaGroupId, local: step.local === true, steeringSupported: steeringSupported(step.provider) });
@@ -53,7 +56,8 @@ class WorkerSessions {
     const placed = this.placement?.commit(consoleKey, item.launchId);
     Object.assign(item, { slot: placed?.page === 'main' ? placed.slot : null, hidden: placed?.page !== 'main' });
     const parent = this.loop.jobs.get(job.parentId || job.id);
-    if (parent?.workerSteering?.some(event => event.sliceId === job.id && event.status === 'uncertain')) item.steeringState = 'Delivery unconfirmed';
+    if (this.pending(job)) item.steeringState = 'Queued';
+    else if (parent?.workerSteering?.some(event => event.sliceId === job.id && event.status === 'uncertain')) item.steeringState = 'Delivery unconfirmed';
     this.sessions.items.set(id, item); this.sessions.emit('changed');
     return item;
   }
@@ -139,20 +143,30 @@ class WorkerSessions {
   }
   process(job, running) {
     const item = this.sessions.items.get(job.workerSession?.id); if (!item) return;
-    item.processAlive = running; item.state = running ? 'active' : 'open'; this.sessions.emit('changed');
+    item.processAlive = running; item.state = running ? 'active' : 'open';
+    if (!running && this.outcomes.has(job.id)) this.complete(job);
+    if (this.sessions.items.has(item.id)) this.sessions.emit('changed');
   }
   complete(job, { saved = false } = {}) {
-    if (saved) this.outcomes.add(job.id);
+    const parent = job.parentId ? this.loop.jobs.get(job.parentId) : job;
+    const finished = parent?.dismissedAt || finishedStates.has(parent?.state) || finishedStates.has(job.state);
+    if (!finished && !['needs-you', 'needs-verification'].includes(job.state)) return;
     const item = this.sessions.items.get(job.workerSession?.id);
-    if (!item || item.processAlive || this.loop.unconfirmed.has(job.id)) return;
+    if (item?.purpose !== 'worker' || item.sliceId !== job.id || item.launchId !== job.workerSession.launchId) return;
+    const owners = this.sessions.ownerConsoles;
+    if (owners?.records.get(item.consoleKey)?.ownerCreated) return;
+    if (saved) this.outcomes.set(job.id, job.state);
+    if (item.processAlive || this.loop.unconfirmed.has(job.id)) return;
+    if (this.outcomes.get(job.id) !== job.state) return;
     const stateChanged = item.state !== job.state;
     item.state = job.state;
-    if (!this.outcomes.has(job.id)) return;
-    if (!this.sessions.ownerConsoles || this.sessions.ownerConsoles.isProtected(item.consoleKey)) {
+    if (!finished && (!owners || owners.isProtected(item.consoleKey))) {
       if (stateChanged || saved) this.sessions.emit('changed');
       return;
     }
-    this.sessions.items.delete(item.id); this.placement?.panels.delete(item.consoleKey); this.history.delete(job.id); this.sessions.emit('changed');
+    this.sessions.items.delete(item.id); this.placement?.panels.delete(item.consoleKey);
+    this.outcomes.delete(job.id);
+    this.sessions.emit('changed');
   }
   dispose() { this.sessions.ownerConsoles?.removeListener('changed', this.reconcile); this.mail.clear(); this.history.clear(); this.outcomes.clear(); }
   async stop(payload) {

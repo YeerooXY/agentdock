@@ -366,7 +366,11 @@ class TaskLoop extends EventEmitter {
     job.dismissedAt = this.now(); job.acknowledgedAt ||= job.dismissedAt;
     if (reason) job.dismissReason = String(reason).slice(0, 300);
     job.dismissedBy = by === 'agent' ? 'agent' : 'owner';
-    if (this.persist(job)) return true;
+    if (this.persist(job)) {
+      this.workers?.complete(job);
+      for (const sub of job.subtasks || []) this.workers?.complete(sub);
+      return true;
+    }
     for (const key of ['dismissedAt', 'acknowledgedAt', 'dismissReason', 'dismissedBy']) job[key] = before[key];
     return false;
   }
@@ -1052,7 +1056,12 @@ class TaskLoop extends EventEmitter {
         });
         child.stderr?.on('data', chunk => { if (!finished) output = tail(output + (typeof chunk === 'string' ? chunk : errDecoder.write(chunk)), check ? 8000 : 4000); });
         child.once('error', () => complete(check ? new CheckLaunchError('The checks command could not start.') : new ProviderError(`${step.label} could not start.`)));
-        child.once('close', code => { exitSeen = true; this.unconfirmed.delete(job.id); clearProcess(); complete(null, code); if (worker) this.workers.process(job, false); });
+        child.once('close', code => {
+          exitSeen = true;
+          const wasUnconfirmed = this.unconfirmed.delete(job.id);
+          clearProcess(); complete(null, code);
+          if (worker || wasUnconfirmed) this.workers?.process(job, false);
+        });
         if (worker) this.workers.process(job, true);
         child.stdin?.on('error', () => {}); child.stdin?.end(workerInput(provider, brief));
         if (timeoutMs) { timer = setTimeout(() => { deadlineHit = true; stopChild({ wait: true }); }, timeoutMs); timer.unref?.(); }
@@ -1146,14 +1155,17 @@ class TaskLoop extends EventEmitter {
     }
     if (autoResolve && job.state === 'passed' && job.automaticResolution && this.getSettings().autoResolveTasks === true) await this.resolveAutomatically(job);
     // Publish the completed state and its durable documentation obligation together.
-    if (this.changed(job) && job.pendingDocDelta) {
+    let saved = this.changed(job);
+    if (saved && job.pendingDocDelta) {
       try { this.documentation?.relay(job); }
       catch { job.pendingDocDelta.error = 'Documentation relay is pending.'; }
-      this.changed(job);
+      saved = this.changed(job);
     }
-    if (!job.parentId) await this.record(job);
-    this.workers?.complete(job, { saved: true });
-    if (job.split) for (const sub of job.subtasks || []) this.workers?.complete(sub, { saved: true });
+    if (!job.parentId) saved = (await this.record(job)) !== false && !job.reportError;
+    if (saved) {
+      this.workers?.complete(job, { saved: true });
+      if (job.split) for (const sub of job.subtasks || []) this.workers?.complete(sub, { saved: true });
+    }
     this.notifyTask(job);
   }
   notifyTask(job) {
@@ -1369,7 +1381,11 @@ class TaskLoop extends EventEmitter {
     job.freezeEpoch = (job.freezeEpoch || 0) + 1;
     job.state = 'accepted'; job.acceptedAt = this.now();
     if (job.pendingDocDelta && job.workflow === 'worktree') { try { await this.documentation?.complete(job, { background: true }); if (this.changed(job)) this.documentation?.relay(job); } catch { job.pendingDocDelta.error = 'Integrated documentation is pending.'; } }
-    this.changed(job); await this.record(job);
+    this.changed(job);
+    if ((await this.record(job)) !== false && !job.reportError) {
+      this.workers?.complete(job, { saved: true });
+      for (const sub of job.subtasks || []) this.workers?.complete(sub, { saved: true });
+    }
     this.notifyTask(job);
     return this.view(job);
   }

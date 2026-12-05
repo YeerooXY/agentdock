@@ -271,7 +271,6 @@ function receive(next, knownSlices) {
   document.body.dataset.platform = state.platform || 'win32';
   view.windowMoving = !!state.transitioning;
   document.body.classList.toggle('window-moving', view.windowMoving);
-  terminals.disposeClosed(state);
   $('#nav-count').textContent = state.sessions.filter(x => isOpenConsole(x) && x.alive).length;
   const readyCount = state.sessions.filter(isReady).length;
   $('#ready-count').textContent = readyCount; $('#ready-count').hidden = !readyCount;
@@ -283,6 +282,7 @@ function receive(next, knownSlices) {
   tools.afterReceive();
   if (['overview', 'consoles', 'usage', 'agent-settings'].includes(view.page) &&
     (knownSlices ? (view.page === 'consoles' ? changedSlices.some(slice => ['sessions', 'panels', 'preferences', 'projects', 'accounts', 'agents', 'shell', 'queues', 'prompts', 'delegations'].includes(slice)) : changedSlices.length > 0) : (changedSlices.length || !['usage', 'agent-settings'].includes(view.page)))) renderPage();
+  terminals.disposeClosed(state);
   for (const [id, effect] of sessionEffects) {
     const panel = [...document.querySelectorAll('.session-grid .session-card[data-console-id]')].find(item => item.dataset.consoleId === id);
     if (panel) playConsoleStateEffect(panel, effect);

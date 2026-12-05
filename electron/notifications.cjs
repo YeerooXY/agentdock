@@ -8,17 +8,15 @@ function isForeground(window) {
 // Keep native notifications alive until they close, including while Paddock is in
 // the tray. The same activation path handles Windows toast and balloon clicks.
 class DockNotifications {
-  constructor({ Notification, getTray, getWindow, setMode, reveal, publish, icon }) {
-    Object.assign(this, { Notification, getTray, getWindow, setMode, reveal, publish, icon });
+  constructor({ Notification, getTray, getWindow, reveal, icon }) {
+    Object.assign(this, { Notification, getTray, getWindow, reveal, icon });
     this.live = new Set(); this.balloonClick = null;
   }
   async open(item) {
     const window = this.getWindow();
     if (!window || window.isDestroyed()) return;
-    this.reveal();
-    await this.setMode('dashboard');
+    await this.reveal();
     if (window.isDestroyed()) return;
-    this.reveal(); this.publish();
     window.webContents.send('dock:notice', item);
   }
   show(item) {

@@ -35,6 +35,7 @@ const { registryFromRouting } = require('./worker-registry.cjs');
 const { Turns } = require('./turns.cjs');
 const { MobileCompanion } = require('./mobile.cjs');
 const { DockNotifications } = require('./notifications.cjs');
+const { showWindow, windowPlacement } = require('./window-visibility.cjs');
 const { completionNotice } = require('./completion-notice.cjs');
 const { WorkPower } = require('./power.cjs');
 const { SharedHub } = require('./shared.cjs');
@@ -91,7 +92,7 @@ let ownerConsoles, capacityReservations;
 let mode = 'dashboard', quitting = false, refreshing = false, lastRefresh = 0, apiBusy = false, subscriptionUsage, usageRefresh, usageRefreshBackground = false, credentialSwitch;
 let modeTarget = null, modeTask, modeSequence = 0, transitioning = false;
 let dashboardRestore = null;
-let trayHidden = false, windowDrag = null, hiddenBounds = null;
+let trayHidden = false, windowDrag = null, hiddenPlacement = null, windowMaximized = false;
 let limits = [], recent = [], accountError = null, capabilities = {}, storageError = null, workspaceError = null, shortcutAvailable = false;
 let pollingSessionEvents = null, startupSkills, consoleRestore, startConsoleRestore;
 const crash = new CrashReport(app.getPath('userData'));
@@ -261,18 +262,16 @@ function persistSettings(next) { atomicJson(path.join(root, 'settings.json'), ne
 function revealWindow() {
   if (startupCheck) return;
   if (!window || window.isDestroyed()) return;
-  trayHidden = false; window.setSkipTaskbar(false);
-  if (window.isMinimized()) window.restore();
-  window.show();
-  // macOS can place a reshown window elsewhere; return it to where it was hidden.
-  if (hiddenBounds && !window.isFullScreen()) window.setBounds(hiddenBounds);
-  hiddenBounds = null;
-  window.focus(); publish();
+  const placement = hiddenPlacement;
+  trayHidden = false; hiddenPlacement = null;
+  showWindow(window, placement, windowMaximized);
+  publish();
 }
 function hideToTray() {
   if (!tray) { window.minimize(); return; }
+  if (trayHidden) return;
   ++modeSequence; modeTarget = null; modeTask = null; transitioning = false; windowDrag = null;
-  hiddenBounds = window.isFullScreen() || window.isMaximized() ? null : window.getBounds();
+  hiddenPlacement = windowPlacement(window, windowMaximized);
   trayHidden = true; window.hide(); window.setSkipTaskbar(true); publish();
 }
 function dragWindow(action, point) {
@@ -299,7 +298,7 @@ function setMode(next) {
   if (!window || window.isDestroyed() || quitting || !['dashboard', 'fullscreen'].includes(next)) return Promise.resolve();
   if (modeTarget === next) return modeTask;
   if (!modeTarget && mode === next && window.isFullScreen() === (next === 'fullscreen')) { revealWindow(); return Promise.resolve(); }
-  hiddenBounds = null;
+  hiddenPlacement = null;
   const sequence = ++modeSequence;
   modeTarget = next;
   modeTask = moveWindow(next, sequence).finally(() => {
@@ -757,6 +756,8 @@ app.whenReady().then(() => guardStartup(async () => {
     ownerConsoles.freeze(); if (!quitting) window.loadFile(entryFile);
   });
   window.on('close', event => { if (!quitting) { event.preventDefault(); hideToTray(); } });
+  window.on('maximize', () => { windowMaximized = true; });
+  window.on('unmaximize', () => { if (!window.isMinimized()) windowMaximized = false; });
   window.on('focus', () => { if (!tasks.loading) verifyTasks(); });
   window.on('focus', () => { if (!safeMode && !testMode && windowReady) runUsageChecks(); });
   window.on('focus', () => { if (!safeMode && windowReady) void startupStep('Screenshot checks', () => screenshots.refresh(), { optional: true }); });
@@ -776,7 +777,7 @@ app.whenReady().then(() => guardStartup(async () => {
   window.once('ready-to-show', () => { readyShown = true; void finishWindow(); });
   const iconFile = path.join(__dirname, '..', 'assets', 'icon.png');
   notifications = new DockNotifications({ Notification, getTray: () => tray, getWindow: () => window,
-    setMode, reveal: revealWindow, publish, icon: iconFile });
+    reveal: revealWindow, icon: iconFile });
   workbench.alerts.on('notification', item => {
     if (!settings.notifications || testMode) return;
     if (item.taskId && require('./notifications.cjs').isForeground(window)) window.webContents.send('dock:notice', { ...item, passive: true });
@@ -941,7 +942,7 @@ app.whenReady().then(() => guardStartup(async () => {
 }, startupCrash)).catch(error => { void startupCrash(error); });
 app.on('second-instance', (_event, args) => { if (args.some(isStudyLaunch)) void openStudyCourse(args); else void setMode('dashboard'); });
 // Clicking the Dock icon reopens a window hidden to the tray.
-app.on('activate', () => { if (window && !window.isVisible()) setMode('dashboard'); });
+app.on('activate', () => { if (window && !window.isVisible()) revealWindow(); });
 let cleanupStarted = false, cleanupDone = false;
 app.on('before-quit', event => {
   if (cleanupDone) return;

@@ -4,10 +4,10 @@
     "id": "consoles-grid",
     "kind": "page",
     "group": "main",
-    "reach": { "url": "/", "steps": [{ "wait": ".session-grid .session-card" }] },
+    "reach": { "url": "/", "steps": [{ "wait": ".session-grid .session-card[data-console-id]" }] },
     "selector": "#dashboard",
     "state": "default",
-    "fixture": "artifacts/console-layout/fixture.json",
+    "fixture": ".paddock/screens/consoles-grid.json",
     "sources": ["src/app.js", "src/ui/shell.js", "src/console/grid.js", "src/console/panels.js", "src/styles.css"],
     "profiles": ["desktop"]
   },

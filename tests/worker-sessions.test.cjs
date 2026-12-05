@@ -75,10 +75,10 @@ test('one CLI worker consumes queued steering after exit and before checks', asy
   assert.equal(f.job.state, 'passed'); assert.equal(f.job.rounds.length, 1, 'steering is not a solution retry');
   assert.equal(f.job.rounds[0].steeringSequenceConsumed, 1);
   assert.equal(f.job.workerSteering[0].status, 'acknowledged');
-  assert.equal(f.sessions.items.get(worker.id).consoleKey, originalKey);
+  assert.equal(f.job.workerSession.consoleKey, originalKey);
   assert.notEqual(worker.launchId, stale.launchId);
   assert.throws(() => f.bridge.submit(stale), /worker changed/);
-  assert.ok(f.sessions.items.has(worker.id), 'owner-touched completed workers stay open');
+  assert.equal(f.sessions.items.has(worker.id), false, 'steering does not turn a task worker into an owner console');
   assert.doesNotMatch(fs.readFileSync(path.join(f.root, 'tasks', 'task.json'), 'utf8'), /Change the button/);
 });
 
@@ -114,7 +114,7 @@ test('uncertain steering is shown without replaying or blocking a later successf
   await f.loop.runTask(f.job, 'mock-check', { additionalRounds: true });
   assert.equal(f.job.state, 'passed'); assert.equal(f.spawned.length, 4);
   assert.equal(f.job.workerSteering[0].status, 'uncertain');
-  assert.equal(f.sessions.items.get(f.job.workerSession.id).steeringState, 'Delivery unconfirmed');
+  assert.equal(f.sessions.items.has(f.job.workerSession.id), false);
 });
 
 test('worker guards reject direct input, generic close, switching, setup after promotion', async t => {
@@ -153,7 +153,7 @@ test('stale and older phone requests cannot bypass worker guards or confirmed St
   assert.equal(f.spawned[0].child.killed, undefined);
   await call('worker.stop', { ...f.payload(item), confirm: true, sliceId: f.job.id }); await running;
   assert.equal(f.job.state, 'stopped'); assert.equal(f.spawned[0].child.killed, true);
-  assert.ok(f.sessions.items.has(item.id), 'explicit Stop preserves the owner panel');
+  assert.equal(f.sessions.items.has(item.id), false, 'explicit Stop closes the finished worker');
 });
 
 test('full grids run hidden without changing owner rectangles or using an interactive PTY', t => {
@@ -209,36 +209,66 @@ test('owner steering wakes a worker waiting for its first automatic slot without
   assert.deepEqual(f.sessions.items.get('owner'), before);
 });
 
-test('untouched completion waits for renderer activity reconciliation and confirmed exit', async t => {
-  const f = fixture(t, [{}, {}]);
-  await f.loop.runTask(f.job, 'mock-check');
-  const item = f.sessions.items.get(f.job.workerSession.id);
-  assert.ok(item, 'unknown renderer activity is protected'); assert.deepEqual(f.saved, ['passed']);
+test('interrupted workers close after a late process exit without a renderer heartbeat', async t => {
+  const f = fixture(t), item = f.open();
+  f.bridge.process(f.job, true);
   f.loop.unconfirmed.set(f.job.id, new EventEmitter());
-  f.owners.heartbeat([{ consoleKey: item.consoleKey, launchId: item.launchId }]);
-  assert.ok(f.sessions.items.has(item.id), 'an unconfirmed process cannot be cleaned up');
+  await f.loop.finish(f.job, 'interrupted');
+  assert.deepEqual(f.saved, ['interrupted']);
+  assert.ok(f.sessions.items.has(item.id), 'an unconfirmed process remains available');
   f.loop.unconfirmed.delete(f.job.id);
-  f.owners.heartbeat([{ consoleKey: item.consoleKey, launchId: item.launchId }]);
+  f.bridge.process(f.job, false);
   assert.equal(f.sessions.items.has(item.id), false);
 });
 
-test('completion saves the outcome before removing an untouched worker', async t => {
-  const f = fixture(t, [{}, {}]);
-  let saved; const gate = new Promise(resolve => { saved = resolve; });
-  f.loop.record = () => gate;
+test('a cancelled task closes its worker when the checks process exits late', async t => {
+  const f = fixture(t, [{}, { hold: true }]);
+  f.loop.stopTimeoutMs = 1;
+  f.loop.killProcess = child => { child.killed = true; };
+  const running = f.loop.runTask(f.job, 'mock-check');
+  await until(() => f.spawned.length === 2);
+  const workerId = f.job.workerSession.id, checks = f.spawned[1].child;
+  await f.loop.cancel(f.job, 'cancelled', 'Cancelled by you.');
+  await running;
+  assert.deepEqual(f.saved, ['cancelled']);
+  assert.equal(checks.killed, true);
+  assert.equal(f.sessions.items.has(workerId), true);
+  checks.emit('close', null);
+  assert.equal(f.sessions.items.has(workerId), false);
+});
+
+test('completion drops the console count after archiving worker output and usage', async t => {
+  const output = [
+    { type: 'item.completed', item: { type: 'agent_message', text: 'Finished fixture output' } },
+    { type: 'turn.completed', usage: { input_tokens: 17, output_tokens: 3 } }
+  ].map(event => JSON.stringify(event)).join('\n') + '\n';
+  const f = fixture(t, [{ output }, {}], { visible: false });
+  const owner = { id: 'owner', consoleKey: 'owner', launchId: 'owner-launch', alive: true,
+    slot: 1, provider: 'shell', purpose: 'agent', name: 'Owner' };
+  f.sessions.items.set(owner.id, owner); f.sessions.emit('changed');
+  let release; const gate = new Promise(resolve => { release = resolve; });
+  f.loop.record = async job => { await gate; return TaskLoop.prototype.record.call(f.loop, job); };
   const running = f.loop.runTask(f.job, 'mock-check');
   await until(() => f.job.state === 'passed');
-  const item = f.sessions.items.get(f.job.workerSession.id);
-  f.owners.heartbeat([{ consoleKey: item.consoleKey, launchId: item.launchId }]);
-  assert.ok(f.sessions.items.has(item.id), 'report saving is still pending');
-  saved(); await running;
-  assert.equal(f.sessions.items.has(item.id), false);
+  try {
+    assert.equal(f.sessions.list().filter(item => item.alive && !item.dismissed).length, 2);
+    const worker = f.sessions.items.get(f.job.workerSession.id);
+    assert.equal(worker.hidden, true);
+    assert.equal(worker.slot, null);
+  }
+  finally { release(); }
+  await running;
+  assert.deepEqual(f.sessions.list().filter(item => item.alive && !item.dismissed).map(item => item.id), [owner.id]);
+  assert.equal(f.sessions.items.get(owner.id), owner);
+  const archive = f.loop.executionHistory.get('task', f.job.id);
+  assert.match(archive.report, /Finished fixture output/);
+  assert.equal(f.job.rounds[0].implement.usage.inputTokens, 17);
+  assert.match(archive.report, /usage:.*17/);
 });
 
-test('typing around a retained completed worker does not republish unchanged sessions', async t => {
-  const f = fixture(t, [{}, {}]);
-  await f.loop.runTask(f.job, 'mock-check');
-  const item = f.sessions.items.get(f.job.workerSession.id);
+test('typing around a worker awaiting a decision does not republish unchanged sessions', async t => {
+  const f = fixture(t), item = f.open();
+  await f.loop.finish(f.job, 'needs-you');
   assert.equal(f.owners.interaction(item.consoleKey, item.launchId, 'typing', { trusted: true }), true);
   let now = Date.now(), changes = 0;
   f.owners.now = () => ++now;
@@ -248,20 +278,49 @@ test('typing around a retained completed worker does not republish unchanged ses
   }
   assert.equal(changes, 0, 'owner activity must not repeatedly publish a finished worker');
   assert.equal(f.sessions.items.get(item.id), item, 'the owner-managed panel remains available');
-  assert.equal(item.state, 'passed');
+  assert.equal(item.state, 'needs-you');
 });
 
-test('retained worker completion publishes saved outcomes and real state changes', t => {
+test('workers awaiting a decision close when the task is accepted or dismissed', async t => {
+  for (const action of ['accept', 'dismiss']) await t.test(action, async t => {
+    const f = fixture(t), item = f.open();
+    const sub = { ...f.job, id: 'slice', parentId: f.job.id, workerSession: null };
+    f.job.subtasks = [sub];
+    const sliceWorker = f.bridge.open(sub, sub.implementer);
+    f.loop.refresh = async () => true;
+    await f.loop.finish(sub, 'needs-you');
+    await f.loop.finish(f.job, 'needs-you');
+    assert.ok(f.sessions.items.has(item.id));
+    assert.ok(f.sessions.items.has(sliceWorker.id));
+    await f.loop[action](f.job.id);
+    assert.equal(f.sessions.items.has(item.id), false);
+    assert.equal(f.sessions.items.has(sliceWorker.id), false);
+  });
+});
+
+test('a delegated slice closes its own worker after saving to the parent task', async t => {
+  const f = fixture(t), parentWorker = f.open();
+  const sub = { ...f.job, id: 'slice', parentId: f.job.id, workerSession: null };
+  f.job.subtasks = [sub];
+  const worker = f.bridge.open(sub, sub.implementer);
+  await f.loop.finish(sub, 'failed');
+  const saved = JSON.parse(fs.readFileSync(path.join(f.root, 'tasks', 'task.json'), 'utf8'));
+  assert.equal(saved.subtasks[0].state, 'failed');
+  assert.equal(f.sessions.items.has(worker.id), false);
+  assert.equal(f.sessions.items.get(parentWorker.id), parentWorker);
+});
+
+test('retained workers publish saved outcomes without repeated updates', t => {
   const f = fixture(t), item = f.open();
   let changes = 0;
   f.sessions.on('changed', () => changes++);
-  f.job.state = 'passed';
+  f.job.state = 'needs-verification';
   f.bridge.complete(f.job, { saved: true });
   assert.equal(changes, 1);
   f.bridge.complete(f.job);
   assert.equal(changes, 1, 'unknown activity preserves the panel without another update');
   f.job.state = 'needs-you';
-  f.bridge.complete(f.job);
+  f.bridge.complete(f.job, { saved: true });
   assert.equal(changes, 2);
   assert.equal(item.state, 'needs-you');
   assert.equal(f.sessions.items.get(item.id), item);
@@ -287,15 +346,6 @@ test('owner moves can swap worker and protected consoles, including during owner
   f.owners.heartbeat([...f.sessions.items.values()].map(item => ({ consoleKey: item.consoleKey, launchId: item.launchId })));
   f.sessions.move('owner', 1, () => f.sessions.ownerInteraction(item.id, 'click'));
   assert.equal(f.sessions.items.get('owner').slot, 1); assert.equal(item.slot, 2);
-});
-
-test('production workers remain hidden until row 6 supplies a presentation adapter', async t => {
-  const f = fixture(t, [{}, {}], { visible: false });
-  await f.loop.runTask(f.job, 'mock-check');
-  const item = f.sessions.items.get(f.job.workerSession.id);
-  assert.equal(item.hidden, true); assert.equal(item.slot, null);
-  assert.equal(f.sessions.layoutItems().length, 0); assert.equal(f.job.state, 'passed');
-  assert.equal(f.bridge.placement, null);
 });
 
 test('restart classifies volatile queued and delivering steering as uncertain without replaying', t => {
@@ -341,9 +391,7 @@ test('worker summaries use progress redaction for environment values and echoed 
   f.job.criteria = 'Private acceptance criterion content.';
   const packets = []; f.sessions.on('output', packet => packets.push(packet));
   await f.loop.runTask(f.job, 'mock-check');
-  const item = f.sessions.items.get(f.job.workerSession.id);
-  assert.match(item.buffer, /Summary references \[redacted\]/);
-  assert.doesNotMatch(item.buffer, /plain-provider-value|Private acceptance criterion content/);
+  assert.match(packets.map(packet => packet.data).join(''), /Summary references \[redacted\]/);
   assert.doesNotMatch(JSON.stringify(packets), /plain-provider-value|Private acceptance criterion content/);
 });
 
