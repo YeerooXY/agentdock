@@ -23,10 +23,12 @@ import '../features/console/console_terminal_pane.dart';
 import '../features/console/console_title.dart';
 import '../features/console/console_view_sheets.dart';
 import '../features/console/console_workspace.dart';
+import '../features/console/prompt_suggestion_chip.dart';
 import '../features/console/terminal_typing.dart';
 import '../pair_page.dart';
 import '../projects_page.dart';
 import '../settings_page.dart';
+import '../terminal_keys.dart';
 import 'home_chrome.dart';
 import '../update_panel.dart';
 
@@ -44,7 +46,8 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
   int page = HomePages.console;
   bool showConsoleOverview = false,
       fitWidth = false,
-      keyboardWasVisible = false;
+      keyboardWasVisible = false,
+      terminalKeyboard = false;
   final typing = TerminalTyping();
   late final ComposerController composer;
   late final AttachmentController attachments;
@@ -100,6 +103,40 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
   void releaseInput() {
     typing.stop();
     composer.focus.unfocus();
+  }
+
+  /// Docks the full terminal keyboard in place of the message box.
+  void openTerminalKeyboard() {
+    if (c.selectedSession?.taskId != null) return;
+    releaseInput();
+    setState(() => terminalKeyboard = true);
+  }
+
+  void closeTerminalKeyboard({bool focusButton = true}) {
+    if (!terminalKeyboard) return;
+    setState(() => terminalKeyboard = false);
+    // The close control is gone; its successor is the button that reopens it.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (focusButton && mounted && composer.keyboardButton.context != null) {
+        composer.keyboardButton.requestFocus();
+      }
+    });
+  }
+
+  /// Back to the message box with the phone keyboard showing, for example to
+  /// type an answer the CLI is waiting for.
+  void showMessageBox() {
+    typing.stop();
+    setState(() => terminalKeyboard = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      composer.focus.requestFocus();
+      unawaited(
+        SystemChannels.textInput
+            .invokeMethod<void>('TextInput.show')
+            .catchError((_) {}),
+      );
+    });
   }
 
   void syncProjectAccess() {
@@ -160,12 +197,16 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
       value = canReadProjects(c) ? HomePages.projects : HomePages.console;
     }
     releaseInput();
-    setState(() => page = value);
+    setState(() {
+      page = value;
+      terminalKeyboard = false;
+    });
     unawaited(run(() => c.setStreaming(page == HomePages.console)));
   }
 
   void selectConsole(String id) {
     releaseInput();
+    closeTerminalKeyboard(focusButton: false);
     if (id == ConsoleSwitcher.allConsoles) {
       if (MediaQuery.sizeOf(context).shortestSide < 600) {
         setState(() => showConsoleOverview = true);
@@ -370,7 +411,9 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
             ],
           ),
         ),
-        bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0
+        bottomNavigationBar:
+            MediaQuery.viewInsetsOf(context).bottom > 0 ||
+                (terminalKeyboard && page == HomePages.console)
             ? null
             : HomeNavigationBar(
                 page: page,
@@ -432,22 +475,33 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
               ),
               AgentDialogPanel(
                 client: c,
-                onTerminalKeys: () => sheets.terminalKeys(context),
+                onTerminalKeys: openTerminalKeyboard,
+                onTypeAnswer: showMessageBox,
               ),
-              ConsoleChatPanel(
-                client: c,
-                session: session,
-                composer: composer,
-                attachments: attachments,
-                onLiveControls: (action) =>
-                    sheets.liveControls(context, action),
-                onTerminalKeys: () => sheets.terminalKeys(context),
-                onAttach: (action) => consoleAction(action, session),
-                onAttachRecent: () => attachments.attachLatestImage(run),
-                onDictate: () => composer.dictate(run),
-                onSend: () =>
-                    composer.send(run, onConsolePage: () => onConsolePage),
-              ),
+              if (terminalKeyboard)
+                TerminalKeys(
+                  key: const ValueKey('terminal-keys'),
+                  client: c,
+                  onClose: closeTerminalKeyboard,
+                  onMessageBox: showMessageBox,
+                )
+              else ...[
+                PromptSuggestionChip(client: c, composer: composer, run: run),
+                ConsoleChatPanel(
+                  client: c,
+                  session: session,
+                  composer: composer,
+                  attachments: attachments,
+                  onLiveControls: (action) =>
+                      sheets.liveControls(context, action),
+                  onTerminalKeys: openTerminalKeyboard,
+                  onAttach: (action) => consoleAction(action, session),
+                  onAttachRecent: () => attachments.attachLatestImage(run),
+                  onDictate: () => composer.dictate(run),
+                  onSend: () =>
+                      composer.send(run, onConsolePage: () => onConsolePage),
+                ),
+              ],
             ],
           ),
         ),

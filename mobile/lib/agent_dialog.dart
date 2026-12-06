@@ -150,9 +150,8 @@ AgentDialog? parseAgentDialog(
   for (var i = footerStart - 1; i > 0 && submitRow < 0; i--) {
     if (stripSelector(lines[i]).trim() != 'Submit') continue;
     for (var j = i - 1; j >= 0 && j >= i - 4; j--) {
-      final ref = RegExp(
-        r'^(\s*(?:\S\s+)?)(\d{1,2}[.)]\s+)?\[[ xX✓✔]\]\s',
-      ).firstMatch(lines[j]);
+      final ref = RegExp(r'^(\s*(?:\S\s+)?)(\d{1,2}[.)]\s+)?\[[ xX✓✔]\]\s')
+          .firstMatch(lines[j]);
       if (ref == null) continue;
       final col = ref[1]!.length;
       final head = lines[i].trimLeft();

@@ -1,5 +1,5 @@
-import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../agent_selection.dart';
 import '../../dock_client.dart';
@@ -333,8 +333,7 @@ class _ComposerField extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final still = MediaQuery.disableAnimationsOf(context);
-    final showSend =
-        composer.sending || composer.editor.text.trim().isNotEmpty;
+    final showSend = composer.sending || composer.editor.text.trim().isNotEmpty;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
       child: IconButtonTheme(
@@ -397,6 +396,26 @@ class _ComposerField extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 4),
+                // Back hides the phone keyboard but keeps the field focused;
+                // offer it again, otherwise offer the terminal keyboard.
+                if (composer.focus.hasFocus &&
+                    MediaQuery.viewInsetsOf(context).bottom == 0)
+                  IconButton(
+                    key: const ValueKey('composer-show-keyboard'),
+                    tooltip: 'Show keyboard',
+                    onPressed: () => SystemChannels.textInput
+                        .invokeMethod<void>('TextInput.show')
+                        .catchError((_) {}),
+                    icon: const Icon(Icons.keyboard_outlined),
+                  )
+                else
+                  IconButton(
+                    key: const ValueKey('composer-terminal-keyboard'),
+                    focusNode: composer.keyboardButton,
+                    tooltip: 'Terminal keyboard',
+                    onPressed: onTerminalKeys,
+                    icon: const Icon(Icons.keyboard_alt_outlined),
+                  ),
                 AnimatedSwitcher(
                   duration: still
                       ? Duration.zero

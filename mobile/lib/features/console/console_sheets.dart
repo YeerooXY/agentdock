@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../console_actions.dart';
 import '../../dock_client.dart';
 import '../../live_agent_controls.dart';
-import '../../terminal_keys.dart';
 import '../../terminal_links.dart';
 import '../../terminal_reading.dart';
 import 'command_target.dart';
@@ -41,18 +40,6 @@ class ConsoleSheets {
       showDragHandle: true,
       isScrollControlled: true,
       builder: (_) => LiveAgentControls(client: client, action: action),
-    );
-  }
-
-  Future<void> terminalKeys(BuildContext context) async {
-    if (_selectedIsWorker) return;
-    releaseInput();
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => TerminalKeys(client: client),
     );
   }
 
@@ -122,5 +109,4 @@ class ConsoleSheets {
       ),
     );
   }
-
 }

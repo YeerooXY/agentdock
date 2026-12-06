@@ -54,7 +54,10 @@ void main() {
         fixture('claude-model-menu-up.txt'),
         'claude',
       )!;
-      final before = parseAgentDialog(fixture('claude-model-menu.txt'), 'claude')!;
+      final before = parseAgentDialog(
+        fixture('claude-model-menu.txt'),
+        'claude',
+      )!;
       expect(d.selected, 1);
       expect(d.options.length, 3);
       expect(d.signature, before.signature);
@@ -215,34 +218,62 @@ void main() {
 
   group('several questions and pick-several lists (captured)', () {
     test('first question of three: tab row and options', () {
-      final d = parseAgentDialog(fixture('claude-questions-first.txt'), 'claude')!;
+      final d = parseAgentDialog(
+        fixture('claude-questions-first.txt'),
+        'claude',
+      )!;
       expect(d.unsupported, isNull);
       expect(d.title, 'Which color?');
       expect(d.tabs.map((t) => t.label), ['Color', 'Size', 'Extras']);
       expect(d.tabs.any((t) => t.answered), isFalse);
       expect(d.multiple, isFalse);
       expect(d.options.map((o) => o.label), [
-        'Red', 'Green', 'Blue', 'Type something.', 'Chat about this',
+        'Red',
+        'Green',
+        'Blue',
+        'Type something.',
+        'Chat about this',
       ]);
       expect(d.options[3].needsText, isTrue);
     });
     test('pick-several question: ticks and the Submit row', () {
-      final d = parseAgentDialog(fixture('claude-questions-multi.txt'), 'claude')!;
+      final d = parseAgentDialog(
+        fixture('claude-questions-multi.txt'),
+        'claude',
+      )!;
       expect(d.title, 'Which extras?');
       expect(d.tabs.map((t) => t.answered), [true, true, false]);
       expect(d.multiple, isTrue);
       expect(d.options.map((o) => o.label), [
-        'Cheese', 'Ham', 'Olives', 'Type something', 'Submit', 'Chat about this',
+        'Cheese',
+        'Ham',
+        'Olives',
+        'Type something',
+        'Submit',
+        'Chat about this',
       ]);
-      expect(d.options.map((o) => o.checked), [false, false, false, false, null, null]);
+      expect(d.options.map((o) => o.checked), [
+        false,
+        false,
+        false,
+        false,
+        null,
+        null,
+      ]);
       expect(d.options[1].detail, 'Add ham');
       expect(d.options[3].needsText, isTrue);
       expect(d.options[4].submit, isTrue);
       expect(d.selected, 0);
     });
     test('a ticked row keeps the same signature', () {
-      final before = parseAgentDialog(fixture('claude-questions-multi.txt'), 'claude')!;
-      final after = parseAgentDialog(fixture('claude-questions-multi-checked.txt'), 'claude')!;
+      final before = parseAgentDialog(
+        fixture('claude-questions-multi.txt'),
+        'claude',
+      )!;
+      final after = parseAgentDialog(
+        fixture('claude-questions-multi-checked.txt'),
+        'claude',
+      )!;
       expect(after.options.first.checked, isTrue);
       expect(after.signature, before.signature);
     });
@@ -255,12 +286,18 @@ void main() {
         expect(d.options[d.selected].submit, isTrue, reason: name);
         expect(d.options[d.selected].label, 'Submit');
       }
-      final only = parseAgentDialog(fixture('claude-question-multi-only.txt'), 'claude')!;
+      final only = parseAgentDialog(
+        fixture('claude-question-multi-only.txt'),
+        'claude',
+      )!;
       expect(only.tabs.map((t) => t.label), ['Toppings']);
       expect(only.options.where((o) => o.submit).length, 1);
     });
     test('the answer review has no Esc footer', () {
-      final d = parseAgentDialog(fixture('claude-questions-review.txt'), 'claude')!;
+      final d = parseAgentDialog(
+        fixture('claude-questions-review.txt'),
+        'claude',
+      )!;
       expect(d.options.map((o) => o.label), ['Submit answers', 'Cancel']);
       expect(d.selected, 0);
       expect(d.footer, '');
@@ -268,7 +305,10 @@ void main() {
       expect(d.title, contains('Which extras? → Cheese'));
     });
     test('a typed answer replaces the free-text row', () {
-      final d = parseAgentDialog(fixture('claude-question-typed.txt'), 'claude')!;
+      final d = parseAgentDialog(
+        fixture('claude-question-typed.txt'),
+        'claude',
+      )!;
       expect(d.options[d.selected].label, 'Purple please');
       expect(d.tabs.map((t) => t.label), ['Color']);
     });
@@ -280,10 +320,7 @@ void main() {
       expect(d.unsupported, contains('several choices'));
     });
     test('options without a selector and no review heading are ignored', () {
-      expect(
-        parseAgentDialog('Pick one\n\n❯ 1. A\n  2. B', 'claude'),
-        isNull,
-      );
+      expect(parseAgentDialog('Pick one\n\n❯ 1. A\n  2. B', 'claude'), isNull);
     });
   });
 

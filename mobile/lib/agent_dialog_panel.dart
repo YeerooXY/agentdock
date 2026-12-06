@@ -300,7 +300,9 @@ class _Choice extends StatelessWidget {
       button: ticked == null,
       checked: option.needsText ? null : ticked,
       selected: selected,
-      label: option.needsText ? '${option.label}, type your answer' : option.label,
+      label: option.needsText
+          ? '${option.label}, type your answer'
+          : option.label,
       excludeSemantics: true,
       onTap: onTap,
       child: option.submit
@@ -316,7 +318,10 @@ class _Choice extends StatelessWidget {
               onPressed: onTap,
               style: OutlinedButton.styleFrom(
                 alignment: Alignment.centerLeft,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
                 side: BorderSide(
                   color: selected ? pink : blue.withValues(alpha: 0.4),
                 ),

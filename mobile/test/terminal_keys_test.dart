@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:agent_dock_mobile/main.dart';
 import 'package:agent_dock_mobile/terminal_keys.dart';
@@ -15,6 +14,20 @@ Future<void> openKeys(WidgetTester tester, FakeDock c) async {
   await tester.pumpAndSettle();
 }
 
+Finder keyboardKey(String label) => find.descendant(
+  of: find.byType(TerminalKeys),
+  matching: find.byWidgetPredicate(
+    (w) => w is Semantics && w.properties.label == label,
+  ),
+);
+
+Future<void> press(WidgetTester tester, String label) async {
+  await tester.tap(keyboardKey(label).first);
+  await tester.pumpAndSettle();
+}
+
+List<String> sent(FakeDock c) => [for (final x in c.inputs) '${x['data']}'];
+
 void main() {
   for (final provider in ['claude', 'codex', 'gemini', 'opencode', 'shell']) {
     testWidgets(
@@ -23,66 +36,59 @@ void main() {
         final c = FakeDock();
         addTearDown(c.dispose);
         c.sessions.first['provider'] = provider;
-        c.sessions.first['state'] =
-            'open'; // Startup trust can precede status hooks.
-        c.sessions.first['cwd'] = '/test/project';
-        final terminal = c.screen!.terminal;
-        terminal.write(
-          '\x1b[2J\x1b[HDo you trust this folder?\r\n/test/project\r\n> 1. Trust folder\r\n  2. Cancel\r\nEnter to confirm, Esc to cancel',
+        c.sessions.first['state'] = 'open';
+        c.screen!.terminal.write(
+          '\x1b[2J\x1b[HDo you trust this folder?\r\n> 1. Trust folder\r\n  2. Cancel\r\nEnter to confirm, Esc to cancel',
         );
         await openKeys(tester, c);
-        expect(
-          find.descendant(
-            of: find.byType(TerminalKeys),
-            matching: find.textContaining('Do you trust this folder?'),
-          ),
-          findsOneWidget,
-        );
         expect(c.inputs, isEmpty);
-        await tester.tap(find.byTooltip('Down'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Enter'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Esc'));
-        await tester.pumpAndSettle();
-        expect(c.inputs.map((x) => x['data']), ['\x1b[B', '\r', '\x1b']);
+        await press(tester, 'Down');
+        await press(tester, 'Enter');
+        await press(tester, 'Esc');
+        expect(sent(c), ['\x1b[B', '\r', '\x1b']);
         expect(c.inputs.every((x) => x['id'] == 'one'), isTrue);
-        expect(
-          terminal.viewWidth,
-          80,
-          reason: 'The phone does not resize the PC',
-        );
+        expect(c.screen!.terminal.viewWidth, 80);
         await tester.tap(find.byTooltip('Close terminal keys'));
         await tester.pumpAndSettle();
+        expect(find.byType(TerminalKeys), findsNothing);
+        expect(
+          FocusManager.instance.primaryFocus?.debugLabel,
+          'Terminal keyboard',
+          reason: 'focus moves to the button that reopens the keyboard',
+        );
         expect(c.inputs.length, 3);
       },
     );
   }
 
-  testWidgets(
-    'raw replies preserve the draft and send no paste markers or extra Enter',
-    (tester) async {
-      final c = FakeDock();
-      addTearDown(c.dispose);
-      c.screen!.terminal.write('\x1b[?2004hAllow access? [y/n]');
-      await tester.pumpWidget(DockApp(client: c));
-      await enterChat(tester);
-      await tester.enterText(find.byType(TextField).last, 'Keep my draft');
-      await composerAction(tester, 'Terminal keys');
-      await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Reply text'), 'y');
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Send text'));
-      await tester.tap(find.text('Send text'));
-      await tester.pumpAndSettle();
-      expect(c.inputs, [
-        {'id': 'one', 'data': 'y'},
-      ]);
-      await tester.tap(find.byTooltip('Close terminal keys'));
-      await tester.pumpAndSettle();
-      expect(find.text('Keep my draft'), findsOneWidget);
-    },
-  );
+  testWidgets('letters, numbers and symbols type raw text and keep the draft', (
+    tester,
+  ) async {
+    final c = FakeDock();
+    addTearDown(c.dispose);
+    c.screen!.terminal.write('\x1b[?2004hAllow access? [y/n]');
+    await tester.pumpWidget(DockApp(client: c));
+    await enterChat(tester);
+    await tester.enterText(find.byType(TextField).last, 'Keep my draft');
+    await composerAction(tester, 'Terminal keys');
+    await press(tester, 'y');
+    await press(tester, 'Shift');
+    await press(tester, 'N');
+    await press(tester, 'n');
+    await press(tester, 'Numbers and symbols');
+    await press(tester, '7');
+    await press(tester, '@');
+    await press(tester, 'More symbols');
+    await press(tester, '{');
+    await press(tester, 'Backspace');
+    await press(tester, 'Numbers');
+    await press(tester, 'Letters');
+    await press(tester, 'Space');
+    expect(sent(c), ['y', 'N', 'n', '7', '@', '{', '\x7f', ' ']);
+    await tester.tap(find.byTooltip('Close terminal keys'));
+    await tester.pumpAndSettle();
+    expect(find.text('Keep my draft'), findsOneWidget);
+  });
 
   for (final change in [
     'console',
@@ -93,7 +99,7 @@ void main() {
     'ended',
     'background',
   ]) {
-    testWidgets('$change invalidates an open key sheet without replay', (
+    testWidgets('$change invalidates the open keyboard without replay', (
       tester,
     ) async {
       final c = FakeDock();
@@ -110,170 +116,116 @@ void main() {
       if (change == 'background') c.foreground = false;
       c.notifyListeners();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Enter'));
-      await tester.pumpAndSettle();
+      // A console that is no longer shown takes its keyboard with it.
+      if (keyboardKey('Enter').evaluate().isNotEmpty) {
+        await tester.tap(keyboardKey('Enter').first, warnIfMissed: false);
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('Connection or console changed'),
+          findsOneWidget,
+        );
+      }
       expect(c.inputs, isEmpty);
-      expect(
-        find.textContaining('Connection or console changed'),
-        findsOneWidget,
-      );
     });
   }
 
-  testWidgets(
-    'delivery failures do not replay and pending input blocks double presses',
-    (tester) async {
-      final c = FakeDock();
-      addTearDown(c.dispose);
-      final done = Completer<void>();
-      c.onInput = (_) => done.future;
-      await openKeys(tester, c);
-      await tester.tap(find.text('Enter'));
-      await tester.pump();
-      await tester.tap(find.text('Enter'));
-      expect(c.inputs.length, 1);
-      done.completeError(StateError('Disconnected'));
-      await tester.pumpAndSettle();
-      expect(c.inputs.length, 1);
-      expect(find.textContaining('Could not confirm delivery'), findsOneWidget);
-    },
-  );
-
-  testWidgets(
-    'terminal application cursor mode and live prompt updates are retained',
-    (tester) async {
-      final c = FakeDock();
-      addTearDown(c.dispose);
-      await openKeys(tester, c);
-      c.screen!.terminal.write('\x1b[?1h\r\nPermission changed');
-      await tester.pumpAndSettle();
-      expect(
-        find.descendant(
-          of: find.byType(TerminalKeys),
-          matching: find.textContaining('Permission changed'),
-        ),
-        findsOneWidget,
-      );
-      await tester.tap(find.byTooltip('Up'));
-      await tester.pumpAndSettle();
-      expect(c.inputs.single['data'], '\x1bOA');
-    },
-  );
-
-  testWidgets('arrows form an inverted T and modifiers apply to one key', (
+  testWidgets('quick presses are sent in order; a failure drops the rest', (
     tester,
   ) async {
     final c = FakeDock();
     addTearDown(c.dispose);
+    final first = Completer<void>();
+    var calls = 0;
+    c.onInput = (_) => ++calls == 1 ? first.future : Future.value();
     await openKeys(tester, c);
-    final up = tester.getCenter(find.byTooltip('Up')),
-        left = tester.getCenter(find.byTooltip('Left')),
-        down = tester.getCenter(find.byTooltip('Down')),
-        right = tester.getCenter(find.byTooltip('Right'));
-    expect(up.dy, lessThan(down.dy));
-    expect(left.dy, down.dy);
-    expect(right.dy, down.dy);
-    expect(left.dx, lessThan(down.dx));
-    expect(down.dx, lessThan(right.dx));
-    expect((up.dx - down.dx).abs(), lessThan(1));
-    await tester.tap(find.text('Ctrl'));
-    await tester.tap(find.text('Shift'));
+    await tester.tap(keyboardKey('a').first);
+    await tester.tap(keyboardKey('b').first);
+    await tester.tap(keyboardKey('c').first);
+    await tester.pump();
+    expect(sent(c), ['a'], reason: 'the next key waits for the first');
+    first.completeError(StateError('Disconnected'));
     await tester.pumpAndSettle();
-    expect(c.inputs, isEmpty);
-    await tester.tap(find.byTooltip('Up'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Up'));
-    await tester.pumpAndSettle();
-    expect(c.inputs.map((x) => x['data']), ['\x1b[1;6A', '\x1b[A']);
-    await tester.tap(find.text('Shift'));
-    await tester.tap(find.text('Tab'));
-    await tester.pumpAndSettle();
-    expect(c.inputs.last['data'], '\x1b[Z');
+    expect(sent(c), ['a'], reason: 'queued keys are dropped, never replayed');
+    expect(find.textContaining('Could not confirm delivery'), findsOneWidget);
+    await press(tester, 'd');
+    expect(sent(c), ['a', 'd']);
+    expect(find.textContaining('Could not confirm delivery'), findsNothing);
   });
 
-  testWidgets('phone keycaps align and keep focus through keyboard input', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(320, 740);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets('application cursor mode is followed live', (tester) async {
     final c = FakeDock();
     addTearDown(c.dispose);
-    final done = Completer<void>();
-    c.onInput = (_) => done.future;
     await openKeys(tester, c);
-
-    Rect keyRect(String label) =>
-        tester.getRect(find.widgetWithText(OutlinedButton, label));
-    for (final (top, bottom) in [
-      ('Esc', 'Ctrl'),
-      ('Tab', 'Shift'),
-      ('Space', 'Alt'),
-      ('Enter', 'Ctrl+C'),
-    ]) {
-      expect(keyRect(top).left, closeTo(keyRect(bottom).left, .01));
-      expect(keyRect(top).top, keyRect('Esc').top);
-      expect(keyRect(bottom).top, keyRect('Ctrl').top);
-      expect(keyRect(top).height, greaterThanOrEqualTo(48));
-      expect(keyRect(bottom).width, greaterThanOrEqualTo(48));
-    }
-
-    FocusNode focus(String label) => Focus.of(tester.element(find.text(label)));
-    focus('Ctrl').requestFocus();
+    c.screen!.terminal.write('\x1b[?1h');
     await tester.pumpAndSettle();
-    await tester.sendKeyEvent(LogicalKeyboardKey.space);
-    await tester.pumpAndSettle();
-    expect(focus('Ctrl').hasPrimaryFocus, isTrue);
+    await press(tester, 'Up');
+    expect(sent(c), ['\x1bOA']);
+  });
+
+  testWidgets('modifiers apply to the next key only', (tester) async {
+    final c = FakeDock();
+    addTearDown(c.dispose);
+    await openKeys(tester, c);
+    await press(tester, 'Ctrl');
+    await press(tester, 'Shift');
     expect(c.inputs, isEmpty);
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await press(tester, 'Up');
+    await press(tester, 'Up');
+    await press(tester, 'Shift');
+    await press(tester, 'Tab');
+    await press(tester, 'Ctrl');
+    await press(tester, 'r');
+    await press(tester, 'Alt');
+    await press(tester, 'b');
+    await press(tester, 'Ctrl+C');
+    expect(sent(c), ['\x1b[1;6A', '\x1b[A', '\x1b[Z', '\x12', '\x1bb', '\x03']);
+  });
+
+  testWidgets('Message box closes the keyboard and focuses the message field', (
+    tester,
+  ) async {
+    final c = FakeDock();
+    addTearDown(c.dispose);
+    await openKeys(tester, c);
+    expect(find.byType(NavigationBar), findsNothing);
+    await tester.tap(find.byTooltip('Message box'));
     await tester.pumpAndSettle();
-    expect(focus('Shift').hasPrimaryFocus, isTrue);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    expect(find.byType(TerminalKeys), findsNothing);
+    final field = tester.widget<TextField>(find.byType(TextField).last);
+    expect(field.focusNode!.hasFocus, isTrue);
+    expect(c.inputs, isEmpty);
+  });
+
+  testWidgets('the composer button opens the keyboard', (tester) async {
+    final c = FakeDock();
+    addTearDown(c.dispose);
+    await tester.pumpWidget(DockApp(client: c));
     await tester.pumpAndSettle();
-    expect(focus('Ctrl').hasPrimaryFocus, isTrue);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.tap(find.byTooltip('Terminal keyboard'));
     await tester.pumpAndSettle();
-    expect(focus('Enter').hasPrimaryFocus, isTrue);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pump();
-    expect(focus('Enter').hasPrimaryFocus, isTrue);
-    expect(c.inputs.single['data'], '\r');
-    done.complete();
-    await tester.pumpAndSettle();
-    expect(focus('Enter').hasPrimaryFocus, isTrue);
+    expect(find.byType(TerminalKeys), findsOneWidget);
   });
 
   for (final size in [const Size(320, 740), const Size(852, 393)]) {
-    testWidgets('key sheet reflows with large text and keyboard at $size', (
-      tester,
-    ) async {
+    testWidgets('keyboard fits with large text at $size', (tester) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
-      tester.view.viewInsets = FakeViewPadding(
-        bottom: size.width < 400 ? 300 : 140,
-      );
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      addTearDown(tester.view.resetViewInsets);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final c = FakeDock();
       addTearDown(c.dispose);
       await openKeys(tester, c);
-      for (final text in ['Enter', 'Esc', 'Send text']) {
-        await tester.ensureVisible(find.text(text));
-        await tester.pumpAndSettle();
-        final rect = tester.getRect(find.text(text));
-        expect(rect.right, lessThanOrEqualTo(size.width));
+      for (final label in ['Enter', 'Esc', 'p', 'Backspace', 'Right']) {
+        final rect = tester.getRect(keyboardKey(label).first);
+        expect(rect.right, lessThanOrEqualTo(size.width + .01), reason: label);
         expect(
           rect.bottom,
-          lessThanOrEqualTo(size.height - tester.view.viewInsets.bottom),
+          lessThanOrEqualTo(size.height + .01),
+          reason: label,
         );
+        expect(rect.height, greaterThanOrEqualTo(44), reason: label);
       }
       expect(tester.takeException(), isNull);
       expect(c.inputs, isEmpty);

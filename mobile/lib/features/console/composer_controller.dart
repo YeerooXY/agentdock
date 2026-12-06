@@ -31,6 +31,9 @@ class ComposerController extends ChangeNotifier {
 
   final editor = TextEditingController();
   final focus = FocusNode();
+
+  /// The Terminal keyboard button, which takes focus when that keyboard closes.
+  final keyboardButton = FocusNode(debugLabel: 'Terminal keyboard');
   final scroll = ScrollController();
 
   /// Draft key of the selected console, or null with no console.
@@ -252,6 +255,7 @@ class ComposerController extends ChangeNotifier {
     editor.dispose();
     scroll.dispose();
     focus.dispose();
+    keyboardButton.dispose();
     super.dispose();
   }
 }
