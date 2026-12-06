@@ -30,9 +30,13 @@ class AccountProfiles {
     this.profiles = Array.isArray(saved?.profiles) ? saved.profiles.filter(x =>
       x && UUID.test(x.id || '') && /^[a-z][a-z0-9-]{0,63}$/.test(x.provider || '') && typeof x.label === 'string' && x.label.length <= 64
     ) : [];
+    // Custom names for the CLIs' own (default) accounts, keyed by provider.
+    this.defaultLabels = Object.fromEntries(Object.entries(saved?.defaultLabels || {}).filter(([provider, label]) =>
+      /^[a-z][a-z0-9-]{0,63}$/.test(provider) && typeof label === 'string' && label.trim() && label.length <= 64));
   }
 
-  persist() { atomicJson(this.file, { version: 1, profiles: this.profiles }); }
+  persist() { atomicJson(this.file, { version: 1, profiles: this.profiles, ...(Object.keys(this.defaultLabels).length ? { defaultLabels: this.defaultLabels } : {}) }); }
+  defaultLabel(provider) { return this.defaultLabels[provider] || DEFAULT_LABEL[provider] || `Default ${this.provider(provider).name}`; }
   checkedRoot() {
     const info = fs.lstatSync(this.root), real = fs.realpathSync(this.root), expected = path.resolve(this.root);
     if (!info.isDirectory() || info.isSymbolicLink() || canonical(real) !== canonical(expected)) throw new Error('Account profile storage must be a local folder inside Paddock data.');
@@ -50,7 +54,7 @@ class AccountProfiles {
       ...this.list().filter(x => !this.provider(x.provider)).map(x => ({ ...x, profile: true, unavailableReason: 'Provider adapter is unavailable. This account has been kept.' }))];
   }
   getAccount(id, provider) {
-    if (id === defaultId(provider) && this.provider(provider)) return { id, provider, label: DEFAULT_LABEL[provider] || `Default ${this.provider(provider).name}`, profile: false, configDir: this.defaultConfigDir(provider) };
+    if (id === defaultId(provider) && this.provider(provider)) return { id, provider, label: this.defaultLabel(provider), profile: false, configDir: this.defaultConfigDir(provider) };
     const profile = this.get(id);
     if (!profile || (provider && profile.provider !== provider)) throw new Error('Choose an account for this provider.');
     if (!this.provider(profile.provider)?.namedProfiles) throw new Error('Separate sign-in storage is unavailable for this provider. The saved account has been kept.');
@@ -60,7 +64,7 @@ class AccountProfiles {
   choices(provider) {
     if (!this.provider(provider)) return [];
     return [
-      { id: defaultId(provider), provider, label: DEFAULT_LABEL[provider] || `Default ${this.provider(provider).name}`, profile: false },
+      { id: defaultId(provider), provider, label: this.defaultLabel(provider), profile: false },
       ...this.list(provider).map(x => ({ ...x, profile: true,
         ...(!this.provider(provider).namedProfiles ? { unavailableReason: 'Separate sign-in storage is unavailable. This account has been kept.' } : {}) }))
     ];
@@ -91,6 +95,12 @@ class AccountProfiles {
     return { ...profile, configDir: this.getAccount(profile.id, provider).configDir };
   }
   rename(id, label) {
+    const provider = typeof id === 'string' && id.endsWith(':default') ? id.slice(0, -':default'.length) : '';
+    if (provider && this.provider(provider)) {
+      this.defaultLabels[provider] = cleanLabel(label);
+      this.persist();
+      return this.choices(provider)[0];
+    }
     const profile = this.get(id);
     if (!profile) throw new Error('Account profile not found.');
     profile.label = cleanLabel(label);

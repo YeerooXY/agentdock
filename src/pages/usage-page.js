@@ -1,10 +1,9 @@
-// Usage page: one row per account with its limits, plus the API ledger.
+// Usage page: one row per account with its limits.
 // Status, staleness and readings come from the server's usageChecks[];
 // nothing here decides whether a reading is fresh.
 import { escapeHtml as escape } from '../html-escape.js';
 import { accountIdentity, accountMark, remainingPercent } from '../account-identity.js';
 import { quotaState } from '../quota-state.js';
-import { usageAnalytics } from '../usage-analytics.js';
 import { icon } from '../ui/icons.js';
 import { number, windowLabel, pageHeading } from '../ui/format.js';
 import { limitAccountId } from '../ui/providers.js';
@@ -49,8 +48,43 @@ function usageWindowRow(w, display) {
 }
 
 export function usagePage({ getState, call, toast, providerName, renderPage, openNewAccount }) {
-  let addOpen = false, period = 30, metric = 'requests';
+  let addOpen = false;
   const $ = selector => document.querySelector(selector);
+
+  // Named accounts can be removed (their sign-in folder is deleted). A CLI's own
+  // account keeps its sign-in, so it can only be hidden from Usage.
+  function accountActions(account, name) {
+    const id = escape(account.id), label = escape(name), own = account.profile === true;
+    return `<div class="usage-row-actions"><button type="button" class="subtle" data-action="account-rename" data-id="${id}" data-label="${label}" aria-label="Rename ${label}">Rename</button>${own
+      ? `<button type="button" class="subtle danger" data-usage-remove="${id}" aria-label="Remove ${label}">Remove</button>`
+      : `<button type="button" class="subtle" data-usage-hide="${id}" aria-label="Hide ${label} from Usage">Hide</button>`}</div>`;
+  }
+  // After a card leaves the page, focus the same control on the next card, else the
+  // previous one, else Hidden accounts or Add subscription.
+  function successorFor(id) {
+    const rows = [...document.querySelectorAll('.usage-row[data-usage-account-id]')].map(row => row.dataset.usageAccountId), at = rows.indexOf(id);
+    return [rows[at + 1], rows[at - 1]].filter(Boolean);
+  }
+  async function focusAfterRemoval(id, candidates) {
+    for (let i = 0; i < 40 && document.querySelector(`.usage-row[data-usage-account-id="${CSS.escape(id)}"]`); i++) await new Promise(resolve => setTimeout(resolve, 25));
+    const target = candidates.map(other => document.querySelector(`.usage-row[data-usage-account-id="${CSS.escape(other)}"] [data-action="account-rename"]`)).find(Boolean)
+      || $('[data-action=usage-hidden]') || $('[data-action=usage-add]');
+    target?.focus({ preventScroll: true });
+  }
+  async function removeAccount(button) {
+    const id = button.dataset.usageRemove, next = successorFor(id);
+    button.setAttribute('aria-disabled', 'true');
+    try { if (await call('accounts.remove', id)) { toast('Account removed.'); await focusAfterRemoval(id, next); } }
+    catch (error) { toast(error.message, true); }
+    finally { if (button.isConnected) { button.removeAttribute('aria-disabled'); button.focus({ preventScroll: true }); } }
+  }
+  async function hideAccount(button) {
+    const id = button.dataset.usageHide, next = successorFor(id), state = getState();
+    const hidden = new Set(state.settings.usageHidden || []), shown = new Set(state.settings.usageShown || []);
+    hidden.add(id); shown.delete(id);
+    try { await call('settings', { usageHidden: [...hidden], usageShown: [...shown] }); toast('Hidden from Usage. Use Hidden accounts to show it again.'); await focusAfterRemoval(id, next); }
+    catch (error) { toast(error.message, true); }
+  }
 
   function usageRow(account, check, fallback) {
     const provider = account.provider, display = providerName(provider);
@@ -70,29 +104,10 @@ export function usagePage({ getState, call, toast, providerName, renderPage, ope
     const nextReset = spent.map(w => w.resetsAt).filter(at => Number.isFinite(at) && at > Date.now()).sort((a, b) => a - b)[0];
     const spentNote = exhausted ? `<div class="usage-next-reset" role="status">${nextReset ? `Next reset in: ${escape(usageSpan(nextReset - Date.now()))}` : 'Allowance used'}</div>` : '';
     return `<article class="usage-row ${stale ? 'usage-row-stale' : ''} ${exhausted ? 'usage-row-spent' : ''}" data-usage-provider="${escape(provider)}" data-usage-account-id="${escape(account.id)}" aria-label="${escape(name)}" style="--provider-accent:${accountIdentity(provider).color}">
-    <div class="usage-row-id"><span class="usage-age">${check?.checking || check?.status === 'refreshing' ? 'Checking now' : observedAt ? `Last refreshed: ${escape(readAge(observedAt))}` : check?.checkedAt ? `Last checked: ${escape(readAge(check.checkedAt))}` : 'Not checked yet'}</span><div class="usage-row-name">${accountMark(provider)}<div><strong>${escape(name)}</strong>${plan ? `<span class="plan">${escape(plan)}</span>` : ''}</div></div>${status ? `<span class="usage-status" data-status="${escape(check?.status || 'unchecked')}" role="status">${escape(status)}</span>` : ''}${reason ? `<span class="usage-stale-why">${escape(reason)}</span>` : ''}</div>
+    <div class="usage-row-id"><span class="usage-age">${check?.checking || check?.status === 'refreshing' ? 'Checking now' : observedAt ? `Last refreshed: ${escape(readAge(observedAt))}` : check?.checkedAt ? `Last checked: ${escape(readAge(check.checkedAt))}` : 'Not checked yet'}</span><div class="usage-row-name">${accountMark(provider)}<div><strong>${escape(name)}</strong>${plan ? `<span class="plan">${escape(plan)}</span>` : ''}</div></div>${status ? `<span class="usage-status" data-status="${escape(check?.status || 'unchecked')}" role="status">${escape(status)}</span>` : ''}${reason ? `<span class="usage-stale-why">${escape(reason)}</span>` : ''}${accountActions(account, name)}</div>
     <div class="usage-row-windows">${shown.length ? shown.map(w => usageWindowRow(w, display)).join('') : `<p class="usage-row-note">${escape(message)}</p>`}${more.length ? `<details class="usage-more" data-key="more-${escape(account.id)}"><summary>More limits (${more.length})</summary>${more.map(w => usageWindowRow(w, display)).join('')}</details>` : ''}${windows.length && check?.message && !stale ? `<p class="usage-row-note" role="status">${escape(check.message)}</p>` : ''}${spentNote}</div>
     ${provider === 'opencode' ? `<p class="section-note quota-local-usage">Used on this PC (last 7 days): ${check?.localSpending?.week ? `$${check.localSpending.week.cost.toFixed(2)}, ${number(check.localSpending.week.input)} input, ${number(check.localSpending.week.output)} output, ${number(check.localSpending.week.cacheRead)} cache read tokens` : 'Unavailable'}</p>` : ''}
   </article>`;
-  }
-
-  function ledgerTable() {
-    const state = getState();
-    return state.ledger.length ? `<div class="table-scroll"><table><thead><tr><th>Time</th><th>Provider / model</th><th>Input</th><th>Output</th><th>Status</th></tr></thead><tbody>${state.ledger.slice(0, 100).map(row => `<tr><td>${new Date(row.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</td><td><strong class="ledger-provider">${accountMark(row.provider)}${escape(providerName(row.provider))}</strong><small>${escape(row.model)}</small></td><td class="mono">${number(row.usage?.input)}</td><td class="mono">${number(row.usage?.output)}</td><td><span class="ledger-status ${row.status}">${escape(row.status)}</span></td></tr>`).join('')}</tbody></table></div>` : `<div class="empty-ledger"><span class="empty-illustration">${icon('chart')}</span><h3>No API requests yet</h3><p>Requests made through Paddock appear here.</p></div>`;
-  }
-  function renderAnalytics() {
-    const data = usageAnalytics(getState().ledger || [], period), values = data.points.map(point => point[metric]);
-    const measuredTokens = group => group.unknownUsage && !group.tokens ? '—' : number(group.tokens) + (group.unknownUsage ? '+' : '');
-    const maximum = Math.max(1, ...values), height = 125, width = 680;
-    const points = values.map((value, index) => `${index * width / Math.max(1, values.length - 1)},${height - value / maximum * (height - 12)}`).join(' ');
-    const metricName = metric === 'tokens' ? 'Reported tokens' : 'API requests';
-    const date = at => new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric' });
-    return `<section class="surface usage-analytics"><header class="section-label"><div><h2>API ledger &amp; analytics</h2><p>Requests recorded by Paddock.</p></div><div class="usage-analytics-controls"><select data-usage-period aria-label="API activity period">${[7,30,90].map(days => `<option value="${days}" ${days === period ? 'selected' : ''}>Last ${days} days</option>`).join('')}</select><button class="secondary" data-action="export">${icon('arrow')}Export</button></div></header>
-    <div class="usage-stat-grid"><div><span>API requests</span><strong>${number(data.requests)}</strong></div><div><span>Cloud API tokens</span><strong>${measuredTokens(data.cloud)}</strong></div><div><span>Local tokens</span><strong>${measuredTokens(data.local)}</strong></div><div><span>Average request time</span><strong>${data.averageMs === null ? '—' : (data.averageMs / 1000).toFixed(1) + 's'}</strong></div><div><span>Failed requests</span><strong>${number(data.failed)}</strong></div></div>
-    <div class="usage-chart-grid"><section class="usage-chart"><header><h3>${metricName}</h3><div class="usage-metric-toggle">${['requests','tokens'].map(item => `<button type="button" data-usage-metric="${item}" aria-pressed="${metric === item}">${item === 'requests' ? 'Requests' : 'Tokens'}</button>`).join('')}</div></header>${data.requests ? `<svg viewBox="0 0 ${width} ${height + 4}" role="img" aria-label="${metricName} over the last ${period} days. Highest daily count: ${number(Math.max(...values))}."><defs><linearGradient id="usage-chart-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent-blue)" stop-opacity=".45"/><stop offset="1" stop-color="var(--accent-pink)" stop-opacity="0"/></linearGradient></defs>${[0, .5, 1].map(y => `<path class="usage-chart-gridline" d="M0 ${height * y}H${width}"/>`).join('')}<polygon points="0,${height} ${points} ${width},${height}" fill="url(#usage-chart-fill)"/><polyline points="${points}" fill="none" stroke="var(--accent-blue)" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg><div class="usage-chart-dates"><span>${date(data.points[0].at)}</span><span>${date(data.points[Math.floor(data.points.length / 2)].at)}</span><span>${date(Date.now())}</span></div>` : '<p class="usage-chart-empty">No API requests in this period.</p>'}</section>
-    <section class="usage-provider-chart"><h3>Requests by provider</h3>${data.providers.length ? data.providers.slice(0,6).map(item => `<div class="usage-provider-bar"><span>${accountMark(item.provider)}${escape(providerName(item.provider))}</span><div><i style="width:${100 * item.requests / data.requests}%"></i></div><strong>${number(item.requests)}</strong></div>`).join('') : '<p class="usage-chart-empty">No recorded providers.</p>'}</section></div>
-    ${data.unknownUsage ? `<p class="field-hint">Token usage was not reported for ${data.unknownUsage} request${data.unknownUsage === 1 ? '' : 's'}.</p>` : ''}${data.measured < data.requests ? `<p class="field-hint">Request time is available for ${data.measured} of ${data.requests} records.</p>` : ''}
-    <details class="usage-ledger-details"><summary>Request log</summary>${ledgerTable()}<p class="ledger-foot">Latest 100 records shown. Export includes all records. Tool steps count as separate requests.</p></details></section>`;
   }
 
   function render() {
@@ -120,12 +135,8 @@ export function usagePage({ getState, call, toast, providerName, renderPage, ope
     const providers = [...(state.accountProviders || [])].sort((a, b) => a.name.localeCompare(b.name));
     const addPanel = addOpen ? `<div class="usage-add" id="usage-add-panel" role="group" aria-label="Add a subscription"><div class="usage-choices">${providers.map(providerTile).join('')}</div></div>` : '';
     return pageHeading('', 'Usage', 'Account-wide limits, checked every two minutes.', `<div class="usage-heading-actions"><button class="secondary" data-action="refresh" ${state.refreshing ? 'disabled aria-busy="true"' : ''}>${icon('refresh')}${state.refreshing ? 'Checking accounts…' : 'Refresh'}</button>${hidden.size ? `<button type="button" class="secondary" data-action="usage-hidden" aria-expanded="${addOpen}" aria-controls="usage-add-panel">Hidden accounts (${hidden.size})</button>` : ''}</div>`) +
-      `<section class="surface account-switch-settings usage-subscriptions"><div class="usage-groups">${accountCards}</div><div class="usage-add-slot"><button type="button" class="usage-add-button" data-action="usage-add" aria-expanded="${addOpen}" aria-controls="usage-add-panel">${icon('plus')}Add subscription</button>${addPanel}</div></section>${renderAnalytics()}`;
+      `<section class="surface account-switch-settings usage-subscriptions"><div class="usage-groups">${accountCards}</div><div class="usage-add-slot"><button type="button" class="usage-add-button" data-action="usage-add" aria-expanded="${addOpen}" aria-controls="usage-add-panel">${icon('plus')}Add subscription</button>${addPanel}</div></section>`;
   }
-
-  document.addEventListener('change', event => {
-    if (event.target.matches('[data-usage-period]')) { period = Number(event.target.value); renderPage(); document.querySelector('[data-usage-period]')?.focus({ preventScroll: true }); }
-  });
 
   async function showAccount(id) {
     const state = getState();
@@ -138,15 +149,15 @@ export function usagePage({ getState, call, toast, providerName, renderPage, ope
   }
   // Data-attribute buttons. Returns false when none matched, else true or the running promise.
   function click(button) {
-    if (button.dataset.usageMetric) { metric = button.dataset.usageMetric; renderPage(); document.querySelector(`[data-usage-metric="${metric}"]`)?.focus({ preventScroll: true }); return true; }
     if (button.dataset.usageShow) return showAccount(button.dataset.usageShow);
+    if (button.dataset.usageRemove) return button.getAttribute('aria-disabled') === 'true' ? true : removeAccount(button);
+    if (button.dataset.usageHide) return hideAccount(button);
     if (button.dataset.usageNewAccount) { addOpen = false; openNewAccount(button.dataset.usageNewAccount); return true; }
     return false;
   }
   const actions = {
     'usage-add'() { addOpen = !addOpen; renderPage(); ($('#usage-add-panel button:not([disabled])') || $('[data-action=usage-add]'))?.focus({ preventScroll: true }); },
-    'usage-hidden'() { addOpen = !addOpen; renderPage(); $('[data-usage-hidden-item], [data-action=usage-hidden]')?.focus({ preventScroll: true }); },
-    async export() { await call('ledger.export'); }
+    'usage-hidden'() { addOpen = !addOpen; renderPage(); $('[data-usage-hidden-item], [data-action=usage-hidden]')?.focus({ preventScroll: true }); }
   };
   return { render, click, actions };
 }

@@ -298,11 +298,8 @@ void main() {
       find.textContaining('No account limits reported yet.'),
       findsOneWidget,
     );
-    expect(
-      find.text('Unknown'),
-      findsOneWidget,
-    ); // Not a fabricated zero-dollar estimate.
-    expect(find.textContaining('2 unpriced requests'), findsOneWidget);
+    // The per-request API estimate is no longer shown on the phone.
+    expect(find.textContaining('unpriced requests'), findsNothing);
   });
 
   testWidgets('leaving the page during a refresh is safe', (tester) async {

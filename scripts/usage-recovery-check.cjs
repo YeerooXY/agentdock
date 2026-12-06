@@ -95,13 +95,6 @@ await context.addInitScript(() => { window.dock = { call: (m,p) => window.fixtur
       assert.doesNotMatch(await cursor.getAttribute('class'), /quota-exhausted|quota-stale/);
       await cursor.scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(out, name + '-cursor.png') });
       assert.deepEqual(await cursor.evaluate(el => [...el.querySelectorAll('*')].filter(e => e.getBoundingClientRect().width && e.getBoundingClientRect().right > innerWidth + 1).map(e => e.className)), [], name + ': Cursor overflow');
-      state.ledger = [{id:'local',at:Date.now(),provider:'strata',local:true,status:'completed',model:'local-model',usage:{total:800},durationMs:3000}, {id:'cloud',at:Date.now(),provider:'openai',status:'completed',model:'cloud-model',usage:{total:50},durationMs:1000}];
-      await page.evaluate(s => window.fixtureState(s), state); await page.waitForTimeout(100);
-      const stats = page.locator('.usage-stat-grid');
-      assert.equal(await stats.locator('div').filter({has:page.locator('span',{hasText:'Cloud API tokens'})}).locator('strong').innerText(),'50');
-      assert.equal(await stats.locator('div').filter({has:page.locator('span',{hasText:'Local tokens'})}).locator('strong').innerText(),'800');
-      await stats.scrollIntoViewIfNeeded(); await page.screenshot({path:path.join(out,name+'-local-cloud.png')});
-      assert.deepEqual(await stats.evaluate(el => [...el.querySelectorAll('*')].filter(e => e.getBoundingClientRect().width && e.getBoundingClientRect().right > innerWidth + 1).map(e => e.className)), [], name + ': usage totals overflow');
       assert.deepEqual(errors, []); results.push({ profile: name, sizes, violations, overflow, copilot: true, passed: true });
     } finally { await browser.close(); }
   }} finally { server.close(); }

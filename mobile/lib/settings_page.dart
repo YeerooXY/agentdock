@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'account_usage.dart';
-import 'project_turn_usage.dart';
 import 'dock_client.dart';
 import 'dock_style.dart';
 import 'help_link.dart';
@@ -31,7 +30,6 @@ class _SettingsPageState extends State<SettingsPage> {
   bool wasConnected = false, refreshPending = false;
   double textScale = 1.0;
   Timer? usageTimer;
-  int turnRefreshRevision = 0;
 
   @override
   void initState() {
@@ -69,7 +67,6 @@ class _SettingsPageState extends State<SettingsPage> {
     setState(() {
       loading = true;
       usageError = '';
-      turnRefreshRevision++;
     });
     try {
       var next = await widget.client.request('usage', {
@@ -148,7 +145,6 @@ class _SettingsPageState extends State<SettingsPage> {
         (usage?['accounts'] is List ? usage!['accounts'] as List : [])
             .whereType<Map>()
             .where((x) => x['visible'] != false);
-    final summary = usage?['summary'];
     final usagePanels = <Widget>[
       LayoutBuilder(
         builder: (context, constraints) {
@@ -279,11 +275,6 @@ class _SettingsPageState extends State<SettingsPage> {
             },
           ),
         ),
-      ProjectTurnUsage(
-        key: const ValueKey('project-turn-usage'),
-        client: c,
-        refreshRevision: turnRefreshRevision,
-      ),
       if (usage != null)
         Padding(
           padding: const EdgeInsets.only(top: 14),
@@ -293,11 +284,6 @@ class _SettingsPageState extends State<SettingsPage> {
               style: TextStyle(color: muted, height: 1.45),
             ),
           ),
-        ),
-      if (summary is Map)
-        Padding(
-          padding: const EdgeInsets.only(top: 14),
-          child: ApiUsageCard(summary: summary),
         ),
     ];
     final generalPanels = <Widget>[

@@ -115,10 +115,6 @@ await context.addInitScript(() => { window.dock = {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
       captures.push({ view, file, overflow });
       assert.equal(overflow, false, name + '/' + view);
-      if (view === 'usage') {
-        await page.locator('.usage-analytics').scrollIntoViewIfNeeded();
-        await page.screenshot({ path: path.join(out, `${name}-usage-analytics.png`) });
-      }
     }
     if (['after', 'glass'].includes(process.env.REVIEW_STAGE)) {
       assert.equal(await page.locator('#explorer-pane, #explorer-toggle, #explorer-backdrop, #launch-folder, #results-shortcut, [data-code-action=create], [data-web-action=create]').count(), 0);

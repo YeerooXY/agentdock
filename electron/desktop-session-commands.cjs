@@ -56,7 +56,7 @@ function desktopSessionCommands(h) {
     },
     'accounts.rename': async payload => {
       const renamed = accounts.rename(payload?.id, payload?.label);
-      for (const session of sessions.items.values()) if (session.accountId === renamed.id) session.accountLabel = renamed.label;
+      for (const session of sessions.items.values()) if ((session.accountId || `${session.provider}:default`) === renamed.id) session.accountLabel = renamed.label;
       publish(); return renamed;
     },
     'accounts.remove': async payload => {
