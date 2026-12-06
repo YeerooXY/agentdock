@@ -213,21 +213,77 @@ void main() {
     });
   });
 
-  group('flags dialogs taps cannot drive', () {
-    test('checkboxes allow several choices', () {
+  group('several questions and pick-several lists (captured)', () {
+    test('first question of three: tab row and options', () {
+      final d = parseAgentDialog(fixture('claude-questions-first.txt'), 'claude')!;
+      expect(d.unsupported, isNull);
+      expect(d.title, 'Which color?');
+      expect(d.tabs.map((t) => t.label), ['Color', 'Size', 'Extras']);
+      expect(d.tabs.any((t) => t.answered), isFalse);
+      expect(d.multiple, isFalse);
+      expect(d.options.map((o) => o.label), [
+        'Red', 'Green', 'Blue', 'Type something.', 'Chat about this',
+      ]);
+      expect(d.options[3].needsText, isTrue);
+    });
+    test('pick-several question: ticks and the Submit row', () {
+      final d = parseAgentDialog(fixture('claude-questions-multi.txt'), 'claude')!;
+      expect(d.title, 'Which extras?');
+      expect(d.tabs.map((t) => t.answered), [true, true, false]);
+      expect(d.multiple, isTrue);
+      expect(d.options.map((o) => o.label), [
+        'Cheese', 'Ham', 'Olives', 'Type something', 'Submit', 'Chat about this',
+      ]);
+      expect(d.options.map((o) => o.checked), [false, false, false, false, null, null]);
+      expect(d.options[1].detail, 'Add ham');
+      expect(d.options[3].needsText, isTrue);
+      expect(d.options[4].submit, isTrue);
+      expect(d.selected, 0);
+    });
+    test('a ticked row keeps the same signature', () {
+      final before = parseAgentDialog(fixture('claude-questions-multi.txt'), 'claude')!;
+      final after = parseAgentDialog(fixture('claude-questions-multi-checked.txt'), 'claude')!;
+      expect(after.options.first.checked, isTrue);
+      expect(after.signature, before.signature);
+    });
+    test('the selector on the Submit row', () {
+      for (final name in [
+        'claude-questions-multi-on-submit.txt',
+        'claude-question-multi-only-on-submit.txt',
+      ]) {
+        final d = parseAgentDialog(fixture(name), 'claude')!;
+        expect(d.options[d.selected].submit, isTrue, reason: name);
+        expect(d.options[d.selected].label, 'Submit');
+      }
+      final only = parseAgentDialog(fixture('claude-question-multi-only.txt'), 'claude')!;
+      expect(only.tabs.map((t) => t.label), ['Toppings']);
+      expect(only.options.where((o) => o.submit).length, 1);
+    });
+    test('the answer review has no Esc footer', () {
+      final d = parseAgentDialog(fixture('claude-questions-review.txt'), 'claude')!;
+      expect(d.options.map((o) => o.label), ['Submit answers', 'Cancel']);
+      expect(d.selected, 0);
+      expect(d.footer, '');
+      expect(d.title, startsWith('Review your answers'));
+      expect(d.title, contains('Which extras? → Cheese'));
+    });
+    test('a typed answer replaces the free-text row', () {
+      final d = parseAgentDialog(fixture('claude-question-typed.txt'), 'claude')!;
+      expect(d.options[d.selected].label, 'Purple please');
+      expect(d.tabs.map((t) => t.label), ['Color']);
+    });
+    test('other boxes still fall back to Terminal keys', () {
       final d = parseAgentDialog(
-        ' Pick features\n\n ❯ [ ] Tests\n   [x] Docs\n   [ ] CI\n\n Enter to select · Esc to cancel',
+        ' Pick features\n\n ❯ ☐ Tests\n   ☒ Docs\n\n Enter to select · Esc to cancel',
         'claude',
       )!;
       expect(d.unsupported, contains('several choices'));
-      expect(d.options, isEmpty);
     });
-    test('tabbed multi-question dialog', () {
-      final d = parseAgentDialog(
-        ' ← ☐ Scope  ☐ Style  ✔ Submit →\n\n Which scope?\n\n ❯ 1. Small\n   2. Large\n\n Enter to select · Esc to cancel',
-        'claude',
-      )!;
-      expect(d.unsupported, contains('several questions'));
+    test('options without a selector and no review heading are ignored', () {
+      expect(
+        parseAgentDialog('Pick one\n\n❯ 1. A\n  2. B', 'claude'),
+        isNull,
+      );
     });
   });
 

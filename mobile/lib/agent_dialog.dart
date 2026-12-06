@@ -20,12 +20,36 @@ class AgentDialogOption {
 
   /// Choosing this row starts free typing, so Paddock only moves to it.
   final bool needsText;
+
+  /// Ticked state in a pick-several list (`[ ]` / `[✔]`); null elsewhere.
+  final bool? checked;
+
+  /// The Submit row under a pick-several list.
+  final bool submit;
   const AgentDialogOption(
     this.label, {
     this.detail = '',
     this.number,
     this.needsText = false,
+    this.checked,
+    this.submit = false,
   });
+
+  AgentDialogOption withDetail(String more) => AgentDialogOption(
+    label,
+    detail: [detail, more].where((s) => s.isNotEmpty).join(' '),
+    number: number,
+    needsText: needsText,
+    checked: checked,
+    submit: submit,
+  );
+}
+
+/// One question in a dialog that asks several behind a tab row.
+class AgentDialogTab {
+  final String label;
+  final bool answered;
+  const AgentDialogTab(this.label, {this.answered = false});
 }
 
 class AgentDialog {
@@ -36,13 +60,21 @@ class AgentDialog {
 
   /// Null when taps can drive the dialog; otherwise why they cannot.
   final String? unsupported;
+
+  /// The questions in the tab row, without its Submit tab. Empty when the
+  /// dialog asks one question without a tab row.
+  final List<AgentDialogTab> tabs;
   const AgentDialog(
     this.title,
     this.options,
     this.selected,
     this.footer, {
     this.unsupported,
+    this.tabs = const [],
   });
+
+  /// A pick-several list: rows tick on Space and a Submit row confirms.
+  bool get multiple => options.any((o) => o.checked != null);
 
   /// Title and labels only. The selector, descriptions and previews change as
   /// the selection moves.
@@ -62,6 +94,9 @@ final _freeText = RegExp(
   caseSensitive: false,
 );
 final _scrollHint = RegExp(r'^[↑↓]\s*\d+ more');
+final _tick = RegExp(r'^\[([ xX✓✔])\]\s+(.*)$');
+final _tabRow = RegExp(r'^\s*(←\s+)?[☐☑☒]\s+\S');
+final _tabItem = RegExp(r'([☐☑☒✔])\s+(.+?)(?=\s{2,}|\s+[☐☑☒✔→]|\s*$)');
 final _escWord = RegExp(r'\besc(ape)?\b', caseSensitive: false);
 
 /// Reads [screen] (the viewport text) for [provider]'s dialog, or null.
@@ -81,21 +116,25 @@ AgentDialog? parseAgentDialog(
     last--;
   }
   if (last < 0 ||
-      !_escWord.hasMatch(lines[last]) ||
       RegExp(r'interrupt', caseSensitive: false).hasMatch(lines[last])) {
     return null;
   }
+  // Claude's answer review ends at its options, without an Esc footer.
+  final review =
+      !_escWord.hasMatch(lines[last]) &&
+      lines.any((l) => l.trim() == 'Review your answers');
+  if (!review && !_escWord.hasMatch(lines[last])) return null;
   // A narrow terminal wraps the footer; rows ending in a separator continue it.
-  var footerStart = last;
-  while (footerStart > 0 &&
+  var footerStart = review ? last + 1 : last;
+  while (!review &&
+      footerStart > 0 &&
       RegExp(r'[·|,]$').hasMatch(lines[footerStart - 1]) &&
       lines[footerStart - 1].trim().isNotEmpty) {
     footerStart--;
   }
-  final footer = lines
-      .sublist(footerStart, last + 1)
-      .map((l) => l.trim())
-      .join(' ');
+  final footer = review
+      ? ''
+      : lines.sublist(footerStart, last + 1).map((l) => l.trim()).join(' ');
 
   int indent(String line) => line.length - line.trimLeft().length;
   String stripSelector(String line) {
@@ -103,6 +142,28 @@ AgentDialog? parseAgentDialog(
     return profile.selectors.contains(t.isEmpty ? '' : t[0])
         ? t.substring(1).trimLeft()
         : t;
+  }
+
+  // The Submit row under a pick-several list is drawn deeper than the options
+  // ("❯    Submit"). Redraw it in the option column so it reads as a row.
+  var submitRow = -1, submitNumbered = false;
+  for (var i = footerStart - 1; i > 0 && submitRow < 0; i--) {
+    if (stripSelector(lines[i]).trim() != 'Submit') continue;
+    for (var j = i - 1; j >= 0 && j >= i - 4; j--) {
+      final ref = RegExp(
+        r'^(\s*(?:\S\s+)?)(\d{1,2}[.)]\s+)?\[[ xX✓✔]\]\s',
+      ).firstMatch(lines[j]);
+      if (ref == null) continue;
+      final col = ref[1]!.length;
+      final head = lines[i].trimLeft();
+      final marked = profile.selectors.contains(head[0]);
+      lines[i] = marked
+          ? '${head[0]}${' ' * (col - 1)}Submit'
+          : '${' ' * col}Submit';
+      submitRow = i;
+      submitNumbered = ref[2] != null;
+      break;
+    }
   }
 
   // The single selected row above the footer.
@@ -128,9 +189,9 @@ AgentDialog? parseAgentDialog(
   // Unselected rows align with the marked row's label, which sits after any
   // check mark: "❯ ✔ Dark mode" aligns with "    Light mode".
   final labelCol = textCol + checkWidth;
-  final numbered = _numbered.hasMatch(
-    markedBody.replaceFirst(RegExp(r'^✔\s*'), ''),
-  );
+  final numbered = selectedRow == submitRow
+      ? submitNumbered
+      : _numbered.hasMatch(markedBody.replaceFirst(RegExp(r'^✔\s*'), ''));
 
   bool optionStart(String line) {
     final t = line.trim();
@@ -139,7 +200,7 @@ AgentDialog? parseAgentDialog(
     // columns left of where labels start ("  ✔ Dark mode" above "❯   Light").
     if (t.startsWith('✔') && indent(line) + 2 == labelCol) return !numbered;
     if (indent(line) != labelCol) return false;
-    return !numbered || _numbered.hasMatch(t);
+    return !numbered || _numbered.hasMatch(t) || t == 'Submit';
   }
 
   // Extend to the first and last option; descriptions are deeper rows, and
@@ -180,13 +241,7 @@ AgentDialog? parseAgentDialog(
     final starts = i == selectedRow || optionStart(raw);
     if (!starts) {
       if (options.isEmpty) continue;
-      final last = options.last;
-      options[options.length - 1] = AgentDialogOption(
-        last.label,
-        detail: [last.detail, line].where((s) => s.isNotEmpty).join(' '),
-        number: last.number,
-        needsText: last.needsText,
-      );
+      options[options.length - 1] = options.last.withDetail(line);
       continue;
     }
     var body = i == selectedRow ? markedBody : line;
@@ -198,10 +253,15 @@ AgentDialog? parseAgentDialog(
       if (number <= lastNumber) return null;
       lastNumber = number;
       body = m[2]!;
-    } else if (numbered) {
+    } else if (numbered && i != submitRow) {
       return null;
     }
-    if (_checkbox.hasMatch(body)) {
+    bool? checked;
+    final tick = _tick.firstMatch(body);
+    if (tick != null) {
+      checked = tick[1] != ' ';
+      body = tick[2]!;
+    } else if (_checkbox.hasMatch(body)) {
       return AgentDialog(
         _title(lines, first, profile),
         const [],
@@ -220,25 +280,27 @@ AgentDialog? parseAgentDialog(
         label,
         detail: inline,
         number: number,
-        needsText: _freeText.hasMatch(label),
+        needsText: i != submitRow && _freeText.hasMatch(label),
+        checked: checked,
+        submit: i == submitRow,
       ),
     );
   }
   if (selected < 0 || options.length < 2 || options.length > 30) return null;
   final title = _title(lines, first, profile);
-  String? unsupported;
-  // Several questions share one dialog behind a tab row.
-  final above = lines.sublist(0, first).reversed.take(8).join('\n');
-  if (RegExp(r'[☐☑☒].*(Submit|☐|☑)|←.*→').hasMatch(above)) {
-    unsupported = 'This dialog has several questions. Use Terminal keys.';
+  // Several questions share one dialog behind a tab row: "← ☒ Size ☐ Extras
+  // ✔ Submit →". Enter on an answer moves to the next question by itself.
+  final tabs = <AgentDialogTab>[];
+  for (final line in lines.sublist(0, first).reversed.take(12)) {
+    if (!_tabRow.hasMatch(line)) continue;
+    for (final m in _tabItem.allMatches(line)) {
+      final label = m[2]!.trim();
+      if (m[1] == '✔' && label == 'Submit') continue;
+      tabs.add(AgentDialogTab(label, answered: m[1] == '☒' || m[1] == '☑'));
+    }
+    break;
   }
-  return AgentDialog(
-    title,
-    options,
-    selected,
-    footer,
-    unsupported: unsupported,
-  );
+  return AgentDialog(title, options, selected, footer, tabs: tabs);
 }
 
 /// The question above the options: up to three paragraphs, nearest last,
@@ -256,6 +318,7 @@ String _title(List<String> lines, int first, AgentDialogProfile profile) {
     if (t.isEmpty) {
       flush();
     } else if (_rule.hasMatch(t) ||
+        _tabRow.hasMatch(t) ||
         RegExp(r'^[▔▁]+$').hasMatch(t) ||
         profile.banner.hasMatch(t)) {
       current = [];

@@ -1,0 +1,17 @@
+────────────────────────────────────────────────────────────
+←  ☒ Color  ☒ Size  ☐ Extras  ✔ Submit  →
+
+Which extras?
+
+❯ 1. [ ] Cheese
+         Add cheese
+  2. [ ] Ham
+         Add ham
+  3. [ ] Olives
+         Add olives
+  4. [ ] Type something
+     Submit
+────────────────────────────────────────────────────────────
+  5. Chat about this
+
+Enter to select · Tab/Arrow keys to navigate · Esc to cancel

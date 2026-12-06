@@ -18,12 +18,17 @@ import 'dock_style.dart';
 class AgentDialogPanel extends StatefulWidget {
   final DockClient client;
 
-  /// Opens the Terminal keys sheet, for rows that need typed text.
+  /// Opens Terminal keys.
   final VoidCallback? onTerminalKeys;
+
+  /// Focuses the message box after a free-text row is selected, so the answer
+  /// is typed there and sent with Enter. Falls back to [onTerminalKeys].
+  final VoidCallback? onTypeAnswer;
   const AgentDialogPanel({
     super.key,
     required this.client,
     this.onTerminalKeys,
+    this.onTypeAnswer,
   });
 
   @override
@@ -127,9 +132,18 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
       await _waitFor(() => current().selected == next, pinned);
       now = current();
     }
-    if (now.options[index].needsText) {
-      // Typing happens in the terminal; Enter would submit an empty answer.
-      widget.onTerminalKeys?.call();
+    final option = now.options[index];
+    if (option.needsText) {
+      // The row is now a text field in the CLI; Enter would submit it empty.
+      // The message box pastes the typed answer and presses Enter.
+      (widget.onTypeAnswer ?? widget.onTerminalKeys)?.call();
+      return;
+    }
+    if (option.checked != null) {
+      // Space ticks or clears the row and leaves the selector where it is.
+      final was = option.checked;
+      await c.input(' ', id: id);
+      await _waitFor(() => current().options[index].checked != was, pinned);
       return;
     }
     await c.input('\r', id: id);
@@ -197,6 +211,11 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 14),
                   ),
+                if (shown.tabs.length > 1)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: _QuestionProgress(tabs: shown.tabs),
+                  ),
                 if (busy) const LinearProgressIndicator(minHeight: 2),
                 if (shown.unsupported != null)
                   Padding(
@@ -257,39 +276,108 @@ class _Choice extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    selected: selected,
-    label: option.needsText
-        ? '${option.label}, type in terminal'
-        : option.label,
-    excludeSemantics: true,
-    onTap: onTap,
-    child: OutlinedButton(
-      onPressed: onTap,
-      style: OutlinedButton.styleFrom(
-        alignment: Alignment.centerLeft,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        side: BorderSide(color: selected ? pink : blue.withValues(alpha: 0.4)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+  Widget build(BuildContext context) {
+    final ticked = option.checked;
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          option.number == null || option.submit
+              ? option.label
+              : '${option.number}. ${option.label}',
+          textAlign: TextAlign.left,
+        ),
+        if (option.detail.isNotEmpty)
           Text(
-            option.number == null
-                ? option.label
-                : '${option.number}. ${option.label}',
-            textAlign: TextAlign.left,
+            option.detail,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: muted),
           ),
-          if (option.detail.isNotEmpty)
-            Text(
-              option.detail,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, color: muted),
+      ],
+    );
+    return Semantics(
+      button: ticked == null,
+      checked: option.needsText ? null : ticked,
+      selected: selected,
+      label: option.needsText ? '${option.label}, type your answer' : option.label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: option.submit
+          ? FilledButton(
+              onPressed: onTap,
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                side: selected ? BorderSide(color: pink, width: 2) : null,
+              ),
+              child: const Text('Submit'),
+            )
+          : OutlinedButton(
+              onPressed: onTap,
+              style: OutlinedButton.styleFrom(
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                side: BorderSide(
+                  color: selected ? pink : blue.withValues(alpha: 0.4),
+                ),
+              ),
+              child: ticked == null || option.needsText
+                  ? text
+                  : Row(
+                      children: [
+                        Icon(
+                          ticked
+                              ? Icons.check_box
+                              : Icons.check_box_outline_blank,
+                          size: 22,
+                          color: ticked ? pink : muted,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(child: text),
+                      ],
+                    ),
+            ),
+    );
+  }
+}
+
+/// Which questions of a several-question dialog are answered.
+class _QuestionProgress extends StatelessWidget {
+  final List<AgentDialogTab> tabs;
+  const _QuestionProgress({required this.tabs});
+
+  @override
+  Widget build(BuildContext context) {
+    final done = tabs.where((t) => t.answered).length;
+    return Semantics(
+      label: '$done of ${tabs.length} questions answered',
+      excludeSemantics: true,
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final tab in tabs)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: tab.answered ? pink : muted.withValues(alpha: .4),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (tab.answered) ...[
+                    Icon(Icons.check, size: 14, color: pink),
+                    const SizedBox(width: 4),
+                  ],
+                  Text(tab.label, style: const TextStyle(fontSize: 12)),
+                ],
+              ),
             ),
         ],
       ),
-    ),
-  );
+    );
+  }
 }

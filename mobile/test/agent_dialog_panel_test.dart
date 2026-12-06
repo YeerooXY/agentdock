@@ -293,13 +293,13 @@ void main() {
     expect(c.inputs.map((x) => x['data']), ['\x1b']);
   });
 
-  testWidgets('multi-select dialogs show guidance, not taps', (tester) async {
+  testWidgets('unknown box styles show guidance, not taps', (tester) async {
     final c = FakeDock();
     addTearDown(c.dispose);
     c.state['sessions'][0]['provider'] = 'Claude';
     paint(
       c,
-      ' Pick\r\n\r\n ❯ [ ] Tests\r\n   [x] Docs\r\n\r\n Enter to select · Esc to cancel',
+      ' Pick\r\n\r\n ❯ ☐ Tests\r\n   ☒ Docs\r\n\r\n Enter to select · Esc to cancel',
     );
     await show(tester, c);
     expect(find.textContaining('several choices'), findsOneWidget);

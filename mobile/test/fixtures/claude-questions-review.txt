@@ -1,0 +1,12 @@
+────────────────────────────────────────────────────────────
+←  ☒ Size  ☒ Extras  ✔ Submit  →
+
+Review your answers
+
+ ● Which size?
+   → Small
+ ● Which extras?
+   → Cheese
+
+❯ 1. Submit answers
+  2. Cancel

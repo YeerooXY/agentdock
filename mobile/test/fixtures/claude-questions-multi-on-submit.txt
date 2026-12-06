@@ -1,0 +1,16 @@
+────────────────────────────────────────────────────────────
+←  ☒ Size  ☒ Extras  ✔ Submit  →
+
+Which extras?
+
+  1. [✔] Cheese
+         Add cheese
+  2. [ ] Ham
+         Add ham
+  3. [ ] Type something
+❯    Submit
+────────────────────────────────────────────────────────────
+  4. Chat about this
+
+Enter to select · Tab/Arrow keys to navigate · ctrl+g to
+edit in Node.exe" · Esc to cancel

@@ -1,0 +1,16 @@
+────────────────────────────────────────────────────────────
+←  ☐ Color  ☐ Size  ☐ Extras  ✔ Submit  →
+
+Which color?
+
+❯ 1. Red
+     Choose red
+  2. Green
+     Choose green
+  3. Blue
+     Choose blue
+  4. Type something.
+────────────────────────────────────────────────────────────
+  5. Chat about this
+
+Enter to select · Tab/Arrow keys to navigate · Esc to cancel

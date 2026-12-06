@@ -1,0 +1,15 @@
+────────────────────────────────────────────────────────────
+ ☐ Color
+
+Which color?
+
+  1. Red
+     Choose red
+  2. Blue
+     Choose blue
+❯ 3. Purple please
+────────────────────────────────────────────────────────────
+  4. Chat about this
+
+Enter to select · ↑/↓ to navigate · ctrl+g to edit in
+Node.exe" · Esc to cancel

@@ -1,0 +1,18 @@
+────────────────────────────────────────────────────────────
+←  ☐ Toppings  ✔ Submit  →
+
+Which toppings?
+
+  1. [ ] Cheese
+         Add cheese
+  2. [ ] Ham
+         Add ham
+  3. [ ] Olives
+         Add olives
+  4. [ ] Type something
+❯    Submit
+────────────────────────────────────────────────────────────
+  5. Chat about this
+
+Enter to select · ↑/↓ to navigate · ctrl+g to edit in
+Node.exe" · Esc to cancel
