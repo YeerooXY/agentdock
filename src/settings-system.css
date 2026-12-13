@@ -204,6 +204,17 @@
   min-height: 32px !important; height: 32px !important; margin: 0 !important; padding: 0 12px !important;
   border-radius: 6px; font-size: 12px !important; font-weight: 600;
 }
+.settings-overlay .settings-content .agent-header-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+/* Update controls sit under the name so long versions never squeeze it. */
+.settings-overlay .settings-content .agent-update-controls { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.settings-overlay .settings-content .agent-update-controls:empty { display: none; }
+.settings-overlay .settings-content :is(.agent-update-mode, .agent-lock-version) {
+  height: 32px; min-height: 32px; margin: 0; width: auto; border-radius: 6px; font-size: 12px !important;
+}
+/* Room on the right for the select arrow. */
+.settings-overlay .settings-content .agent-update-mode { padding: 0 30px 0 10px; min-width: 96px; }
+.settings-overlay .settings-content .agent-lock-version { padding: 0 8px; width: 12ch; font-family: var(--font-mono, Consolas, monospace); }
+.settings-overlay .settings-content .agent-row .btn-row[aria-disabled="true"] { opacity: 0.6; cursor: progress; }
 @media (max-width: 900px) {
   .settings-overlay .settings-content .directory-split { grid-template-columns: 1fr; }
 }

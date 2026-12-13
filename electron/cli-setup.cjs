@@ -139,6 +139,8 @@ function installEnvironment(runtime, directory, agentId) {
   return env;
 }
 
+// Agents dropped from the catalog whose managed folders can go.
+const RETIRED = ['gemini'];
 class CliSetup {
   constructor(root, runtime, { onChange = () => {}, onDetectError = () => {}, deferDetection = false, testMode = false, detect, run = runInstaller, verify = verifyExecutable, download, platform = process.platform, build = Number(os.release().split('.')[2] || 0), home = os.homedir(), localAppData = process.env.LOCALAPPDATA, findProgram: findProgramOverride } = {}) {
     this.downloads = new ManagedDownloads(root);
@@ -218,12 +220,17 @@ class CliSetup {
     const windows = this.platform === 'win32';
     return catalog.map(({ script, shScript, installArgs, npm, ignoreScripts, aliases, args, mcp, ...agent }) => ({ ...agent,
       installed: !!this.installed.get(agent.id), job: this.jobs[agent.id] || null,
+      update: this.installed.get(agent.id) && this.updates ? this.updates.status(agent.id) : null,
       installable: windows ? !agent.windowsBuild || this.build >= agent.windowsBuild : ['darwin', 'linux'].includes(this.platform) && !!(shScript || npm),
       requirement: !windows ? 'macOS or Linux' : agent.windowsBuild ? agent.windowsBuild >= 26100 ? 'Windows 11 24H2 or newer' : 'Windows 11 or newer' : 'Windows 10/11',
       installSource: (windows ? script : shScript) || `https://www.npmjs.com/package/${npm}`
     }));
   }
   changed() { atomicJson(this.file, this.jobs); this.onChange(); }
+  // Paddock-managed installs of agents Paddock no longer offers.
+  removeRetired() {
+    return Promise.all(RETIRED.map(id => fs.promises.rm(path.join(this.directory, id), { recursive: true, force: true }).catch(() => {})));
+  }
   async install(ids) {
     if (!Array.isArray(ids) || !ids.length || ids.length > catalog.length || ids.some(id => !byId.has(id))) throw new Error('Choose agents from the list.');
     if (this.testMode) throw new Error('Agent installation is disabled during tests.');

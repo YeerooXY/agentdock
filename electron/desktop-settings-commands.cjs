@@ -45,6 +45,21 @@ function desktopSettingsCommands(h) {
     'agents.install': async payload => {
       const result = await cliSetup.install(payload); skillPacks.list(); refreshAgents(); return result;
     },
+    'agents.checkUpdates': async () => { await cliSetup.updates.check(); return cliSetup.snapshot(); },
+    'agents.update': async payload => {
+      if (!payload || typeof payload.id !== 'string') throw new Error('Choose an agent from the list.');
+      await cliSetup.updates.update(payload.id, typeof payload.version === 'string' ? payload.version : 'latest');
+      refreshAgents(); return cliSetup.snapshot();
+    },
+    'agents.updateAll': async () => {
+      const results = await cliSetup.updates.updateAll();
+      refreshAgents(); return { results, agents: cliSetup.snapshot() };
+    },
+    'agents.updateMode': async payload => {
+      if (!payload || typeof payload.id !== 'string') throw new Error('Choose an agent from the list.');
+      await cliSetup.updates.setMode(payload.id, { mode: payload.mode, version: payload.version });
+      return cliSetup.snapshot();
+    },
     'ssh.scan': async payload => ssh.scan(payload),
     'ssh.approve': async payload => { const value = ssh.approve(payload); publish(); return value; },
     'ssh.check': async payload => { const value = await ssh.check(payload); publish(); return value; },

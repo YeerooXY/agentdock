@@ -19,8 +19,10 @@ function claudeAdapter() {
       ensureOwnedDirectory(path.dirname(launchTemp), launchTemp);
       return { editorRoots: [path.join(launchTemp, 'claude')], tempRoot: launchTemp };
     },
-    applyEnvironment(env, { account, wsl, tempRoot, bridge, purpose, wslPath, trustedFolder, trustFolder }) {
+    applyEnvironment(env, { account, wsl, tempRoot, bridge, purpose, wslPath, trustedFolder, trustFolder, updatesLocked }) {
       const editorTemp = tempRoot && bridge;
+      // A version lock in Settings keeps Claude's own updater from replacing it.
+      if (updatesLocked) env.DISABLE_AUTOUPDATER = '1';
       // WSL Claude reads its config from the Linux home, which Paddock does not edit.
       if (purpose === 'agent' && trustedFolder && !wsl) try { trustFolder?.(env, trustedFolder); } catch {}
       // Fullscreen rendering draws on the alternate screen, which keeps no

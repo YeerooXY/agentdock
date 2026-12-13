@@ -15,6 +15,7 @@ const { initialSettings } = require('./settings.cjs');
 const { openCodeSignedIn } = require('./opencode-auth.cjs');
 const { moveSlotTrims } = require('./console-appearance.cjs');
 const { CliSetup } = require('./cli-setup.cjs');
+const { CliUpdates } = require('./cli-updates.cjs');
 const { prepareAntigravityWorkerMcp } = require('./cli-launch.cjs');
 const { cells: consoleCells } = require('./console-layout.cjs');
 const { Sessions, validateConsoleDefaults } = require('./sessions.cjs');
@@ -492,6 +493,11 @@ app.whenReady().then(() => guardStartup(async () => {
     if (!crash.notices.includes(message)) crash.notices.push(message);
     if (windowReady) publish();
   } });
+  cliSetup.updates = new CliUpdates(cliSetup, { testMode, onChange: publish, getSettings: () => settings, persistSettings,
+    // Codex usage readers keep codex.exe open; they restart when next needed.
+    beforeUpdate: id => { if (id === 'codex') for (const reader of codexAccounts.values()) reader.stop(); },
+    isRunning: id => !!sessions?.list().some(item => item.provider === id && item.alive) });
+  if (!safeMode && !testMode) { cliSetup.removeRetired(); cliSetup.updates.start(); }
   let claude = null;
   await startupStep('Claude Code check', () => { claude = findClaude(); }, { optional: true });
   const usageDirectory = path.join(root, 'usage-reader'); fs.mkdirSync(usageDirectory, { recursive: true });

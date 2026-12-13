@@ -15,7 +15,7 @@ export function mountShell(root, { consoleProviders, providerName }) {
       <button data-page="usage">${icon('chart')}Usage</button>
     </nav>
     <span class="sidebar-edge" aria-hidden="true"></span>
-    <div class="sidebar-bottom"><button data-page="settings">${icon('settings')}Settings</button></div>
+    <div class="sidebar-bottom"><button data-page="settings"><span class="notification-icon">${icon('settings')}<span id="update-count" class="notification-badge" hidden></span></span>Settings</button></div>
   </aside>
     <div class="window-drag-handle" data-window-drag title="Drag to move. Double-click for fullscreen." aria-hidden="true"></div><button class="titlebar-search" data-action="open-search" aria-label="Search projects, consoles and pages" aria-keyshortcuts="Control+K" aria-haspopup="dialog" title="Search projects, consoles and pages">${icon('search')}<span>Search projects, consoles and pages</span><kbd aria-hidden="true">Ctrl K</kbd></button><div class="window-actions"><button data-action="minimize" aria-label="Minimize">${icon('minus')}</button><button data-action="fullscreen" aria-label="Fullscreen" title="Fullscreen">${icon('expand')}</button><button data-action="tray" aria-label="Hide in system tray" title="Hide in system tray">${icon('close')}</button></div></header>
     <div id="startup-notices" aria-live="polite"></div>

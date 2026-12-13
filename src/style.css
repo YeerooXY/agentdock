@@ -758,3 +758,4 @@ button[data-action="new"].is-holding .new-console-mark>.icon { transform:scale(1
 .startup-notice { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 16px; background:#332a1e; color:#f5dbb2; border-bottom:1px solid #725c38; font-size:12px; line-height:1.5 }
 .startup-notice span { flex:1; min-width:200px }
 .startup-notice button { white-space:normal }
+.startup-notice-actions { display:flex; gap:8px; flex-wrap:wrap }

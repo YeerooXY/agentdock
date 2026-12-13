@@ -140,7 +140,7 @@ class SessionLauncher {
       for (const key of Object.keys(env)) if (key.toLowerCase() === 'path') delete env[key];
       env.PATH = path.dirname(node) + path.delimiter + currentPath;
     }
-    strategy.applyEnvironment(env, { account, wsl: isWsl, tempRoot, bridge, purpose, wslPath, trustFolder: require('./claude-folder-trust.cjs').trustClaudeFolder, trustedFolder: purpose === 'agent' && raw.provider === 'claude' ? savedProjectFolder(h.getProjects(), raw.projectId, cwd) : null });
+    strategy.applyEnvironment(env, { account, wsl: isWsl, tempRoot, bridge, purpose, wslPath, updatesLocked: !!h.getCliSetup()?.updates?.updatesLocked(raw.provider), trustFolder: require('./claude-folder-trust.cjs').trustClaudeFolder, trustedFolder: purpose === 'agent' && raw.provider === 'claude' ? savedProjectFolder(h.getProjects(), raw.projectId, cwd) : null });
     const hold = () => {
       if (!stage) h.starting.set(id, { id, slot, width, height, alive: true });
       return () => { if (!stage) h.starting.delete(id); };

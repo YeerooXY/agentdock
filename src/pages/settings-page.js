@@ -26,12 +26,31 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
   function installedAgents() {
     const all = getState().agents || [];
     const installed = all.filter(agent => agent.installed), available = all.filter(agent => !agent.installed);
+    const updateSub = update => {
+      if (!update) return 'Ready on this PC';
+      if (update.updating) return 'Updating…';
+      if (update.error) return escape(update.error);
+      const version = update.version ? `Version ${escape(update.version)}` : 'Ready on this PC';
+      if (update.target) return `${version}. ${update.mode === 'lock' ? `Locked to ${escape(update.target)}` : `${escape(update.target)} available`}`;
+      if (!update.checkable) return `${version}. Updates itself or through its installer`;
+      return update.latest ? `${version}. Up to date` : version;
+    };
+    const updateControls = agent => {
+      const update = agent.update || {}, id = escape(agent.id), modes = [['notify', 'Notify'], ['auto', 'Auto'], ...(update.lockable ? [['lock', 'Lock']] : [])];
+      const select = update.checkable ? `<select class="agent-update-mode" data-agent-update-mode="${id}" aria-label="${escape(agent.name)} updates" ${update.updating ? 'aria-disabled="true"' : ''}>${modes.map(([value, label]) => `<option value="${value}" ${update.mode === value ? 'selected' : ''}>${label}</option>`).join('')}</select>` : '';
+      const lock = update.mode === 'lock' ? `<input class="agent-lock-version" data-agent-lock-version="${id}" value="${escape(update.locked || '')}" aria-label="${escape(agent.name)} locked version" inputmode="decimal" spellcheck="false" size="9">` : '';
+      const button = update.target ? `<button type="button" class="primary btn-row" data-agent-update="${id}" data-version="${escape(update.mode === 'lock' ? update.target : 'latest')}" ${update.updating ? 'aria-disabled="true"' : ''}>${update.mode === 'lock' ? 'Install' : 'Update to'} ${escape(update.target)}</button>`
+        : !update.checkable ? `<button type="button" class="secondary btn-row" data-agent-update="${id}" data-version="latest" ${update.updating ? 'aria-disabled="true"' : ''}>Reinstall latest</button>` : '';
+      // The button comes first: when it goes, focus moves on to this row's mode menu.
+      return `<div class="agent-update-controls">${button}${select}${lock}</div>`;
+    };
     const agentRow = agent => {
       const job = agent.job, busy = job?.state === 'installing' || job?.state === 'queued';
-      const sub = job?.state === 'error' ? escape(job.error) : job?.state === 'installing' ? 'Installing…' : job?.state === 'queued' ? 'Waiting…' : agent.installed ? 'Ready on this PC' : !agent.installable && agent.requirement ? escape(agent.requirement) : 'Available to install';
-      return `<div class="agent-row" data-agent-row="${escape(agent.id)}">${accountMark(agent.id)}<div class="agent-row-main"><div class="agent-row-title"><strong class="agent-row-name">${escape(agent.name)}</strong>${agent.command ? `<code class="cmd-badge">${escape(agent.command)}</code>` : ''}</div><small class="agent-row-sub">${sub}</small></div><button type="button" class="${agent.installed ? 'secondary' : 'primary'} btn-row" data-agent-install="${escape(agent.id)}" ${busy ? 'disabled' : ''}>${agent.installed ? 'Update' : 'Install'}</button></div>`;
+      const sub = job?.state === 'error' ? escape(job.error) : job?.state === 'installing' ? 'Installing…' : job?.state === 'queued' ? 'Waiting…' : agent.installed ? updateSub(agent.update) : !agent.installable && agent.requirement ? escape(agent.requirement) : 'Available to install';
+      const action = agent.installed ? updateControls(agent) : `<button type="button" class="primary btn-row" data-agent-install="${escape(agent.id)}" ${busy ? 'disabled' : ''}>Install</button>`;
+      return `<div class="agent-row" data-agent-row="${escape(agent.id)}">${accountMark(agent.id)}<div class="agent-row-main"><div class="agent-row-title"><strong class="agent-row-name">${escape(agent.name)}</strong>${agent.command ? `<code class="cmd-badge">${escape(agent.command)}</code>` : ''}</div><small class="agent-row-sub">${sub}</small></div>${action}</div>`;
     };
-    return `<section class="surface installed-agents-surface"><div class="section-label"><div><h2>Installed agents</h2><p class="field-hint">${installed.length} ready on this PC, ${available.length} available to install</p></div><button type="button" class="secondary" data-action="agent-setup">Set up agents</button></div><div class="directory-split"><div class="dir-column" aria-label="Installed on this PC"><div class="dir-col-head"><h3 class="dir-col-title">Installed on this PC</h3><span class="count-tag">${installed.length} ready</span></div>${installed.length ? installed.map(agentRow).join('') : '<p class="field-hint">No agents detected on this PC yet.</p>'}</div><div class="dir-column" aria-label="Available to install"><div class="dir-col-head"><h3 class="dir-col-title">Available to install</h3><span class="count-tag muted">${available.length} available</span></div>${available.length ? available.map(agentRow).join('') : '<p class="field-hint">All supported agents are installed.</p>'}</div></div></section>`;
+    return `<section class="surface installed-agents-surface"><div class="section-label"><div><h2>Installed agents</h2><p class="field-hint">${installed.length} ready on this PC, ${available.length} available to install</p></div><div class="agent-header-actions"><button type="button" class="secondary" data-agent-check-updates>Check for updates</button><button type="button" class="secondary" data-action="agent-setup">Set up agents</button></div></div><div class="directory-split"><div class="dir-column" aria-label="Installed on this PC"><div class="dir-col-head"><h3 class="dir-col-title">Installed on this PC</h3><span class="count-tag">${installed.length} ready</span></div>${installed.length ? installed.map(agentRow).join('') : '<p class="field-hint">No agents detected on this PC yet.</p>'}</div><div class="dir-column" aria-label="Available to install"><div class="dir-col-head"><h3 class="dir-col-title">Available to install</h3><span class="count-tag muted">${available.length} available</span></div>${available.length ? available.map(agentRow).join('') : '<p class="field-hint">All supported agents are installed.</p>'}</div></div></section>`;
   }
   function quitSettings() {
     return '<section class="surface"><div class="setting-row"><span><strong>Quit Paddock</strong><small>Ends every console. Closing the window keeps them running in the tray.</small></span><button class="secondary danger" data-action="quit">Quit Paddock</button></div></section>';
@@ -124,7 +143,21 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
         $(`#grid-form .matrix-cell[data-grid-col="${focusGridCell.col}"][data-grid-row="${focusGridCell.row}"]`)?.focus({ preventScroll: true });
       }
     } else if (getPage() === 'agent-settings' && focusAgentId && document.activeElement === document.body) {
-      $(`[data-agent-install="${CSS.escape(focusAgentId)}"]`)?.focus({ preventScroll: true });
+      agentFocusTarget(focusAgentId)?.focus({ preventScroll: true });
+    }
+  }
+  // The row's action may disappear after an update; fall back to its mode menu, then the row.
+  function agentFocusTarget(id) {
+    const key = CSS.escape(id);
+    return $(`[data-agent-update="${key}"]`) || $(`[data-agent-install="${key}"]`) || $(`[data-agent-update-mode="${key}"]`) || $('[data-agent-check-updates]');
+  }
+  async function agentAction(id, work) {
+    focusAgentId = id;
+    try { await work(); } catch (error) { toast(error.message, true); }
+    finally {
+      // Safari does not focus a clicked button, so focus can stay on the scrolling settings region around the list.
+      const active = document.activeElement, list = $('.installed-agents-surface');
+      if (!active?.isConnected || active === document.body || active.contains(list) || !active.matches('button, select, input, textarea, a[href], [tabindex]:not([tabindex="-1"])')) agentFocusTarget(id)?.focus({ preventScroll: true });
     }
   }
 
@@ -157,6 +190,9 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
   document.addEventListener('change', async event => {
     const input = event.target;
     if (input.form?.getAttribute('id') === 'console-defaults-form' && input.name === 'provider') launchDefaultsFields();
+    const modeFor = input.dataset.agentUpdateMode, lockFor = input.dataset.agentLockVersion;
+    if (modeFor) return agentAction(modeFor, () => call('agents.updateMode', { id: modeFor, mode: input.value }));
+    if (lockFor) return agentAction(lockFor, () => call('agents.updateMode', { id: lockFor, mode: 'lock', version: input.value.trim() }));
     if (input.dataset.setting) {
       const checkbox = input.type === 'checkbox', key = input.dataset.setting, wasFocused = document.activeElement === input;
       const previous = getState().settings[key] ?? (checkbox ? !input.checked : input.value);
@@ -185,6 +221,29 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
       }).finally(() => {
         const target = $(`#grid-form .matrix-cell[data-grid-col="${columns}"][data-grid-row="${rows}"]`);
         if (target && document.activeElement === document.body) target.focus({ preventScroll: true });
+      });
+      return true;
+    }
+    if (button.matches('[data-agent-check-updates]')) {
+      if (button.getAttribute('aria-disabled') === 'true') return true;
+      button.setAttribute('aria-disabled', 'true'); button.textContent = 'Checking…';
+      call('agents.checkUpdates').then(list => {
+        const count = (list || []).filter(agent => agent.update?.target).length;
+        toast(count ? `${count} ${count === 1 ? 'update' : 'updates'} available.` : 'All agents are up to date.');
+      }).catch(error => toast(error.message, true)).finally(() => {
+        const target = $('[data-agent-check-updates]');
+        if (target) { target.removeAttribute('aria-disabled'); target.textContent = 'Check for updates'; if (document.activeElement === document.body) target.focus({ preventScroll: true }); }
+      });
+      return true;
+    }
+    if (button.dataset.agentUpdate) {
+      const id = button.dataset.agentUpdate, version = button.dataset.version;
+      if (button.getAttribute('aria-disabled') === 'true') return true;
+      button.setAttribute('aria-disabled', 'true');
+      agentAction(id, async () => {
+        const list = await call('agents.update', { id, version });
+        const agent = list?.find(x => x.id === id);
+        toast(`${agent?.name || id} is ${agent?.update?.version ? `on version ${agent.update.version}` : 'updated'}.`);
       });
       return true;
     }

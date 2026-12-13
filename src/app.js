@@ -35,7 +35,7 @@ import { providerNames } from './ui/providers.js';
 import { mountShell } from './ui/shell.js';
 import { lighting } from './ui/lighting.js';
 import { selectHold } from './ui/select-hold.js';
-import { startupNotices } from './ui/startup-notices.js';
+import { startupNotices, pendingCliUpdates } from './ui/startup-notices.js';
 import { applyTheme, ensureBackdropSky } from './ui/theme-sync.js';
 import { formSubmitter } from './ui/form-submit.js';
 import { isOpenConsole, isReady, gridSize, gridCapacity, coveredSlots, openPanel, resizeHandles } from './console/panels.js';
@@ -97,7 +97,10 @@ const delegateComposers = delegateComposer({ call, escape, toast, icon, openTask
 mountShell($('#app'), { consoleProviders, providerName });
 const submitForm = formSubmitter(toast);
 const lights = lighting();
-const notices = startupNotices(getState);
+const notices = startupNotices(getState, { call, toast, openAgents: () => {
+  navigatePage('agent-settings');
+  requestAnimationFrame(() => (document.querySelector('[data-agent-update]') || document.querySelector('[data-agent-check-updates]'))?.focus({ preventScroll: true }));
+} });
 const openFile = filePreviewDialog({ call, toast, icon });
 const appearance = consoleAppearance({ call, getState });
 const accounts = accountSettings({ getState, call, toast, providerName, getPage, renderPage, navigate: navigatePage, reducedMotion, submitForm });
@@ -276,6 +279,9 @@ function receive(next, knownSlices) {
   const readyCount = state.sessions.filter(isReady).length;
   $('#ready-count').textContent = readyCount; $('#ready-count').hidden = !readyCount;
   $('#ready-count').closest('button').setAttribute('aria-label', readyCount ? `Consoles, ${readyCount} ready for you` : 'Consoles');
+  const updateCount = pendingCliUpdates(state).length;
+  $('#update-count').textContent = updateCount; $('#update-count').hidden = !updateCount;
+  $('#update-count').closest('button').setAttribute('aria-label', updateCount ? `Settings, ${updateCount} agent ${updateCount === 1 ? 'update' : 'updates'} available` : 'Settings');
   terminals.renderScreenshot();
   applySidebar();
   tools.receive();
@@ -399,7 +405,7 @@ async function openNew(slot, overrides = null) {
 
 // Buttons with a data-action. Page controllers contribute their own actions.
 const actions = {
-  ...usage.actions, ...accounts.actions, ...tools.actions, ...accountMenuActions,
+  ...usage.actions, ...accounts.actions, ...tools.actions, ...accountMenuActions, ...notices.actions,
   'close-settings': () => closeSettings(),
   async 'toggle-console'(button) {
     if (view.expandedId === button.dataset.id) restoreExpandedConsole();
