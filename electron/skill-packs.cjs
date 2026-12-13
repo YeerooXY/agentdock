@@ -49,6 +49,8 @@ function walk(root, { rejectLinks = false, stampOnly = false } = {}) {
   };
   visit(''); return { files, bytes };
 }
+const UUID_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+const validProfile = p => p && UUID_ID.test(p.id || '') && typeof p.configDir === 'string' && path.isAbsolute(p.configDir);
 function linkLike(file) { try { const stat = fs.lstatSync(file); return stat.isSymbolicLink(); } catch { return false; } }
 function noLinkAncestors(file) {
   for (let current = path.resolve(file); ; current = path.dirname(current)) {
@@ -74,8 +76,8 @@ function rewriteLinks(text, rel, renames) {
 }
 
 class SkillPacks {
-  constructor(root, { home = os.homedir(), bundled = path.join(__dirname, '..', 'skills'), getAgents = () => [], downloads = null, onChange = () => {}, catalogEntries = catalog, ensurePack = ensureCatalogPack, getPreferences = () => ({}), deferScan = false } = {}) {
-    Object.assign(this, { root, home, bundled, getAgents, downloads, onChange, catalogEntries, ensurePack, getPreferences });
+  constructor(root, { home = os.homedir(), bundled = path.join(__dirname, '..', 'skills'), getAgents = () => [], downloads = null, onChange = () => {}, catalogEntries = catalog, ensurePack = ensureCatalogPack, getPreferences = () => ({}), getProfiles = () => [], deferScan = false } = {}) {
+    Object.assign(this, { root, home, bundled, getAgents, downloads, onChange, catalogEntries, ensurePack, getPreferences, getProfiles });
     this.local = path.join(root, 'skill-packs'); this.file = path.join(root, 'skill-packs.json');
     this.busy = false; this.cache = deferScan ? [] : null; this.overrides = new Map();
   }
@@ -135,11 +137,34 @@ class SkillPacks {
   }
   pack(id) { const item = this.packs().find(x => x.id === id); if (!item) throw Error('Choose an available skill pack.'); return item; }
   targetDir(target) { return path.join(this.home, ...target.dir); }
+  // Claude account profiles read skills from their own configuration folder,
+  // not ~/.claude, so each profile is a target of its own.
+  profileTargets() {
+    let profiles = []; try { profiles = this.getProfiles() || []; } catch {}
+    return profiles.filter(p => validProfile(p)).map(p => ({ id: `claude-profile:${p.id}`, agents: ['claude'], profile: p.label, path: path.join(p.configDir, 'skills') }));
+  }
+  // Every folder Paddock may manage, installed agent or not.
+  allTargets() { return [...targets.map(t => ({ ...t, path: this.targetDir(t) })), ...this.profileTargets()]; }
   // Folders for the agents installed now; the shared folder is always included.
   applicable() {
     const installed = new Set(this.getAgents().filter(x => x.installed).map(x => x.id)), names = new Map(this.getAgents().map(x => [x.id, x.name]));
-    return targets.filter(t => t.always || t.agents.some(id => installed.has(id)))
-      .map(t => ({ ...t, path: this.targetDir(t), agentNames: t.agents.filter(id => installed.has(id)).map(id => names.get(id) || id) }));
+    const agentNames = t => t.agents.filter(id => installed.has(id)).map(id => names.get(id) || id).map(name => t.profile ? `${name} (${t.profile})` : name);
+    return this.allTargets().filter(t => t.always || t.agents.some(id => installed.has(id))).map(t => ({ ...t, agentNames: agentNames(t) }));
+  }
+  // Gives account profiles the packs already installed for this PC's agents.
+  // Packs installed nowhere, and copies the user changed, stay as they are.
+  syncProfiles() {
+    if (!this.profileTargets().length) return Promise.resolve([]);
+    return this.run(() => {
+      const results = [], applicable = this.applicable(), profileIds = new Set(this.profileTargets().map(t => t.id));
+      for (const pack of this.packs().filter(p => p.dir)) {
+        const described = this.describe(pack, applicable);
+        if (!described.targets.some(t => !profileIds.has(t.id) && t.state === 'installed')) continue;
+        const missing = applicable.filter(t => profileIds.has(t.id) && described.targets.find(x => x.id === t.id)?.state === 'not-installed');
+        if (missing.length) results.push(...this.publish(pack, missing, false).map(r => ({ pack: pack.id, ...r })));
+      }
+      return results;
+    });
   }
   inspect(pack, folder, expected) {
     const dest = path.join(folder, pack.id);
@@ -206,7 +231,7 @@ class SkillPacks {
       const { packs, results } = await new Promise((resolve, reject) => {
         const worker = new Worker(path.join(__dirname, 'skill-startup-worker.cjs'), { workerData: {
           root: this.root, home: this.home, bundled: this.bundled, catalogEntries: this.catalogEntries,
-          agents: this.getAgents(), preferences: this.getPreferences(), update
+          agents: this.getAgents(), preferences: this.getPreferences(), profiles: this.profileTargets().length ? this.getProfiles() : [], update
         } });
         worker.once('message', resolve);
         worker.once('error', reject);
@@ -225,7 +250,7 @@ class SkillPacks {
     const file = path.join(this.root, 'skill-startup-cache.json');
     let previous; try { previous = readJson(file, {}); } catch {}
     const next = {}, results = [], applicable = this.applicable();
-    const folders = targets.map(target => ({ ...target, path: this.targetDir(target) }));
+    const folders = this.allTargets();
     const renderer = [__filename, require.resolve('./skill-policy.cjs'), require.resolve('./skill-catalog.cjs')].map(file => hash(fs.readFileSync(file)));
     const stamp = pack => {
       try {
@@ -329,7 +354,7 @@ class SkillPacks {
         const pack = this.pack(id);
         this.overrides.set(id, automatic);
         if (!pack.dir) return [];
-        return this.publish(pack, targets.map(t => ({ ...t, path: this.targetDir(t) })), true);
+        return this.publish(pack, this.allTargets(), true);
       });
     } catch (error) {
       if (previous === undefined) this.overrides.delete(id); else this.overrides.set(id, previous);
@@ -407,8 +432,8 @@ class SkillPacks {
     return this.run(() => {
       if (!validId(id)) throw Error('Choose an available skill pack.');
       const results = [];
-      for (const target of targets) {
-        const dest = path.join(this.targetDir(target), id);
+      for (const target of this.allTargets()) {
+        const dest = path.join(target.path, id);
         if (!fs.existsSync(dest) || linkLike(dest)) continue;
         const manifest = readJson(path.join(dest, MANIFEST), null);
         if (!manifest || manifest.pack !== id || !manifest.files) continue;
@@ -427,4 +452,10 @@ class SkillPacks {
     });
   }
 }
-module.exports = { SkillPacks, targets, frontmatter, MANIFEST };
+// Claude account profiles with their configuration folders, for SkillPacks.
+function claudeSkillProfiles(accounts) {
+  return (accounts?.list('claude') || []).flatMap(p => {
+    try { return [{ id: p.id, label: p.label, configDir: accounts.getAccount(p.id, 'claude').configDir }]; } catch { return []; }
+  });
+}
+module.exports = { SkillPacks, targets, frontmatter, MANIFEST, claudeSkillProfiles };

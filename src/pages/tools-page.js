@@ -33,7 +33,8 @@ export function toolsPage({ getState, receiveState, call, toast, getPage, render
   let renderedList = '';
 
   const onToolsPage = () => getPage() === 'tools' || getPage() === 'add-tools';
-  function render() { return getPage() === 'add-tools' ? views().addTools() : views().tools(); }
+  // One page: connected tools, skills, then tools to add.
+  function render() { const v = views(); return v.tools() + v.skills() + v.addTools({ section: true }); }
   // Settings renders either Tools page through here so state updates can tell when the lists changed.
   function renderTracked() { const markup = render(); renderedList = listKey(); return markup; }
   function refreshSections(focused = document.activeElement) {
@@ -86,6 +87,7 @@ export function toolsPage({ getState, receiveState, call, toast, getPage, render
     if (section && section.dataset.items !== next) { const template = document.createElement('template'); template.innerHTML = setupRequests(state, escape); template.content.firstElementChild.dataset.items = next; section.replaceWith(template.content.firstElementChild); }
   }
   function mount() {
+    if (getPage() === 'add-tools') document.getElementById('add-tools')?.scrollIntoView({ block: 'start' });
     if (getPage() !== 'previews') return;
     $('.settings-content .page-heading').insertAdjacentHTML('afterend', flattenSettings(imageGenerator().render())); imageGenerator().mount();
   }

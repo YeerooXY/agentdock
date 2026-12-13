@@ -95,7 +95,7 @@ export function skillPackCards(state, e) {
     const items = packs.filter(pack => (pack.group || 'other') === id);
     return items.length ? `<section aria-label="${title}"><h3>${title}</h3>${items.map(renderPack).join('')}</section>` : '';
   }).join('');
-  return `<section class="skill-packs surface"><div class="section-label"><h2>Skill packs <span class="optional">optional</span></h2><button type="button" class="subtle" data-skill-refresh ${busy ? 'disabled' : ''}>Check again</button></div><p class="field-hint">Installing copies a pack into each installed agent's skills folder. Agents load it only when a task matches. Uninstall removes the files Paddock added and keeps any you changed.</p>${groups}</section>`;
+  return `<section class="skill-packs surface"><div class="section-label"><h2 id="skills">Skills</h2><button type="button" class="subtle" data-skill-refresh ${busy ? 'disabled' : ''}>Check again</button></div><p class="field-hint">Installing copies a pack into each installed agent's skills folder. Agents load it only when a task matches. Uninstall removes the files Paddock added and keeps any you changed.</p>${groups}</section>`;
 }
 
 export function creativeToolCards(state, e) {

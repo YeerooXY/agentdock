@@ -1,6 +1,12 @@
 'use strict';
-const settings = new Set(['appearance', 'console-settings', 'agent-settings', 'devices', 'api-settings', 'tools', 'add-tools', 'instructions', 'general-settings']);
+const settings = new Set(['appearance', 'console-settings', 'agent-settings', 'devices', 'api-settings', 'tools', 'instructions', 'general-settings']);
 async function openPage(page, target) {
+  // Add tools is the last section of Tools & skills.
+  if (target === 'add-tools') {
+    await openPage(page, 'tools');
+    await page.locator('#add-tools').scrollIntoViewIfNeeded();
+    return;
+  }
   if (target === 'settings') {
     await page.locator('.sidebar-bottom [data-page=settings]').click();
     return;

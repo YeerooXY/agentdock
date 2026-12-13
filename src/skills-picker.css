@@ -1,0 +1,16 @@
+/* Skills and tools picker opened from a console header. */
+dialog.skills-picker { width: 560px; max-height: min(680px, calc(100vh - 48px)); display: flex; flex-direction: column; gap: 12px; overflow: hidden }
+dialog.skills-picker:not([open]) { display: none }
+.skills-picker .dialog-heading { align-items: center }
+.skills-picker .dialog-heading h2 { margin: 0; font-size: 21px }
+.skills-picker .skills-search { display: grid; gap: 6px }
+.skills-picker .field-hint { margin: 0 }
+.skills-picker .skills-lists { overflow-y: auto; min-height: 0; margin: 0 -6px; padding: 0 6px }
+.skills-picker .skills-group h3 { margin: 14px 0 6px; font-size: 12px; font-weight: 600; color: var(--muted) }
+.skills-picker ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px }
+.skills-picker .skills-row { width: 100%; display: grid; gap: 3px; text-align: left; padding: 9px 12px; border: 0; border-radius: 10px; background: transparent; color: inherit; transition: background-color 120ms ease }
+.skills-picker .skills-row strong { font-size: 14px; font-weight: 600 }
+.skills-picker .skills-row small { color: var(--muted); font-size: 12px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+.skills-picker .skills-row:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--accent-pink) 14%, transparent); outline: none }
+.skills-picker .skills-empty { margin: 8px 0; color: var(--muted) }
+@media (prefers-reduced-motion: reduce) { .skills-picker .skills-row { transition: none } }

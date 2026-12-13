@@ -5,11 +5,18 @@ const { atomicJson, validateKeyId } = require('./storage.cjs');
 const { number } = require('./domain.cjs');
 const { runApi } = require('./api-run.cjs');
 const { NO_VALUE } = require('./command-result.cjs');
+const { consoleSkills } = require('./console-skills.cjs');
 
 function desktopToolCommands(h) {
   const { vault, hub, integrations, mcpCatalog, testMode, publish, dialog, getWindow, getSettings, persistSettings,
     projects, turns, workbench, getApiBusy, setApiBusy, updatePower, root, setLedger, setStorageError, resolveKey } = h;
   return {
+    // Skills and shared tools for one console's picker.
+    'console.skills': async payload => {
+      const session = h.sessions?.items.get(payload?.id);
+      if (!session?.alive || session.dismissed) throw new Error('This console is no longer open.');
+      return consoleSkills(session, { home: h.skillPacks?.home, connections: hub.config.connections });
+    },
     'vault.save': async payload => { vault.set(payload?.provider, payload?.key, payload?.label); hub.writeSummary(); await Promise.allSettled([...hub.clients.keys()].map(id => hub.disconnect(id))); publish(); return NO_VALUE; },
     'vault.remove': async payload => {
       validateKeyId(payload);

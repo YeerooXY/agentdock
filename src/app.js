@@ -11,6 +11,7 @@ import { consoleDragging } from './console-drag.js';
 import { consoleLayoutUI } from './console-layout-ui.js';
 import { consoleMotion } from './console-motion.js';
 import { newSessionDialog } from './console/new-session.js';
+import { skillsPicker } from './console/skills-picker.js';
 import { closeConsoleSnapshot, playConsoleStateEffect } from './console-effects.js';
 import { consoleAppearance } from './console-appearance.js';
 import { workbenchUI } from './workbench-ui.js';
@@ -430,6 +431,10 @@ const actions = {
       await selectSession(next.id);
       requestAnimationFrame(() => { const terminal = terminals.get(next.id); if (terminal) terminal.term.focus(); else button.focus(); });
     } });
+  },
+  'console-skills'(button) {
+    const session = state.sessions.find(item => item.id === button.dataset.id);
+    if (session) skillsPicker(session, button, { call, toast, paste: (id, text) => terminals.paste(id, text) });
   },
   async 'end-session'(button) {
     const id = button.dataset.id || view.selectedId, worker = state.sessions.find(item => item.id === id && item.taskId);

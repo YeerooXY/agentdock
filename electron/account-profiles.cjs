@@ -17,7 +17,8 @@ const cleanLabel = value => {
 };
 
 class AccountProfiles {
-  constructor(root, { env = process.env, home = os.homedir(), registry = providerAccounts } = {}) {
+  constructor(root, { env = process.env, home = os.homedir(), registry = providerAccounts, onLoginCompleted = () => {} } = {}) {
+    this.onLoginCompleted = onLoginCompleted;
     root = require('./platform.cjs').realRoot(root);
     this.root = path.join(root, 'agent-accounts');
     this.file = path.join(root, 'agent-accounts.json');
@@ -145,6 +146,7 @@ class AccountProfiles {
     if (!profile) return;
     profile.loginCompletedAt = completed ? Date.now() : null;
     this.persist();
+    if (completed) this.onLoginCompleted(profile);
   }
   defaultConfigDir(provider) {
     if (provider === 'codex') {

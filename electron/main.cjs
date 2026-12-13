@@ -43,7 +43,7 @@ const { ToolIntegrations, runProgram } = require('./integrations.cjs');
 const { McpCatalog } = require('./mcp-catalog.cjs');
 const { known: policyLimits, budgetUnit } = require('./tool-policy.cjs');
 const { ManagedDownloads } = require('./managed-downloads.cjs');
-const { SkillPacks } = require('./skill-packs.cjs');
+const { SkillPacks, claudeSkillProfiles } = require('./skill-packs.cjs');
 const { taskGuidance } = require('./task-guidance.cjs');
 const { ledgerSummary } = require('./domain.cjs');
 const { APP_ID, taskbarIcon, developmentShortcuts } = require('./windows-identity.cjs');
@@ -472,7 +472,8 @@ app.whenReady().then(() => guardStartup(async () => {
   if (process.platform !== 'win32' && !testMode) await startupStep('Finding installed programs', () => { process.env.PATH = loginPath(); }, { optional: true });
   await startupStep('preparing the data folder', () => { root = app.getPath('userData'); fs.mkdirSync(root, { recursive: true }); root = require('./platform.cjs').realRoot(root); });
   crash.step = 'loading saved data'; crash.log('INFO', crash.step);
-  accounts = new AccountProfiles(root);
+  // A newly signed-in Claude profile gets the skill packs the other agents have.
+  accounts = new AccountProfiles(root, { onLoginCompleted: () => { skillPacks?.syncProfiles().then(publish, error => crash.log('WARN', `Skill sync: ${error.message}`)); } });
   // CLIs with one fixed system credential (Antigravity) switch accounts instead of separating folders.
   credentialSwitch = new CredentialSwitch(root, { safeStorage,
     providers: Object.fromEntries(require('./provider-account-capabilities.cjs').listAccountProviders().filter(item => item.switch).map(item => [item.id, { target: item.switch.target, name: item.name }])),
@@ -514,7 +515,7 @@ app.whenReady().then(() => guardStartup(async () => {
   const savedSettings = readJson(path.join(root, 'settings.json'), {});
   settings = initialSettings(savedSettings, defaultFolder, capabilities);
   const skillsHome = (!startupCheck && process.env.PADDOCK_SKILLS_HOME) || (testMode ? path.join(root, 'test-skills-home') : os.homedir());
-  skillPacks = new SkillPacks(root, { home: skillsHome, deferScan: true, getAgents: () => cliSetup.snapshot(), getPreferences: () => settings.skillAuto || {}, downloads: new ManagedDownloads(root), onChange: publish });
+  skillPacks = new SkillPacks(root, { home: skillsHome, deferScan: true, getAgents: () => cliSetup.snapshot(), getPreferences: () => settings.skillAuto || {}, getProfiles: () => claudeSkillProfiles(accounts), downloads: new ManagedDownloads(root), onChange: publish });
   ledger = readJson(path.join(root, 'ledger.json'), []);
   messageUsage = new MessageUsage(root);
   updates = new Updates(root, app.getVersion(), { onChange: publish });
@@ -675,7 +676,7 @@ app.whenReady().then(() => guardStartup(async () => {
   turns.codePanel = codePanel;
   turns.on('tracking-error', ({ owner, message }) => workbench.alerts.send({ title: 'Code capture needs attention', message, sessionId: owner, kind: 'error' }));
   prompts.on('changed', publish);
-  mobile = new MobileCompanion(root, safeStorage, { codePanel, sessions, concepts: workbench.concepts, redactImageText: value => hub.redact(value), results: workbench.results, alerts: workbench.alerts, prompts, getUsage: usageSnapshot, getUsageTurns: () => [...(messageUsage?.items || []), ...apiMessages(ledger || [])], refreshUsage: refreshLimits, getDefaults: () => ({ ...settings.consoleDefaults, permissions: settings.agentPermissions }), worktrees, endMobileSession: (id, choice, valid) => endMobileSession(id, choice, valid, { sessions, getSettings: () => settings, persistSettings, worktrees }), getModels: modelChoices, toolsStatus: true, getSettings: () => { const shared = hub.snapshot(), keys = vault.list(); return { shared, keys, integrations: integrations.snapshot(shared.connections, keys), setupRequests: workbench.snapshot().setupRequests, redact: value => hub.redact(value) }; }, stateSync: { history: phoneHistory, enabled: stateV2Enabled }, getTasks: () => tasks, knowledge: workbench.knowledgeAccess, getKey: id => vault.get(id), networkScript: app.isPackaged ? path.join(process.resourcesPath, 'mobile-network.ps1') : path.join(__dirname, 'mobile-network.ps1'), program: process.execPath, testMode });
+  mobile = new MobileCompanion(root, safeStorage, { codePanel, sessions, concepts: workbench.concepts, redactImageText: value => hub.redact(value), skillSources: () => ({ home: skillPacks.home, connections: hub.config.connections }), results: workbench.results, alerts: workbench.alerts, prompts, getUsage: usageSnapshot, getUsageTurns: () => [...(messageUsage?.items || []), ...apiMessages(ledger || [])], refreshUsage: refreshLimits, getDefaults: () => ({ ...settings.consoleDefaults, permissions: settings.agentPermissions }), worktrees, endMobileSession: (id, choice, valid) => endMobileSession(id, choice, valid, { sessions, getSettings: () => settings, persistSettings, worktrees }), getModels: modelChoices, toolsStatus: true, getSettings: () => { const shared = hub.snapshot(), keys = vault.list(); return { shared, keys, integrations: integrations.snapshot(shared.connections, keys), setupRequests: workbench.snapshot().setupRequests, redact: value => hub.redact(value) }; }, stateSync: { history: phoneHistory, enabled: stateV2Enabled }, getTasks: () => tasks, knowledge: workbench.knowledgeAccess, getKey: id => vault.get(id), networkScript: app.isPackaged ? path.join(process.resourcesPath, 'mobile-network.ps1') : path.join(__dirname, 'mobile-network.ps1'), program: process.execPath, testMode });
   mobile.on('changed', publish);
   mobile.on('pairing-requested', () => { if (settings.notifications && !testMode) notifications?.show({ title: 'Approve a phone?', message: 'Compare the codes on your PC and phone before allowing access.', destination: 'phone-pairing' }); });
   const savedLimits = readJson(path.join(root, 'limits.json'), [], {
@@ -803,6 +804,7 @@ app.whenReady().then(() => guardStartup(async () => {
     const updateSkills = !safeMode && !startupCheck && (!testMode || !!process.env.PADDOCK_SKILLS_HOME);
     startupSkills = startupStep(updateSkills ? 'Managed skill update' : 'Skill inventory', async () => {
       const results = await skillPacks.updateManaged({ update: updateSkills });
+      if (updateSkills) results.push(...await skillPacks.syncProfiles());
       for (const result of results.filter(result => ['failed', 'skipped'].includes(result.state))) crash.log('WARN', `Skill ${result.pack}: ${result.reason}`);
       if (!quitting) { hub.writeSummary(); publish(); }
     }, { optional: true, skipInSafeMode: false });

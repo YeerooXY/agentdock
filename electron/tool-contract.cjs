@@ -4,5 +4,13 @@ const DOCK_TOOLS = [
   { name: 'dock_tools', description: 'Show enabled integrations and tool counts, fetching server metadata when uncached. Counts stay null on connection failure. Select a connection and optional query for 20 tool names per page; pass nextOffset as offset for more. Select a full tool name for its schema. Use dock/setup_status for setup.', inputSchema: { type: 'object', properties: { connection: { type: 'string' }, query: { type: 'string', maxLength: 200 }, offset: { type: 'integer', minimum: 0 }, tool: { type: 'string' } }, additionalProperties: false } },
   { name: 'dock_call', description: 'Call a shared tool with the name and arguments from dock_tools. Credentials are supplied by Paddock.', inputSchema: { type: 'object', properties: { tool: { type: 'string' }, arguments: { type: 'object', additionalProperties: true } }, required: ['tool', 'arguments'], additionalProperties: false } }
 ];
+// Agents pick tools by name and description. Naming the connected tools and
+// what they do lets a search for "3D model" or "upscale" find dock_call.
+function describedTools(connections = []) {
+  const list = connections.slice(0, 30).map(x => `${x.id} (${String(x.description || x.name || '').replace(/\s+/g, ' ').slice(0, 140)})`).join('; ');
+  if (!list) return DOCK_TOOLS;
+  const extra = { dock_tools: ` Connected now: ${list}.`, dock_call: ` Use a connected tool whenever the task fits, without waiting to be asked: ${list}.` };
+  return DOCK_TOOLS.map(tool => extra[tool.name] ? { ...tool, description: tool.description + extra[tool.name] } : tool);
+}
 const textResult = (text, isError = false) => ({ content: [{ type: 'text', text }], ...(isError ? { isError: true } : {}) });
-module.exports = { DOCK_TOOLS, textResult };
+module.exports = { DOCK_TOOLS, describedTools, textResult };

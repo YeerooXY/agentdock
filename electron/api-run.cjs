@@ -15,7 +15,7 @@ async function runApi(raw, key, rates, { profile, hub, fetcher = fetch, onEntry 
   const { model, prompt, maxOutput } = request, protocol = profile.protocol;
   endpoint(profile.url);
   const instructions = hub?.summary();
-  const tools = hub ? DOCK_TOOLS.map(t => protocol === 'responses' ? { type: 'function', name: t.name, description: t.description, parameters: t.inputSchema, strict: false } : protocol === 'anthropic' ? { name: t.name, description: t.description, input_schema: t.inputSchema } : { type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } }) : [];
+  const tools = hub ? (hub.toolList?.() || DOCK_TOOLS).map(t => protocol === 'responses' ? { type: 'function', name: t.name, description: t.description, parameters: t.inputSchema, strict: false } : protocol === 'anthropic' ? { name: t.name, description: t.description, input_schema: t.inputSchema } : { type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } }) : [];
   const messages = [{ role: 'user', content: prompt }];
   if (instructions && protocol === 'chat') messages.unshift({ role: 'system', content: instructions });
   const input = [{ role: 'user', content: prompt }];

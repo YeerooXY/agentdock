@@ -2,6 +2,7 @@
 const { consoleChoices, mobileLaunch, consoleFiles, worktreeRoot } = require('./mobile-console.cjs');
 const { prepareWorktree } = require('./worktrees.cjs');
 const { consoleFeaturesFor } = require('./providers/index.cjs');
+const { consoleSkills } = require('./console-skills.cjs');
 
 // Console and worker mutations. Selection, launch/account identity and phone
 // authorization are checked again around asynchronous boundaries.
@@ -45,6 +46,11 @@ function mobileConsoleCommands(h) {
       const value = await h.chat.read(session, { epoch: payload.epoch, after: payload.after });
       if (client.selected !== payload.id || !h.authorized(client)) throw new Error('Console or connection changed.');
       return value;
+    },
+    'console.skills': async (client, payload) => {
+      const session = h.sessions.items.get(payload.id);
+      if (!h.skillSources || client.selected !== payload.id || !session?.alive || session.dismissed || (session.launchId || null) !== (payload.launchId ?? null)) throw new Error('Select the current console first.');
+      return consoleSkills(session, h.skillSources());
     },
     'console.worktree.status': async (client, payload) => {
       const session = h.sessions.items.get(payload.id), worktrees = h.worktrees();

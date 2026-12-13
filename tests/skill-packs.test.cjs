@@ -425,3 +425,24 @@ test('bundled roots obey manual and automatic settings without changing the sour
   assert.equal(fs.readFileSync(path.join(pack, 'SKILL.md'), 'utf8'), original);
   assert.ok(skills.guidance({ role: 'lead' }).includes('# Demo'));
 });
+
+test('Claude account profiles get installed packs in their own folders', async t => {
+  const { skills, home, base } = fixture(t);
+  const profiles = [];
+  skills.getProfiles = () => profiles;
+  await skills.install('demo-pack');
+  assert.ok(fs.existsSync(path.join(folder(home, '.claude', 'skills'), 'SKILL.md')));
+  // A profile signed in later receives the pack; one with no packs elsewhere would not.
+  const configDir = path.join(base, 'accounts', 'work');
+  profiles.push({ id: '11111111-2222-4333-8444-555555555555', label: 'Work', configDir }, { id: 'not-a-uuid', label: 'Bad', configDir });
+  const results = await skills.syncProfiles();
+  assert.deepEqual(results.map(r => [r.pack, r.target, r.state]), [['demo-pack', 'claude-profile:11111111-2222-4333-8444-555555555555', 'installed']]);
+  assert.ok(fs.existsSync(path.join(configDir, 'skills', 'demo-pack', 'SKILL.md')));
+  const target = skills.list().find(p => p.id === 'demo-pack').targets.find(x => x.id.startsWith('claude-profile:'));
+  assert.equal(target.state, 'installed');
+  assert.deepEqual(target.agents, ['Claude Code (Work)']);
+  // Uninstall removes the profile copy too; a second sync installs nothing new.
+  await skills.uninstall('demo-pack');
+  assert.ok(!fs.existsSync(path.join(configDir, 'skills', 'demo-pack')));
+  assert.deepEqual(await skills.syncProfiles(), []);
+});

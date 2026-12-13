@@ -8,7 +8,7 @@ const root = path.resolve(__dirname, '..'), dist = path.join(root, 'dist');
 const out = path.resolve(process.argv[2] || path.join(root, 'artifacts/settings-audit'));
 fs.mkdirSync(out, { recursive: true });
 const base = JSON.parse(fs.readFileSync(path.join(root, 'artifacts/console-layout/fixture.json')));
-const pages = ['general', 'appearance', 'console-settings', 'agent-settings', 'project-settings', 'devices', 'tools', 'add-tools', 'api-settings', 'instructions', 'previews'];
+const pages = ['general', 'appearance', 'console-settings', 'agent-settings', 'project-settings', 'devices', 'tools', 'api-settings', 'instructions', 'previews'];
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0], file = path.join(dist, url === '/' ? 'index.html' : url);
   if (!file.startsWith(dist + path.sep) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }

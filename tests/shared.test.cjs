@@ -70,6 +70,13 @@ test('private bridge requires its session token, rejects browser origins, and re
   await client.connect(new StdioClientTransport({ command: process.execPath, args: [path.resolve(__dirname, '../electron/agent-tools.cjs')], env, stderr: 'pipe' }));
   t.after(() => client.close());
   assert.equal((await client.listTools()).tools.length, 3);
+  // Connected tools are named in the listed descriptions and the instructions.
+  hub.config.connections.push({ id: 'meshy', name: 'Meshy AI', enabled: true, description: 'Generate, texture, rig and download 3D assets.' });
+  const listed = (await client.listTools()).tools;
+  assert.equal(listed.length, 3);
+  assert.match(listed.find(x => x.name === 'dock_call').description, /meshy \(Generate, texture, rig and download 3D assets\.\)/);
+  assert.match(hub.summary(), /Use a connected tool whenever the task fits[^]*\n- meshy: Generate, texture, rig and download 3D assets\./);
+  hub.config.connections.pop();
   hub.instructions('Use short sentences.');
   assert.match((await client.callTool({ name: 'dock_context', arguments: {} })).content[0].text, /Use short sentences/);
   hub.revoke('session'); assert.equal((await send({ Authorization: `Bearer ${env.PADDOCK_BRIDGE_TOKEN}` })).status, 403);

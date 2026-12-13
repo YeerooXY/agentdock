@@ -7,6 +7,7 @@ import '../../dock_style.dart';
 import '../../state_models.dart';
 import 'attachment_controller.dart';
 import 'composer_controller.dart';
+import 'skills_sheet.dart';
 
 /// The reply box below a console: message controls,
 /// latest-image shortcut, notices and the message field.
@@ -197,6 +198,12 @@ class _ComposerField extends StatelessWidget {
         (client.state['capabilities'] as List? ?? const []).contains(
           'tasks.plan',
         );
+    final canSkills =
+        local &&
+        session.purpose == 'agent' &&
+        (client.state['capabilities'] as List? ?? const []).contains(
+          'console.skills',
+        );
     final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -256,6 +263,14 @@ class _ComposerField extends StatelessWidget {
                   'Files',
                   enabled: attachEnabled,
                 ),
+                if (canSkills)
+                  item(
+                    'skills',
+                    const Icon(Icons.menu_book_outlined),
+                    'Skills and tools',
+                    enabled: client.connected,
+                    key: const ValueKey('composer-skills'),
+                  ),
                 item(
                   'keys',
                   const Icon(Icons.keyboard_alt_outlined),
@@ -306,7 +321,22 @@ class _ComposerField extends StatelessWidget {
         onLiveControls('Model');
       case 'plan':
         if (context.mounted) await _plan(context, planText);
+      case 'skills':
+        if (!context.mounted) return;
+        final text = await showSkillsSheet(context, client, sessionMap);
+        if (text != null) _insert(text);
     }
+  }
+
+  /// Puts a skill or tool request at the start of the draft, ready to finish.
+  void _insert(String text) {
+    final editor = composer.editor, current = editor.text;
+    final next = current.startsWith(text) ? current : text + current.trimLeft();
+    editor.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
+    composer.focus.requestFocus();
   }
 
   /// Plan mode: the PC splits the message into tasks with this console's
