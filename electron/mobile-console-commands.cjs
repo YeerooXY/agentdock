@@ -35,7 +35,16 @@ function mobileConsoleCommands(h) {
         if (!h.authorized(client)) throw new Error('This phone connection is no longer authorized.');
         await prepareWorktree(launch, worktrees, h.defaults().cwd);
       }
-      return h.sessions.create(launch);
+      const { accountId, ...options } = launch;
+      return h.sessions.create(options, accountId ? { accountId } : undefined);
+    },
+    'console.chat': async (client, payload) => {
+      const session = h.sessions.items.get(payload.id);
+      if (!h.chat || client.selected !== payload.id || !session || session.dismissed || (session.launchId || null) !== (payload.launchId ?? null)) throw new Error('Select the current console first.');
+      h.chat.prune(id => h.sessions.items.has(id));
+      const value = await h.chat.read(session, { epoch: payload.epoch, after: payload.after });
+      if (client.selected !== payload.id || !h.authorized(client)) throw new Error('Console or connection changed.');
+      return value;
     },
     'console.worktree.status': async (client, payload) => {
       const session = h.sessions.items.get(payload.id), worktrees = h.worktrees();

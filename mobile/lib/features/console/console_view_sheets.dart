@@ -69,12 +69,16 @@ Future<void> showAppOptions(
   _row(context, 'Reconnect', Icons.sync, () => run(client.reconnect)),
 ]);
 
-/// Wrap/grid layout and the app's text size.
+/// How a console's output shows on the phone.
+enum ConsoleView { chat, wrap, grid }
+
+/// Chat/wrap/grid layout and the app's text size.
 Future<void> showDisplaySettings(
   BuildContext context,
   DockClient client, {
-  required bool Function() fitWidth,
-  required ValueChanged<bool> onFitWidth,
+  required ConsoleView Function() view,
+  required ValueChanged<ConsoleView> onView,
+  required bool chatAvailable,
   required RunAction run,
 }) => showModalBottomSheet<void>(
   context: context,
@@ -95,25 +99,44 @@ Future<void> showDisplaySettings(
               ),
             ),
             const SizedBox(height: 16),
-            SegmentedButton<bool>(
-              segments: const [
+            SegmentedButton<ConsoleView>(
+              showSelectedIcon: false,
+              segments: [
                 ButtonSegment(
-                  value: false,
-                  icon: Icon(Icons.wrap_text),
-                  label: Text('Wrap text'),
+                  value: ConsoleView.chat,
+                  enabled: chatAvailable,
+                  icon: const Icon(Icons.forum_outlined),
+                  label: const Text('Chat'),
                 ),
-                ButtonSegment(
-                  value: true,
+                const ButtonSegment(
+                  value: ConsoleView.wrap,
+                  icon: Icon(Icons.wrap_text),
+                  label: Text('Wrap'),
+                ),
+                const ButtonSegment(
+                  value: ConsoleView.grid,
                   icon: Icon(Icons.grid_view),
                   label: Text('Grid'),
                 ),
               ],
-              selected: {fitWidth()},
+              selected: {
+                view() == ConsoleView.chat && !chatAvailable
+                    ? ConsoleView.wrap
+                    : view(),
+              },
               onSelectionChanged: (value) {
-                onFitWidth(value.single);
+                onView(value.single);
                 update(() {});
               },
             ),
+            if (!chatAvailable)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text(
+                  'Chat is available for Claude Code and Codex consoles on this PC.',
+                  style: TextStyle(color: muted),
+                ),
+              ),
             const SizedBox(height: 20),
             Row(
               children: [
@@ -136,7 +159,7 @@ Future<void> showDisplaySettings(
               },
               onChangeEnd: (value) => run(() => client.setTextScale(value)),
             ),
-            if (fitWidth())
+            if (view() == ConsoleView.grid)
               const Text(
                 'Grid fits the PC’s columns. Use Wrap text for larger terminal text.',
                 style: TextStyle(color: muted),

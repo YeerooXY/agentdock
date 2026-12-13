@@ -227,7 +227,7 @@ class _ComposerField extends StatelessWidget {
                     'latest',
                     thumbnail is Uint8List
                         ? ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
+                            borderRadius: BorderRadius.circular(DockRadius.small),
                             child: Image.memory(
                               thumbnail,
                               width: 40,
@@ -354,7 +354,7 @@ class _ComposerField extends StatelessWidget {
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
               color: theme.colorScheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(DockRadius.control),
               border: Border.all(
                 color: composer.focus.hasFocus ? blue : theme.dividerColor,
               ),

@@ -194,7 +194,7 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
       child: Container(
         decoration: BoxDecoration(
           border: Border.all(color: blue.withValues(alpha: 0.5)),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(DockRadius.control),
         ),
         padding: const EdgeInsets.all(10),
         child: ConstrainedBox(
@@ -365,7 +365,7 @@ class _QuestionProgress extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: BorderRadius.circular(DockRadius.small),
                 border: Border.all(
                   color: tab.answered ? pink : muted.withValues(alpha: .4),
                 ),

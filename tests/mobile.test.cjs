@@ -386,6 +386,30 @@ test('mobile launch chooses an installed agent once without changing PC defaults
   assert.equal(created.length, 1);
 });
 
+test('mobile launch starts an agent with a chosen signed-in account', async t => {
+  const f = await fixture(t), paired = (await f.pair()).data;
+  const c = client(f, paired.token); await once(c.ws, 'open');
+  t.after(() => c.ws.close());
+  f.m.getDefaults = () => ({ provider: 'claude', cwd: f.root, permissions: 'default' });
+  f.sessions.cliSetup = { snapshot: () => [{ id: 'claude', installed: true }] };
+  f.sessions.accounts = { choices: provider => provider !== 'claude' ? [] : [
+    { id: 'claude:default', label: 'Main', profile: false },
+    { id: 'work', label: 'Work', profile: true, loginCompletedAt: 1 },
+    { id: 'pending', label: 'Pending', profile: true },
+  ] };
+  const created = [];
+  f.sessions.create = (raw, options) => { created.push([raw, options]); return { id: 'new' }; };
+  const claude = (await c.call('console.agents')).agents.find(x => x.id === 'claude');
+  assert.deepEqual(claude.accounts, [{ id: 'claude:default', label: 'Main' }, { id: 'work', label: 'Work' }]);
+  await c.call('console.create', { agent: 'claude', accountId: 'work' });
+  assert.deepEqual(created[0][1], { accountId: 'work' });
+  assert.equal(created[0][0].accountId, undefined);
+  await c.call('console.create', { agent: 'claude' });
+  assert.equal(created[1][1], undefined);
+  for (const accountId of ['pending', 'missing', 7]) await assert.rejects(c.call('console.create', { agent: 'claude', accountId }), /signed-in account/);
+  assert.equal(created.length, 2);
+});
+
 test('phone manages live console metadata with pinned launch identity', async t => {
   const f = await fixture(t), paired = (await f.pair()).data;
   const c = client(f, paired.token); await once(c.ws, 'open');

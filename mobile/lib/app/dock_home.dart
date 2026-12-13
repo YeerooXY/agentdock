@@ -44,8 +44,9 @@ class DockHome extends StatefulWidget {
 class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
   DockClient get c => widget.client;
   int page = HomePages.console;
+  ConsoleView consoleView = ConsoleView.chat;
+  bool get fitWidth => consoleView == ConsoleView.grid;
   bool showConsoleOverview = false,
-      fitWidth = false,
       keyboardWasVisible = false,
       terminalKeyboard = false;
   final typing = TerminalTyping();
@@ -230,7 +231,7 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
 
   void startTerminalTyping() {
     if (!fitWidth) {
-      setState(() => fitWidth = true);
+      setState(() => consoleView = ConsoleView.grid);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) startTerminalTyping();
       });
@@ -280,8 +281,9 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
         onDisplay: () => showDisplaySettings(
           context,
           c,
-          fitWidth: () => fitWidth,
-          onFitWidth: (value) => setState(() => fitWidth = value),
+          view: () => consoleView,
+          onView: (value) => setState(() => consoleView = value),
+          chatAvailable: ConsoleTerminalPane.chatAvailable(c, session),
           run: run,
         ),
         onStyle: () => showAppearanceSettings(context, c),
@@ -464,6 +466,9 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
                   playOpening: c.claimConsoleOpening(session['id'] as String),
                   draftKey: composer.draftKey,
                   fitWidth: fitWidth,
+                  chat: consoleView == ConsoleView.chat,
+                  onShowTerminal: () =>
+                      setState(() => consoleView = ConsoleView.wrap),
                   focusNode: typing.focus,
                   onPointerDown: () {
                     releaseInput();

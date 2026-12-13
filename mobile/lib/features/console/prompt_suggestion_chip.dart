@@ -112,13 +112,12 @@ class _PromptSuggestionChipState extends State<PromptSuggestionChip> {
         onLongPress: () => edit(text),
         child: Material(
           color: blue.withValues(alpha: .10),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+          shape: dockShape(
             side: BorderSide(color: blue.withValues(alpha: .45)),
           ),
           child: InkWell(
             key: const ValueKey('prompt-suggestion'),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(DockRadius.control),
             onTap: sending ? null : () => send(text),
             onLongPress: () => edit(text),
             child: ConstrainedBox(

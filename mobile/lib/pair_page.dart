@@ -7,7 +7,7 @@ import 'dock_client.dart';
 import 'help_link.dart';
 import 'update_panel.dart';
 import 'core/widgets/dock_mark.dart';
-import 'dock_style.dart' show pink;
+import 'dock_style.dart' show DockRadius, pink;
 
 class PairPage extends StatefulWidget {
   final DockClient client;
@@ -162,7 +162,7 @@ class _PairPageState extends State<PairPage> {
                         colors: [Color(0xff112139), Color(0xff29172f)],
                       ),
                       border: Border.all(color: const Color(0xffbd92dd)),
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(DockRadius.control),
                     ),
                     child: Column(
                       children: [

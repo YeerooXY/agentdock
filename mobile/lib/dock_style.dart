@@ -4,6 +4,34 @@ import 'console_theme.dart';
 
 const ink = Color(0xff030407), muted = Color(0xffb3bad0);
 
+/// Body text on console surfaces: terminal, chat and floating controls.
+const consoleText = Color(0xffe4e7ef);
+
+/// Corner radii. The app uses rounded rectangles only: no pill-shaped
+/// buttons, fields or tags. Icon-only buttons stay circular.
+abstract final class DockRadius {
+  /// Console frames, sheets and dialogs.
+  static const double panel = 18;
+
+  /// Buttons, fields, cards, menus, messages and tool rows.
+  static const double control = 14;
+
+  /// A control inside a [control] box with 4 px padding, so corners nest.
+  static const double inset = control - 4;
+
+  /// Keys, chips, tags, code blocks and thumbnails.
+  static const double small = 8;
+}
+
+/// The shared control shape, with an optional outline.
+RoundedRectangleBorder dockShape({
+  double radius = DockRadius.control,
+  BorderSide side = BorderSide.none,
+}) => RoundedRectangleBorder(
+  borderRadius: BorderRadius.circular(radius),
+  side: side,
+);
+
 /// The selected theme colors the whole app, as on the desktop. Void's frame
 /// colors are too dark for text, so its interface accents are lighter.
 class DockAccent {
@@ -35,7 +63,7 @@ class DockFrame extends StatelessWidget {
     super.key,
     required this.child,
     this.ready = false,
-    this.radius = 18,
+    this.radius = DockRadius.panel,
     this.background = const Color(0xff0b0c14),
   });
 
@@ -67,7 +95,9 @@ class DockSendButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(compact ? 18 : 14),
+      borderRadius: BorderRadius.circular(
+        compact ? DockRadius.inset : DockRadius.control,
+      ),
       gradient: onPressed != null || sending ? dockGradient : null,
       color: const Color(0xff292637),
     ),
@@ -81,7 +111,9 @@ class DockSendButton extends StatelessWidget {
         fixedSize: compact ? const Size(48, 36) : null,
         maximumSize: compact ? const Size(48, 36) : null,
         padding: compact ? EdgeInsets.zero : null,
-        shape: compact ? const StadiumBorder() : RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: dockShape(
+          radius: compact ? DockRadius.inset : DockRadius.control,
+        ),
       ),
       icon: sending
           ? const SizedBox(

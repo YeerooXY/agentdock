@@ -38,7 +38,7 @@ void main() {
     final scroll = tester.widget<SingleChildScrollView>(
       find.byKey(const ValueKey('terminal-reading-scroll')),
     ).controller!;
-    scroll.jumpTo(120);
+    scroll.jumpTo(1000);
     final screen = c.screen;
     final terminal = screen!.terminal;
     await consoleAction(tester, 'Rename');
@@ -64,7 +64,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(c.screen, same(screen));
     expect(c.screen!.terminal, same(terminal));
-    expect(scroll.offset, 120);
+    expect(scroll.offset, 1000);
     expect(
       tester.widget<TextField>(find.byType(TextField).last).controller!.text,
       'Unsent draft',

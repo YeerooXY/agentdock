@@ -1,5 +1,6 @@
 'use strict';
 const { encryptionUnavailable } = require('./platform.cjs');
+const { ChatTranscripts, chatAvailable } = require('./mobile-chat.cjs');
 const https = require('node:https');
 const os = require('node:os');
 const path = require('node:path');
@@ -51,7 +52,7 @@ function mobileSession(item, sessions) {
     model: modelId || model || null, modelName: model || null, effort: effort || null, settingsAt: settingsAt || null,
     requestedSettings: requestedSettings || null,
     launchId: launchId || null, accountId: accountId || null, accountLabel: accountLabel || null,
-    switchTargets: switchTargets || [], switching: !!switching, purpose: purpose || 'agent', taskId: taskId || null,
+    switchTargets: switchTargets || [], switching: !!switching, purpose: purpose || 'agent', taskId: taskId || null, chat: chatAvailable(item),
     sliceId: sliceId || null, steeringState: steeringState || null, steeringSupported: steeringSupported === true,
     consoleCapabilities: consoleCapabilities(item, sessions.ownerConsoles, !!sessions.workerBridge),
     draftSupported: draftSupported === true,
@@ -72,6 +73,7 @@ class MobileCompanion extends EventEmitter {
     super(); this.file = path.join(root, 'mobile.json'); this.crypto = safeStorage;
     this.getTasks = getTasks; this.knowledge = knowledge;
     this.prompts = prompts; this.worktrees = worktrees; this.endMobileSession = endMobileSession; this.concepts = concepts; this.redactImageText = redactImageText;
+    this.chat = new ChatTranscripts({ redact: value => typeof redactImageText === 'function' ? redactImageText(value) : value });
     this.sessions = sessions; this.results = results; this.getUsage = getUsage; this.getDefaults = getDefaults; this.testMode = testMode;
     this.preview = new MobilePreview(sessions);
     // Opt-in protocol 2: {history, enabled(), options?} (electron/state-sync.cjs).
@@ -307,7 +309,7 @@ class MobileCompanion extends EventEmitter {
     const localUrl = `https://${this.config.host}:${this.config.port}`;
     const connection = { url: localUrl };
     connection.name = this.name;
-    return { connection, previews: (this.sessions.codePanels?.() || []).filter(p => p.kind === 'web').map(({ id, name, url, state, phoneAllowed }) => ({ id, name, url, state, phoneAllowed: phoneAllowed === true })), projects: (typeof this.sessions.projects?.list === 'function' ? this.sessions.projects.list() || [] : []).filter(x => x.status !== 'archived').map(({ id, name, color }) => ({ id, name, ...(color ? { color } : {}), ...(this.knowledge ? { knowledgeMode: this.knowledge.enabled(id) ? this.knowledge.automatic(id) ? 'automatic' : 'read' : 'off', knowledgeVersion: this.knowledge.upkeep?.epoch || 0 } : {}) })), imageJobs: this.concepts ? imageJobs(this.concepts, this.redactImageText) : [], imageJobsRunning: !!this.concepts?.items.some(x => ['submitting', 'waiting', 'downloading'].includes(x.state)), capabilities: [...(this.concepts ? ['image.jobs'] : []), ...(this.toolsStatus ? ['tools.status'] : []), ...(typeof this.getUsageTurns === 'function' ? ['usage.turns'] : []), ...(mobileProjects.available(this.sessions.projects) ? ['projects.read', ...(this.knowledge ? ['projects.workspace'] : [])] : []), 'code.read', 'console.agents', ...(this.worktrees && this.endMobileSession ? ['console.worktree'] : []), 'console.files', 'console.close', 'console.projects', 'console.models', ...(typeof this.sessions.switchSettings === 'function' ? ['console.settings'] : []), 'console.ssh', 'console.manage', 'console.switch', 'console.setup', 'alerts.direct', 'console.attachments', ...(this.prompts ? ['prompts', 'prompts.edit'] : []), ...(this.sessions.workerBridge ? ['worker.submit', 'worker.stop'] : []), ...(this.stateV2() ? ['state.v2'] : []), ...(typeof this.getTasks === 'function' ? ['tasks.actions', 'tasks.plan'] : [])], alerts: this.liveAlerts };
+    return { connection, previews: (this.sessions.codePanels?.() || []).filter(p => p.kind === 'web').map(({ id, name, url, state, phoneAllowed }) => ({ id, name, url, state, phoneAllowed: phoneAllowed === true })), projects: (typeof this.sessions.projects?.list === 'function' ? this.sessions.projects.list() || [] : []).filter(x => x.status !== 'archived').map(({ id, name, color }) => ({ id, name, ...(color ? { color } : {}), ...(this.knowledge ? { knowledgeMode: this.knowledge.enabled(id) ? this.knowledge.automatic(id) ? 'automatic' : 'read' : 'off', knowledgeVersion: this.knowledge.upkeep?.epoch || 0 } : {}) })), imageJobs: this.concepts ? imageJobs(this.concepts, this.redactImageText) : [], imageJobsRunning: !!this.concepts?.items.some(x => ['submitting', 'waiting', 'downloading'].includes(x.state)), capabilities: [...(this.concepts ? ['image.jobs'] : []), ...(this.toolsStatus ? ['tools.status'] : []), ...(typeof this.getUsageTurns === 'function' ? ['usage.turns'] : []), ...(mobileProjects.available(this.sessions.projects) ? ['projects.read', ...(this.knowledge ? ['projects.workspace'] : [])] : []), 'code.read', 'console.agents', ...(this.worktrees && this.endMobileSession ? ['console.worktree'] : []), 'console.files', 'console.chat', 'console.close', 'console.projects', 'console.models', ...(typeof this.sessions.switchSettings === 'function' ? ['console.settings'] : []), 'console.ssh', 'console.manage', 'console.switch', 'console.setup', 'alerts.direct', 'console.attachments', ...(this.prompts ? ['prompts', 'prompts.edit'] : []), ...(this.sessions.workerBridge ? ['worker.submit', 'worker.stop'] : []), ...(this.stateV2() ? ['state.v2'] : []), ...(typeof this.getTasks === 'function' ? ['tasks.actions', 'tasks.plan'] : [])], alerts: this.liveAlerts };
   }
   scheduleState() {
     if (!this.server || this.stateTimer) return;
@@ -388,7 +390,8 @@ class MobileCompanion extends EventEmitter {
       settings: () => this.getSettings, toolsStatus: () => this.toolsStatus,
       hasModels: () => typeof this.getModels === 'function', models: (...args) => this.getModels(...args),
       tasks: () => typeof this.getTasks === 'function' ? this.getTasks() : null,
-      usageTurns: () => this.getUsageTurns, refreshUsage: () => this.refreshUsage, usage: () => this.getUsage()
+      usageTurns: () => this.getUsageTurns, refreshUsage: () => this.refreshUsage, usage: () => this.getUsage(),
+      chat: this.chat
     });
   }
   async call(client, method, payload = {}) {

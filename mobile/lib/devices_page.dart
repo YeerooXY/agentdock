@@ -144,8 +144,7 @@ class _DevicesPageState extends State<DevicesPage> {
                   '';
               return Card(
                 margin: const EdgeInsets.only(bottom: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                shape: dockShape(
                   side: BorderSide(
                     color: active ? pink : blue.withValues(alpha: .4),
                   ),

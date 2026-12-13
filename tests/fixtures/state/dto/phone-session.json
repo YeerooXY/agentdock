@@ -81,6 +81,7 @@
     "sliceId": null,
     "steeringState": null,
     "steeringSupported": false,
+    "chat": false,
     "consoleCapabilities": {
       "input": true,
       "stop": true

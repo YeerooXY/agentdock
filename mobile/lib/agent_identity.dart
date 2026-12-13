@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'dock_style.dart';
+
 /// Logo-inspired accents, lifted for legibility on Paddock's dark surfaces.
 /// Names remain available to accessibility tools when only the icon is shown.
 class AgentIdentity {
@@ -78,7 +80,7 @@ class AgentMark extends StatelessWidget {
             : DecoratedBox(
                 decoration: BoxDecoration(
                   color: identity.color.withValues(alpha: .10),
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(DockRadius.small),
                 ),
                 child: Center(
                   child: Text(
@@ -108,7 +110,7 @@ class AgentBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: identity.color.withValues(alpha: .10),
         border: Border.all(color: identity.color.withValues(alpha: .6)),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(DockRadius.small),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

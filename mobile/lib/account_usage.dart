@@ -272,7 +272,7 @@ class UsageWindow extends StatelessWidget {
             value: amount,
             child: ExcludeSemantics(
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(DockRadius.small),
                 child: Container(
                   width: double.infinity,
                   height: 10,

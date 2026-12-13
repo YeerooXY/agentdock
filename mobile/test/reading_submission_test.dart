@@ -11,6 +11,33 @@ import 'package:agent_dock_mobile/terminal_styles.dart';
 
 import 'widget_test.dart' show FakeDock;
 
+/// Scrolls the reader to its top edge, as a reader's swipe would.
+Future<void> scrollToTop(WidgetTester tester) async {
+  tester
+      .state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byKey(const ValueKey('terminal-reading-scroll')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      )
+      .position
+      .jumpTo(0);
+  await tester.pumpAndSettle();
+}
+
+bool latestShown(WidgetTester tester) => !tester
+    .widget<IgnorePointer>(
+      find
+          .ancestor(
+            of: find.byKey(const ValueKey('reader-latest')),
+            matching: find.byType(IgnorePointer),
+          )
+          .first,
+    )
+    .ignoring;
+
 String reading(WidgetTester tester) => tester
     .widget<SelectableText>(find.byType(SelectableText).first)
     .textSpan!
@@ -49,7 +76,7 @@ void main() {
   );
 
   testWidgets(
-    'long scrollback renders a bounded page and every retained row is reachable',
+    'long scrollback loads older rows above and every retained row is reachable',
     (tester) async {
       final t = Terminal(maxLines: 3000)..resize(66, 24);
       t.write(List.generate(3200, (i) => 'Line $i').join('\r\n'));
@@ -60,25 +87,31 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(reading(tester), contains('Line 3199'));
-      final seen = <String>{};
-      while (true) {
-        final text = reading(tester);
-        expect(text.split('\n').length, lessThanOrEqualTo(120));
-        seen.addAll(text.split('\n'));
-        final earlier = find.widgetWithText(TextButton, 'Earlier');
-        if (tester.widget<TextButton>(earlier).onPressed == null) break;
-        await tester.tap(earlier);
-        await tester.pumpAndSettle();
+      expect(reading(tester).split('\n').length, lessThanOrEqualTo(120));
+      expect(find.text('Earlier'), findsNothing);
+      expect(latestShown(tester), isFalse);
+      for (var i = 0; i < 40 && !reading(tester).contains('Line 200\n'); i++) {
+        await scrollToTop(tester);
       }
-      expect(seen, containsAll([for (var i = 200; i < 3200; i++) 'Line $i']));
+      final text = reading(tester);
+      expect(
+        text.split('\n'),
+        containsAll([for (var i = 200; i < 3200; i++) 'Line $i']),
+      );
+      expect(latestShown(tester), isTrue);
       t.write('\r\nNew output');
       await tester.pump(const Duration(milliseconds: 160));
-      final frozen = reading(tester);
-      expect(frozen, isNot(contains('New output')));
-      await tester.tap(find.text('Show new output'));
+      expect(reading(tester), isNot(contains('New output')));
+      expect(find.bySemanticsLabel('Latest output, new output below'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('reader-latest')));
       await tester.pumpAndSettle();
       expect(reading(tester), contains('New output'));
-      expect(FocusManager.instance.primaryFocus?.context?.widget, isNotNull);
+      expect(reading(tester).split('\n').length, lessThanOrEqualTo(120));
+      expect(latestShown(tester), isFalse);
+      expect(
+        tester.widget<SelectableText>(find.byType(SelectableText)).focusNode!.hasFocus,
+        isTrue,
+      );
       expect(tester.takeException(), isNull);
     },
   );
@@ -94,8 +127,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Earlier'));
-    await tester.pumpAndSettle();
+    await scrollToTop(tester);
     expect(reading(tester), contains('History 200'));
     t.mainBuffer.clearScrollback();
     t.write('');
@@ -103,7 +135,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(reading(tester), isNot(contains('History 200')));
     expect(reading(tester), contains('History 399'));
-    expect(find.text('Earlier'), findsNothing);
+    expect(latestShown(tester), isFalse);
   });
 
   test(
@@ -128,7 +160,7 @@ void main() {
     },
   );
 
-  testWidgets('paging keeps focus after Enter and Space at enlarged text', (
+  testWidgets('latest output keeps focus after Enter and Space at enlarged text', (
     tester,
   ) async {
     final t = Terminal(maxLines: 3000)..resize(66, 24);
@@ -145,11 +177,17 @@ void main() {
     );
     await tester.pumpAndSettle();
     for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.space]) {
-      final earlier = find.text('Earlier');
-      Focus.of(tester.element(earlier)).requestFocus();
+      await scrollToTop(tester);
+      expect(reading(tester), isNot(contains('Keyboard row 499\n')));
+      final latest = find.descendant(
+        of: find.byKey(const ValueKey('reader-latest')),
+        matching: find.byType(Icon),
+      );
+      Focus.of(tester.element(latest)).requestFocus();
       await tester.pump();
       await tester.sendKeyEvent(key);
       await tester.pumpAndSettle();
+      expect(latestShown(tester), isFalse);
       expect(
         tester
             .widget<SelectableText>(find.byType(SelectableText))
@@ -164,11 +202,10 @@ void main() {
       await tester.pump();
       expect(FocusManager.instance.primaryFocus, isNot(isA<FocusScopeNode>()));
     }
-    expect(reading(tester), isNot(contains('Keyboard row 499')));
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('an earlier page is restored when the reader reopens', (
+  testWidgets('loaded older rows are restored when the reader reopens', (
     tester,
   ) async {
     final drafts = ConsoleDrafts(read: () async => null, write: (_) async {});
@@ -186,9 +223,9 @@ void main() {
     );
     await tester.pumpWidget(view());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Earlier'));
-    await tester.pumpAndSettle();
+    await scrollToTop(tester);
     final before = reading(tester);
+    expect(before, contains('Saved row 200'));
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
     await tester.pumpWidget(view());

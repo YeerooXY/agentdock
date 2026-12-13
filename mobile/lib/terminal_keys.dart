@@ -161,13 +161,13 @@ class _TerminalKeysState extends State<TerminalKeys> {
           ? blue.withValues(alpha: .28)
           : const Color(0xff1d1f2b),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(DockRadius.small),
         side: BorderSide(
           color: selected || primary ? pink : muted.withValues(alpha: .25),
         ),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(DockRadius.small),
         onTap: tap,
         child: SizedBox(
           height: 44,

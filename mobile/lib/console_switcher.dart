@@ -86,10 +86,7 @@ class _ConsoleSwitcherState extends State<ConsoleSwitcher> {
       maxWidth: min(340, MediaQuery.sizeOf(context).width - 32),
       maxHeight: MediaQuery.sizeOf(context).height * .65,
     ),
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(14),
-      side: BorderSide(color: blue.withValues(alpha: .5)),
-    ),
+    shape: dockShape(side: BorderSide(color: blue.withValues(alpha: .5))),
     popUpAnimationStyle: MediaQuery.disableAnimationsOf(context)
         ? AnimationStyle.noAnimation
         : const AnimationStyle(

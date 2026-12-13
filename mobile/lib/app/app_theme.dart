@@ -2,52 +2,82 @@ import 'package:flutter/material.dart';
 
 import '../dock_style.dart';
 
-/// Material theme for the active console theme's accents.
-ThemeData buildDockTheme() => ThemeData(
-  brightness: Brightness.dark,
-  useMaterial3: true,
-  scaffoldBackgroundColor: ink,
-  colorScheme: ColorScheme.dark(
-    primary: blue,
-    secondary: pink,
-    surface: Color(0xff0b0c14),
-    error: Color(0xffffa7bc),
-  ),
-  appBarTheme: const AppBarTheme(backgroundColor: ink, centerTitle: false),
-  inputDecorationTheme: InputDecorationTheme(
-    filled: true,
-    fillColor: const Color(0xff11131e),
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide(color: blue.withValues(alpha: .55)),
+/// Material theme for the active console theme's accents. Every button,
+/// chip, menu and surface takes its shape from [DockRadius] here, so screens
+/// do not set their own corners.
+ThemeData buildDockTheme() {
+  final control = dockShape();
+  OutlineInputBorder field([BorderSide side = const BorderSide()]) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(DockRadius.control),
+        borderSide: side,
+      );
+  return ThemeData(
+    brightness: Brightness.dark,
+    useMaterial3: true,
+    scaffoldBackgroundColor: ink,
+    colorScheme: ColorScheme.dark(
+      primary: blue,
+      secondary: pink,
+      surface: const Color(0xff0b0c14),
+      error: const Color(0xffffa7bc),
     ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide(color: pink, width: 1.5),
+    appBarTheme: const AppBarTheme(backgroundColor: ink, centerTitle: false),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: const Color(0xff11131e),
+      border: field(),
+      enabledBorder: field(BorderSide(color: blue.withValues(alpha: .55))),
+      focusedBorder: field(BorderSide(color: pink, width: 1.5)),
     ),
-  ),
-  filledButtonTheme: FilledButtonThemeData(
-    style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-  ),
-  outlinedButtonTheme: OutlinedButtonThemeData(
-    style: OutlinedButton.styleFrom(
-      minimumSize: const Size(48, 48),
-      side: BorderSide(color: blue.withValues(alpha: .55)),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        shape: control,
+      ),
     ),
-  ),
-  textButtonTheme: TextButtonThemeData(
-    style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-  ),
-  iconButtonTheme: IconButtonThemeData(
-    style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
-  ),
-  navigationBarTheme: const NavigationBarThemeData(
-    backgroundColor: Color(0xff090a11),
-    indicatorColor: Color(0xff2b2847),
-  ),
-  badgeTheme: const BadgeThemeData(
-    backgroundColor: Color(0xffdc3249),
-    textColor: Colors.white,
-  ),
-);
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        shape: control,
+        side: BorderSide(color: blue.withValues(alpha: .55)),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        shape: control,
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: SegmentedButton.styleFrom(minimumSize: const Size(48, 48))
+          .copyWith(shape: WidgetStatePropertyAll(control)),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+    ),
+    chipTheme: ChipThemeData(shape: dockShape(radius: DockRadius.small)),
+    cardTheme: CardThemeData(shape: control),
+    popupMenuTheme: PopupMenuThemeData(shape: control),
+    menuTheme: MenuThemeData(
+      style: MenuStyle(shape: WidgetStatePropertyAll(control)),
+    ),
+    dialogTheme: DialogThemeData(shape: dockShape(radius: DockRadius.panel)),
+    bottomSheetTheme: const BottomSheetThemeData(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(DockRadius.panel),
+        ),
+      ),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: const Color(0xff090a11),
+      indicatorColor: const Color(0xff2b2847),
+      indicatorShape: control,
+    ),
+    badgeTheme: const BadgeThemeData(
+      backgroundColor: Color(0xffdc3249),
+      textColor: Colors.white,
+    ),
+  );
+}

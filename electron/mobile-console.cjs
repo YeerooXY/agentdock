@@ -12,11 +12,16 @@ function consoleChoices(sessions, defaults) {
   return {
     defaultProvider: defaults.provider || '',
     defaultFolder: defaults.cwd || '',
-    agents: catalog.map(({ id, name }) => ({ id, name, installed: installed.has(id), consoleFeatures: consoleFeaturesFor(id) })),
+    agents: catalog.map(({ id, name }) => ({ id, name, installed: installed.has(id), consoleFeatures: consoleFeaturesFor(id), accounts: readyAccounts(sessions, id).map(({ id, label }) => ({ id, label })) })),
     projects: (sessions.projects?.list() || []).filter(x => x.status !== 'archived')
       .map(({ id, name, color, folders }) => ({ id, name, color, folders: folders.map(({ label, path }) => ({ label, path })) })),
     hosts: sessions.ssh?.listMobile() || [],
   };
+}
+
+// Signed-in accounts a phone may start this agent with, the default first.
+function readyAccounts(sessions, provider) {
+  return (sessions.accounts?.choices(provider) || []).filter(x => !x.unavailableReason && (!x.profile || x.loginCompletedAt));
 }
 
 function mobileLaunch(sessions, defaults, payload) {
@@ -48,6 +53,10 @@ function mobileLaunch(sessions, defaults, payload) {
       options.model = '';
       options.command = '';
     }
+  }
+  if (payload.accountId !== undefined && payload.accountId !== '') {
+    if (typeof payload.accountId !== 'string' || !readyAccounts(sessions, options.provider).some(x => x.id === payload.accountId)) throw new Error('Choose a signed-in account for this agent.');
+    options.accountId = payload.accountId;
   }
   if (payload.model !== undefined && payload.model !== '') {
     // The caller supplies the freshly fetched allow-list, not arbitrary flags.

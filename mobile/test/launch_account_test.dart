@@ -1,0 +1,84 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:agent_dock_mobile/console_actions.dart';
+
+import 'widget_test.dart' show FakeDock;
+
+class AccountsDock extends FakeDock {
+  AccountsDock() {
+    state['capabilities'] = ['console.agents'];
+  }
+
+  @override
+  Future<dynamic> request(
+    String method, [
+    Map<String, dynamic> payload = const {},
+  ]) async {
+    if (method == 'console.agents') {
+      return {
+        'defaultProvider': 'claude',
+        'defaultFolder': r'C:\repo',
+        'agents': [
+          {
+            'id': 'claude', 'name': 'Claude Code', 'installed': true,
+            'accounts': [
+              {'id': 'claude:default', 'label': 'Main'},
+              {'id': 'work', 'label': 'Work'},
+            ],
+          },
+          {
+            'id': 'codex', 'name': 'Codex', 'installed': true,
+            'accounts': [{'id': 'codex:default', 'label': 'Codex main'}],
+          },
+        ],
+      };
+    }
+    return super.request(method, payload);
+  }
+}
+
+void main() {
+  testWidgets('new console starts with the chosen account', (tester) async {
+    final client = AccountsDock();
+    addTearDown(client.dispose);
+    Map<String, dynamic>? result;
+    await tester.pumpWidget(MaterialApp(home: Builder(
+      builder: (context) => Scaffold(body: Center(child: FilledButton(
+        onPressed: () async => result = await showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          builder: (_) => NewConsoleSheet(client: client),
+        ),
+        child: const Text('New'),
+      ))),
+    )));
+    await tester.tap(find.text('New'));
+    await tester.pumpAndSettle();
+    // The PC default agent has two signed-in accounts; the default is shown.
+    expect(find.text('Account'), findsOneWidget);
+    expect(find.text('Main'), findsOneWidget);
+    await tester.tap(find.text('Main'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Work').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(result?['accountId'], 'work');
+  });
+
+  testWidgets('an agent with one account shows no account choice', (
+    tester,
+  ) async {
+    final client = AccountsDock();
+    addTearDown(client.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: NewConsoleSheet(client: client))),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Claude Code'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Codex').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Account'), findsNothing);
+  });
+}

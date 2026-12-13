@@ -6,6 +6,7 @@ import '../../build_counts.dart';
 import '../../console_surface.dart';
 import '../../dock_client.dart';
 import '../../terminal_viewport.dart';
+import 'console_chat_view.dart';
 
 /// One console's terminal inside its themed surface. Output rebuilds only
 /// this pane, through the console's own terminal signal.
@@ -20,7 +21,17 @@ class ConsoleTerminalPane extends StatelessWidget {
     required this.fitWidth,
     required this.focusNode,
     required this.onPointerDown,
+    this.chat = false,
+    this.onShowTerminal,
   });
+
+  /// Show the conversation as chat when this console offers it.
+  final bool chat;
+  final VoidCallback? onShowTerminal;
+
+  /// Whether [session] can show chat on this PC.
+  static bool chatAvailable(DockClient c, Map<String, dynamic> session) =>
+      session['chat'] == true && c.supports('console.chat');
 
   final DockClient client;
   final Map<String, dynamic> session;
@@ -54,7 +65,17 @@ class ConsoleTerminalPane extends StatelessWidget {
             stateEffectKind: c.consoleStateEffectKind(id),
             activity: c.consoleOutputSequence(id),
             outputBurst: c.consoleOutputBurstSequence(id),
-            child: view == null
+            child: chat && !fitWidth && chatAvailable(c, session)
+                ? Listener(
+                    onPointerDown: (_) => onPointerDown(),
+                    child: ConsoleChatView(
+                      key: ValueKey('chat:$id'),
+                      client: c,
+                      session: session,
+                      onShowTerminal: onShowTerminal ?? () {},
+                    ),
+                  )
+                : view == null
                 ? const Center(child: CircularProgressIndicator())
                 : Listener(
                     onPointerDown: (_) => onPointerDown(),

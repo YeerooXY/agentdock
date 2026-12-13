@@ -185,4 +185,4 @@ async function copyConversation({ sourceConfig, targetConfig, provider, sessionI
   return { path: found.relative, bytes: found.buffer.length };
 }
 
-module.exports = { copyConversation, findConversation, matchingId, safeRead, hasCodexHistoryDependency, inside };
+module.exports = { copyConversation, findConversation, matchingId, safeRead, hasCodexHistoryDependency, inside, checkedRoot, candidates, UUID };

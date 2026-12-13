@@ -195,8 +195,11 @@ void main() {
       tester.widget<SelectableText>(selected).textSpan!.toPlainText(),
       'Ready',
     );
-    expect(find.text('Show new output'), findsOneWidget);
-    await tester.tap(find.text('Show new output'));
+    expect(find.text('Show new output'), findsNothing);
+    tester.widget<SelectableText>(selected).onSelectionChanged!(
+      const TextSelection.collapsed(offset: 0),
+      SelectionChangedCause.tap,
+    );
     await tester.pumpAndSettle();
     expect(
       tester.widget<SelectableText>(selected).textSpan!.toPlainText(),
