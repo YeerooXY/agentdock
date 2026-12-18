@@ -221,7 +221,7 @@ test('named profiles isolate auth overrides and the Codex usage reader pins SQLi
   });
   await racingReader.start();
   const oldPending = racingReader.request('held');
-  const oldRejection = assert.rejects(oldPending, /connection closed/);
+  const oldRejection = assert.rejects(oldPending, /closed before answering/);
   racingReader.stop();
   await racingReader.start();
   children[0].emit('exit', 0); // A late old-process callback must not clear the replacement.
@@ -229,6 +229,35 @@ test('named profiles isolate auth overrides and the Codex usage reader pins SQLi
   assert.equal(racingReader.child, children[1]);
   await racingReader.request('fresh');
   racingReader.stop();
+
+  // A start that fails before spawning (Codex missing mid-update) is retried on the next check.
+  let installed = false;
+  const updatingReader = new CodexAccount(() => {}, {
+    env: codexEnv, accountId: codex.id, executable: () => installed ? 'fake-codex.exe' : null,
+    spawnProcess: () => new FakeChild()
+  });
+  await assert.rejects(updatingReader.start(), error => error.code === 'not-installed' && /Codex CLI was not found/.test(error.message));
+  installed = true;
+  await updatingReader.start();
+  assert.ok(updatingReader.child);
+  updatingReader.stop();
+
+  // Provider errors are classified into a shown reason; their text itself is never shown.
+  class FailingChild extends FakeChild {
+    constructor(detail) {
+      super(); this.stdin.write = line => {
+        const request = JSON.parse(line);
+        if (request.id === undefined) return;
+        const reply = request.method === 'account/rateLimits/read' ? { error: { message: detail } } : { result: {} };
+        setImmediate(() => this.stdout.emit('data', `${JSON.stringify({ id: request.id, ...reply })}\n`));
+      };
+    }
+  }
+  for (const [detail, code, shown] of [['401 Unauthorized for user@example.com', 'sign-in', /Sign in/], ['boom at https://private.example', 'unavailable', /Codex returned an error/]]) {
+    const failing = new CodexAccount(() => {}, { env: codexEnv, accountId: codex.id, executable: () => 'fake-codex.exe', spawnProcess: () => new FailingChild(detail) });
+    await assert.rejects(failing.refresh(), error => error.code === code && shown.test(error.message) && !/example/.test(error.message));
+    failing.stop();
+  }
   t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 }));
 });
 

@@ -5,6 +5,14 @@ const os = require('node:os');
 const { spawn, spawnSync } = require('node:child_process');
 const { Worker } = require('node:worker_threads');
 const { codexLimits } = require('./domain.cjs');
+const { UsageError, responseError } = require('./subscription-usage.cjs');
+// Codex reader failures carry a status and a reason the Usage page can show.
+// Provider text is only classified, never shown: it can hold account details.
+const CLOSED = 'The Codex usage reader closed before answering. Try Refresh.';
+function codexRequestError(detail) {
+  const known = responseError(typeof detail === 'string' ? detail : '');
+  return known.code === 'unavailable' ? new UsageError('unavailable', 'Codex returned an error while reading account limits. Try Refresh.') : known;
+}
 function findProgram(name) {
   if (process.platform === 'win32') {
     const result = spawnSync('where.exe', [name], { encoding: 'utf8', windowsHide: true, timeout: 3000 });
@@ -78,7 +86,7 @@ class CodexAccount {
     let child = null;
     const ready = (async () => {
       const executable = this.executable();
-      if (!executable) throw new Error('Install Codex CLI to connect account usage.');
+      if (!executable) throw new UsageError('not-installed', 'Codex CLI was not found. Install Codex or wait for its update to finish, then refresh.');
       const args = [...(this.sqliteHome ? ['-c', `sqlite_home=${JSON.stringify(this.sqliteHome)}`] : []), 'app-server', '--listen', 'stdio://'];
       child = this.spawnProcess(executable, args, { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env: this.env });
       this.child = child;
@@ -93,7 +101,7 @@ class CodexAccount {
             const message = JSON.parse(line);
             if (message.id !== undefined && this.pending.has(message.id)) {
               const pending = this.pending.get(message.id); this.pending.delete(message.id); clearTimeout(pending.timer);
-              message.error ? pending.reject(new Error('Codex could not read account limits. Sign in to Codex and refresh.')) : pending.resolve(message.result);
+              message.error ? pending.reject(codexRequestError(message.error?.message)) : pending.resolve(message.result);
             } else if (message.method === 'account/rateLimits/updated') this.onUpdate(codexLimits(message.params, Date.now(), this.accountId));
             else if (message.id !== undefined && message.method) child.stdin.write(JSON.stringify({ id: message.id, error: { code: -32601, message: 'This client only reads account usage.' } }) + '\n');
           } catch {}
@@ -102,9 +110,10 @@ class CodexAccount {
       });
       child.stderr.on('data', () => {});
       child.stdin.on('error', () => {});
-      const disconnected = () => {
+      const disconnected = error => {
+        const reason = error instanceof Error ? new UsageError('unavailable', 'Codex could not start. Check the Codex installation, then refresh.') : new UsageError('unavailable', CLOSED);
         for (const [id, pending] of this.pending) if (pending.child === child) {
-          clearTimeout(pending.timer); this.pending.delete(id); pending.reject(new Error('Codex account connection closed. Try Refresh.'));
+          clearTimeout(pending.timer); this.pending.delete(id); pending.reject(reason);
         }
         if (this.child === child) { this.child = null; if (this.ready === ready) this.ready = null; }
       };
@@ -113,13 +122,15 @@ class CodexAccount {
       child.stdin.write(JSON.stringify({ method: 'initialized', params: {} }) + '\n');
     })();
     this.ready = ready;
-    try { await ready; } catch (error) { if (child && this.child === child) this.stop(); throw error; }
+    // A failed start must not stay cached: a missing executable during a CLI update
+    // fails before any child exists, and every later check would reuse the rejection.
+    try { await ready; } catch (error) { if (this.ready === ready) this.ready = null; if (child && this.child === child) this.stop(); throw error; }
   }
   request(method, params, owner = this.child) {
-    if (!owner || this.child !== owner) return Promise.reject(new Error('Codex account connection closed. Try Refresh.'));
+    if (!owner || this.child !== owner) return Promise.reject(new UsageError('unavailable', CLOSED));
     return new Promise((resolve, reject) => {
       const id = this.nextId++;
-      const timer = setTimeout(() => { if (this.pending.get(id)?.child === owner) this.pending.delete(id); reject(new Error('Codex account request timed out. Try Refresh.')); }, 20000);
+      const timer = setTimeout(() => { if (this.pending.get(id)?.child === owner) this.pending.delete(id); reject(new UsageError('timeout', 'Codex did not answer the usage request within 20 seconds. Try Refresh.')); }, 20000);
       this.pending.set(id, { resolve, reject, timer, child: owner });
       owner.stdin.write(JSON.stringify({ id, method, ...(params === undefined ? {} : { params }) }) + '\n');
     });
