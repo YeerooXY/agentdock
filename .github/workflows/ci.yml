@@ -84,6 +84,10 @@ jobs:
       - name: Allow the Chromium sandbox
         if: runner.os == 'Linux'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # The macOS temp folder sits behind a link (/var), and the app refuses to write skills or read sources through links.
+      - name: Use the real temp folder path
+        if: runner.os == 'macOS'
+        run: echo "TMPDIR=$(cd "$TMPDIR" && pwd -P)" >> "$GITHUB_ENV"
       - name: Unit and desktop tests (Linux)
         if: runner.os == 'Linux'
         shell: bash
