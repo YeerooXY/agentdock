@@ -33,7 +33,9 @@ async function checkToolsAndWindow({ app, page, invoke, eventually, capture, dat
   await page.locator('[data-integration-setup=meshy]').click();
   await eventually(async () => (await invoke('state')).shared.connections.some(x => x.integration === 'meshy'));
   assert.ok(!JSON.stringify(await invoke('state')).includes('TEST_ONLY_MESHY_KEY'));
-  await eventually(() => page.evaluate(() => document.activeElement !== document.body && !document.querySelector('[data-integration=meshy]')), 'Connecting a tool must preserve keyboard focus');
+  // The card moves from Built-in tools to the connected list; focus moves with it.
+  await eventually(() => page.evaluate(() => document.activeElement !== document.body && !document.querySelector('.integration-card[data-integration=meshy]') && !!document.querySelector('.connection-list [data-integration=meshy]')),
+    async () => 'Connecting a tool must preserve keyboard focus. Focus and Meshy cards: ' + await page.evaluate(() => JSON.stringify([document.activeElement.outerHTML.slice(0, 160), [...document.querySelectorAll('[data-integration=meshy]')].map(card => card.className)])));
   assert.equal(await page.locator('#tool-form [name=name]').inputValue(), 'Unfinished custom tool');
   assert.equal(await page.locator('[name=projectPath]').inputValue(), dataDir);
   await openPage(page, 'tools');
@@ -59,9 +61,13 @@ async function checkToolsAndWindow({ app, page, invoke, eventually, capture, dat
   const drag = async selector => {
     await page.waitForFunction(() => !document.body.classList.contains('window-moving'));
     const grip = page.locator(selector), box = await grip.boundingBox(); assert.ok(box.width > 20);
+    // The search box covers the middle of the title bar, so drag near the left end.
+    const x = box.x + 12, y = box.y + box.height / 2;
+    assert.equal(await page.evaluate(([px, py, target]) => !!document.elementFromPoint(px, py)?.closest(target), [x, y, selector]), true, 'The drag handle is uncovered');
     const previous = await bounds();
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2 + 50, box.y + box.height / 2 + 36, { steps: 5 });
+    await page.mouse.move(x, y); await page.mouse.down();
+    // One short step: the window follows the simulated pointer, so steps add up and can push it off a small CI display.
+    await page.mouse.move(x + 16, y + 12);
     await eventually(async () => { const next = await bounds(); return next.x !== previous.x || next.y !== previous.y; }, 'Dragging moves the window');
     await page.mouse.up();
     await eventually(() => page.evaluate(() => !document.body.classList.contains('window-dragging')));

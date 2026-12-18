@@ -19,7 +19,7 @@ async function eventually(check, message='Timed out') {const end=Date.now()+4500
     if(req.url==='/preview'){res.setHeader('Content-Type','text/html');return res.end('<!doctype html><title>Preview</title><a id="local" href="/other">Local</a> <a id="away" href="'+awayUrl+'">Away</a>');}
     if(req.url==='/other'){res.setHeader('Content-Type','text/html');return res.end('<!doctype html><title>Other</title><p id="other">Other local page</p>');}
     if(req.url==='/image.png'){res.setHeader('Content-Type','image/png');return res.end(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZDbkAAAAASUVORK5CYII=','base64'));}
-    res.setHeader('Content-Type','text/html');res.end('<!doctype html><html><head><title>Fixture workshop</title></head><body style="background:#080612;color:#eee;font:22px sans-serif;padding:40px"><main><h1>Review fixture</h1><p>A deliberately flawed page for the review test.</p><img src="/image.png" style="width:180px;height:100px"><div style="width:700px">This fixed width overflows a phone.</div><a href="/missing">Broken link</a><button style="color:#ddd;background:#eee">Low contrast</button></main></body></html>');
+    res.setHeader('Content-Type','text/html');res.end('<!doctype html><html><head><title>Fixture workshop</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="background:#080612;color:#eee;font:22px sans-serif;padding:40px"><main><h1>Review fixture</h1><p>A deliberately flawed page for the review test.</p><img src="/image.png" style="width:180px;height:100px"><div style="width:700px">This fixed width overflows a phone.</div><a href="/missing">Broken link</a><button style="color:#ddd;background:#eee">Low contrast</button></main></body></html>');
   }); await new Promise(r=>server.listen(0,'127.0.0.1',r));
   // A responding server on another loopback address stands in for an outside site. macOS has only 127.0.0.1.
   if(process.platform!=='darwin'){awayServer=http.createServer((req,res)=>(awayHits++,res.end('<p id="left">Left Paddock</p>')));await new Promise(r=>awayServer.listen(0,'127.0.0.2',r));awayUrl=`http://127.0.0.2:${awayServer.address().port}/`;}
@@ -37,11 +37,13 @@ async function eventually(check, message='Timed out') {const end=Date.now()+4500
     assert.equal(await card.locator('[data-skill-install]').textContent(), 'Download and install');
     assert.equal(await card.locator('[data-skill-details="setup"]').count(), 1);
   }
-  await page.locator('[data-skill-pack="pstack"] [data-skill-details="folders"] summary').click();
+  // Settings pages show details expanded.
+  const folders = page.locator('[data-skill-pack="pstack"] [data-skill-details="folders"] .skill-targets');
+  assert.equal(await folders.isVisible(), true);
   const refresh = page.locator('[data-skill-refresh]');
   await refresh.focus(); await page.keyboard.press('Enter');
   await eventually(() => refresh.evaluate(el => document.activeElement === el && !el.disabled), 'Skill refresh lost keyboard focus');
-  assert.equal(await page.locator('[data-skill-pack="pstack"] [data-skill-details="folders"]').getAttribute('open'), '');
+  assert.equal(await folders.isVisible(), true, 'Refreshing keeps the folder list');
   await page.keyboard.press('Space');
   await eventually(() => refresh.evaluate(el => document.activeElement === el && !el.disabled), 'Repeated skill refresh lost keyboard focus');
   await page.keyboard.press('Tab'); assert.notEqual(await page.evaluate(() => document.activeElement.tagName), 'BODY');
@@ -107,13 +109,13 @@ async function eventually(check, message='Timed out') {const end=Date.now()+4500
   const review=await tool('dock/review_page',{url:`http://127.0.0.1:${server.address().port}`,brief:'Clearer typography and a calmer layout.'});
   await eventually(async()=>{const r=await tool('dock/review_details',{id:review.id});if(r.state==='failed')throw Error(r.error);return r.state==='complete';},'Agent website review did not finish');
   state=await call('state'); assert.equal(state.workbench.results.length,5);
-  const report=await tool('dock/review_details',{id:review.id}); assert.equal(report.report.views.length,4); assert.equal(report.report.views.find(view=>view.name==='iPhone WebKit').page.horizontalOverflow,true);assert.ok(report.report.views[0].accessibility.violations.some(x=>x.id==='image-alt'));assert.ok(report.report.links.some(x=>x.status===404));assert.ok(report.checks.every(x=>x.status==='unreviewed'));
+  const report=await tool('dock/review_details',{id:review.id}); assert.equal(report.report.views.length,4); assert.equal({...report.report.commonPage,...report.report.views.find(view=>view.name==='iPhone WebKit').page}.horizontalOverflow,true);assert.ok(report.report.views[0].accessibility.violations.some(x=>x.id==='image-alt'));assert.ok(report.report.links.some(x=>x.status===404));assert.ok(report.checks.every(x=>x.status==='unreviewed'));
   assert.equal(report.screenshots.length,4); assert.equal((await tool('dock/list_reviews'))[0].id,review.id);
   await tool('dock/review_check',{id:review.id,index:0,status:'needs-work',note:'Owner needs to confirm data collection.'});
   assert.equal((await tool('dock/review_details',{id:review.id})).checks[0].status,'needs-work');
   await assert.rejects(tool('dock/generate_preview',{reviewId:review.id,nativeStatus:'failed',requestId:'test-failed-native'}),/Paid generation is disabled during tests/);
   assert.equal((await call('state')).workbench.concepts.length,0);
-  await page.reload();await page.waitForSelector('.session-grid');assert.equal((await call('state')).workbench.results.length,3);assert.equal((await tool('dock/review_details',{id:review.id})).checks[0].status,'needs-work');
+  await page.reload();await page.waitForSelector('.session-grid');assert.equal((await call('state')).workbench.results.length,5);assert.equal((await tool('dock/review_details',{id:review.id})).checks[0].status,'needs-work');
   await tool('dock/delete_review',{id:review.id});assert.equal((await call('state')).workbench.results.length,0);assert.equal((await tool('dock/list_reviews')).length,0);
   assert.equal(fs.existsSync(path.join(profile,'inbox.json')),false);
   assert.deepEqual(errors,[]); console.log('PASS agent-only review/checklist/delete tools and paid-call guard');

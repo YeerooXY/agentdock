@@ -97,7 +97,7 @@ async function download(url) {
   copyPackage('playwright-core', root, path.join(reviewDirectory, 'node_modules'));
   const reviewEnvironment = { ...process.env, PLAYWRIGHT_BROWSERS_PATH: path.join(reviewDirectory, 'browsers', arch) };
   if (process.platform === 'darwin') {
-    const { hostPlatform } = require(path.join(reviewDirectory, 'node_modules', 'playwright-core', 'lib', 'server', 'utils', 'hostPlatform.js'));
+    const { hostPlatform } = require(path.join(reviewDirectory, 'node_modules', 'playwright-core', 'lib', 'coreBundle.js')).utils;
     reviewEnvironment.PLAYWRIGHT_HOST_PLATFORM_OVERRIDE = hostPlatform.replace(/-arm64$/, '') + (arch === 'arm64' ? '-arm64' : '');
   }
   // The shipped reviewer uses the same browser revisions as its bundled driver.

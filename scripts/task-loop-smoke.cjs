@@ -1,7 +1,6 @@
 'use strict';
 const { _electron: electron } = require('playwright');
 const { openPage } = require('./ui-navigation.cjs');
-const { Results } = require('../electron/results.cjs');
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..'), parent = path.join(root, 'test-data');
@@ -21,8 +20,8 @@ const outcome = { type: 'task', taskId: id, projectId: null, originConsoleId: nu
   outcome: 'One file changed. Checks failed. <tool_call>{"name":"hidden"}</tool_call>',
   changedFiles: { count: 1, top: ['app.js'] }, checks: { status: 'failed', summary: 'Checks failed (exit 1).' },
   unresolved: ['<tool_call>hidden</tool_call>Review the failed check.'], usage: null };
-const saved = new Results(profile).add({ text: '# Fixture task\n\nStatus: needs-you', ext: '.md', title: job.title, kind: 'report', status: 'needs-review', summary: 'Fixture task outcome.', outcome }, { trusted: true, project, consoleName: 'Tasks', consoleKey: `task-${id}` });
-job.resultId = saved.id;
+// Finished tasks keep their outcome in the task file; nothing is published to Results.
+job.outcome = outcome;
 fs.writeFileSync(path.join(profile, 'tasks', id + '.json'), JSON.stringify(job));
 const verificationId = '00000000-0000-4000-8000-000000000008';
 const verificationJob = { ...job, id: verificationId, title: 'Verify fixture', state: 'needs-verification', startedAt: now - 3000,
@@ -93,6 +92,8 @@ let app;
   if (await page.locator('[data-task-details="result-details"]').getAttribute('open') === null) { await acceptedDetails.focus(); await page.keyboard.press('Space'); }
   await page.getByRole('button', { name: 'Open report', exact: true }).focus(); await page.keyboard.press('Enter');
   const report = page.locator('.execution-report[open]');
+  // The dialog's close event, which returns focus, follows just after it is hidden.
+  const reportFocused = () => page.waitForFunction(() => document.activeElement?.dataset.taskAction === 'report');
   await report.waitFor();
   await page.waitForFunction(() => document.querySelector('.execution-report pre')?.textContent.includes('Status: accepted'));
   assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Execution report');
@@ -101,11 +102,9 @@ let app;
   await page.keyboard.press('Tab');
   assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Execution report');
   await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Space');
-  await report.waitFor({ state: 'hidden' });
-  assert.equal(await page.evaluate(() => document.activeElement.dataset.taskAction), 'report');
+  await report.waitFor({ state: 'hidden' }); await reportFocused();
   await page.keyboard.press('Enter'); await report.waitFor();
-  await page.keyboard.press('Escape'); await report.waitFor({ state: 'hidden' });
-  assert.equal(await page.evaluate(() => document.activeElement.dataset.taskAction), 'report');
+  await page.keyboard.press('Escape'); await report.waitFor({ state: 'hidden' }); await reportFocused();
   await page.getByRole('button', { name: 'Mark as seen', exact: true }).focus(); await page.keyboard.press('Space');
   await page.waitForFunction(() => document.querySelector('[data-task-action="seen"]')?.disabled === true);
   assert.equal(await page.evaluate(() => document.activeElement.dataset.taskAction), 'close', 'Disabling Mark as seen hands focus to Close');

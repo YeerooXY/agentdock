@@ -56,7 +56,9 @@ export function reviewPanelUI({ call, getState, escape: e, icon, resizeHandles, 
     const panel = list(getState()?.codePanels).find(x => x?.id === button.closest('.review-panel')?.dataset.consoleId);
     if (!panel) return;
     const job = list(getState()?.delegations).find(x => x?.id === panel.reviewId);
-    button.disabled = true;
+    if (button.getAttribute('aria-disabled') === 'true') return;
+    // A closing report returns focus to its button, so that one must stay focusable while it loads.
+    if (button.dataset.reviewAction === 'result') button.setAttribute('aria-disabled', 'true'); else button.disabled = true;
     try {
       if (button.dataset.reviewAction === 'close') await call('review.close', panel.id);
       if (button.dataset.reviewAction === 'stop' && job?.state === 'running') await call('workbench.delegation.stop', job.id);
@@ -64,7 +66,7 @@ export function reviewPanelUI({ call, getState, escape: e, icon, resizeHandles, 
         if (job?.executionHistory) await openExecutionReport(page => call('execution.report', { kind: 'review', id: job.id, ...page }), button, () => document.querySelector(`[data-console-id="${panel.id}"] [data-review-action="close"]`));
       }
     } catch (error) { toast(error.message, true); }
-    finally { button.disabled = false; }
+    finally { button.disabled = false; button.removeAttribute('aria-disabled'); }
   });
   return { card, mount };
 }

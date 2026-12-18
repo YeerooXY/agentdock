@@ -48,3 +48,21 @@ test('visible typography diversity reports seven font stacks, nine sizes and eig
     assert.deepEqual(report.typography.findings.map(f => f.count), [7, 9, 8]);
   } finally { await browser.close(); }
 });
+
+test('content wider than the screen is reported on phones, where Chromium widens innerWidth to fit it', async () => {
+  const { inspectPage } = require('../electron/review-browser.cjs'), { inspectContent } = require('../electron/ui-content-rules.cjs');
+  const html = width => `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0"><div id="box" style="width:${width}px">Text</div>`;
+  for (const [engine, device] of [['chromium', 'Pixel 7'], ['webkit', 'iPhone 13']]) {
+    const browser = await runtime[engine].launch({ headless: true });
+    try {
+      const page = await (await browser.newContext(runtime.devices[device])).newPage();
+      for (const [width, wide] of [[700, true], [200, false]]) {
+        await page.setContent(html(width));
+        const view = await page.evaluate(inspectPage), rules = await page.evaluate(inspectContent);
+        assert.equal(view.horizontalOverflow, wide, `${device} at ${width}px`);
+        assert.deepEqual(view.overflowElements, wide ? ['div#box'] : [], `${device} at ${width}px`);
+        assert.equal(rules.findings.some(f => f.id === 'horizontal-overflow'), wide, `${device} at ${width}px`);
+      }
+    } finally { await browser.close(); }
+  }
+});

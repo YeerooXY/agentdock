@@ -55,8 +55,9 @@ async function main(out = path.join(process.env.PADDOCK_ARTIFACTS_DIR || path.jo
   const shots = path.join(out, 'screenshots'); fs.mkdirSync(shots, { recursive: true });
   writeSite(out, 'good'); writeSite(out, 'bad');
   const server = await serve(out), base = `http://127.0.0.1:${server.address().port}`;
-  const browser = await reviewRuntime().chromium.launch({ headless: true, chromiumSandbox: true });
+  let browser;
   try {
+    browser = await reviewRuntime().chromium.launch({ headless: true, chromiumSandbox: true });
     const good = await check(browser, base, 'good', shots), bad = await check(browser, base, 'bad', shots);
     const ids = [...new Set([...bad.keys(), ...good.keys()])].sort();
     const cell = row => row ? Object.entries(row).map(([where, n]) => `${where} ${n}`).join(', ') : 'none';
@@ -68,7 +69,7 @@ async function main(out = path.join(process.env.PADDOCK_ARTIFACTS_DIR || path.jo
     fs.writeFileSync(path.join(out, 'REPORT.md'), lines.join('\n') + '\n');
     process.stdout.write(lines.join('\n') + '\n');
     return { good, bad };
-  } finally { await browser.close(); server.close(); }
+  } finally { server.close(); await browser?.close(); } // An open server keeps the process alive after a failed launch.
 }
 
 if (require.main === module) main(process.argv[2]).catch(error => { process.stderr.write(error.stack + '\n'); process.exit(1); });

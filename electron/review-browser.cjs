@@ -39,8 +39,9 @@ function inspectPage() {
   }
   return { title: document.title, url: location.href, lang: document.documentElement.lang, viewport: document.querySelector('meta[name="viewport"]')?.content || '', unstyled, typography,
     headings: [...document.querySelectorAll('h1,h2,h3')].slice(0, 80).map(x => ({ level: x.tagName, text: x.textContent.trim().slice(0, 180) })),
-    horizontalOverflow: document.documentElement.scrollWidth > innerWidth + 2,
-    overflowElements: [...document.querySelectorAll('body *')].filter(visible).filter(x => x.getBoundingClientRect().right > innerWidth + 2).slice(0, 12).map(x => x.tagName.toLowerCase() + (x.id ? '#' + x.id : '')),
+    // Chromium on phones widens innerWidth to fit overflowing content; clientWidth stays the screen width.
+    horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 2,
+    overflowElements: [...document.querySelectorAll('body *')].filter(visible).filter(x => x.getBoundingClientRect().right > document.documentElement.clientWidth + 2).slice(0, 12).map(x => x.tagName.toLowerCase() + (x.id ? '#' + x.id : '')),
     missingAlt: [...document.images].filter(x => !x.hasAttribute('alt')).length,
     links: [...document.querySelectorAll('a[href]')].slice(0, 200).map(x => ({ text: x.textContent.trim().slice(0, 100), url: x.href })) };
 }

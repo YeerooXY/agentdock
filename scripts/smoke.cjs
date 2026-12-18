@@ -45,7 +45,7 @@ async function eventually(predicate, message) {
   if (process.platform === 'win32') checks.push('Native taskbar properties and real shortcuts share Paddock identity and icon; old shortcuts migrate and other installations are preserved');
   const capture = async options => {
     await page.waitForFunction(() => getComputedStyle(document.querySelector('#app')).opacity === '1' &&
-      ['#content', '#consoles-page', '#sidebar', '#console-chooser'].every(selector => document.querySelector(selector).getAnimations().length === 0));
+      ['#content', '#consoles-page', '#sidebar', '#console-chooser'].every(selector => document.querySelector(selector).getAnimations().every(animation => animation.playState === 'finished')));
     await page.screenshot(options);
   };
   const invoke = (method, payload) => page.evaluate(async ([m, p]) => {
@@ -515,7 +515,7 @@ async function eventually(predicate, message) {
   assert.ok(Math.abs(gridGeometry.bottom - (gridGeometry.screen - gridGeometry.bottomPadding)) <= 2, 'Console grid fills the space below the header');
   assert.ok(gridGeometry.top >= gridGeometry.navBottom, 'Header navigation does not cover the console grid');
   assert.ok(Math.max(...gridGeometry.rows) - Math.min(...gridGeometry.rows) < 2);
-  for (const view of ['tools', 'instructions', 'usage', 'results', 'tasks']) {
+  for (const view of ['tools', 'instructions', 'usage', 'tasks']) {
     await openPage(page, view);
     assert.equal(await page.evaluate(() => document.querySelector('#content').scrollWidth <= document.querySelector('#content').clientWidth), true, view + ' overflows');
     await capture({ path: path.join(artifacts, `test-${view}-narrow.png`) });

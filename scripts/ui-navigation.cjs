@@ -1,5 +1,5 @@
 'use strict';
-const settings = new Set(['appearance', 'console-settings', 'agent-settings', 'devices', 'api-settings', 'tools', 'instructions', 'general-settings']);
+const settings = new Set(['appearance', 'console-settings', 'agent-settings', 'project-settings', 'devices', 'api-settings', 'tools', 'instructions', 'general-settings']);
 async function openPage(page, target) {
   // Add tools is the last section of Tools & skills.
   if (target === 'add-tools') {

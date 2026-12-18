@@ -16,7 +16,7 @@ export async function openExecutionReport(load, opener, fallback) {
     const moved = active && active !== document.body && !dialog.contains(active) && active.isConnected && !active.disabled && active.getClientRects().length;
     dialog.remove();
     if (moved) return;
-    const target = [opener, fallback?.(), ...document.querySelectorAll('button, a[href], [tabindex="0"]')]
+    const target = [opener, ...[fallback?.()].flat(), ...document.querySelectorAll('button, a[href], [tabindex="0"]')]
       .find(el => el?.isConnected && !el.disabled && el.getClientRects().length && !el.closest('[hidden], dialog:not([open])'));
     target?.focus();
   }, { once: true });

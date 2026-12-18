@@ -4,6 +4,7 @@ const { Client } = require('@modelcontextprotocol/sdk/client/index.js');
 const { StdioClientTransport } = require('@modelcontextprotocol/sdk/client/stdio.js');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
 const crypto = require('node:crypto');
@@ -26,6 +27,9 @@ const systemRoot = process.env.SystemRoot || 'C:\\Windows';
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !['path', 'userprofile', 'home', 'appdata', 'localappdata', 'electron_run_as_node', 'node_options'].includes(key.toLowerCase()) && (!/^paddock_/i.test(key) || /^paddock_test_/i.test(key))));
 Object.assign(env, windows ? { PATH: `${systemRoot}\\System32;${systemRoot}\\System32\\WindowsPowerShell\\v1.0`, USERPROFILE: work, APPDATA: path.join(work, 'Roaming'), LOCALAPPDATA: path.join(work, 'Local') }
   : { PATH: '/usr/bin:/bin', HOME: work, SHELL: '/bin/bash' });
+// macOS looks for the login keychain in the home folder. Without one, safeStorage waits on a system prompt.
+const keychains = mac && path.join(work, 'Library', 'Keychains');
+if (keychains) { fs.mkdirSync(path.dirname(keychains)); fs.symlinkSync(path.join(os.homedir(), 'Library', 'Keychains'), keychains); }
 let app, client, server;
 async function eventually(predicate) {
   const end = Date.now() + 15000;
@@ -129,6 +133,7 @@ async function eventually(predicate) {
   if (client) await client.close().catch(() => {});
   if (server) await new Promise(resolve => server.close(resolve));
   if (app) await app.close().catch(() => {});
+  if (keychains) fs.unlinkSync(keychains); // Only the link: the real keychains stay.
   if (keepTestData) { console.log(`Test files retained at ${work}`); return; }
   assert.equal(path.dirname(fs.realpathSync(work)), fs.realpathSync(parent));
   fs.rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });

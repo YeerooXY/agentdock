@@ -54,7 +54,7 @@ function inspectContent() {
   if (lang !== 'en-us') report('clock-format', blocks.filter(el => /\b(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\s?(?:[AaPp]\.?[Mm]\.?)(?![\w])/.test(own(el))).map(el => `${name(el)}: "${clip(own(el))}"`),
     'Times use the 12-hour clock. Write 24-hour times such as 19:30 unless the page language is en-US.');
 
-  report('horizontal-overflow', document.documentElement.scrollWidth > innerWidth + 1 ? [`page is ${document.documentElement.scrollWidth}px wide in a ${innerWidth}px viewport`] : [],
+  report('horizontal-overflow', document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 ? [`page is ${document.documentElement.scrollWidth}px wide in a ${document.documentElement.clientWidth}px viewport`] : [],
     'The page scrolls sideways. Let the layout shrink to the viewport.');
 
   const viewport = document.querySelector('meta[name=viewport]')?.content || '';

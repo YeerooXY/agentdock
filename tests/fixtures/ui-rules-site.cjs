@@ -33,7 +33,7 @@ nav a { color: var(--ink); text-decoration: none; ${bad ? '' : 'display: inline-
 .notice { margin: 0; padding: 8px 16px; }
 .wide { ${bad ? 'width: 1600px;' : 'max-width: 100%;'} height: 8px; }
 .share { padding: 10px; ${bad ? '' : 'min-width: 44px; justify-content: center;'} }
-${bad ? '' : 'nav { display: flex; gap: 16px; } .signup { display: flex; gap: 8px; } .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }'}
+${bad ? '' : 'nav { display: flex; gap: 16px; } .signup { display: flex; flex-wrap: wrap; gap: 8px; } .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }'}
 a.more { color: ${bad ? 'var(--accent)' : 'var(--ink)'}; ${bad ? '' : 'display: inline-flex; align-items: center; min-height: 44px;'} }
 ${bad ? '' : 'button, label, nav, header, .tabs { -webkit-user-select: none; user-select: none; }'}
 a, button, input, select, textarea, summary, dialog, [role=tooltip] { ${bad ? '' : 'transition: background-color .15s ease-out, color .15s ease-out, opacity .2s ease-out, transform .15s ease-out;'} }

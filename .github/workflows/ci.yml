@@ -80,6 +80,10 @@ jobs:
       - name: Browser runtime dependencies
         if: runner.os == 'Linux'
         run: npx playwright install-deps chromium webkit
+      # The review tests start Chromium with its sandbox, which needs user namespaces. Ubuntu's AppArmor blocks them.
+      - name: Allow the Chromium sandbox
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Unit and desktop tests (Linux)
         if: runner.os == 'Linux'
         shell: bash

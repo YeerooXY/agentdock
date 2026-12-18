@@ -258,7 +258,8 @@ export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toa
     if (action === 'approveMessage') {
       if (messages.isApproving(id)) return;
       messages.setApproving(id, true);
-    } else if (action === 'verify') {
+    } else if (['verify', 'report'].includes(action)) {
+      // A closing report returns focus here, so the button must stay focusable while it loads.
       if (button.getAttribute('aria-disabled') === 'true') return;
       button.setAttribute('aria-disabled', 'true');
     } else button.disabled = true;
@@ -282,12 +283,14 @@ export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toa
         if (!button.isConnected) focusSuccessor(action);
       }
       if (action === 'report') { const job = jobs().find(item => item.id === id);
-        if (job?.executionHistory) await openExecutionReport(page => call('execution.report', { kind: 'task', id, ...page }), button, () => document.querySelector(`[data-task-action="select"][data-id="${id}"]`));
+        if (job?.executionHistory) await openExecutionReport(page => call('execution.report', { kind: 'task', id, ...page }), button,
+          // A task update redraws the detail while the report is open, which replaces this button.
+          () => ['report', 'select'].map(name => document.querySelector(`[data-task-action="${name}"][data-id="${id}"]`)));
  }
     } catch (failure) { toast(failure.message, true); }
     finally {
       if (action === 'approveMessage') messages.setApproving(id, false);
-      if (action === 'verify') button.removeAttribute('aria-disabled');
+      if (['verify', 'report'].includes(action)) button.removeAttribute('aria-disabled');
       if (button.isConnected) { button.disabled = false; if (document.activeElement === document.body) button.focus({ preventScroll: true }); }
     }
   });

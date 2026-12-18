@@ -1,3 +1,4 @@
+import { flattenSettings } from './settings-ui.js';
 import blenderLogo from './assets/tool-logos/blender.png';
 import unityLogo from './assets/tool-logos/unity.png';
 import meshyLogo from './assets/tool-logos/meshy.svg';
@@ -118,17 +119,15 @@ export function toolFeatures({ call, getState, navigate, render, toast, escape: 
   dialog.id = 'tool-catalog'; dialog.setAttribute('aria-labelledby', 'tool-catalog-title');
   document.body.append(dialog);
   // The Instructions page is not re-rendered on state updates, so the pack list
-  // refreshes itself and keeps open folder lists and keyboard focus.
+  // refreshes itself and keeps keyboard focus. Settings shows its details expanded.
   function refreshSkillPacks(focusId, focusControl, skills) {
     const current = document.querySelector('.skill-packs'); if (!current) return;
     const restoreFocus = current.contains(document.activeElement) || document.activeElement === document.body;
     const focusedPack = document.activeElement.closest?.('[data-skill-pack]')?.dataset.skillPack;
     if (!focusId) focusId = focusedPack;
     if (!focusControl && document.activeElement.hasAttribute?.('data-skill-automatic')) focusControl = 'automatic';
-    const open = new Set([...current.querySelectorAll('.skill-pack details[open]')].map(x => [x.closest('[data-skill-pack]').dataset.skillPack, x.dataset.skillDetails]));
-    const template = document.createElement('template'); template.innerHTML = skillPackCards(skills ? { ...getState(), skills } : getState(), e);
+    const template = document.createElement('template'); template.innerHTML = flattenSettings(skillPackCards(skills ? { ...getState(), skills } : getState(), e));
     const next = template.content.querySelector('.skill-packs'); if (!next) return;
-    for (const [id, detail] of open) next.querySelector(`[data-skill-pack="${id}"] [data-skill-details="${detail}"]`)?.setAttribute('open', '');
     current.replaceWith(next);
     if (restoreFocus) (next.querySelector(`[data-skill-pack="${focusId}"] ${focusControl === 'automatic' ? '[data-skill-automatic]:not(:disabled)' : '.button-row button:not(:disabled)'}`) || next.querySelector(`[data-skill-pack="${focusId}"] .button-row button:not(:disabled)`) || next.querySelector('[data-skill-refresh]:not(:disabled)'))?.focus({ preventScroll: true });
     const preview = document.querySelector('.summary-preview pre'); if (preview) preview.textContent = getState().shared.summary;
