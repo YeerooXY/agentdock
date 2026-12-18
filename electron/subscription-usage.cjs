@@ -289,7 +289,9 @@ async function readOpenCodeAccount({ key, orgId, accountId, fetchUsage = fetch, 
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetchUsage('https://opencode.ai/zen/go/v1/usage', { headers: { Authorization: 'Bearer ' + key, Accept: 'application/json', ...(orgId ? { 'x-opencode-org-id': orgId } : {}) }, redirect: 'error', signal: controller.signal });
-    if (response.status === 401 || response.status === 403) throw new UsageError('sign-in', 'The saved OpenCode key was rejected.');
+    if (response.status === 401 || response.status === 403) throw new UsageError('sign-in', orgId
+      // Only a Console sign-in has a workspace. It can be revoked before its stored expiry.
+      ? 'OpenCode no longer accepts this sign-in. Run "opencode console login", then refresh.' : 'The saved OpenCode key was rejected.');
     if (!response.ok) throw new UsageError('unavailable', 'OpenCode could not return current account usage.');
     let size = 0; const chunks = [];
     for await (const chunk of response.body) { const bytes = Buffer.from(chunk); size += bytes.length; if (size > 1024 * 1024) throw new UsageError('unavailable', 'The usage response was too large.'); chunks.push(bytes); }
@@ -349,7 +351,7 @@ class SubscriptionUsage {
       this.states.set(id, { accountId: id, provider: values[0].provider, checkedAt: 0, observedAt: Math.max(...values.map(value => value.observedAt)), status: 'stale', message: 'Not checked since Paddock started.', lastReadings: values });
     }
   }
-  async refresh(accounts, { background = false } = {}) {
+  async refresh(accounts, { background = false, force = false } = {}) {
     const queue = accounts.filter((account, index) => accounts.findIndex(other => other.id === account.id) === index).filter(account => {
       // These readers open a full interactive CLI in a PTY. Never do that on a timer.
       if (!background || !['cursor', 'antigravity'].includes(account.provider)) return true;
@@ -360,14 +362,14 @@ class SubscriptionUsage {
       return false;
     });
     // Bound native helper concurrency on large account lists.
-    const worker = async () => { let account; while ((account = queue.shift())) await this.refreshOne(account); };
+    const worker = async () => { let account; while ((account = queue.shift())) await this.refreshOne(account, { force }); };
     await Promise.all(Array.from({ length: Math.min(3, queue.length) }, worker));
     return this.snapshot();
   }
-  refreshOne(account) {
+  refreshOne(account, { force = false } = {}) {
     if (this.pending.has(account.id)) return this.pending.get(account.id);
     const before = this.states.get(account.id);
-    if (before && this.now() - before.checkedAt < this.cooldownMs) return Promise.resolve();
+    if (!force && before && this.now() - before.checkedAt < this.cooldownMs) return Promise.resolve();
     const task = this.read(account).finally(() => this.pending.delete(account.id));
     this.pending.set(account.id, task); return task;
   }

@@ -107,6 +107,15 @@ test('usage help no longer sends Kimi users to a command when a reader exists', 
   assert.match(usageHelp('grok'), /No quota source/); assert.match(usageHelp('strata'), /Local model/);
 });
 
+test('a CLI that is updating is not started, and its last reading is kept', async () => {
+  let updating = true, reads = 0;
+  const accounts = { environment: (id, provider, { baseEnv }) => baseEnv, getAccount: () => ({}) };
+  const readers = buildUsageReaders({ executable: () => '/bin/x', accounts, usageDirectory: '/usage', codex: async () => { reads++; return []; }, isUpdating: id => updating && id === 'codex' });
+  await assert.rejects(readers.codex({ id: 'codex:default', provider: 'codex' }), error => error.code === 'inactive' && /updating/.test(error.message));
+  assert.equal(reads, 0);
+  updating = false; await readers.codex({ id: 'codex:default', provider: 'codex' }); assert.equal(reads, 1);
+});
+
 function readerHarness() {
   const seen = {}, impl = {};
   impl.readAntigravityModels = async () => [];

@@ -80,6 +80,8 @@ test('refresh deduplicates accounts, bounds helpers, and has a cooldown', async 
   assert.equal(calls, 7); assert.ok(maximum <= 3);
   await usage.refresh(accounts); assert.equal(calls, 7);
   now += 15000; await usage.refresh(accounts); assert.equal(calls, 14);
+  // A forced check, such as the one after a CLI update, ignores the cooldown.
+  await usage.refresh(accounts.slice(0, 1), { force: true }); assert.equal(calls, 15);
 });
 
 test('readings for the wrong account or invalid time are rejected', async () => {

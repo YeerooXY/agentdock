@@ -98,10 +98,11 @@ test('scheduled runs update Auto CLIs only and skip ones in use', async t => {
 test('update all updates each waiting CLI, frees its files first and reports failures', async t => {
   const running = new Set(['cline']);
   const { updates, calls } = fixture(t, { running, latest: { '@openai/codex': '0.175.0', cline: '3.0.80' } });
-  const freed = []; updates.beforeUpdate = id => { freed.push(id); };
+  const freed = [], rechecked = []; updates.beforeUpdate = id => { freed.push(id); }; updates.afterUpdate = id => { rechecked.push(id); };
   await updates.check(['codex', 'cline', 'kiro']);
   const results = await updates.updateAll();
   assert.deepEqual(results.map(r => [r.id, r.ok]), [['codex', true], ['cline', false]]);
   assert.match(results[1].error, /Close the Cline consoles/);
   assert.deepEqual(freed, ['codex']); assert.equal(calls.length, 1);
+  assert.deepEqual(rechecked, ['codex']); // Usage is read again once the update ends.
 });

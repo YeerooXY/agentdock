@@ -14,7 +14,7 @@ const { readCursorUsage } = require('./cursor-usage.cjs');
 const { readPiUsage } = require('./pi-usage.cjs');
 const { usageSource, usageProviders } = require('./providers/index.cjs');
 
-function buildUsageReaders({ executable, accounts, usageDirectory, getOpenCodeKey = () => null, codex, credentialSwitch = null, env = process.env, impl = {} }) {
+function buildUsageReaders({ executable, accounts, usageDirectory, getOpenCodeKey = () => null, codex, credentialSwitch = null, isUpdating = () => false, env = process.env, impl = {} }) {
   const read = { readClaudeUsage, readCopilotUsage, readKiroUsage, readKimiUsage, readOpenCodeUsage, readAntigravityUsage, readAntigravityModels, readCursorUsage, readPiUsage, ...impl };
   const common = (choice, provider) => {
     if (choice.provider !== provider) throw new UsageError('unavailable', 'This account belongs to a different provider.');
@@ -63,7 +63,12 @@ function buildUsageReaders({ executable, accounts, usageDirectory, getOpenCodeKe
     opencode: choice => read.readOpenCodeUsage({ executable: executable('opencode'), cwd: usageDirectory, getKey: getOpenCodeKey, ...common(choice, 'opencode') })
   };
   // Guard failures reject instead of throwing synchronously.
-  const readers = Object.fromEntries(Object.entries(sync).map(([id, reader]) => [id, async choice => reader(choice)]));
+  // A CLI that is being updated is not started: its files are being replaced, and a
+  // running reader can lock them. Its last reading stays until the update ends.
+  const readers = Object.fromEntries(Object.entries(sync).map(([id, reader]) => [id, async choice => {
+    if (isUpdating(id)) throw new UsageError('inactive', 'This CLI is updating. Showing the last reading until the update finishes.');
+    return reader(choice);
+  }]));
   const missing = usageProviders.filter(id => !Object.hasOwn(readers, id)), extra = Object.keys(readers).filter(id => !usageProviders.includes(id));
   if (missing.length || extra.length) throw new Error(`Usage readers and provider adapters disagree (missing: ${missing.join(', ') || 'none'}; extra: ${extra.join(', ') || 'none'}).`);
   return readers;

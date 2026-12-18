@@ -43,6 +43,14 @@ test('allowance request binds OAuth to its workspace and exposes only normalized
   const values = await readOpenCodeAccount({ key: 'private-active-token', orgId: 'org_fixture', fetchUsage });
   assert.equal(values[0].windows[0].usedPercent, 12); assert.ok(!JSON.stringify(values).includes('private-active-token'));
 });
+test('a revoked Console sign-in asks for a new login instead of blaming a saved key', async () => {
+  const fetchUsage = async () => new Response('{}', { status: 401 });
+  const result = await readOpenCodeUsage({ getKey: () => 'old-account', getCredential: () => ({ key: 'private-active-token', orgId: 'org_fixture' }), fetchUsage });
+  assert.equal(result.error.code, 'sign-in'); assert.match(result.error.message, /opencode console login/);
+  assert.doesNotMatch(result.error.message, /saved|private-|org_fixture/);
+  const saved = await readOpenCodeUsage({ getKey: () => 'old-account', getCredential: () => null, fetchUsage });
+  assert.equal(saved.error.message, 'The saved OpenCode key was rejected.');
+});
 test('usage reader reuses native login without requiring a second vault key', async () => {
   const run = (exe, args, options, done) => { const child = { stdin: { end() {} } }; setImmediate(() => done(null, '')); return child; };
   const result = await readOpenCodeUsage({ executable: 'opencode', run, getKey: () => null, getCredential: () => ({ key: 'native', orgId: 'org_fixture' }), fetchUsage: async () => new Response(JSON.stringify({ usage: { monthly: { status: 'ok', percent: 23 } } })) });

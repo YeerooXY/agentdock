@@ -58,7 +58,7 @@ const { userDataPath } = require('./user-data.cjs');
 const { AccountProfiles, defaultId } = require('./account-profiles.cjs');
 const { CredentialSwitch } = require('./credential-switch.cjs');
 const { DraftBridge } = require('./draft-bridge.cjs');
-const { accountIdForLimit, isDefaultAccountLimit } = require('./account-switching-policy.cjs');
+const { accountIdForLimit, isDefaultAccountLimit, limitsForProfiles } = require('./account-switching-policy.cjs');
 const { SubscriptionUsage, readClaudeModels, usageEnvironment, stopUsageReaders } = require('./subscription-usage.cjs');
 const { buildUsageReaders } = require('./usage-readers.cjs');
 const { createTaskAccounts } = require('./task-accounts.cjs');
@@ -496,6 +496,8 @@ app.whenReady().then(() => guardStartup(async () => {
   cliSetup.updates = new CliUpdates(cliSetup, { testMode, onChange: publish, getSettings: () => settings, persistSettings,
     // Codex usage readers keep codex.exe open; they restart when next needed.
     beforeUpdate: id => { if (id === 'codex') for (const reader of codexAccounts.values()) reader.stop(); },
+    // Usage checks skip a CLI while it updates; read it again as soon as it is back.
+    afterUpdate: id => { void subscriptionUsage?.refresh(usageAccounts().filter(account => account.provider === id), { force: true }); },
     isRunning: id => !!sessions?.list().some(item => item.provider === id && item.alive) });
   if (!safeMode && !testMode) { cliSetup.removeRetired(); cliSetup.updates.start(); }
   let claude = null;
@@ -503,7 +505,7 @@ app.whenReady().then(() => guardStartup(async () => {
   const usageDirectory = path.join(root, 'usage-reader'); fs.mkdirSync(usageDirectory, { recursive: true });
   subscriptionUsage = new SubscriptionUsage({
     readers: buildUsageReaders({
-      executable: id => cliSetup.executable(id), accounts, usageDirectory, credentialSwitch,
+      executable: id => cliSetup.executable(id), accounts, usageDirectory, credentialSwitch, isUpdating: id => !!cliSetup.updates?.busy.has(id),
       getOpenCodeKey: () => { const entry = vault.list().find(item => item.id.toLowerCase() === 'opencode' || item.label.toLowerCase() === 'opencode'); return entry ? vault.get(entry.id) : null; },
       codex: async choice => {
         const reader = getCodexAccount(choice.id), readings = await reader.refresh();
@@ -690,6 +692,8 @@ app.whenReady().then(() => guardStartup(async () => {
     onRecovery: () => { storageError = 'Cached usage limits were damaged. The original file was kept with a .corrupt suffix. Limits will refresh when available.'; }
   });
   limits = Array.isArray(savedLimits) ? savedLimits.map(item => item?.provider === 'codex' && !item.accountId ? { ...item, accountId: defaultId('codex') } : item) : [];
+  const kept = limitsForProfiles(limits, id => !!accounts.get(id));
+  if (kept.length !== limits.length) { limits = kept; persistLimits(); }
   subscriptionUsage.seed(limits);
   sessions.on('changed', publish);
   sessions.on('changed', () => { for (const item of sessions.items.values()) if (!item.alive && turns.active.has(item.id)) turns.finish(item.id).catch(() => {}); });

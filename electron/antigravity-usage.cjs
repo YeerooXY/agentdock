@@ -23,6 +23,9 @@ function antigravityReading(screen, accountId = 'antigravity:default', at = Date
   const groups = [...panel.matchAll(/^([A-Z][A-Z0-9 &+/-]{1,64})\s*$/gm)]
     .filter(m => !/^(?:ESC|CLOSE|SCROLL|ACCOUNT|HELP)\b/i.test(m[1].trim()));
   if (!groups.length) return null;
+  // Starter (free) plans list only a weekly limit per group. On any other plan a
+  // missing five-hour limit means an incomplete or unknown screen.
+  const starter = /^[ \t]*PLAN[ \t]+Antigravity Starter Quota\b/m.test(panel);
   const windows = [];
   for (let i = 0; i < groups.length; i++) {
     const heading = groups[i][1].trim();
@@ -38,6 +41,7 @@ function antigravityReading(screen, accountId = 'antigravity:default', at = Date
       ? [['Weekly', 'weekly', 10080, 'weekly']]
       : [['Weekly', 'weekly', 10080, 'weekly'], ['Five Hour', 'five-hour', 300, '5-hour']];
     for (const [title, key, minutes, suffix] of limitDefs) {
+      if (key === 'five-hour' && starter && !/Five Hour Limit/i.test(block)) continue;
       if (key === 'five-hour' && /(?:Five Hour Limit(?: Remaining)?)\s*\r?\n[ \t]*Disabled: You have hit your weekly limit, the 5-hour limit does not currently apply\./i.test(block)) {
         if (!windows.some(window => window.key === group + '-weekly' && window.usedPercent === 100)) return null;
         windows.push({ key: group + '-' + key, modelGroup: group, label: name + ' ' + suffix, minutes,

@@ -235,3 +235,36 @@ test('shutdown, early exit and excessive output cancel the reader without exposi
     assert.equal(f.kills, 1); assert.deepEqual(f.writes, []);
   }
 });
+
+const starterScreen = `Models & Quota
+  Account: private@example.com
+GEMINI MODELS
+  Models within this group: Gemini 4 Hydrogen
+
+  Weekly Limit Remaining
+    [██████████] 100.00%
+    Quota available
+
+PLAN  Antigravity Starter Quota
+  Free users and Google AI Plus users receive the minimum base limits on
+  Antigravity. You can upgrade to Google AI Pro or above to receive higher rate
+  limits.
+
+  │Within each group, models share a weekly limit. Quota is consumed
+  │proportionally to the cost of the tokens.
+
+  ↑/↓ Scroll · pgup/pgdown Page · ctrl+end Bottom · ctrl+home Top · esc Close`;
+
+test('a Starter plan lists only weekly limits; other plans still need their five-hour limit', async () => {
+  const [value] = antigravityReading(starterScreen, 'antigravity:default', 1000);
+  assert.deepEqual(value.windows.map(w => [w.label, w.usedPercent, w.minutes]), [['Gemini weekly', 0, 10080]]);
+  assert.equal(antigravityReading(starterScreen.replace('Antigravity Starter Quota', 'Google AI Pro')), null);
+  assert.equal(antigravityReading(starterScreen.split('PLAN')[0] + 'esc Close'), null);
+  assert.equal(antigravityReading(starterScreen.replace('100.00%', 'unknown')), null);
+  // A five-hour limit that is listed is read, and must be complete.
+  const listed = starterScreen.replace('\n\nPLAN', '\n  Five Hour Limit Remaining\n    [█████] 40.00%\n    Refreshes in 2h\n\nPLAN');
+  assert.deepEqual(antigravityReading(listed)[0].windows.map(w => w.usedPercent), [0, 60]);
+  assert.equal(antigravityReading(listed.replace('40.00%', '')), null);
+  const [live] = await readAntigravityUsage(fixture({ response: starterScreen, startup: 'Antigravity CLI 1.6.0\r\n? for shortcuts' }));
+  assert.equal(live.windows.length, 1);
+});

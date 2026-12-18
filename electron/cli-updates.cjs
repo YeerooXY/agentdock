@@ -23,8 +23,8 @@ function compareVersions(a, b) {
 }
 
 class CliUpdates {
-  constructor(cliSetup, { getSettings, persistSettings, isRunning, onChange = () => {}, beforeUpdate = () => {}, fetch: fetchImpl = fetch, testMode = false }) {
-    Object.assign(this, { cliSetup, getSettings, persistSettings, isRunning, onChange, beforeUpdate, fetch: fetchImpl, testMode });
+  constructor(cliSetup, { getSettings, persistSettings, isRunning, onChange = () => {}, beforeUpdate = () => {}, afterUpdate = () => {}, fetch: fetchImpl = fetch, testMode = false }) {
+    Object.assign(this, { cliSetup, getSettings, persistSettings, isRunning, onChange, beforeUpdate, afterUpdate, fetch: fetchImpl, testMode });
     this.state = {}; this.busy = new Set();
   }
   preference(id) {
@@ -114,6 +114,7 @@ class CliUpdates {
     } finally {
       this.busy.delete(id); this.cliSetup.refresh();
       await this.check([id]).catch(() => {});
+      try { this.afterUpdate(id); } catch { /* A follow-up check must not turn a finished update into a failure. */ }
     }
     return this.status(id);
   }
