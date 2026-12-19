@@ -12,10 +12,16 @@ async function start() {
   const page = await app.firstWindow();
   try {
     await page.waitForSelector('.session-grid');
-    await page.waitForFunction(async id => {
+    // waitForFunction accepts an async predicate's promise as true, so poll here.
+    const ready = () => page.evaluate(async id => {
       const state = (await window.dock.call('state')).value;
-      return state?.skills.packs.some(pack => pack.id === id) && !state.skills.busy;
+      return !!state?.skills.packs.some(pack => pack.id === id) && !state.skills.busy;
     }, id);
+    const deadline = Date.now() + 30000;
+    while (!await ready()) {
+      if (Date.now() > deadline) throw Error('Timed out waiting for the startup skill scan.');
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
   }
   catch (error) {
     const log = path.join(profile, 'logs', 'main.log');
