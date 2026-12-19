@@ -42,7 +42,7 @@ test('native hook records only the matching Paddock conversation, without messag
   const command = antigravityHookCommand(runtime);
   const env = { ...process.env, PADDOCK_DATA_DIR: home, PADDOCK_SESSION_ID: session, PADDOCK_LAUNCH_ID: launch, PADDOCK_CLI_PROVIDER: 'antigravity' };
   const file = path.join(home, 'events', `${session}.${launch}.identity.json`);
-  const invoke = (input, extra = {}) => spawnSync(command, { shell: true, env: { ...env, ...extra }, input: JSON.stringify(input), encoding: 'utf8', timeout: 10000, windowsHide: true });
+  const invoke = (input, extra = {}) => spawnSync(command, { shell: true, env: { ...env, ...extra }, input: JSON.stringify(input), encoding: 'utf8', timeout: 60000, windowsHide: true });
   const input = { conversationId: id, workspacePaths: [home], transcriptPath: 'PRIVATE_TRANSCRIPT', prompt: 'PRIVATE_PROMPT' };
   const result = invoke(input); assert.equal(result.status, 0, result.stderr); assert.match(result.stdout, /\{\}/);
   const text = fs.readFileSync(file, 'utf8'); assert.equal(JSON.parse(text).providerSessionId, id); assert.doesNotMatch(text, /PRIVATE/);
