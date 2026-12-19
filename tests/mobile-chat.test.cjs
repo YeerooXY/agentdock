@@ -54,6 +54,21 @@ test('Claude transcript becomes chat items and tools finish in place', async t =
   assert.equal(f.finds(), 1);
 });
 
+test('a pending question is available in full until it is answered', async t => {
+  const ask = { questions: [{ question: 'Which one? sk-secret', header: 'Parser', multiSelect: true, options: [{ label: 'Keep', description: 'Smallest change' }, { label: 'Replace' }] }] };
+  const f = fixture(t, 'claude', [
+    { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'q1', name: 'AskUserQuestion', input: ask }] } },
+  ]);
+  assert.deepEqual(await f.chat.question(f.session), [{ question: 'Which one? [redacted]', header: 'Parser', multiple: true,
+    options: [{ label: 'Keep', description: 'Smallest change' }, { label: 'Replace', description: '' }] }]);
+  assert.equal((await f.chat.read(f.session)).items[0].summary, 'Which one? sk-secret'.replace('sk-secret', '[redacted]'));
+  fs.appendFileSync(f.file, line({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'q1', content: 'Keep' }] } }));
+  assert.equal(await f.chat.question(f.session), null);
+  fs.appendFileSync(f.file, line({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'q2', name: 'AskUserQuestion', input: { questions: 'bad' } }] } }));
+  assert.equal(await f.chat.question(f.session), null);
+  assert.equal(await f.chat.question({ ...f.session, remote: { host: 'h' } }), null);
+});
+
 test('Codex rollout skips injected context and pairs tool output', async t => {
   const f = fixture(t, 'codex', [
     { type: 'session_meta', payload: { id: 'conversation' } },

@@ -1,0 +1,14 @@
+
+
+[0m──────────────────────────────────────────────
+  [0;1mAsk [0;1;38;2;168;168;168m· [0mColour
+
+  [0mWhich colour should the button use?
+  [0;38;2;177;185;249m❯ [0;38;2;168;168;168m1. [0;38;2;177;185;249mBlue
+       [0;38;2;168;168;168mMatches the theme
+    [0;38;2;168;168;168m2. [0mPink
+       [0;38;2;168;168;168mMatches the frame
+  [0;38;2;168;168;168m↓ 3. [0mGreen
+       [0;38;2;168;168;168mReads as success
+  [0;38;2;168;168;168m+1 more option
+  [0;38;2;168;168;168menter to select · esc to cancel

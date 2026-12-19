@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:agent_dock_mobile/agent_dialog.dart';
+import 'package:agent_dock_mobile/agent_dialog_parser.dart';
 import 'package:agent_dock_mobile/agent_menu.dart';
 import 'package:agent_dock_mobile/agent_profiles.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -160,13 +160,13 @@ void main() {
     changed['providers']['codex']['selectors'] = ['»'];
     const custom = '» 1. A\n  2. B\n\nenter select · esc back';
     AgentProfiles.apply(changed);
-    expect(activeAgentDialog(custom, 'codex'), isNotNull);
+    expect(parseAgentDialog(custom, 'codex'), isNotNull);
     expect(agentDialogProfiles['codex']!.selectors, {'»'});
 
     final broken = served()..['version'] = 99;
     AgentProfiles.apply(broken);
     expect(identical(AgentProfiles.current, AgentProfiles.bundled), isTrue);
-    expect(activeAgentDialog(custom, 'codex'), isNull);
+    expect(parseAgentDialog(custom, 'codex'), isNull);
 
     AgentProfiles.apply(changed);
     AgentProfiles.apply(null);

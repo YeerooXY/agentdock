@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:xterm/xterm.dart';
 
-import '../../agent_dialog.dart';
-import '../../agent_menu.dart';
+import '../../agent_dialog_parser.dart';
 import '../../dock_client.dart';
 import '../../dock_style.dart';
 import '../../prompt_suggestion.dart';
@@ -74,7 +73,7 @@ class _PromptSuggestionChipState extends State<PromptSuggestionChip> {
       return null;
     }
     final provider = session.provider.toLowerCase();
-    if (activeAgentDialog(activeTerminalText(screen), provider) != null) {
+    if (activeAgentDialog(screen, provider) != null) {
       return null;
     }
     return promptSuggestion(screen, provider);

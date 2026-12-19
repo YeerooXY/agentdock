@@ -11,6 +11,9 @@ import 'package:xterm/xterm.dart';
 
 class FakeDock extends DockClient {
   bool markdown = false;
+
+  /// What the PC answers to console.question.
+  List<Object>? questions;
   final calls = <String>[];
   final payloads = <Map<String, dynamic>>[];
   final inputs = <Map<String, dynamic>>[];
@@ -64,6 +67,7 @@ class FakeDock extends DockClient {
       inputs.add(Map.of(payload));
       await onInput?.call(payload);
     }
+    if (method == 'console.question') return {'questions': questions};
     if (method == 'console.models') {
       return {
         'models': [

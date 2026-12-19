@@ -1,0 +1,16 @@
+
+  [0m1. [0;1mKeep it and change nothing
+  [0;1m2. Replace it with the new reader
+  [0;1m3. Remove it
+
+  [0;1m- Press Esc to cancel
+  [0;1m- Or tell me which one you want
+
+  [0;38;2;177;185;249m❯ /[0;1;38;2;177;185;249mmodel                  Switch model (currently Sonnet
+                            [0;1;38;2;177;185;249m5.5)
+    [0;38;2;168;168;168m/[0;1mmo[0;1;38;2;168;168;168mbile                 Show QR code to download the
+                            [0;1;38;2;168;168;168mClaude [0;1mmo[0;1;38;2;168;168;168mbile app
+[0;38;2;136;136;136m────────────────────────────────────────────────────────────
+[0m❯ /mo
+[0;38;2;136;136;136m────────────────────────────────────────────────────────────
+  [0;38;2;255;193;7m⏵⏵ auto mode on [0;38;2;168;168;168m(shift+tab to cycle)

@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:agent_dock_mobile/agent_dialog.dart';
+import 'package:agent_dock_mobile/agent_dialog_parser.dart';
 
 String fixture(String name) => File('test/fixtures/$name').readAsStringSync();
 

@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:agent_dock_mobile/agent_dialog.dart';
+import 'package:agent_dock_mobile/agent_dialog_parser.dart';
 
 void main() {
   test('trust prompt listing settings.local.json permissions stays tappable', () {

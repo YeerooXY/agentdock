@@ -1,0 +1,30 @@
+
+
+[0m──────────────────────────────────────────────
+  [0;1mAsk  Colour ✔   Size ✔   Extras ✔
+   [0;1mSubmit
+
+  [0;1mWhich extras?
+    [0;1;38;2;168;168;168m1. [0;1;38;2;78;186;101m[✔] [0mKeep the current parser and patch
+           [0monly the broken rows
+           [0m(Recommended)
+           [0;38;2;168;168;168mSmallest change. It keeps every
+           [0;38;2;168;168;168mexisting fixture working and only
+           [0;38;2;168;168;168mtouches the rows that are read
+           [0;38;2;168;168;168mwrongly today.
+    [0;38;2;168;168;168m2. [0m[ ] Rewrite the reader so it uses the
+           [0mtranscript instead of the screen
+           [0;38;2;168;168;168mLarger change that reads the
+           [0;38;2;168;168;168mquestion itself, so wrapping
+           [0;38;2;168;168;168mnever matters, but it needs a
+           [0;38;2;168;168;168mnewer PC version too.
+    [0;38;2;168;168;168m3. [0m[ ] Show the terminal only
+           [0;38;2;168;168;168mRemoves the panel.
+    [0;38;2;168;168;168m4. [0m[ ] Ask again later
+           [0;38;2;168;168;168mNothing changes now and the
+           [0;38;2;168;168;168mquestion comes back with the next
+           [0;38;2;168;168;168mrelease.
+    [0;38;2;168;168;168m5. [0m[ ] [0;38;2;168;168;168mType something else
+  [0;38;2;177;185;249m❯    [0;1;38;2;177;185;249mNext
+
+  [0;38;2;168;168;168men[0;1;38;2;168;168;168mte[0;38;2;168;168;168mr to confirm · esc to cancel

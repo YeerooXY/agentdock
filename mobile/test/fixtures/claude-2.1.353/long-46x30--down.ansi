@@ -1,0 +1,30 @@
+[0;38;2;215;119;87m▎ [0;38;2;168;168;168mhttps://code.claude.com/docs/en/permission-m
+[0;38;2;215;119;87m▎ [0;38;2;168;168;168modes
+
+[0;38;2;168;168;168m❯ [0;38;2;255;255;255mSCENE:long
+
+[0m──────────────────────────────────────────────
+  [0;1mAsk [0;1;38;2;168;168;168m· [0mParser
+
+  [0;2m│ [0mHow should Paddock handle questions
+  [0;2m│ [0mwhose options are too long for a phone
+  [0;2m│ [0mscreen and wrap over several lines?
+    [0;38;2;168;168;168m1. [0mKeep the current parser and patch
+       [0monly the broken rows (Recommended)
+       [0;38;2;168;168;168mSmallest change. It keeps every
+       [0;38;2;168;168;168mexisting fixture working and only
+       [0;38;2;168;168;168mtouches the rows that are read
+       [0;38;2;168;168;168mwrongly today.
+  [0;38;2;177;185;249m❯ [0;38;2;168;168;168m2. [0;38;2;177;185;249mRewrite the reader so it uses the
+       [0;38;2;177;185;249mtranscript instead of the screen
+       [0;38;2;168;168;168mLarger change that reads the question
+       [0;38;2;168;168;168mitself, so wrapping never matters,
+       [0;38;2;168;168;168mbut it needs a newer PC version too.
+    [0;38;2;168;168;168m3. [0mShow the terminal only
+       [0;38;2;168;168;168mRemoves the panel.
+    [0;38;2;168;168;168m4. [0mAsk again later
+       [0;38;2;168;168;168mNothing changes now and the question
+       [0;38;2;168;168;168mcomes back with the next release.
+    [0;38;2;168;168;168m5. Type something else
+
+  [0;38;2;168;168;168menter to select · esc to cancel

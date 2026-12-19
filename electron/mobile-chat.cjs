@@ -20,7 +20,19 @@ const injected = text => /^\s*(<|# AGENTS\.md instructions|\[Image: source:|\[Re
 const resultText = content => typeof content === 'string' ? content
   : Array.isArray(content) ? content.map(x => typeof x === 'string' ? x : x?.text || '').filter(Boolean).join('\n') : '';
 
+// Claude's AskUserQuestion input: at most four questions of a few options.
+function askedQuestions(input) {
+  if (!Array.isArray(input?.questions)) return null;
+  const text = (value, limit) => typeof value === 'string' ? value.slice(0, limit) : '';
+  const questions = input.questions.slice(0, 8).map(x => ({
+    question: text(x?.question, 2000), header: text(x?.header, 80), multiple: x?.multiSelect === true,
+    options: (Array.isArray(x?.options) ? x.options : []).slice(0, 20).map(y => ({ label: text(y?.label, 500), description: text(y?.description, 2000) }))
+  }));
+  return questions.length && questions.every(x => x.question && x.options.length && x.options.every(y => y.label)) ? questions : null;
+}
+
 function toolSummary(name, input = {}) {
+  if (name === 'AskUserQuestion') return firstLine(input.questions?.[0]?.question) || name;
   const value = input.command ?? input.cmd ?? input.file_path ?? input.path ?? input.pattern ?? input.url ?? input.query ?? input.description ?? input.prompt ?? '';
   return firstLine(Array.isArray(value) ? value.join(' ') : value) || name;
 }
@@ -61,7 +73,7 @@ class ChatLog {
   constructor(key) {
     this.key = key; this.epoch = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
     this.items = new Map(); this.order = []; this.tools = new Map(); this.rev = 0; this.n = 0;
-    this.file = null; this.offset = 0; this.failedAt = 0; this.reading = null;
+    this.question = null; this.file = null; this.offset = 0; this.failedAt = 0; this.reading = null;
   }
   put(id, fields) {
     let item = this.items.get(id);
@@ -73,6 +85,7 @@ class ChatLog {
     return item;
   }
   finishTool(callId, output, error) {
+    if (this.question?.callId === callId) this.question = null;
     const id = this.tools.get(callId);
     if (id && this.items.has(id)) this.put(id, { status: error ? 'error' : 'done', output: clip(output, OUTPUT) });
   }
@@ -87,6 +100,10 @@ class ChatLog {
         this.put(id, { kind: entry.type, text: clip(block.text.trim(), TEXT), ...(entry.type === 'user' && images ? { images } : {}) });
       } else if (block?.type === 'tool_use' && entry.type === 'assistant') {
         this.tools.set(block.id, id);
+        if (block.name === 'AskUserQuestion') {
+          const questions = askedQuestions(block.input);
+          this.question = questions && { callId: block.id, questions };
+        }
         this.put(id, { kind: 'tool', name: String(block.name || 'Tool').slice(0, 60), summary: toolSummary(block.name, block.input), detail: toolDetail(block.name, block.input), status: 'running' });
       } else if (block?.type === 'tool_result') {
         this.finishTool(block.tool_use_id, resultText(block.content), block.is_error === true);
@@ -138,16 +155,27 @@ class ChatTranscripts {
   constructor({ find = findTranscript, redact = value => value } = {}) {
     this.find = find; this.redact = redact; this.logs = new Map();
   }
-  async read(session, { epoch, after = 0 } = {}) {
-    if (!chatAvailable(session)) return { available: false, reason: 'unsupported' };
-    if (!session.providerSessionId) return { available: false, reason: 'waiting' };
+  async open(session) {
+    if (!session.providerSessionId) return null;
     const key = `${session.provider}:${session.providerSessionId}`;
     let log = this.logs.get(session.id);
     if (!log || log.key !== key) { log = new ChatLog(key); this.logs.set(session.id, log); }
     // One read at a time per console; a second request shares it.
     log.reading ||= this.load(log, session).finally(() => { log.reading = null; });
     await log.reading;
-    if (!log.file) return { available: false, reason: 'waiting' };
+    return log.file ? log : null;
+  }
+  /** The question the agent is waiting on, in full, or null. A short terminal
+   *  hides some of its options, so the phone cannot read them off the screen. */
+  async question(session) {
+    const asked = chatAvailable(session) ? (await this.open(session))?.question : null;
+    return asked ? asked.questions.map(x => ({ ...x, question: this.redact(x.question), header: this.redact(x.header),
+      options: x.options.map(y => ({ label: this.redact(y.label), description: this.redact(y.description) })) })) : null;
+  }
+  async read(session, { epoch, after = 0 } = {}) {
+    if (!chatAvailable(session)) return { available: false, reason: 'unsupported' };
+    const log = await this.open(session);
+    if (!log) return { available: false, reason: 'waiting' };
     const fresh = epoch !== log.epoch;
     const since = fresh ? 0 : Math.max(0, Number(after) || 0);
     let items = log.order.map(id => log.items.get(id)).filter(x => x.rev > since);

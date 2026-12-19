@@ -1,0 +1,14 @@
+
+  [0;2m│ [0mHow should Paddock handle questions
+  [0;2m│ [0mwhose options are too long for a phone
+  [0;2m│ [0mscreen and wrap over several lines?
+  [0;38;2;177;185;249m❯ [0;38;2;168;168;168m1. [0;38;2;177;185;249mKeep the current parser and patch
+       [0;38;2;177;185;249monly the broken rows (Recommended)
+       [0;38;2;168;168;168mSmallest change. It keeps every
+       [0;38;2;168;168;168mexisting fixture working and only
+       [0;38;2;168;168;168mtouches the rows that are read
+       [0;38;2;168;168;168mwrongly today.
+    [0;38;2;168;168;168m↓ 4 more
+
+ [0;38;2;255;193;7m↑ 2 more lines
+  [0;38;2;168;168;168menter to select · esc to cancel

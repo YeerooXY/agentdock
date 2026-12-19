@@ -39,11 +39,13 @@ Paddock uses the **session only** key when the live menu explicitly advertises i
 When Claude or Codex shows a choice dialog (a question, a permission request, a trust prompt, a settings menu), a panel above the chat controls lists its options. Tap one: Paddock moves the CLI's own selector there one row at a time, waits for the screen to confirm each move, then presses Enter. **Cancel dialog** sends Esc. Showing the panel sends nothing, and Paddock never picks an option for you.
 
 - A row that needs typed text (for example "Type something.") is selected, Enter is not pressed, and Terminal keys opens for your reply.
-- Multi-select dialogs and dialogs with several questions show a note and stay in the terminal.
+- Pick-several questions tick rows with Space and confirm with their Submit or Next row. Several questions in one dialog show which are answered.
+- A short terminal hides options. For Claude questions the phone asks the PC for the full question (`console.question`, read on demand from the conversation record, nothing stored). Other dialogs, and older PCs, show **More choices above / below**, which moves the selector to the hidden rows.
+- Settings and search lists stay in the terminal.
 - A step stops if the connection, console or dialog changes. Nothing is replayed.
-- Only providers with a profile in `mobile/lib/agent_dialog.dart` are read (Claude and Codex). Other harnesses keep Terminal keys.
+- Only providers with a profile in `electron/providers/` are read. The reader is `mobile/lib/agent_dialog_parser.dart` (Claude and Codex). Other harnesses keep Terminal keys.
 
-Verified against real captures: Claude trust prompt, `/model`, `/theme` (including the moved check mark) and Codex `/model`, reasoning and `/permissions`, plus Up, Down and Esc behavior in the live CLIs. Reconstructed, not captured: Claude's question and permission dialogs and Codex's approval dialog, because raising them needs a model request. Replace those fixtures with captures when they can be raised safely. See `mobile/test/agent_dialog_test.dart` and `mobile/test/agent_dialog_panel_test.dart`.
+Verified against real captures: Claude trust prompt, `/model`, `/theme` (including the moved check mark) and Codex `/model`, reasoning and `/permissions`, plus Up, Down and Esc behavior in the live CLIs. Claude Code 2.1.353 questions, permission prompts, menus and idle screens were captured in color against a local mock API, at normal and short heights (`mobile/test/fixtures/claude-2.1.353/`). Codex's approval dialog is still reconstructed. See `mobile/test/agent_question_screens_test.dart`, `mobile/test/agent_dialog_test.dart` and `mobile/test/agent_dialog_panel_test.dart`.
 
 Adding a harness: add a profile (selector character, start-up banner), capture each dialog it shows into `mobile/test/fixtures/`, add parser tests per dialog, then simulated tap tests in the panel test.
 

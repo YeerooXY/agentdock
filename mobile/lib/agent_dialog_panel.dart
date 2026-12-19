@@ -3,8 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:xterm/xterm.dart';
 
-import 'agent_dialog.dart';
-import 'agent_menu.dart';
+import 'agent_dialog_parser.dart';
+import 'agent_dialog_choice.dart';
+import 'agent_question.dart';
 import 'dock_client.dart';
 import 'dock_style.dart';
 
@@ -40,7 +41,14 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
   Terminal? terminal;
   bool busy = false;
   String error = '';
-  String _shownSignature = '';
+  AgentDialog? _shown;
+
+  final _record = AgentQuestionReader();
+
+  /// The dialog whose full question was asked for, so one dialog asks once.
+  AgentDialog? _asked;
+  int _asks = 0;
+  Timer? _askAgain, _gone;
 
   Map get session =>
       c.sessions.where((s) => s['id'] == c.selected).firstOrNull ?? {};
@@ -50,19 +58,74 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
     if (!c.connected || session['taskId'] != null || terminal == null) {
       return null;
     }
-    return activeAgentDialog(activeTerminalText(terminal!), provider);
+    return _read();
+  }
+
+  AgentDialog? _read() {
+    final seen = activeAgentDialog(terminal!, provider);
+    return seen == null ? null : _record.complete(seen);
+  }
+
+  /// Asks the PC for the question behind [seen]. Claude writes its record
+  /// around the same time it draws the dialog, so an empty answer is retried.
+  Future<void> _ask(AgentDialog? seen) async {
+    if (seen == null) {
+      // A redraw can blank the dialog for a moment. Forget it only once gone.
+      if (_asked != null && !(_gone?.isActive ?? false)) {
+        _gone = Timer(const Duration(milliseconds: 1500), _forget);
+      }
+      return;
+    }
+    _gone?.cancel();
+    if (_asked?.sameAs(seen) ?? false) return;
+    // The next of several questions came with the first.
+    if (!identical(_record.complete(seen), seen)) return;
+    _askAgain?.cancel();
+    _asks = 0;
+    _asked = seen;
+    if (session['chat'] != true || !c.supports('console.question')) return;
+    // Only a question has a row for a typed answer, which may be hidden.
+    if (!seen.partial && !seen.options.any((o) => o.needsText)) return;
+    await _fetch();
+  }
+
+  void _forget() {
+    _askAgain?.cancel();
+    _gone?.cancel();
+    _asked = null;
+    _record.clear();
+  }
+
+  Future<void> _fetch() async {
+    final id = c.selected, asked = _asked;
+    try {
+      final value = await c.request('console.question', {
+        'id': id,
+        'launchId': session['launchId'],
+      });
+      if (!mounted || id != c.selected || asked != _asked) return;
+      final found = AgentQuestion.parse(value is Map ? value['questions'] : 0);
+      if (found.isNotEmpty) {
+        setState(() => _record.questions = found);
+      } else if (++_asks < 4) {
+        _askAgain = Timer(const Duration(milliseconds: 700), _fetch);
+      }
+    } catch (_) {
+      // The visible options still work without the record.
+    }
   }
 
   @override
   void initState() {
     super.initState();
     c.addListener(changed);
-    listen();
+    changed();
   }
 
   void listen() {
     final next = c.screens[c.selected]?.terminal;
     if (next == terminal) return;
+    _forget();
     terminal?.removeListener(changed);
     terminal = next;
     terminal?.addListener(changed);
@@ -71,11 +134,14 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
   void changed() {
     if (!mounted) return;
     listen();
+    final ready = c.connected && session['taskId'] == null && terminal != null;
+    unawaited(_ask(ready ? activeAgentDialog(terminal!, provider) : null));
     setState(() {});
   }
 
   @override
   void dispose() {
+    _forget();
     c.removeListener(changed);
     terminal?.removeListener(changed);
     super.dispose();
@@ -102,11 +168,11 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
     }
   }
 
-  Future<void> choose(AgentDialog shown, int index) => drive((_) async {
+  /// The dialog still on screen, or an error once it is not [shown].
+  AgentDialog Function() _pin(AgentDialog shown) {
     final pc = c.activePC, id = c.selected, generation = c.generation;
     final chat = session['providerSessionId'], kind = provider;
-    final signature = shown.signature;
-    bool pinned() =>
+    _pinned = () =>
         mounted &&
         c.connected &&
         c.foreground &&
@@ -115,58 +181,92 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
         c.generation == generation &&
         provider == kind &&
         session['providerSessionId'] == chat;
-    AgentDialog current() {
-      final now = pinned() && terminal != null
-          ? activeAgentDialog(activeTerminalText(terminal!), kind)
-          : null;
-      if (now == null || now.signature != signature) {
+    return () {
+      final now = _pinned() && terminal != null ? _read() : null;
+      if (now == null || !now.sameAs(shown)) {
         throw StateError('The dialog changed. Check the terminal.');
       }
       return now;
-    }
+    };
+  }
 
-    var now = current();
-    while (now.selected != index) {
-      final next = now.selected + (index > now.selected ? 1 : -1);
-      await c.input(index > now.selected ? '\x1b[B' : '\x1b[A', id: id);
-      await _waitFor(() => current().selected == next, pinned);
-      now = current();
-    }
-    final option = now.options[index];
-    if (option.needsText) {
-      // The row is now a text field in the CLI; Enter would submit it empty.
-      // The message box pastes the typed answer and presses Enter.
-      (widget.onTypeAnswer ?? widget.onTerminalKeys)?.call();
-      return;
-    }
-    if (option.checked != null) {
-      // Space ticks or clears the row and leaves the selector where it is.
-      final was = option.checked;
-      await c.input(' ', id: id);
-      await _waitFor(() => current().options[index].checked != was, pinned);
-      return;
-    }
-    await c.input('\r', id: id);
+  bool Function() _pinned = () => false;
+
+  /// Moves the CLI's selector one row and waits until the screen shows it.
+  Future<AgentDialog> _step(AgentDialog Function() current, bool down) async {
+    final from = current();
+    final before = from.options[from.selected];
+    await c.input(down ? '\x1b[B' : '\x1b[A', id: c.selected);
     await _waitFor(() {
-      if (!pinned()) throw StateError('Connection or chat changed.');
-      final live = activeAgentDialog(activeTerminalText(terminal!), kind);
-      return live == null || live.signature != signature;
-    }, pinned);
+      final now = current(), row = now.options[now.selected];
+      if (row.number != null || before.number != null || row.submit) {
+        return now.indexOf(before) != now.selected;
+      }
+      return row.label != before.label;
+    });
+    return current();
+  }
+
+  Future<void> choose(AgentDialog shown, AgentDialogOption option) =>
+      drive((_) async {
+        final id = c.selected, current = _pin(shown);
+        var now = current();
+        for (var moves = 0; ; moves++) {
+          final row = now.indexOf(option);
+          if (row == now.selected) break;
+          // A list that skips or wraps past the row would never arrive.
+          if (row < 0 || moves > 60) {
+            throw StateError('The choice moved. Check the terminal.');
+          }
+          now = await _step(current, row > now.selected);
+        }
+        final live = now.options[now.selected];
+        if (live.needsText) {
+          // The row is now a text field in the CLI; Enter would submit it
+          // empty. The message box pastes the typed answer and presses Enter.
+          (widget.onTypeAnswer ?? widget.onTerminalKeys)?.call();
+          return;
+        }
+        if (option.checked != null) {
+          // Space ticks or clears the row and leaves the selector where it is.
+          // A row that was hidden may already be in the state asked for.
+          if (live.checked != option.checked) return;
+          await c.input(' ', id: id);
+          await _waitFor(() {
+            final now = current();
+            return now.options[now.selected].checked != option.checked;
+          });
+          return;
+        }
+        await c.input('\r', id: id);
+        await _waitFor(() => !(_read()?.sameAs(shown) ?? false));
+      });
+
+  /// Scrolls the CLI's list by moving its selector past the last visible row.
+  Future<void> reveal(AgentDialog shown, bool down) => drive((_) async {
+    final current = _pin(shown);
+    final rows = shown.options.where((o) => !o.submit).toList();
+    final edge = down ? rows.last : rows.first;
+    var now = current();
+    while (now.indexOf(edge) >= 0 &&
+        (down
+            ? now.selected <= now.indexOf(edge)
+            : now.selected >= now.indexOf(edge))) {
+      now = await _step(current, down);
+      if (now.options[now.selected].submit) return;
+    }
   });
 
   Future<void> cancel(AgentDialog shown) => drive((_) async {
-    final id = c.selected, signature = shown.signature;
-    await c.input('\x1b', id: id);
-    await _waitFor(() {
-      final live = activeAgentDialog(activeTerminalText(terminal!), provider);
-      return live == null || live.signature != signature;
-    }, () => mounted && c.connected && c.selected == id);
+    _pin(shown)();
+    await c.input('\x1b', id: c.selected);
+    await _waitFor(() => !(_read()?.sameAs(shown) ?? false));
   });
 
-  Future<void> _waitFor(bool Function() ready, bool Function() pinned) async {
+  Future<void> _waitFor(bool Function() ready) async {
     // Counted in 50 ms polls so the six-second limit follows the app clock.
     for (var waited = 0; ; waited += 50) {
-      if (!pinned()) throw StateError('Connection or chat changed.');
+      if (!_pinned()) throw StateError('Connection or chat changed.');
       if (ready()) return;
       if (waited >= 6000) {
         throw StateError(
@@ -181,207 +281,107 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
   Widget build(BuildContext context) {
     final shown = dialog;
     if (shown == null) {
-      _shownSignature = '';
+      _shown = null;
       return const SizedBox.shrink();
     }
-    if (_shownSignature != shown.signature) {
-      _shownSignature = shown.signature;
-      error = '';
-    }
-    final maxHeight = MediaQuery.sizeOf(context).height * 0.38;
+    if (_shown?.sameAs(shown) != true) error = '';
+    _shown = shown;
+    // Small screens and large text keep the room for the choices.
+    final height = MediaQuery.sizeOf(context).height;
+    final tight =
+        height < 600 || MediaQuery.textScalerOf(context).scale(10) > 13;
+    final buttons = [
+      TextButton(
+        onPressed: () => cancel(shown),
+        child: const Text('Cancel dialog'),
+      ),
+      if (widget.onTerminalKeys != null)
+        TextButton(
+          onPressed: widget.onTerminalKeys,
+          child: const Text('Terminal keys'),
+        ),
+    ];
+    final actions = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Wrap(alignment: WrapAlignment.end, children: buttons),
+    );
+    Widget more(bool down) => AgentDialogMore(
+      down: down,
+      onTap: () => reveal(shown, down),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border.all(color: blue.withValues(alpha: 0.5)),
-          borderRadius: BorderRadius.circular(DockRadius.control),
-        ),
-        padding: const EdgeInsets.all(10),
+      child: Material(
+        color: const Color(0xff11131e),
+        borderRadius: BorderRadius.circular(DockRadius.panel),
+        clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: maxHeight),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (shown.title.isNotEmpty)
-                  Text(
-                    shown.title,
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 14),
-                  ),
-                if (shown.tabs.length > 1)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: _QuestionProgress(tabs: shown.tabs),
-                  ),
-                if (busy) const LinearProgressIndicator(minHeight: 2),
-                if (shown.unsupported != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      shown.unsupported!,
-                      style: const TextStyle(color: muted),
-                    ),
-                  )
-                else
-                  for (var i = 0; i < shown.options.length; i++)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: _Choice(
-                        option: shown.options[i],
-                        selected: i == shown.selected,
-                        onTap: busy ? null : () => choose(shown, i),
-                      ),
-                    ),
-                if (error.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(error, style: TextStyle(color: pink)),
-                  ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Wrap(
+          constraints: BoxConstraints(
+            maxHeight: height * (tight ? 0.56 : 0.46),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: 2,
+                child: busy ? const LinearProgressIndicator() : null,
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      TextButton(
-                        onPressed: busy ? null : () => cancel(shown),
-                        child: const Text('Cancel dialog'),
-                      ),
-                      if (widget.onTerminalKeys != null)
-                        TextButton(
-                          onPressed: busy ? null : widget.onTerminalKeys,
-                          child: const Text('Terminal keys'),
+                      if (shown.tabs.length > 1)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+                          child: AgentDialogProgress(tabs: shown.tabs),
                         ),
+                      if (shown.title.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+                          child: AgentDialogTitle(shown.title),
+                        ),
+                      if (shown.unsupported != null)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: Text(
+                            shown.unsupported!,
+                            style: const TextStyle(color: muted),
+                          ),
+                        ),
+                      if (shown.moreAbove) more(false),
+                      for (final (i, option) in shown.options.indexed) ...[
+                        if (option.submit && shown.moreBelow) more(true),
+                        AgentDialogChoice(
+                          key: ValueKey(
+                            'choice-${option.submit ? 'submit' : option.number ?? option.label}',
+                          ),
+                          option: option,
+                          selected: i == shown.selected,
+                          onTap: () => choose(shown, option),
+                        ),
+                      ],
+                      if (shown.moreBelow && !shown.options.last.submit)
+                        more(true),
+                      if (tight) actions,
                     ],
                   ),
                 ),
-              ],
-            ),
+              ),
+              if (error.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(error, style: TextStyle(color: pink)),
+                  ),
+                ),
+              if (!tight) actions,
+            ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _Choice extends StatelessWidget {
-  final AgentDialogOption option;
-  final bool selected;
-  final VoidCallback? onTap;
-  const _Choice({
-    required this.option,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final ticked = option.checked;
-    final text = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          option.number == null || option.submit
-              ? option.label
-              : '${option.number}. ${option.label}',
-          textAlign: TextAlign.left,
-        ),
-        if (option.detail.isNotEmpty)
-          Text(
-            option.detail,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12, color: muted),
-          ),
-      ],
-    );
-    return Semantics(
-      button: ticked == null,
-      checked: option.needsText ? null : ticked,
-      selected: selected,
-      label: option.needsText
-          ? '${option.label}, type your answer'
-          : option.label,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: option.submit
-          ? FilledButton(
-              onPressed: onTap,
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                side: selected ? BorderSide(color: pink, width: 2) : null,
-              ),
-              child: const Text('Submit'),
-            )
-          : OutlinedButton(
-              onPressed: onTap,
-              style: OutlinedButton.styleFrom(
-                alignment: Alignment.centerLeft,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                side: BorderSide(
-                  color: selected ? pink : blue.withValues(alpha: 0.4),
-                ),
-              ),
-              child: ticked == null || option.needsText
-                  ? text
-                  : Row(
-                      children: [
-                        Icon(
-                          ticked
-                              ? Icons.check_box
-                              : Icons.check_box_outline_blank,
-                          size: 22,
-                          color: ticked ? pink : muted,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(child: text),
-                      ],
-                    ),
-            ),
-    );
-  }
-}
-
-/// Which questions of a several-question dialog are answered.
-class _QuestionProgress extends StatelessWidget {
-  final List<AgentDialogTab> tabs;
-  const _QuestionProgress({required this.tabs});
-
-  @override
-  Widget build(BuildContext context) {
-    final done = tabs.where((t) => t.answered).length;
-    return Semantics(
-      label: '$done of ${tabs.length} questions answered',
-      excludeSemantics: true,
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          for (final tab in tabs)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(DockRadius.small),
-                border: Border.all(
-                  color: tab.answered ? pink : muted.withValues(alpha: .4),
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (tab.answered) ...[
-                    Icon(Icons.check, size: 14, color: pink),
-                    const SizedBox(width: 4),
-                  ],
-                  Text(tab.label, style: const TextStyle(fontSize: 12)),
-                ],
-              ),
-            ),
-        ],
       ),
     );
   }

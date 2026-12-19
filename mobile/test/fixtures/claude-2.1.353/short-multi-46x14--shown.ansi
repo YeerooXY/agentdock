@@ -1,0 +1,14 @@
+  [0;2m│ [0mWhich checks should run before the
+  [0;2m│ [0mrelease goes out?
+  [0;38;2;177;185;249m❯ [0;38;2;168;168;168m1. [0m[ ] [0;38;2;177;185;249mKeep the current parser and patch
+           [0;38;2;177;185;249monly the broken rows
+           [0;38;2;177;185;249m(Recommended)
+           [0;38;2;168;168;168mSmallest change. It keeps every
+           [0;38;2;168;168;168mexisting fixture working and only
+           [0;38;2;168;168;168mtouches the rows that are read
+           [0;38;2;168;168;168mwrongly today.
+    [0;38;2;168;168;168m↓ 4 more
+
+       [0;1mSubmit
+ [0;1;38;2;255;193;7m↑ 3 more lines
+  [0;1;38;2;168;168;168mspace to toggle [0;38;2;168;168;168m· esc to [0;1;38;2;168;168;168mcancel

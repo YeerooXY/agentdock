@@ -1,0 +1,30 @@
+
+
+
+[0;38;2;168;168;168m❯ [0;38;2;255;255;255mSCENE:bash
+
+  [0mDownloading the file
+  [0;38;2;168;168;168m⎿  $ curl https://example.com/some/long/path
+     [0;38;2;168;168;168m/to/a/file.txt -o output.txt && echo
+     [0;38;2;168;168;168mfinished downloading
+
+[0;38;2;177;185;249m──────────────────────────────────────────────
+ [0;1;38;2;177;185;249mBash command
+ [0;38;2;168;168;168mDownload the file
+
+[0;38;2;80;80;80m╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ [0;2m│ [0mcurl https://example.com/some/long/path/to
+ [0;2m│ [0m/a/file.txt -o output.txt && echo finished
+ [0;2m│  [0mdownloading
+[0;38;2;80;80;80m╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ [0mDo you want to proceed?
+ [0;38;2;177;185;249m❯ [0;38;2;168;168;168m1. [0;38;2;177;185;249mYes
+   [0;38;2;168;168;168m2. [0mYes, and don’t ask again for: curl
+      [0mhttps://example.com/some/long/path/to/a
+      [0m/file.txt -o output.txt
+   [0;38;2;168;168;168m3. [0mYes, and switch to auto mode [0;38;2;168;168;168m· auto
+      [0;38;2;168;168;168mmode handles these prompts for you
+   [0;38;2;168;168;168m4. [0mNo
+
+ [0;38;2;168;168;168mtab to amend · esc to cancel

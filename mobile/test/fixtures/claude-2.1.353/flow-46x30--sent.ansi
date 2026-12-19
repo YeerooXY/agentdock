@@ -1,0 +1,30 @@
+[0;38;2;215;119;87m▎ [0;1mAuto mode is now Claude Code's default
+[0;1;38;2;215;119;87m▎ [0;1mpermission mode.
+[0;1;38;2;215;119;87m▎ [0;1;38;2;168;168;168mAuto mode lets Claude handle permission
+[0;1;38;2;215;119;87m▎ [0;1;38;2;168;168;168mprompts automatically. Claude checks each
+[0;1;38;2;215;119;87m▎ [0;1;38;2;168;168;168mtool call for risky actions and prompt
+[0;38;2;215;119;87m▎ [0;1;38;2;168;168;168minjection before executing, runs the ones it
+[0;1;38;2;215;119;87m▎ [0;1;38;2;168;168;168massesses as lower-risk, and blocks the
+[0;1;38;2;215;119;87m▎ [0;1;38;2;168;168;168mrest.
+[0;1;38;2;215;119;87m▎ [0;1;38;2;168;168;168mhttps://code.claude.com/docs/en/permission-m
+[0;1;38;2;215;119;87m▎ [0;1;38;2;168;168;168modes
+
+[0;38;2;168;168;168m❯ [0;38;2;255;255;255mSCENE:many
+
+[0;38;2;168;168;168m● [0mAnswered Claude's questions:
+  [0;38;2;168;168;168m⎿  · Which colour should the button use? →
+     [0;38;2;168;168;168mKeep the current parser and patch only
+     [0;38;2;168;168;168mthe broken rows (Recommended)
+     [0;38;2;168;168;168m· Which size? → Large
+     [0;38;2;168;168;168m· Which extras? → Keep the current parser
+     [0;38;2;168;168;168mand patch only the broken rows
+     [0;38;2;168;168;168m(Recommended)
+
+[0;38;2;255;255;255m● [0mok
+
+[0;38;2;168;168;168m✻ Cogitated for 0s · done 2:30 PM
+
+[0;38;2;136;136;136m──────────────────────────────────────────────
+[0m❯
+[0;38;2;136;136;136m──────────────────────────────────────────────
+  [0;38;2;255;193;7m⏵⏵ auto mode on [0;38;2;168;168;168m(shift+tab to cycle)

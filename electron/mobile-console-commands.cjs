@@ -7,6 +7,15 @@ const { consoleSkills } = require('./console-skills.cjs');
 // Console and worker mutations. Selection, launch/account identity and phone
 // authorization are checked again around asynchronous boundaries.
 function mobileConsoleCommands(h) {
+  // The agent's own record, for the console this phone has open.
+  const fromChat = async (client, payload, read) => {
+    const session = h.sessions.items.get(payload.id);
+    if (!h.chat || client.selected !== payload.id || !session || session.dismissed || (session.launchId || null) !== (payload.launchId ?? null)) throw new Error('Select the current console first.');
+    h.chat.prune(id => h.sessions.items.has(id));
+    const value = await read(session);
+    if (client.selected !== payload.id || !h.authorized(client)) throw new Error('Console or connection changed.');
+    return value;
+  };
   return {
     'worker.submit': async (client, payload) => {
       if (!h.sessions.workerBridge || client.selected !== payload.id) throw new Error('Select a current worker first.');
@@ -39,14 +48,8 @@ function mobileConsoleCommands(h) {
       const { accountId, ...options } = launch;
       return h.sessions.create(options, accountId ? { accountId } : undefined);
     },
-    'console.chat': async (client, payload) => {
-      const session = h.sessions.items.get(payload.id);
-      if (!h.chat || client.selected !== payload.id || !session || session.dismissed || (session.launchId || null) !== (payload.launchId ?? null)) throw new Error('Select the current console first.');
-      h.chat.prune(id => h.sessions.items.has(id));
-      const value = await h.chat.read(session, { epoch: payload.epoch, after: payload.after });
-      if (client.selected !== payload.id || !h.authorized(client)) throw new Error('Console or connection changed.');
-      return value;
-    },
+    'console.chat': (client, payload) => fromChat(client, payload, session => h.chat.read(session, { epoch: payload.epoch, after: payload.after })),
+    'console.question': (client, payload) => fromChat(client, payload, async session => ({ questions: await h.chat.question(session) })),
     'console.skills': async (client, payload) => {
       const session = h.sessions.items.get(payload.id);
       if (!h.skillSources || client.selected !== payload.id || !session?.alive || session.dismissed || (session.launchId || null) !== (payload.launchId ?? null)) throw new Error('Select the current console first.');

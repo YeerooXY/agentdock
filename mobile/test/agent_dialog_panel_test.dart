@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:agent_dock_mobile/agent_dialog_choice.dart';
 import 'package:agent_dock_mobile/agent_dialog_panel.dart';
 
 import 'widget_test.dart' show FakeDock;
@@ -96,7 +97,7 @@ void main() {
     addTearDown(c.dispose);
     paint(c, '› ');
     await show(tester, c);
-    expect(find.byType(OutlinedButton), findsNothing);
+    expect(find.byType(AgentDialogChoice), findsNothing);
     expect(c.inputs, isEmpty);
   });
 
@@ -113,14 +114,14 @@ void main() {
       after: '● Answer received\r\n❯ ',
     );
     await show(tester, c);
-    expect(find.text('1. Phone chat box'), findsOneWidget);
+    expect(find.text('Phone chat box'), findsOneWidget);
     expect(find.text('Detail for PC terminal prompt'), findsOneWidget);
     expect(c.inputs, isEmpty, reason: 'showing the panel sends nothing');
-    await tester.tap(find.text('2. PC terminal prompt'));
+    await tester.tap(find.text('PC terminal prompt'));
     await settle(tester);
     expect(c.inputs.map((x) => x['data']), ['\x1b[B', '\r']);
     expect(dialog.selected, 1);
-    expect(find.byType(OutlinedButton), findsNothing);
+    expect(find.byType(AgentDialogChoice), findsNothing);
   });
 
   testWidgets(
@@ -136,7 +137,7 @@ void main() {
         after: '❯ ',
       );
       await show(tester, c);
-      await tester.tap(find.text('1. Phone chat box'));
+      await tester.tap(find.text('Phone chat box'));
       await settle(tester);
       expect(c.inputs.map((x) => x['data']), ['\r']);
     },
@@ -156,7 +157,7 @@ void main() {
     );
     await show(tester, c);
     expect(find.textContaining('Would you like to run'), findsOneWidget);
-    await tester.tap(find.textContaining('3. No, and tell Codex'));
+    await tester.tap(find.textContaining('No, and tell Codex'));
     await settle(tester);
     expect(c.inputs.map((x) => x['data']), ['\x1b[B', '\x1b[B', '\r']);
     expect(dialog.selected, 2);
@@ -174,7 +175,7 @@ void main() {
       selected: 2,
     );
     await show(tester, c);
-    await tester.tap(find.textContaining('1. Yes, proceed'));
+    await tester.tap(find.textContaining('Yes, proceed'));
     await settle(tester);
     expect(c.inputs.map((x) => x['data']), ['\x1b[A', '\x1b[A', '\r']);
   });
@@ -194,7 +195,7 @@ void main() {
       after: '❯ ',
     );
     await show(tester, c, keys: () => opened++);
-    await tester.tap(find.text('2. Type something.'));
+    await tester.tap(find.text('Type something.'));
     await settle(tester);
     expect(c.inputs.map((x) => x['data']), ['\x1b[B']);
     expect(opened, 1);
@@ -219,10 +220,10 @@ void main() {
       await inner(input);
     };
     await show(tester, c);
-    await tester.tap(find.textContaining('3. No, and tell'));
+    await tester.tap(find.textContaining('No, and tell'));
     await settle(tester);
     expect(c.inputs.map((x) => x['data']), ['\x1b[B']);
-    expect(find.byType(OutlinedButton), findsNothing);
+    expect(find.byType(AgentDialogChoice), findsNothing);
   });
 
   testWidgets(
@@ -239,7 +240,7 @@ void main() {
       );
       c.onInput = (_) async {};
       await show(tester, c);
-      await tester.tap(find.text('2. PC terminal prompt'));
+      await tester.tap(find.text('PC terminal prompt'));
       for (var i = 0; i < 80; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
@@ -272,7 +273,7 @@ void main() {
       c.notifyListeners();
     };
     await show(tester, c);
-    await tester.tap(find.textContaining('3. No, and tell'));
+    await tester.tap(find.textContaining('No, and tell'));
     await settle(tester);
     expect(c.inputs.map((x) => x['data']), ['\x1b[B']);
   });
@@ -314,12 +315,12 @@ void main() {
     c.state['sessions'][0]['provider'] = 'Gemini';
     paint(c, codexApproval(0));
     await show(tester, c);
-    expect(find.byType(OutlinedButton), findsNothing);
+    expect(find.byType(AgentDialogChoice), findsNothing);
     c.state['sessions'][0]['provider'] = 'Codex';
     c.state['sessions'][0]['taskId'] = 't1';
     c.notifyListeners();
     await tester.pump();
-    expect(find.byType(OutlinedButton), findsNothing);
+    expect(find.byType(AgentDialogChoice), findsNothing);
   });
 
   testWidgets('real captured Codex permissions menu is tappable', (
