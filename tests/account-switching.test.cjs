@@ -27,7 +27,7 @@ function restoreEnvironment(saved) { for (const [name, value] of Object.entries(
 
 const resumeDialog = '\x1b[1mResume this conversation?\x1b[22m\r\nThis conversation has been inactive for 7s and is 385.2k\r\ntokens long.\r\n\x1b[36m❯ 1. Resume\x1b[39m\r\n  2. Start a new conversation\r\n';
 
-async function fixture(t, { model = 'gpt-5.2-codex', failResumeTarget = false, failSameResume = false, failTrustTarget = false, holdStageReady = false, deferStageSetup = false, bridgeTimeout = 4000, onEditorExit = null, claudeResumeDialog = false } = {}) {
+async function fixture(t, { model = 'gpt-5.2-codex', failResumeTarget = false, failSameResume = false, failTrustTarget = false, holdStageReady = false, deferStageSetup = false, bridgeTimeout = 12000, onEditorExit = null, claudeResumeDialog = false } = {}) {
   const root = tempRoot('paddock-account-switch-'), workspace = path.join(root, 'project');
   fs.mkdirSync(workspace);
   const accounts = new AccountProfiles(root, { env: process.env, home: path.join(root, 'home') });
@@ -763,7 +763,7 @@ test('Claude idle settings resume the original transcript in the same profile', 
 });
 
 test('Claude settings answer the resume dialog before capturing the draft, and name the failing step otherwise', async t => {
-  const f = await fixture(t, { claudeResumeDialog: true, bridgeTimeout: 300 }); writeClaudeHistory(f.firstClaude.configDir, threadId);
+  const f = await fixture(t, { claudeResumeDialog: true }); writeClaudeHistory(f.firstClaude.configDir, threadId);
   const source = await f.sessions.create({ provider: 'claude', cwd: f.workspace, model: 'sonnet' }, { accountId: f.firstClaude.id, claudeTarget: { kind: 'native', path: process.execPath } });
   await new Promise(resolve => setTimeout(resolve, 5)); f.sessions.scanEvents();
   const original = f.sessions.items.get(source.id); original.state = 'ready'; original.terminal.draft = 'Claude draft';
@@ -774,8 +774,9 @@ test('Claude settings answer the resume dialog before capturing the draft, and n
   assert.equal(replacement.draft, 'Claude draft');
 
   // Another dialog wording is left alone, and the error says which step timed out.
-  const g = await fixture(t, { claudeResumeDialog: true, bridgeTimeout: 300 }); writeClaudeHistory(g.firstClaude.configDir, threadId);
-  g.sessions.accountSwitching.answerResumePrompt = async () => {};
+  const g = await fixture(t, { claudeResumeDialog: true }); writeClaudeHistory(g.firstClaude.configDir, threadId);
+  // Only the unanswered dialog may time out; the drafts before it start real processes.
+  g.sessions.accountSwitching.answerResumePrompt = async () => { g.sessions.draftBridge.timeout = 300; };
   const other = await g.sessions.create({ provider: 'claude', cwd: g.workspace, model: 'sonnet' }, { accountId: g.firstClaude.id, claudeTarget: { kind: 'native', path: process.execPath } });
   await new Promise(resolve => setTimeout(resolve, 5)); g.sessions.scanEvents();
   const kept = g.sessions.items.get(other.id); kept.state = 'ready';
