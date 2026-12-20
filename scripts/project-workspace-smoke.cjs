@@ -1,4 +1,5 @@
 'use strict';
+const { waitUntil } = require('./wait-until.cjs');
 const { _electron: electron } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
@@ -59,7 +60,7 @@ let app;
   const automatic = page.locator('[data-setting=knowledgeAutomatic]'), knowledgeMode = async () => (await call('state')).settings.knowledgeMode;
   for (const [key, expected] of [['Space', 'automatic'], ['Space', 'read']]) {
     await automatic.focus(); await page.keyboard.press(key);
-    await page.waitForFunction(async value => (await window.dock.call('state')).value.settings.knowledgeMode === value, expected);
+    await waitUntil(page, async value => (await window.dock.call('state')).value.settings.knowledgeMode === value, expected);
     assert.equal(await automatic.isChecked(), expected === 'automatic'); await focused();
   }
   assert.equal((await call('state')).settings.knowledgeWorker, null, 'Paddock chooses the documentation worker');

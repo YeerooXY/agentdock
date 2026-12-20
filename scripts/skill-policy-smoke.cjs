@@ -1,4 +1,5 @@
 'use strict';
+const { waitUntil } = require('./wait-until.cjs');
 const { _electron: electron } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
@@ -12,16 +13,10 @@ async function start() {
   const page = await app.firstWindow();
   try {
     await page.waitForSelector('.session-grid');
-    // waitForFunction accepts an async predicate's promise as true, so poll here.
-    const ready = () => page.evaluate(async id => {
+    await waitUntil(page, async id => {
       const state = (await window.dock.call('state')).value;
       return !!state?.skills.packs.some(pack => pack.id === id) && !state.skills.busy;
-    }, id);
-    const deadline = Date.now() + 30000;
-    while (!await ready()) {
-      if (Date.now() > deadline) throw Error('Timed out waiting for the startup skill scan.');
-      await new Promise(resolve => setTimeout(resolve, 100));
-    }
+    }, id, { timeout: 30000, message: 'Timed out waiting for the startup skill scan.' });
   }
   catch (error) {
     const log = path.join(profile, 'logs', 'main.log');

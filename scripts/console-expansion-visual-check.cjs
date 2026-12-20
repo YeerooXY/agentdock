@@ -1,4 +1,5 @@
 'use strict';
+const { waitUntil } = require('./wait-until.cjs');
 const { installStateTransport } = require('./state-test-transport.cjs');
 // The shipped renderer, synthetic launch-qualified sessions and fake IPC only.
 // Run after npm run build: node scripts/console-expansion-visual-check.cjs
@@ -396,12 +397,12 @@ await context.addInitScript(() => {
     await page.locator('.session-card.console-expanded[data-console-id="console-a"]').waitFor();
 
     await page.locator('.titlebar [data-action="fullscreen"]').click();
-    await page.waitForFunction(() => window.dock.call('state').then(result => result.value.mode === 'dashboard'));
+    await waitUntil(page, () => window.dock.call('state').then(result => result.value.mode === 'dashboard'));
     assert.equal(await page.locator('.session-card.console-expanded[data-console-id="console-a"]').count(), 1, 'window mode changes keep the selected console');
     await page.locator('.titlebar [data-action="fullscreen"]').click();
-    await page.waitForFunction(() => window.dock.call('state').then(result => result.value.mode === 'fullscreen'));
+    await waitUntil(page, () => window.dock.call('state').then(result => result.value.mode === 'fullscreen'));
     await page.locator('.titlebar [data-action="fullscreen"]').click();
-    await page.waitForFunction(() => window.dock.call('state').then(result => result.value.mode === 'dashboard'));
+    await waitUntil(page, () => window.dock.call('state').then(result => result.value.mode === 'dashboard'));
     await page.evaluate(() => window.fixtureSelect('console-a'));
     await page.locator('.session-card.console-expanded[data-console-id="console-a"]').waitFor();
 

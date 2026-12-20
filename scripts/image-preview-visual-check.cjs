@@ -1,4 +1,5 @@
 'use strict';
+const { waitUntil } = require('./wait-until.cjs');
 const { installStateTransport } = require('./state-test-transport.cjs');
 const { chromium, webkit, devices } = require('playwright');
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), assert = require('node:assert/strict');
@@ -58,7 +59,7 @@ await context.addInitScript(() => { window.dock = { call: async (m, p) => { cons
     assert.equal(await form.locator('[data-image-api]').isVisible(), false); await capture('native-settings', '#image-generation-form');
     await form.locator('[name=provider]').selectOption('openai'); await form.locator('[name=keyId]').selectOption('image-test'); await capture('api-settings', '#image-generation-form');
     await form.locator('[name=previewFirst]').focus(); await page.keyboard.press('Space'); await form.locator('[type=submit]').click();
-    await page.waitForFunction(async () => (await window.dock.call('state')).value.shared.imageGeneration.provider === 'openai'); assert.equal(state.shared.imageGeneration.previewFirst, false);
+    await waitUntil(page, async () => (await window.dock.call('state')).value.shared.imageGeneration.provider === 'openai'); assert.equal(state.shared.imageGeneration.previewFirst, false);
     await form.locator('[name=provider]').selectOption('compatible'); await form.locator('[name=model]').fill('local-image-model'); await form.locator('[name=url]').fill('http://example.com/images/edits'); await form.locator('[type=submit]').click();
     await page.waitForFunction(() => document.querySelector('#image-generation-form .form-error').textContent.includes('HTTPS')); await capture('endpoint-error', '#image-generation-form');
     assert.equal(state.shared.imageGeneration.provider, 'openai');
@@ -75,7 +76,7 @@ await context.addInitScript(() => { window.dock = { call: async (m, p) => { cons
     assert.match(await page.locator('.wb-dialog').textContent(), /Mocked image response/); assert.equal(await page.locator('.wb-dialog').evaluate(x => x.scrollTop), 0); await capture('returned-image', '.wb-dialog');
     await page.keyboard.press('Escape'); await page.locator('.wb-dialog').waitFor({ state: 'hidden' });
     await nav('usage'); assert.equal(await page.locator('.image-usage,.message-usage').count(), 0); await capture('usage', '.usage-subscriptions');
-    await page.evaluate(id => window.dock.call('workbench.concept.delete', id), state.workbench.concepts[0].id); await page.waitForFunction(async () => (await window.dock.call('state')).value.workbench.concepts.length === 0);
+    await page.evaluate(id => window.dock.call('workbench.concept.delete', id), state.workbench.concepts[0].id); await waitUntil(page, async () => (await window.dock.call('state')).value.workbench.concepts.length === 0);
     assert.equal(state.workbench.conceptUsage.length, 1); assert.ok(state.workbench.results.some(x => x.id === 'mock-image'));
     assert.deepEqual(errors, []);
     reports.push({ profile: name, engine: browser.version(), emulated: name !== 'pc', captures, checks: ['generator choices and field states', 'keyboard preview toggle', 'save and invalid endpoint recovery', 'Meshy sign-in in Tools', 'agent-returned fixture image in Results', 'removed review/Inbox navigation', 'Usage omits project turns and image generation; stored usage is retained', 'selected axe checks', 'no horizontal overflow', 'no page errors'], paidRequests: 0 });

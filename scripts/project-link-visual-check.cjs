@@ -1,4 +1,5 @@
 'use strict';
+const { waitUntil } = require('./wait-until.cjs');
 const { installStateTransport } = require('./state-test-transport.cjs');
 const { chromium, webkit, devices } = require('playwright');
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), assert = require('node:assert/strict');
@@ -78,7 +79,7 @@ await context.addInitScript(() => { window.dock = { call: async (m, p) => { cons
     await page.locator('.project-card').waitFor(); assert.equal(await page.locator('[data-project-milestone]').count(), 0); await capture('configuration');
     await nav('settings'); await page.locator('.settings-navigation [data-page=project-settings]').click(); const toggle = page.locator('[data-setting=suggestProjects]');
     assert.equal(await toggle.isChecked(), false); await toggle.focus(); await page.keyboard.press('Space');
-    await page.waitForFunction(async () => (await window.dock.call('state')).value.settings.suggestProjects === true);
+    await waitUntil(page, async () => (await window.dock.call('state')).value.settings.suggestProjects === true);
     await page.locator('#project-settings').evaluate(x => x.scrollIntoView({ block: 'start' })); await capture('settings');
     assert.deepEqual(errors, []);
     reports.push({ profile: name, engine: browser.version(), emulated: name !== 'pc', captures, checks: ['suggestion opt-out', 'manual setup after opt-out', 'prefilled existing folder', 'keyboard and Escape', 'focus return', 'link and project progress navigation', 'settings switch', 'selected axe checks', 'no horizontal overflow', 'no page errors'] });
