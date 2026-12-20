@@ -16,12 +16,12 @@ async function start() { app = await electron.launch({ ...(executablePath ? { ex
 async function stop() { await call('quit'); await app.close(); app = null; }
 (async () => {
   await start(); await call('vault.save', { provider: 'image-test', key: secret, label: 'Image test account' });
-  await openPage(page, 'tools'); const form = page.locator('#image-generation-form'); await form.waitFor();
+  await openPage(page, 'previews'); const form = page.locator('#image-generation-form'); await form.waitFor();
   assert.equal(await form.locator('[name=provider]').inputValue(), 'agent'); assert.equal(await form.locator('[name=previewFirst]').isChecked(), true);
   await form.locator('[name=provider]').selectOption('openai'); await form.locator('[name=keyId]').selectOption('image-test'); await form.locator('[type=submit]').click();
   await until(async () => (await call('state')).shared.imageGeneration.provider === 'openai');
   assert.equal((await call('state')).shared.imageGeneration.url, 'https://api.openai.com/v1/images/edits');
-  await assert.rejects(call('images.settings', { provider: 'openai', keyId: 'missing-key' }), /Keys/);
+  await assert.rejects(call('images.settings', { provider: 'openai', keyId: 'missing-key' }), /Paste this API key first/);
   assert.ok(!JSON.stringify(await call('state')).includes(secret));
   checks.push('default native-first; saved API selection; vault key binding without renderer read-back');
   await form.locator('[name=provider]').selectOption('compatible'); await form.locator('[name=model]').fill('local-preview'); await form.locator('[name=url]').fill('http://example.com/images/edits'); await form.locator('[type=submit]').click();
@@ -37,17 +37,17 @@ async function stop() { await call('quit'); await app.close(); app = null; }
   await until(() => fs.existsSync(bridgeFile));
   const grant = JSON.parse(fs.readFileSync(bridgeFile, 'utf8').replace(/^\uFEFF/, ''));
   async function bridge(name, args = {}) {
-    const r = await fetch(grant.url, { method: 'POST', headers: { Authorization: 'Bearer ' + grant.token, 'Content-Type': 'application/json' }, body: JSON.stringify({ name, arguments: args }) });
+    const r = await fetch(grant.url, { method: 'POST', headers: { Authorization: 'Bearer ' + grant.token, 'Content-Type': 'application/json', Connection: 'close' }, body: JSON.stringify({ name, arguments: args }) });
     assert.equal(r.status, 200); const value = await r.json(); if (value.isError) throw Error(value.content[0].text); assert.ok(!JSON.stringify(value).includes(secret)); return value;
   }
-  const tools = JSON.stringify(await bridge('dock_tools', { connection: 'dock' })); assert.match(tools, /dock\/generate_preview/);
-  const context = JSON.stringify(await bridge('dock_context')); assert.match(context, /user selected compatible/); assert.doesNotMatch(context, /try to generate one flat/);
+  const tools = JSON.stringify(await bridge('dock_tools', { connection: 'dock', query: 'generate_preview' })); assert.match(tools, /dock\/generate_preview/);
+  const context = JSON.stringify(await bridge('dock_context', { detail: 'shared' })); assert.match(context, /user selected compatible/); assert.doesNotMatch(context, /try to generate one flat/);
   await bridge('dock_call', { tool: 'dock/prepare_setup', arguments: { kind: 'image', config: { provider: 'gemini', keyId: 'image-test', previewFirst: true } } });
   assert.equal((await call('state')).shared.imageGeneration.provider, 'compatible', 'agent preparation must not change the selected provider');
   await openPage(page, 'tools'); await page.locator('[data-setup-apply]').click();
   await until(async () => (await call('state')).shared.imageGeneration.provider === 'gemini');
   assert.equal((await call('state')).workbench.setupRequests.length, 0);
-  assert.match(JSON.stringify(await bridge('dock_context')), /user selected gemini/);
+  assert.match(JSON.stringify(await bridge('dock_context', { detail: 'shared' })), /user selected gemini/);
   checks.push('existing agent bridge sees saved preference and preview tool; agent prepares settings, user applies in Tools');
   server = http.createServer((req, res) => { res.setHeader('Content-Type', 'text/html'); res.end('<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Preview test</title></head><body style="background:#080811;color:#e8dded;font:20px sans-serif;padding:30px"><main><h1>Preview test fixture</h1><p>A local screen for image-routing checks.</p></main></body></html>'); });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -55,15 +55,15 @@ async function stop() { await call('quit'); await app.close(); app = null; }
   assert.equal(await page.locator('[data-page=reviews], [data-page=inbox]').count(), 0);
   const review = await tool('dock/review_page', { url: 'http://127.0.0.1:' + server.address().port, brief: 'Improve this screen' });
   await until(async () => { const r = await tool('dock/review_details', { id: review.id }); if (r.state === 'failed') throw Error(r.error); return r.state === 'complete'; });
-  const reviewed = await tool('dock/review_details', { id: review.id }); assert.equal(reviewed.screenshots.length, 2);
+  const reviewed = await tool('dock/review_details', { id: review.id }); assert.equal(reviewed.screenshots.length, 4, 'PC, Mac, Android and iPhone');
   await assert.rejects(tool('dock/generate_preview', { reviewId: review.id, requestId: 'smoke-review-preview' }), /Paid generation is disabled during tests/);
   assert.equal((await call('state')).workbench.concepts.length, 0);
-  await openPage(page, 'tools'); await page.locator('#image-generation-form').waitFor();
-  await page.locator('.image-auth summary').click(); assert.equal(await page.locator('[data-image-auth=connect]').isVisible(), true);
+  await openPage(page, 'previews'); await page.locator('#image-generation-form').waitFor();
+  assert.equal(await page.locator('[data-image-auth=connect]').isVisible(), true);
   assert.equal(await page.locator('#image-generation-form [name=provider]').inputValue(), 'gemini');
-  checks.push('agent-only website review; screenshot evidence; selected provider retained; paid generation blocked; Meshy sign-in available in Tools');
+  checks.push('agent-only website review; screenshot evidence; selected provider retained; paid generation blocked; Meshy sign-in available in Previews');
   const fixture = await call('state'); fixture.fixtureReview = await tool('dock/review_details', { id: review.id }); fixture.fixtureImages = {};
-  for (const item of fixture.workbench.results.filter(x => x.image)) fixture.fixtureImages[item.id] = await call('workbench.results.preview', item.id);
+  for (const item of fixture.workbench.results.filter(x => x.image)) fixture.fixtureImages[item.id] = await call('workbench.images.preview', item.id);
   // Avoid keeping the shell buffer containing the isolated bridge grant in visual fixtures.
   fixture.sessions = []; fs.writeFileSync(path.join(out, 'fixture.json'), JSON.stringify(fixture));
   assert.deepEqual(errors, []); await stop();

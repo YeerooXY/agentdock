@@ -29,7 +29,8 @@ let browser; const reports = [];
         return { ok: true, value: { data: 'PS C:\\Projects\\Robonslaught>\r\n\r\nProject linking preview\r\nThis console keeps its running session.\r\n', sequence: 0, launchId: session?.launchId || null } };
       }
       if (method === 'session.models') return { ok: true, value: [] };
-      if (method === 'settings') Object.assign(state.settings, payload);
+      // A slow save: the browser has time to drop focus from a disabled button.
+      if (method === 'settings') { await new Promise(resolve => setTimeout(resolve, 150)); Object.assign(state.settings, payload); }
       else if (method === 'mode') state.mode = payload;
       else if (method === 'session.project') { const s = state.sessions.find(x => x.id === payload.id); s.projectId = payload.projectId; s.nameMode = payload.useProjectName ? 'project' : 'custom'; if (s.nameMode === 'project') s.name = state.projects.find(x => x.id === s.projectId).name; value = s; }
       else if (method === 'projects.save') { value = { ...payload, id: payload.id || 'new-project', createdAt: Date.now(), status: payload.status || 'active', lastActiveAt: null }; state.projects = [value, ...state.projects.filter(x => x.id !== value.id)]; }
@@ -49,11 +50,7 @@ await context.addInitScript(() => { window.dock = { call: async (m, p) => { cons
       }));
       assert.equal(checks.overflow, false, `${name}/${view} overflow`); assert.deepEqual(checks.findings, [], `${name}/${view} accessibility`);
     }
-    async function nav(view) {
-      if (state.settings.sidebarCollapsed) await page.locator('#sidebar-toggle').click();
-      await page.locator(`[data-page=${view}]`).first().click();
-      if (small && !state.settings.sidebarCollapsed && await page.locator('#sidebar-toggle').isVisible()) await page.locator('#sidebar-toggle').click();
-    }
+    const nav = view => page.locator(`[data-page=${view}]`).first().click();
     await capture('suggestion');
     await page.locator('[data-project-setup]').focus(); await page.keyboard.press('Enter'); await page.locator('#console-project-picker').waitFor();
     assert.equal(await page.locator('#console-project-form [name=projectId]').evaluate(x => x === document.activeElement), true);
@@ -66,7 +63,7 @@ await context.addInitScript(() => { window.dock = { call: async (m, p) => { cons
     await page.locator('.console-project').click(); await page.locator('[data-project-create]').click();
     assert.equal(await page.locator('#project-form [name=name]').inputValue(), 'Robonslaught');
     assert.equal(await page.locator('#project-form [name=folders]').inputValue(), state.sessions[0].cwd);
-    await page.locator('#project-form [name=goals]').fill('Bring my existing game into Projects.'); await capture('new-project'); await page.keyboard.press('Escape');
+    await capture('new-project'); await page.keyboard.press('Escape');
     await page.locator('.console-project').click(); await page.locator('#console-project-form [name=projectId]').selectOption(state.projects[0].id);
     const naming = page.locator('#console-project-form [name=useProjectName]'); assert.equal(await naming.isChecked(), false);
     await naming.focus(); await page.keyboard.press('Space'); assert.equal(await naming.isChecked(), true); await capture('title-choice');

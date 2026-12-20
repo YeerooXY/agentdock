@@ -94,9 +94,11 @@ export function consoleProjects({ call, getState, getView, projects, navigate, e
       if (b.dataset.consoleProject) open(b.dataset.consoleProject, b);
       if (b.hasAttribute('data-project-setup')) open(prompt.dataset.sessionId, b);
       if (b.hasAttribute('data-project-stop')) {
-        b.disabled = true;
+        // A disabled button loses focus, so sync() could not move it to the console.
+        if (b.getAttribute('aria-disabled') === 'true') return;
+        b.setAttribute('aria-disabled', 'true');
         try { await call('settings', { suggestProjects: false }); sync(); toast('Project suggestions off. Turn them on in Settings → Projects.'); }
-        finally { b.disabled = false; }
+        finally { b.removeAttribute('aria-disabled'); }
       }
       if (b.hasAttribute('data-project-picker-close') && !busy) dialog.close();
       if (b.hasAttribute('data-project-view')) {

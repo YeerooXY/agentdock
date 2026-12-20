@@ -29,9 +29,9 @@ const copy = value => JSON.parse(JSON.stringify(value));
 const makeSession = (id, slot, options = {}) => ({
   id, consoleKey: id, projectId: null, slot, width: 1, height: 1,
   name: options.name || `Console ${slot}`, nameMode: 'custom', cwd: `C:\\Workspace\\console-${slot}`,
-  provider: options.provider || 'shell', permissions: 'default', launchModel: '', accountId: null,
+  provider: options.provider || 'shell', permissions: 'default', launchModel: '', accountId: options.accountId || null,
   accountLabel: options.accountLabel || null, launchId: `launch-${id}`, purpose: 'agent', switching: false, dismissed: !!options.dismissed,
-  draftSupported: false, switchTargets: options.switchTargets || [], state: options.state || 'open',
+  draftSupported: !!options.draftSupported, ...(options.switchMethod ? { switchMethod: options.switchMethod } : {}), switchTargets: options.switchTargets || [], state: options.state || 'open',
   alive: options.alive !== false, ...(options.restoreError ? { restoreError: options.restoreError } : {}),
   cols: 84, rows: 22, sequence: 0, usage: null, createdAt: 1, updatedAt: 1,
 });
@@ -44,7 +44,7 @@ function makeState() {
     mode: 'dashboard', transitioning: false, trayHidden: false,
     grid: { columns: 3, rows: 3 },
     sessions: [
-      makeSession('console-a', 1, { provider: 'codex', name: 'Expanded fixture', accountLabel: 'Fixture account', state: 'ready', switchTargets: [{ id: 'codex:fixture-two', label: 'Fixture two', ready: true }] }),
+      makeSession('console-a', 1, { provider: 'codex', name: 'Expanded fixture', accountLabel: 'Fixture account', state: 'ready', switchMethod: 'resume', draftSupported: true, accountId: 'codex:fixture-one', switchTargets: [{ id: 'codex:fixture-two', label: 'Fixture two', ready: true }] }),
       makeSession('console-b', 2, { name: 'Covered ready fixture', state: 'ready' }),
       makeSession('console-error', 4, { name: 'Saved fixture', alive: false, restoreError: 'Fixture restore error.' }),
       makeSession('console-ended', 3, { name: 'Dismissed fixture', dismissed: true, state: 'ended' }),
@@ -60,9 +60,8 @@ function makeState() {
 const coversViewport = panel => panel.evaluate(el => {
   const rect = el.getBoundingClientRect();
   const top = document.querySelector('.titlebar').getBoundingClientRect().height;
-  // Expanded panels start beside the activity rail, which stays usable and must not cover terminal text.
-  const rail = document.querySelector('#sidebar')?.getBoundingClientRect().right || 0;
-  return Math.abs(rect.left - rail) <= 1 && Math.abs(rect.top - top) <= 1 && Math.abs(rect.right - innerWidth) <= 1 && Math.abs(rect.bottom - innerHeight) <= 1;
+  // Navigation sits in the title bar, so an expanded panel takes the full width below it.
+  return Math.abs(rect.left) <= 1 && Math.abs(rect.top - top) <= 1 && Math.abs(rect.right - innerWidth) <= 1 && Math.abs(rect.bottom - innerHeight) <= 1;
 });
 const profileResults = [];
 let browser;
@@ -104,7 +103,7 @@ await context.addInitScript(() => {
         const id = payload; calls.buffers[id] = (calls.buffers[id] || 0) + 1;
         const lines = Array.from({ length: 72 }, (_, i) => {
           const label = `fixture ${id} line ${String(i + 1).padStart(2, '0')}`;
-          const wrapped = Array.from({ length: 7 }, (_, block) => String.fromCharCode(65 + block).repeat(40)).join('');
+          const wrapped = Array.from({ length: 7 }, (_, block) => String.fromCharCode(65 + block).repeat(60)).join('');
           return i === 10 ? `${label} ${wrapped} WRAP-11 ${'Y'.repeat(120)}` : label;
         }).join('\r\n');
         const item = state.sessions.find(session => session.id === id);
@@ -156,6 +155,11 @@ await context.addInitScript(() => {
     };
     const captures = [await capture('grid-3x3')];
     assert.equal(await page.locator('.session-card[data-console-id="console-ended"]').count(), 0, 'ended consoles stay out of the grid');
+    const accountRoom = await card('console-a').evaluate(panel => {
+      const box = panel.querySelector('.console-account-control').getBoundingClientRect(), tools = panel.querySelector('.console-tools').getBoundingClientRect();
+      return { width: box.width, name: panel.querySelector('.console-name').getBoundingClientRect().width, gap: tools.left - box.right, spill: panel.querySelector('.console-window-actions').getBoundingClientRect().right - panel.getBoundingClientRect().right };
+    });
+    assert.ok(accountRoom.width >= 44 && accountRoom.gap >= 0 && accountRoom.spill <= 0 && (name !== 'windows-chromium' || accountRoom.name >= 30), `${name}: the account button stays readable and uncovered: ${JSON.stringify(accountRoom)}`);
     assert.equal(await page.locator('#terminal-page,#terminal-tabs').count(), 0, 'there is no duplicate terminal page or session strip');
     assert.equal(await card('console-error').locator('[data-action="retry-session"]').count(), 1, 'restore errors keep their retry action');
     assert.equal(await card('console-a').locator('[data-console-project]').getAttribute('aria-label'), 'Add to project', 'a null project stays unlinked');
@@ -182,7 +186,7 @@ await context.addInitScript(() => {
     state.sessions.push(makeSession('console-stale', 5, { name: 'Stale response fixture' }));
     await publish();
     delayStateResponse = true;
-    await page.evaluate(id => { window.staleSelection = window.fixtureSelect(id); }, 'console-stale');
+    await page.evaluate(id => { window.fixtureSelect(id); }, 'console-stale');
     const stateDeadline = Date.now() + 5000;
     while (!pendingState && Date.now() < stateDeadline) await new Promise(resolve => setTimeout(resolve, 10));
     assert.ok(pendingState, 'fixture held the state response after mode changed');
@@ -190,8 +194,9 @@ await context.addInitScript(() => {
     staleTarget.alive = false; staleTarget.dismissed = true; staleTarget.state = 'ended';
     await publish();
     pendingState();
-    assert.equal(await page.evaluate(() => window.staleSelection), false, 'a stale state response cannot reopen a dismissed target');
-    assert.equal(await page.locator('.session-card.console-expanded').count(), 0, 'dismissed target remains collapsed');
+    // Selecting reports nothing back, so give a wrong expansion time to appear.
+    await page.waitForTimeout(250);
+    assert.equal(await page.locator('.session-card.console-expanded').count(), 0, 'a stale state response cannot reopen a dismissed target');
     state.sessions = state.sessions.filter(session => session.id !== 'console-stale');
     state.mode = 'dashboard'; await publish();
 
@@ -265,6 +270,12 @@ await context.addInitScript(() => {
     assert.equal(visibleAfterScroll.includes(contentAnchor), true, `a real wheel scroll reveals an early terminal history anchor: ${JSON.stringify({ before: visibleBeforeScroll, after: visibleAfterScroll, scrollMetrics })}`);
     assert.equal(calls.inputs.length, scrollInputsBefore, 'wheel scrolling does not send terminal input');
     const inputCount = calls.inputs.length, bufferReads = calls.buffers['console-a'];
+    const gridRows = await panel.locator('.xterm-rows > div').count();
+    // The expanded terminal also shows the anchor, so wait for the grid size first.
+    const anchorRestored = () => page.waitForFunction(({ anchor, firstRow, count }) => {
+      const rows = [...document.querySelectorAll('.session-card[data-console-id="console-a"] .xterm-rows > div')].map(row => row.textContent.trim());
+      return rows.length === count && rows.join('').includes(anchor) && (!firstRow || rows[0] === firstRow);
+    }, { anchor: contentAnchor, firstRow: name === 'windows-chromium' ? wrappedAnchorLine : null, count: gridRows }, { polling: 50, timeout: 15000 });
     const textSizeBefore = await panel.locator('.xterm-rows').first().evaluate(element => getComputedStyle(element).fontSize);
     const waveBefore = await page.evaluate(() => {
       window.waveAnimations = document.getAnimations().filter(animation => animation.animationName === 'light-wave');
@@ -304,7 +315,7 @@ await context.addInitScript(() => {
     assert.equal(expandedRows.join('').includes(contentAnchor), true, `the scrolled terminal history anchor stays visible while expanded: ${JSON.stringify(expandedRows)}`);
     if (name === 'windows-chromium') assert.equal(await panel.locator('.xterm-rows').evaluate((element, anchor) => [...element.children].map(row => row.textContent.trim()).join('').includes(anchor), contentAnchor), true, 'the registered wrapped-line anchor keeps its cell offset across terminal reflow');
     assert.equal(await panel.locator('.xterm-rows').first().evaluate(element => getComputedStyle(element).fontSize), textSizeBefore, 'the console text-size choice stays put');
-    assert.equal(await page.locator('#sidebar').evaluate(el => el.inert), true, 'covered navigation leaves keyboard focus');
+    assert.equal(await page.locator('#sidebar').evaluate(el => el.inert), false, 'navigation in the title bar stays usable');
     assert.equal(await page.locator('.titlebar').evaluate(el => el.inert), false, 'window controls remain available above the console');
     assert.equal(await page.locator('.titlebar [data-action="fullscreen"]').isVisible(), true, 'the window mode entry point remains available');
     await panel.locator('[data-action="end-session"]').click();
@@ -368,10 +379,7 @@ await context.addInitScript(() => {
     await page.locator('.session-card.console-expanded').waitFor({ state: 'detached' });
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.session-card[data-console-id="console-a"]')).transform === 'none');
     const restoreWaitStarted = Date.now();
-    await page.waitForFunction(({ anchor, firstRow }) => {
-      const rows = [...document.querySelectorAll('.session-card[data-console-id="console-a"] .xterm-rows > div')].map(row => row.textContent.trim());
-      return rows.join('').includes(anchor) && (!firstRow || rows[0] === firstRow);
-    }, { anchor: contentAnchor, firstRow: name === 'windows-chromium' ? wrappedAnchorLine : null }, { polling: 50, timeout: 5000 });
+    await anchorRestored();
     const restoreWaitMs = Date.now() - restoreWaitStarted;
     assert.equal(await page.evaluate(() => document.querySelector('[data-terminal-id="console-a"]') === window.expansionTerminal), true, 'restore reuses the same terminal before a HUD round-trip');
     assert.equal(calls.buffers['console-a'], buffersAfterExpand, 'restore does not reread or replay the terminal buffer');
@@ -413,16 +421,13 @@ await context.addInitScript(() => {
     assert.equal(await page.locator('.session-card.console-expanded').count(), 1, 'Escape keeps the expanded console while a menu was open');
     await panel.locator('[data-console-project]').click();
     await page.locator('#console-project-picker').waitFor({ state: 'visible' });
-    assert.match(await page.locator('[data-project-help]').textContent(), /No project is linked/);
+    assert.equal(await page.locator('#console-project-form [name=projectId]').inputValue(), '', 'an unlinked console starts on No project');
     await page.keyboard.press('Escape');
     await page.locator('#console-project-picker').waitFor({ state: 'hidden' });
     assert.equal(await page.locator('.session-card.console-expanded').count(), 1, 'Escape dismisses a project dialog before restoring');
     await page.keyboard.press('Escape');
     await page.locator('.session-card.console-expanded').waitFor({ state: 'detached' });
-    await page.waitForFunction(({ anchor, firstRow }) => {
-      const rows = [...document.querySelectorAll('.session-card[data-console-id="console-a"] .xterm-rows > div')].map(row => row.textContent.trim());
-      return rows.join('').includes(anchor) && (!firstRow || rows[0] === firstRow);
-    }, { anchor: contentAnchor, firstRow: name === 'windows-chromium' ? wrappedAnchorLine : null }, { polling: 50, timeout: 5000 });
+    await anchorRestored();
     assert.equal(await page.evaluate(() => document.querySelector('[data-terminal-id="console-a"]') === window.expansionTerminal), true, 'restore keeps the same terminal node');
     assert.equal(calls.buffers['console-a'], buffersAfterExpand, 'restore does not reread the terminal buffer');
     const nestedRestoreRows = await panel.locator('.xterm-rows').evaluate(element => [...element.children].map(row => row.textContent.trim()).filter(Boolean));

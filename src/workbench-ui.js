@@ -43,7 +43,7 @@ export function workbenchUI({ call, getState, escape: e, toast, openNoticeConsol
     const id = item.id, version = ++modalVersion;
     detail = { type: 'result', id, entry: null }; imageZoom = 'fit'; imagePan = { x: 0, y: 0 }; imageDrag = null;
     dialog.classList.add('image-gallery');
-    show(`<div id="result-preview" class="image-stage" tabindex="0" aria-label="Image viewer" aria-live="polite">Loadingâ€¦</div><div id="image-navigation"></div><details class="image-details"><summary>Details</summary><div class="image-details-content"><h2>${e(item.title)}</h2><div class="result-detail-meta">${e(consoleName(item))}, ${e(item.status.replaceAll('-', ' '))}. ${date(item.at)}</div></div></details>`, false);
+    show(`<div id="result-preview" class="image-stage" tabindex="0" aria-label="Image viewer" aria-live="polite">Loading…</div><div id="image-navigation"></div><details class="image-details"><summary>Details</summary><div class="image-details-content"><h2>${e(item.title)}</h2><div class="result-detail-meta">${e(consoleName(item))}, ${e(item.status.replaceAll('-', ' '))}. ${date(item.at)}</div></div></details>`, false);
     updateImageNavigation(id);
     dialog.querySelector('.image-filmstrip').open = stripOpen;
     dialog.querySelector('.image-details').open = detailsOpen;

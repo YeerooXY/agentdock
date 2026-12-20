@@ -341,6 +341,12 @@ body[data-textures=off] #content>.page-background-layer>.page-backdrop { backgro
 #content>.page-background-layer>.panel-sky { position:absolute; inset:0; z-index:1; width:100%; height:100%; border-radius:0; opacity:.7 }
 body[data-stars=off] #content>.page-background-layer>.panel-sky { opacity:0 }
 @container console (max-width:300px) { .console-tools .text-size-buttons { display:none } }
+/* The account switch keeps a readable width. The status word (the console icon shows it too)
+   gives way first, then text size, so the console name stays visible. */
+.console-panel-header .console-account-control { flex:0 1 auto; min-width:52px }
+.console-panel-header .console-account-toggle { display:block; line-height:26px }
+@container console (max-width:520px) { .console-panel-header:has(.console-account-control) .panel-status { display:none } }
+@container console (max-width:440px) { .console-panel-header:has(.console-account-control) .text-size-buttons { display:none } }
 
 /* Pause decorative motion while the window is not focused. Status dots and progress keep running. */
 body[data-window-idle=true],

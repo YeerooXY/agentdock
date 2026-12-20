@@ -1,8 +1,9 @@
 'use strict';
 // Browser-only IPC fixture using the shipped slice projection and protocol.
+// Saved states carry no task list, and the client rejects a batch without one.
 const { slicesFromLegacy } = require('../electron/projections.cjs');
 async function installStateTransport(context) {
-  await context.exposeFunction('fixtureStateValues', raw => slicesFromLegacy(raw));
+  await context.exposeFunction('fixtureStateValues', raw => slicesFromLegacy({ tasks: [], ...raw }));
   await context.addInitScript(() => {
     let receive, slices = [], batch = 0, subscribed = false, pending = Promise.resolve();
     function publish(raw) {

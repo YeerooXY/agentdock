@@ -1,4 +1,5 @@
 'use strict';
+const { openPage } = require('./ui-navigation.cjs');
 // An isolated Electron profile and unpaid shell exercise the complete linking flow.
 const { _electron: electron } = require('playwright');
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
@@ -38,7 +39,7 @@ async function stop() { await call('quit'); await app.close(); app = null; }
   await page.locator('#console-project-picker').waitFor({ state: 'visible' });
   assert.equal(await page.locator('[data-project-chat]').textContent(), s.name);
   assert.equal(await page.locator('[data-project-cwd]').textContent(), folder);
-  assert.match(await page.locator('[data-project-help]').textContent(), /No project is linked\. Choose a saved project/);
+  assert.equal(await page.locator('#console-project-form [name=projectId]').inputValue(), '', 'An unlinked console starts on No project');
   await page.keyboard.press('Escape');
   await page.locator('#console-project-picker').waitFor({ state: 'hidden' });
   assert.equal(await page.locator('.session-card.console-expanded').count(), 1, 'Escape closes the project dialog before restoring the console grid');
@@ -91,7 +92,7 @@ async function stop() { await call('quit'); await app.close(); app = null; }
   await page.locator(`[data-console-project="${s.id}"]`).click(); await page.locator('[data-project-view]').click();
   await page.locator('.project-card').waitFor();
   checks.push('the same agent bridge reads project context; project links preserve the console');
-  await page.locator('[data-page=settings]').click(); await page.locator('[data-setting=suggestProjects]').check();
+  await openPage(page, 'project-settings'); await page.locator('[data-setting=suggestProjects]').check();
   await until(async () => (await call('state')).settings.suggestProjects === true);
   await page.getByRole('button', { name: 'Close settings', exact: true }).click();
   await page.locator('[data-page=consoles]').first().click(); assert.equal(await page.locator('#project-suggestion').isVisible(), false);

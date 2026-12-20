@@ -24,7 +24,7 @@ let browser; const reports = [];
     await context.exposeFunction('fixtureCall', async (method, payload) => {
       let value;
       if (method === 'state') return { ok: true, value: state };
-      if (method === 'workbench.results.preview') return { ok: true, value: images[typeof payload === 'string' ? payload : payload.id] };
+      if (method === 'workbench.images.preview') return { ok: true, value: images[typeof payload === 'string' ? payload : payload.id] };
       if (method === 'images.settings') { try { state.shared.imageGeneration = imageSettings(payload); } catch (error) { return { ok: false, error: error.message }; } }
       else if (method === 'settings') Object.assign(state.settings, payload);
       else if (method === 'workbench.results.seen') { /* metadata-only fixture */ }
@@ -41,21 +41,17 @@ let browser; const reports = [];
       return state;
     });
     await installStateTransport(context);
-await context.addInitScript(() => { window.dock = { call: async (m, p) => { const r = await window.fixtureCall(m, p); if (r.state) window.fixtureState?.(r.state); return r; }, get state() { return window.fixtureStateTransport; }, onNotice: () => {}, completeAgentPreview: async () => window.fixtureState?.(await window.fixtureCompletePreview()), onOutput: () => {}, onSelect: () => {} }; });
+await context.addInitScript(() => { window.dock = { call: async (m, p) => { const r = await window.fixtureCall(m, p); if (r.state) window.fixtureState?.(r.state); return r; }, get state() { return window.fixtureStateTransport; }, onNotice: callback => { window.fixtureNotice = callback; }, completeAgentPreview: async () => window.fixtureState?.(await window.fixtureCompletePreview()), onOutput: () => {}, onSelect: () => {} }; });
     const page = await context.newPage(); page.setDefaultTimeout(12000); page.on('pageerror', e => errors.push(e.message));
     await page.goto('http://127.0.0.1:' + server.address().port); await page.locator('.session-grid').waitFor(); await page.addScriptTag({ url: '/_axe.js' });
-    async function nav(view) {
-      if (state.settings.sidebarCollapsed) await page.locator('#sidebar-toggle').click();
-      await page.locator(`nav [data-page=${view}]`).first().click();
-      if (small && !state.settings.sidebarCollapsed) await page.locator('#sidebar-toggle').click();
-    }
+    const nav = view => page.locator(`nav [data-page=${view}]`).first().click();
     async function capture(view, scope) {
       await page.evaluate(async () => { await document.fonts.ready; document.getAnimations().filter(x => x.effect?.getTiming().iterations !== Infinity).forEach(x => x.finish()); });
       const file = `${name}-${view}.png`; await page.screenshot({ path: path.join(out, file) }); captures.push(file);
       const checks = await page.evaluate(async selector => ({ overflow: document.documentElement.scrollWidth > innerWidth + 1 || [...document.querySelectorAll('#content, dialog[open]')].some(x => x.getClientRects().length && x.scrollWidth > x.clientWidth + 1), findings: (await axe.run(document.querySelector(selector), { runOnly: ['color-contrast', 'button-name', 'label'] })).violations.map(x => ({ id: x.id, targets: x.nodes.map(n => n.target) })) }), scope);
       assert.equal(checks.overflow, false, `${name}/${view} overflow`); assert.deepEqual(checks.findings, [], `${name}/${view} accessibility`);
     }
-    await nav('tools'); const form = page.locator('#image-generation-form'); await form.waitFor();
+    await page.locator('.sidebar-bottom [data-page=settings]').click(); await page.locator('.settings-navigation [data-page=previews]').click(); const form = page.locator('#image-generation-form'); await form.waitFor();
     assert.equal(await form.locator('[data-image-api]').isVisible(), false); await capture('native-settings', '#image-generation-form');
     await form.locator('[name=provider]').selectOption('openai'); await form.locator('[name=keyId]').selectOption('image-test'); await capture('api-settings', '#image-generation-form');
     await form.locator('[name=previewFirst]').focus(); await page.keyboard.press('Space'); await form.locator('[type=submit]').click();
@@ -66,12 +62,13 @@ await context.addInitScript(() => { window.dock = { call: async (m, p) => { cons
     await form.locator('[name=provider]').selectOption('gemini'); assert.match(await form.locator('[name=model]').inputValue(), /nano-banana/); assert.equal(await form.locator('[name=url]').isVisible(), false);
     await form.locator('[name=provider]').selectOption('meshy'); assert.equal(await form.locator('[data-image-api]').isVisible(), false);
     assert.equal(await page.locator('[data-page=reviews], [data-page=inbox]').count(), 0);
-    const auth = page.locator('.image-auth summary'); await auth.focus(); await auth.press('Enter');
     assert.equal(await page.locator('[data-image-auth=connect]').isVisible(), true);
     await capture('meshy-sign-in', '.image-generation-settings');
     // The agent's returned image is a fixture event, never an app generation API.
-    await nav('results'); await page.evaluate(() => window.dock.completeAgentPreview()); assert.equal(calls, 1);
-    await page.locator('[data-wb=preview][data-id=mock-image]').first().click(); await page.locator('.image-gallery:modal #result-preview img').waitFor();
+    // Its notification opens the picture.
+    await page.keyboard.press('Escape'); await page.locator('body[data-settings-open]').waitFor({ state: 'detached' });
+    await page.evaluate(() => window.dock.completeAgentPreview()); assert.equal(calls, 1);
+    await page.evaluate(() => window.fixtureNotice({ title: 'Mocked image response', message: '', resultId: 'mock-image' })); await page.locator('.image-gallery:modal #result-preview img').waitFor();
     assert.equal(await page.locator('.result-side-panel .wb-dialog').count(), 0);
     assert.match(await page.locator('.wb-dialog').textContent(), /Mocked image response/); assert.equal(await page.locator('.wb-dialog').evaluate(x => x.scrollTop), 0); await capture('returned-image', '.wb-dialog');
     await page.keyboard.press('Escape'); await page.locator('.wb-dialog').waitFor({ state: 'hidden' });
@@ -79,7 +76,7 @@ await context.addInitScript(() => { window.dock = { call: async (m, p) => { cons
     await page.evaluate(id => window.dock.call('workbench.concept.delete', id), state.workbench.concepts[0].id); await waitUntil(page, async () => (await window.dock.call('state')).value.workbench.concepts.length === 0);
     assert.equal(state.workbench.conceptUsage.length, 1); assert.ok(state.workbench.results.some(x => x.id === 'mock-image'));
     assert.deepEqual(errors, []);
-    reports.push({ profile: name, engine: browser.version(), emulated: name !== 'pc', captures, checks: ['generator choices and field states', 'keyboard preview toggle', 'save and invalid endpoint recovery', 'Meshy sign-in in Tools', 'agent-returned fixture image in Results', 'removed review/Inbox navigation', 'Usage omits project turns and image generation; stored usage is retained', 'selected axe checks', 'no horizontal overflow', 'no page errors'], paidRequests: 0 });
+    reports.push({ profile: name, engine: browser.version(), emulated: name !== 'pc', captures, checks: ['generator choices and field states', 'keyboard preview toggle', 'save and invalid endpoint recovery', 'Meshy sign-in in Previews', 'agent-returned fixture image opens from its notification', 'removed review/Inbox navigation', 'Usage omits project turns and image generation; stored usage is retained', 'selected axe checks', 'no horizontal overflow', 'no page errors'], paidRequests: 0 });
     await browser.close(); browser = null; console.log('PASS ' + name + ' screen preview settings, routing and Results');
   }
   fs.writeFileSync(path.join(out, 'visual-checks.json'), JSON.stringify(reports, null, 2));

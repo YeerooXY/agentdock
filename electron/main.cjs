@@ -254,7 +254,7 @@ async function confirmToolCall({ connection, tool, args }) {
   if (testMode || !window) return false;
   if (!window.isVisible()) window.show();
   const preview = JSON.stringify(args, null, 1);
-  const { response } = await dialog.showMessageBox(window, { type: 'question', buttons: ['Allow once', 'Deny'], defaultId: 1, cancelId: 1, noLink: true, title: 'Allow tool call?', message: `An agent wants to use ${connection}: ${tool}`, detail: preview.length > 1500 ? preview.slice(0, 1500) + 'â€¦' : preview });
+  const { response } = await dialog.showMessageBox(window, { type: 'question', buttons: ['Allow once', 'Deny'], defaultId: 1, cancelId: 1, noLink: true, title: 'Allow tool call?', message: `An agent wants to use ${connection}: ${tool}`, detail: preview.length > 1500 ? preview.slice(0, 1500) + '…' : preview });
   return response === 0;
 }
 function publish() { syncState(); }
@@ -462,7 +462,7 @@ app.whenReady().then(() => guardStartup(async () => {
   // otherwise take editor keys such as Ctrl+W, Ctrl+R and Ctrl+A from terminals.
   Menu.setApplicationMenu(null);
   if (process.platform === 'darwin') {
-    // macOS routes âŒ˜C, âŒ˜V and âŒ˜Q through the menu bar. Keep only those roles,
+    // macOS routes ⌘C, ⌘V and ⌘Q through the menu bar. Keep only those roles,
     // so terminal keys such as Ctrl+W still reach the consoles.
     Menu.setApplicationMenu(Menu.buildFromTemplate([
       { label: 'Paddock', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { type: 'separator' }, { label: 'Quit Paddock', accelerator: 'Command+Q', click: () => quit() }] },
