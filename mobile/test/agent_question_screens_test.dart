@@ -125,6 +125,9 @@ void main() {
       'draft-60x16--esc',
       'draft-60x16--slash',
       'flow-46x30--sent',
+      // A message just sent, while a narrow status line cuts
+      // "esc to interrupt" short.
+      'sent-38x30--enter5',
       'menu-config-60x16--shown',
     ]) {
       expect(screen(name), isNull, reason: name);

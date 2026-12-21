@@ -184,6 +184,15 @@ class _OptionBlock {
 
     var selected = footer - 1;
     while (selected >= 0 && !marks(lines[selected])) {
+      // An empty message box ("❯" under a rule) sits between the transcript
+      // and the status line, so the marked rows above it are sent messages.
+      // A narrow status line cuts "esc to interrupt" short enough to pass as
+      // a dialog footer.
+      if (selected > 0 &&
+          profile.selectors.contains(lines[selected].trim()) &&
+          _rule.hasMatch(lines[selected - 1].trim())) {
+        return null;
+      }
       selected--;
     }
     if (selected < 0) return null;
