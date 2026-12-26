@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'agent_dialog.dart';
 import 'dock_style.dart';
+import 'features/console/console_chat_items.dart' show ChatCode;
 
 const _label = TextStyle(
   fontSize: 15,
@@ -15,28 +16,96 @@ const _detail = TextStyle(fontSize: 13, height: 1.35, color: muted);
 /// command a permission prompt is about, is drawn quieter above it.
 class AgentDialogTitle extends StatelessWidget {
   final String title;
-  const AgentDialogTitle(this.title, {super.key});
+
+  /// The command, file or plan in full. It takes the place of what the screen
+  /// shows above the question, when that is only a part of it.
+  final String request;
+
+  /// See [AgentDialog.cutOff].
+  final bool cutOff;
+  const AgentDialogTitle(
+    this.title, {
+    super.key,
+    this.request = '',
+    this.cutOff = false,
+  });
+
+  static String _plain(String text) => text.replaceAll(RegExp(r'\s'), '');
 
   @override
   Widget build(BuildContext context) {
+    final title = cutOff && request.isEmpty ? '… ${this.title}' : this.title;
+    // The question itself can be off the screen.
     final cut = title.lastIndexOf('\n\n');
+    final before = cut > 0 ? title.substring(0, cut) : '';
+    final whole = _plain(before).contains(_plain(request));
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (cut > 0)
+        if (!whole)
+          AgentDialogText(request, key: ValueKey(request))
+        else if (before.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
-            child: Text(title.substring(0, cut), style: _detail),
+            child: Text(before, style: _detail),
           ),
-        Text(cut > 0 ? title.substring(cut + 2) : title, style: _label),
+        if (title.isNotEmpty)
+          Text(cut > 0 ? title.substring(cut + 2) : title, style: _label),
       ],
     );
   }
 }
 
+/// The text a question is about: its first rows, and all of it on request.
+class AgentDialogText extends StatefulWidget {
+  final String text;
+  const AgentDialogText(this.text, {super.key});
+
+  @override
+  State<AgentDialogText> createState() => _AgentDialogTextState();
+}
+
+class _AgentDialogTextState extends State<AgentDialogText> {
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      // The question and its answers stay in reach, also on a phone's side.
+      final rows = MediaQuery.sizeOf(context).height < 600 ? 3 : 6;
+      final long = ChatCode.exceeds(context, widget.text, box.maxWidth, rows);
+      return Padding(
+        padding: EdgeInsets.only(bottom: long ? 2 : 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ChatCode(
+              text: widget.text,
+              wrap: true,
+              maxLines: _all ? null : rows,
+            ),
+            if (long)
+              TextButton.icon(
+                onPressed: () => setState(() => _all = !_all),
+                icon: Icon(
+                  _all ? Icons.unfold_less : Icons.unfold_more,
+                  size: 20,
+                ),
+                label: Text(_all ? 'Show less' : 'Show all'),
+              ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
 /// One row of a dialog: its number or tick box, label and description. The row
-/// the CLI's selector is on grows and glows.
+/// the CLI's selector is on grows and glows. A row nobody can read says so and
+/// cannot be chosen.
 class AgentDialogChoice extends StatelessWidget {
+  static const unreadable =
+      'This choice is too long for this console. Make it larger on the PC to read it.';
   final AgentDialogOption option;
   final bool selected;
   final VoidCallback onTap;
@@ -52,17 +121,18 @@ class AgentDialogChoice extends StatelessWidget {
     final ticked = option.needsText ? null : option.checked;
     final still = MediaQuery.disableAnimationsOf(context);
     final radius = BorderRadius.circular(DockRadius.inset);
+    final tap = option.hidden ? null : onTap;
     return Semantics(
-      button: ticked == null,
+      button: ticked == null && tap != null,
       checked: ticked,
       selected: selected,
       label: [
-        option.label,
+        option.hidden ? unreadable : option.label,
         if (option.needsText) 'type your answer',
         if (option.detail.isNotEmpty) option.detail,
       ].join(', '),
       excludeSemantics: true,
-      onTap: onTap,
+      onTap: tap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
         child: AnimatedScale(
@@ -89,7 +159,7 @@ class AgentDialogChoice extends StatelessWidget {
             child: Material(
               type: MaterialType.transparency,
               child: InkWell(
-                onTap: onTap,
+                onTap: tap,
                 borderRadius: radius,
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 48),
@@ -118,7 +188,9 @@ class AgentDialogChoice extends StatelessWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(option.label, style: _label),
+                                  option.hidden
+                                      ? const Text(unreadable, style: _detail)
+                                      : Text(option.label, style: _label),
                                   if (option.detail.isNotEmpty)
                                     Padding(
                                       padding: const EdgeInsets.only(top: 3),
@@ -166,14 +238,20 @@ class AgentDialogChoice extends StatelessWidget {
 /// Stands in for options a short terminal hides; a tap scrolls to them.
 class AgentDialogMore extends StatelessWidget {
   final bool down;
+  final String? label;
   final VoidCallback onTap;
-  const AgentDialogMore({super.key, required this.down, required this.onTap});
+  const AgentDialogMore({
+    super.key,
+    required this.down,
+    this.label,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) => TextButton.icon(
     onPressed: onTap,
     icon: Icon(down ? Icons.expand_more : Icons.expand_less, size: 20),
-    label: Text(down ? 'More choices below' : 'More choices above'),
+    label: Text(label ?? (down ? 'More choices below' : 'More choices above')),
   );
 }
 

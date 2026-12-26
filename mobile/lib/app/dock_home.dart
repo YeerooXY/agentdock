@@ -48,8 +48,17 @@ class DockHome extends StatefulWidget {
 class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
   DockClient get c => widget.client;
   int page = HomePages.console;
-  ConsoleView consoleView = ConsoleView.chat;
+
+  /// Consoles that show something else for now, such as their terminal. The
+  /// choice for all consoles is under Text & display.
+  final viewForNow = <String?, ConsoleView>{};
+  ConsoleView get consoleView =>
+      viewForNow[c.selected] ??
+      ConsoleView.values.asNameMap()[c.consoleView] ??
+      ConsoleView.chat;
   bool get fitWidth => consoleView == ConsoleView.grid;
+  void showForNow(ConsoleView view) =>
+      setState(() => viewForNow[c.selected] = view);
   bool showConsoleOverview = false,
       keyboardWasVisible = false,
       terminalKeyboard = false;
@@ -239,7 +248,7 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
 
   void startTerminalTyping() {
     if (!fitWidth) {
-      setState(() => consoleView = ConsoleView.grid);
+      showForNow(ConsoleView.grid);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) startTerminalTyping();
       });
@@ -256,6 +265,10 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
         unawaited(sheets.links(context, session));
       case 'keyboard':
         startTerminalTyping();
+      case 'chat':
+        showForNow(ConsoleView.chat);
+      case 'terminal':
+        showForNow(ConsoleView.wrap);
       case 'clear-view':
         c.clearSelectedView();
         ScaffoldMessenger.of(
@@ -293,7 +306,10 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
           context,
           c,
           view: () => consoleView,
-          onView: (value) => setState(() => consoleView = value),
+          onView: (value) {
+            setState(viewForNow.clear);
+            run(() => c.setConsoleView(value.name));
+          },
           chatAvailable: ConsoleTerminalPane.chatAvailable(c, session),
           run: run,
         ),
@@ -387,6 +403,7 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
                 client: c,
                 consoleItems: page == HomePages.console && !overviewShown,
                 current: overviewShown ? null : current,
+                chatShown: () => consoleView == ConsoleView.chat,
                 onOpened: releaseInput,
                 onCode: openCode,
                 onManage: (action, target) =>
@@ -489,32 +506,58 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
           ),
           child: Column(
             children: [
+              // A question takes what the message box leaves, at most.
               Expanded(
-                child: ConsoleTerminalPane(
-                  client: c,
-                  session: session,
-                  view: c.screen,
-                  playOpening: c.claimConsoleOpening(session['id'] as String),
-                  draftKey: composer.draftKey,
-                  fitWidth: fitWidth,
-                  chat: consoleView == ConsoleView.chat,
-                  onShowTerminal: () =>
-                      setState(() => consoleView = ConsoleView.wrap),
-                  focusNode: typing.focus,
-                  onPointerDown: () {
-                    releaseInput();
-                    if (['ready', 'attention'].contains(session['state'])) {
-                      unawaited(run(c.acknowledge));
-                    }
-                  },
+                child: LayoutBuilder(
+                  builder: (context, room) => Column(
+                    children: [
+                      Expanded(
+                        // Beside a long question and the keyboard, a strip of
+                        // the console is too low to show anything.
+                        child: LayoutBuilder(
+                          builder: (context, rest) => Offstage(
+                            offstage: rest.maxHeight < 64,
+                            child: ConsoleTerminalPane(
+                              client: c,
+                              session: session,
+                              view: c.screen,
+                              playOpening: c.claimConsoleOpening(
+                                session['id'] as String,
+                              ),
+                              draftKey: composer.draftKey,
+                              fitWidth: fitWidth,
+                              chat: consoleView == ConsoleView.chat,
+                              onShowTerminal: () =>
+                                  showForNow(ConsoleView.wrap),
+                              focusNode: typing.focus,
+                              onPointerDown: () {
+                                releaseInput();
+                                if ([
+                                  'ready',
+                                  'attention',
+                                ].contains(session['state'])) {
+                                  unawaited(run(c.acknowledge));
+                                }
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (!SwitchCover.shownFor(session))
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxHeight: room.maxHeight,
+                          ),
+                          child: AgentDialogPanel(
+                            client: c,
+                            onTerminalKeys: openTerminalKeyboard,
+                            onTypeAnswer: showMessageBox,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
-              if (!SwitchCover.shownFor(session))
-                AgentDialogPanel(
-                  client: c,
-                  onTerminalKeys: openTerminalKeyboard,
-                  onTypeAnswer: showMessageBox,
-                ),
               if (!SwitchCover.shownFor(session))
                 ChatPreviewCard(client: c, session: session, run: run),
               if (terminalKeyboard)
@@ -532,6 +575,9 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
                   session: session,
                   composer: composer,
                   attachments: attachments,
+                  chatShown:
+                      consoleView == ConsoleView.chat &&
+                      ConsoleTerminalPane.chatAvailable(c, session),
                   onLiveControls: (action) =>
                       sheets.liveControls(context, action),
                   onTerminalKeys: openTerminalKeyboard,

@@ -1,0 +1,9 @@
+[0m  Auto mode lets Claude handle permission
+[0m  prompts automatically. Claude checks each tool
+[0m  call for risky actions and prompt injection     
+[0m  before executing, runs the ones it assesses as
+[0m  lower-risk, and blocks the rest.
+
+[0m  [0;38;2;177;185;249m❯[0m [0;38;2;177;185;249mNo, keep manual mode                          
+[0;38;2;255;193;7m ↑ 3 more lines 
+[0m  [0;38;2;168;168;168menter to confirm · esc to decline               

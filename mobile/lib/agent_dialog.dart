@@ -1,6 +1,7 @@
 /// A choice dialog drawn by a CLI: its options and the active selection.
 class AgentDialogOption {
-  /// Label with its number, selector and check mark removed.
+  /// Label with its number, selector and check mark removed. Empty while a low
+  /// console hides its beginning.
   final String label;
 
   /// Description beside or beneath the label.
@@ -17,6 +18,9 @@ class AgentDialogOption {
 
   /// The Submit or Next row under a pick-several list.
   final bool submit;
+
+  /// Nobody can tell from the screen what this choice does.
+  bool get hidden => label.isEmpty;
   const AgentDialogOption(
     this.label, {
     this.detail = '',
@@ -49,6 +53,16 @@ class AgentDialog {
 
   /// A short screen left options out above or below the visible ones.
   final bool moreAbove, moreBelow;
+
+  /// The console is too small for everything that is asked, such as the
+  /// command a permission question is about.
+  final bool clipped;
+
+  /// The console begins in the middle of the question's text.
+  final bool cutOff;
+
+  /// Codex's own view of a whole request: text to read and nothing to choose.
+  final bool fullView;
   const AgentDialog(
     this.title,
     this.options,
@@ -58,6 +72,9 @@ class AgentDialog {
     this.tabs = const [],
     this.moreAbove = false,
     this.moreBelow = false,
+    this.clipped = false,
+    this.cutOff = false,
+    this.fullView = false,
   });
 
   AgentDialog select(int row) => AgentDialog(
@@ -69,6 +86,8 @@ class AgentDialog {
     tabs: tabs,
     moreAbove: moreAbove,
     moreBelow: moreBelow,
+    clipped: clipped,
+    cutOff: cutOff,
   );
 
   bool get partial => moreAbove || moreBelow;
@@ -85,6 +104,7 @@ class AgentDialog {
   /// selector scrolls a short screen, which cuts the start off the title and
   /// hides options, and shortens the label of a row that can be edited.
   bool sameAs(AgentDialog other) {
+    if (fullView != other.fullView) return false;
     if (!title.endsWith(other.title) && !other.title.endsWith(title)) {
       return false;
     }

@@ -18,6 +18,7 @@ class ConsoleChatPanel extends StatelessWidget {
     required this.session,
     required this.composer,
     required this.attachments,
+    required this.chatShown,
     required this.onLiveControls,
     required this.onTerminalKeys,
     required this.onAttach,
@@ -30,6 +31,9 @@ class ConsoleChatPanel extends StatelessWidget {
   final Map<String, dynamic> session;
   final ComposerController composer;
   final AttachmentController attachments;
+
+  /// The chat has the message that was sent, so this needs no copy of it.
+  final bool chatShown;
   final ValueChanged<String> onLiveControls;
   final VoidCallback onTerminalKeys;
 
@@ -49,7 +53,7 @@ class ConsoleChatPanel extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (composer.draftKey case final key?)
+        if (composer.draftKey case final key? when !chatShown)
           if (c.drafts.lastSent(key).isNotEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),

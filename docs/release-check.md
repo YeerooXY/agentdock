@@ -36,18 +36,19 @@ On Windows, `python scripts/hidden-desktop.py 110 "node scripts/agent-programs-c
 
 ## The phone app on an Android emulator
 
-Two checks start the real app with test data and drive the real phone app. They accept only a device named `emulator-…`, make no model request and delete their data folder at the end.
+Three checks start the real app with test data and drive the real phone app. They accept only a device named `emulator-…`, make no model request and delete their data folder at the end.
 
 | Check | What it covers | Time |
 | --- | --- | --- |
 | `node scripts/phone-emulator-check.cjs` | Pairing, a project's documentation as text and PDF, sharing a copy, changed code, a choice with previews | 2 minutes |
 | `node scripts/phone-account-check.cjs <path of claude>` | What each account has left in a new console, the chosen account, three account switches with the installed Claude Code and two invented accounts | 3 minutes |
+| `node scripts/phone-question-check.cjs <paths of codex and claude>` | The chat of both programs while they work and afterwards. Requests for permission, plans and questions, read in full and answered with a tap and with own words. A message never approves anything. Run it after one of the programs was updated | 4 to 6 minutes for each program |
 
 1. Turn on Tailscale. The emulator reaches this PC at its own Tailscale address.
 2. Run `npm run build`.
 3. Start an emulator that keeps nothing: `emulator -avd <name> -no-window -no-snapshot -read-only`.
 4. Build the phone app in `mobile/` with `flutter build apk --release --target-platform android-x64` and install it with `adb install`.
 5. Set `PADDOCK_ADB` when `adb` is not on `PATH`, and `PADDOCK_EMULATOR` when the device is not `emulator-5554`.
-6. Run the checks one after the other. On Windows, `python scripts/hidden-desktop.py 270 "node scripts/phone-emulator-check.cjs"` keeps the app's window off the screen.
+6. Run the checks one after the other. On Windows, `python scripts/hidden-desktop.py 420 "node scripts/phone-emulator-check.cjs"` keeps the app's window off the screen. The number is the time limit in seconds.
 
-Pictures are saved in `artifacts/phone-emulator/` and `artifacts/phone-accounts/`.
+Pictures are saved in `artifacts/phone-emulator/`, `artifacts/phone-accounts/` and `artifacts/phone-questions/`.

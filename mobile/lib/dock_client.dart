@@ -202,6 +202,9 @@ class DockClient extends ChangeNotifier implements ConsoleScope {
   bool changingDevice = false;
   bool stayConnected = false;
   double textScale = 1.0;
+
+  /// The person's choice under Text & display: chat, wrap or grid.
+  String consoleView = 'chat';
   int _alertModeGeneration = -1;
   bool get connectionAllowed => foreground || stayConnected;
   String deviceStoreError = '';
@@ -286,6 +289,7 @@ class DockClient extends ChangeNotifier implements ConsoleScope {
         textScale = savedScale.clamp(.85, 1.15).toDouble();
         notifyListeners();
       }
+      consoleView = await storage.read(key: 'consoleView') ?? consoleView;
       if (await storage.read(key: 'stayConnected') == 'true') {
         try {
           await setStayConnected(true);
@@ -313,6 +317,12 @@ class DockClient extends ChangeNotifier implements ConsoleScope {
         value: textScale.toStringAsFixed(2),
       );
     }
+  }
+
+  Future<void> setConsoleView(String value) async {
+    consoleView = value;
+    notifyListeners();
+    await storage.write(key: 'consoleView', value: value);
   }
 
   Future<void> setConsoleAppearance(ConsoleAppearance value) async {

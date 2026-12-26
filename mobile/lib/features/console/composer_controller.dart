@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../agent_dialog_parser.dart';
 import '../../console_drafts.dart';
 import '../../dock_client.dart';
 import 'command_target.dart';
@@ -152,6 +153,30 @@ class ComposerController extends ChangeNotifier {
   /// Typing by hand invalidates a staged target.
   void edited() => stagedCommandTarget = null;
 
+  /// In its turn, Claude Code takes a message as the answer to its question,
+  /// and keeps it for later while it asks for permission.
+  bool get _takesMessages {
+    final session = client.selectedSession;
+    return session?.provider.toLowerCase() == 'claude' &&
+        (session!.request != null || session.state == 'attention');
+  }
+
+  /// Whether a question or menu is open that would swallow a message, or take
+  /// its Enter as a yes: Codex runs the command it asks about.
+  bool get _questionOpen {
+    final session = client.selectedSession;
+    final screen = client.screens[client.selected]?.terminal;
+    if (session == null ||
+        session.taskId != null ||
+        screen == null ||
+        _takesMessages) {
+      return false;
+    }
+    final dialog = activeAgentDialog(screen, session.provider.toLowerCase());
+    return dialog != null &&
+        (dialog.options.isEmpty || !dialog.options[dialog.selected].needsText);
+  }
+
   /// Sends the draft to the selected console. [onConsolePage] is checked with
   /// a staged target, which must still be current.
   Future<void> send(
@@ -166,12 +191,22 @@ class ComposerController extends ChangeNotifier {
       });
       return;
     }
+    if (_questionOpen) {
+      await run(() async {
+        throw StateError(
+          'Answer or cancel the open question first. Your message stays here.',
+        );
+      });
+      return;
+    }
     final text = editor.text;
     final sentKey = draftKey;
+    // The first part of a message already counts as an answer to "needs you".
+    final taken = _takesMessages;
     sending = true;
     _changed();
     await run(() async {
-      await client.submit(text);
+      await client.submit(text, canContinue: () => taken || !_questionOpen);
       if (sentKey != null) client.drafts.recordSent(sentKey, text);
       if (sentKey != null && client.drafts.get(sentKey) == text) {
         client.drafts.set(sentKey, '');

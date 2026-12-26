@@ -100,6 +100,8 @@ A model on your PC can run OpenCode consoles, small tasks and short text jobs. P
 
 The Android app shows your consoles, projects, tasks and allowances, and tells you when an agent needs you. It reaches the PC only through [Tailscale](https://tailscale.com/download), at home or away, with no open router port. Pairing uses a QR code and a six-digit check on both screens.
 
+Consoles of Claude Code and Codex open as a chat: messages, short rows for what the agent did, plans and questions with their answers to tap. **⋮ → Show terminal** shows the terminal instead, and **⋮ → View options → Text & display** sets the view for every console.
+
 A paired phone can type into your consoles. **Settings → Devices** removes a phone at once.
 
 [Set up the phone](android-setup.md) and [phone controls](mobile-controls.md).

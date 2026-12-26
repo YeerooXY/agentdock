@@ -1,0 +1,11 @@
+[?1049h[H
+[38;2;168;168;168m  ⎿  /plan to preview
+[38;2;177;185;249m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔[0m   [38;2;177;185;249;1mReady to code?[0m                             [38;2;168;168;168m↓[0m  [38;2;177;185;249m───────────────────────────────────────────[0m  
+ [1C Would you like[1Cto[1Cproceed?
+   [38;2;177;185;249m❯ [38;2;168;168;168m1. [38;2;177;185;249mYes, and use auto mode[0m                 
+[5C[38;2;168;168;168m2. [0mYes,[1Cmanually[1Capprove edits
+[5C[38;2;168;168;168m3. Tell Claude what to change
+[2C[0m      [38;2;168;168;168mshift+tab to approve with this 
+[0m        [38;2;168;168;168mfeedback                               
+
+[0m   [38;2;168;168;168mctrl+g to edit in Node.exe · …ed-llama.md   [0m   [38;2;168;168;168m· esc to cancel[28C[0m [?2004h[?1004h[?1003h

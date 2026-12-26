@@ -1,0 +1,13 @@
+[0m [0;38;2;177;185;249m❯ [0;38;2;168;168;168m1. [0;38;2;177;185;249mYes
+[0m   [0;38;2;168;168;168m2. [0mYes, and don't ask again for [0;1mmkdir[0m [0;1m-p[0m    
+[0m      [0;1mout/pages,[0m [0;1m"node[0m [0;1m-p[0m [0;1m\"1[0m [0;1m+[0m [0;1m1\"",[0m [0;1mcp[0m       
+[0m      [0;1mapp.js[0m [0;1mout/pages/app.js[0m, and [0;1mnode[0m        
+[0m      [0;1m--check[0m [0;1mout/pages/app.js[0m commands in     
+[0m      [0;1mC:\Users\baker\Projects\bakery-pages-for[0m 
+[0m      [0;1m-the-new-shop-in-town\spring-drafts-and-[0m 
+[0m      [0;1msu\bakery
+[0m   [0;38;2;168;168;168m3. [0mYes, and switch to auto mode [0;38;2;168;168;168m· auto mode 
+[0m      [0;38;2;168;168;168mhandles these prompts for you
+[0m   [0;38;2;168;168;168m4. [0mNo
+[0;38;2;255;193;7m ↑ 11 more lines
+[0m [0;38;2;168;168;168mtab to amend · esc to cancel

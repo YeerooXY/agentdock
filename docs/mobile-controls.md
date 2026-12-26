@@ -2,6 +2,22 @@
 
 Android preview. Install a compatible APK over your current app to retain pairing and drafts. Updates download from GitHub without a connection to your PC. Do not uninstall or clear app data first.
 
+## The chat of a console
+
+Consoles of Claude Code and Codex open as a chat: your messages, the agent's messages, its steps and plans.
+
+- **Steps** are what the agent did: a name such as Shell, Read or Edit, and one line that says what for. Tap a step for the command, the changed lines and the result. Three or more steps in a row fold into one line, such as "28 steps, 1 failed". While the agent works, its last two steps stay visible. A step with a pause mark waits for your answer, and one with a stop mark was refused or stopped.
+- **Your message** appears as soon as the PC has it. A clock beside it means that the agent has not read it, for example because it finishes a step first.
+- **Commands.** `!npm test` shows what the command printed. The answer to some commands, such as `/status`, is only on the screen of the program. The chat then says so and offers **Show terminal**.
+- **Pictures and choices** of an agent are links in the chat.
+- **Old messages.** The chat starts with the last 200 entries. Older ones are on the PC.
+- **More options (⋮) → Show terminal** and **Show chat** change one console until the app closes. **⋮ → View options → Text & display** sets the view for every console: Chat, Wrap or Grid.
+- After an account switch the chat goes on.
+
+Consoles of other agents, consoles on an SSH host and Claude Code in WSL show the terminal. The chat needs 0.6.0-preview.67 on the PC and the phone.
+
+The PC reads the record that Claude Code or Codex keeps of its conversation, only for the console the phone shows and only when the phone asks. It keeps the entries in memory and stores nothing. The phone stores nothing either. The entries travel over the paired connection, with known keys removed. The reader is `electron/mobile-chat.cjs`, `chat-log.cjs` and `chat-steps.cjs`. The first read covers the last 16 MB of the record.
+
 ## Console and chat
 
 The header contains the harness icon, chat name and dropdown, status dot, monitor icon and PC name. Claude and Codex icons are bundled locally. Green pulses while connected and idle, blue indicates work, and red indicates a disconnected or ended console. Status also has an accessibility label. Reduced-motion settings disable the pulse.
@@ -12,15 +28,19 @@ Tap the chat name to switch consoles or choose **New console**. New consoles can
 
 ## Text, files and links
 
-The top **More options (⋮)** menu provides:
+**More options (⋮) → View options** provides:
 
-- **Text & display:** Wrap text or the original terminal Grid, plus the saved text-size slider. Wrap text preserves colors and indentation without changing the PC terminal dimensions. Grid fits all PC columns and can be much smaller.
+- **Text & display:** Chat, Wrap or the original terminal Grid, plus the saved text-size slider. Wrap text preserves colors and indentation without changing the PC terminal dimensions. Grid fits all PC columns and can be much smaller.
 - **Copy text:** select and copy loaded terminal text without typing into the PC.
 - **Console links:** open or copy full HTTP/HTTPS URLs from loaded output. Links are not fetched automatically. Localhost links refer to the phone.
-- **Type directly in terminal:** explicitly opens the keyboard for terminal interaction. Touching or scrolling output dismisses it; scrolling never requests keyboard focus.
 - **Clear mobile history:** drops local scrollback while retaining the active screen, cursor and parser modes. It sends no command to the PC. A later host reset may supply a fresh snapshot including older output.
+
+The **More options (⋮)** menu itself lists the accounts of the console and:
+
+- **Show terminal** or **Show chat**.
+- **Type directly in terminal:** explicitly opens the keyboard for terminal interaction. Touching or scrolling output dismisses it; scrolling never requests keyboard focus.
 - **Close console:** asks before stopping that console.
-- **App updates** and **Reconnect**.
+- **App & connection:** previews, app updates and **Reconnect**.
 
 In the reply box, **+ → Files** inserts a relative path into the draft. It does not upload the file. **+ → Image** opens Android's image picker, uploads the selected image to the local console's project and inserts its path. Send submits the draft. The thumbnail shortcut attaches the latest image accessible through Android photo permissions, regardless of folder or age. Photo access is requested only after tapping it; denied access opens the image picker. Nothing is uploaded automatically. Upload limits and SSH restrictions remain unchanged.
 
@@ -36,16 +56,21 @@ Paddock uses the **session only** key when the live menu explicitly advertises i
 
 ## Tap to choose in CLI dialogs
 
-When Claude or Codex shows a choice dialog (a question, a permission request, a trust prompt, a settings menu), a panel above the chat controls lists its options. Tap one: Paddock moves the CLI's own selector there one row at a time, waits for the screen to confirm each move, then presses Enter. **Cancel dialog** sends Esc. Showing the panel sends nothing, and Paddock never picks an option for you.
+When Claude or Codex shows a choice dialog (a question, a permission request, a trust prompt, a settings menu), a panel above the message box lists its options. Tap one: Paddock moves the CLI's own selector there one row at a time, waits for the screen to confirm each move, then presses Enter. **Cancel dialog** sends Esc. Showing the panel sends nothing, and Paddock never picks an option for you.
 
-- A row that needs typed text (for example "Type something.") is selected, Enter is not pressed, and Terminal keys opens for your reply.
+- A row that needs typed text (for example "Type something." or Codex's "None of the above" with its notes) is selected and Enter is not pressed. The message box takes your reply.
 - Pick-several questions tick rows with Space and confirm with their Submit or Next row. Several questions in one dialog show which are answered.
-- A short terminal hides options. For Claude questions the phone asks the PC for the full question (`console.question`, read on demand from the conversation record, nothing stored). Other dialogs, and older PCs, show **More choices above / below**, which moves the selector to the hidden rows.
+- A short terminal hides options. For Claude questions the phone asks the PC for the full question (`console.question`, read on demand from the conversation record, nothing stored). Other dialogs, and older PCs, show **More choices above / below**, which moves the selector to the hidden rows. Claude Code counts the hidden answers of a question on both sides together ("+4 more options"). In a request for permission or a plan it only counts rows, so the phone goes by the last answer: "No", or the one that takes your own words. Codex says "option 1/4" in some questions and draws an arrow in menus. In a request for permission it only drops the empty row above its last line. A question that begins above the first row of the console starts with "…".
+- Claude Code draws a low console from its end up. In 9 to 13 rows, the second answer to a command of several lines pushes the question and the marked first answer off the top. The phone still shows the command and offers **Yes**, which Enter gives there. An answer whose beginning is hidden cannot be chosen, because its end does not say what it allows. The phone says so in its place.
+- A request for permission says what it is about. A console of a few rows shows neither the command nor the file, so the phone asks the PC for the whole text of a Claude Code request: the command, the changed lines or the plan. **Show all** opens a long one. The hook of Claude Code writes only a fingerprint of the request (`electron/request-digest.cjs`), and the PC finds the text in the conversation record when the phone asks. Several requests can be open at once, also of other agents in the same console. The PC then takes the one whose command or file stands in the question on the screen, and no text when it is not certain. Codex has no such hook. There **Show the whole request** opens the full view of Codex itself, page by page, and **Back to the question** closes it.
+- A plan is a message in the chat, and Claude Code's question about it carries the plan too. **Tell Claude what to change** takes your own words. Codex's **No, stay in Plan mode** leaves the plan where it is, and your next message changes it.
 - Settings and search lists stay in the terminal.
+- A step can wait for an answer to something that the phone cannot read, for example after an update of the CLI. The chat then says that the question is in the terminal, with a button that opens it.
+- **Send** waits while a dialog is open, and the message stays in the box. Its Enter would choose in the dialog: Codex 0.179 ran the command it asked about, and a menu took the marked row. A row for a typed answer takes the message. So does Claude Code in its own turn, as the answer to its question, or for later while it asks for permission. That request then stays open, and the console still needs you.
 - A step stops if the connection, console or dialog changes. Nothing is replayed.
 - Only providers with a profile in `electron/providers/` are read. The reader is `mobile/lib/agent_dialog_parser.dart` (Claude and Codex). Other harnesses keep Terminal keys.
 
-Verified against real captures: Claude trust prompt, `/model`, `/theme` (including the moved check mark) and Codex `/model`, reasoning and `/permissions`, plus Up, Down and Esc behavior in the live CLIs. Claude Code 2.1.353 questions, permission prompts, menus and idle screens were captured in color against a local mock API, at normal and short heights (`mobile/test/fixtures/claude-2.1.353/`). Codex's approval dialog is still reconstructed. See `mobile/test/agent_question_screens_test.dart`, `mobile/test/agent_dialog_test.dart` and `mobile/test/agent_dialog_panel_test.dart`.
+Verified against real captures: Claude trust prompt, `/model`, `/theme` (including the moved check mark) and Codex `/model`, reasoning and `/permissions`, plus Up, Down and Esc behavior in the live CLIs. Claude Code 2.1.353 questions, permission prompts, menus and idle screens were captured in color against a local mock API, at normal and short heights (`mobile/test/fixtures/claude-2.1.353/`), and the question Claude Code 2.1.358 asks at its start in six sizes (`mobile/test/fixtures/claude-2.1.358/`). Its answers have no numbers, a long one goes on in the column of the next answer, and below ten rows only one answer is visible. The questions of Codex 0.179 (a command, a tool, one and two questions in Plan mode, the sandbox at the first start) were captured the same way (`mobile/test/fixtures/codex-0.179/`). `scripts/phone-question-check.cjs` answers questions of both programs on an emulator. See `mobile/test/agent_question_screens_test.dart`, `mobile/test/codex_question_screens_test.dart`, `mobile/test/agent_dialog_test.dart` and `mobile/test/agent_dialog_panel_test.dart`.
 
 Adding a harness: add a profile (selector character, start-up banner), capture each dialog it shows into `mobile/test/fixtures/`, add parser tests per dialog, then simulated tap tests in the panel test.
 

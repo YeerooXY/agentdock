@@ -41,7 +41,7 @@ const answers = {
 const PATHS = [[/\/v1\/messages$/, 'claude', 'messages'], [/\/responses$/, 'codex', 'input'], [/\/chat\/completions$/, 'opencode', 'messages']];
 const RESULT = /"type":"(?:tool_result|function_call_output|custom_tool_call_output)"|"role":"tool"/g;
 
-/** `answer(request)` returns a text, or { tool, input } to call a tool. A request without tools, such as one for a title, gets "ok". */
+/** `answer(request)` returns a text, or { tool, input } to call a tool, and may take its time. A request without tools, such as one for a title, gets "ok". */
 async function modelServer(answer) {
   const requests = [];
   const server = http.createServer(async (request, response) => {
@@ -49,9 +49,12 @@ async function modelServer(answer) {
     const [, agent, field] = PATHS.find(([match]) => match.test(request.url.split('?')[0])) || [];
     if (!agent) { response.writeHead(404, { 'Content-Type': 'application/json' }); return response.end('{"type":"error","error":{"type":"not_found_error","message":"Not here."}}'); }
     const asked = JSON.parse(body || '{}'), messages = asked[field] || [], tools = (asked.tools || []).map(tool => tool.name || tool.function?.name || tool.type);
-    const seen = { agent, model: asked.model, tools, text: JSON.stringify(messages), last: JSON.stringify(messages.at(-1) || ''), results: (JSON.stringify(messages).match(RESULT) || []).length };
+    // Claude Code ends its first request with notes about the computer.
+    const last = messages.findLast(message => message.role !== 'system') || '';
+    const seen = { agent, model: asked.model, tools, text: JSON.stringify(messages), last: JSON.stringify(last), results: (JSON.stringify(messages).match(RESULT) || []).length };
     if (tools.length) requests.push(seen);
-    answers[agent](response, asked, tools.length ? answer(seen) : 'ok', requests.length);
+    const id = requests.length;
+    answers[agent](response, asked, tools.length ? await answer(seen) : 'ok', id);
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   return { url: `http://127.0.0.1:${server.address().port}`, requests, close() { server.close(); server.closeAllConnections(); } };

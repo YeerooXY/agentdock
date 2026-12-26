@@ -1,0 +1,14 @@
+
+[0m  [0;1mWould you like to run the following[0m         
+[0m  [0;1mcommand?[0m                                    
+[0m                                              
+[0m  Environment: [0;1mlocal[0m                          
+[0m                                              
+[0m  Reason: Do you want to publish the          
+[0m  finished pages?
+
+[0m  $ [0;38;2;137;180;250mgit [0;38;2;205;214;244mpush origin main                      
+[0m                                              
+[0;1;7m› 3. No, and tell Codex what to do differently
+[0;1;7m     (esc)                                    
+[0m  [0;2mPress [0;1menter[0;2m to confirm or [0;1mesc[0;2m to cancel     

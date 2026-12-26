@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, '../..'), parent = path.join(root, 'test-da
 const APP = 'com.yeeroo.agentdock.mobile', DEVICE = process.env.PADDOCK_EMULATOR || 'emulator-5554', wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 if (!/^emulator-\d+$/.test(DEVICE)) throw new Error('This check only drives an emulator, never a real phone.');
 const adb = (...args) => execFileSync(process.env.PADDOCK_ADB || 'adb', ['-s', DEVICE, ...args], { windowsHide: true, maxBuffer: 32 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
-const plain = value => value.replace(/&#(\d+);/g, (_, code) => String.fromCharCode(code)).replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+const plain = value => value.replace(/&#(\d+);/g, (_, code) => String.fromCharCode(code)).replaceAll('&quot;', '"').replaceAll('&apos;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
 
 /** The emulator's screen. Pictures go into the folder of the check. */
 function emulator(out) {
@@ -18,7 +18,8 @@ function emulator(out) {
     nodes() {
       try { adb('shell', 'uiautomator', 'dump', '/sdcard/window.xml'); } catch { return []; }
       return [...adb('exec-out', 'cat', '/sdcard/window.xml').toString().matchAll(/<node\b[^>]*>/g)].map(([node]) => {
-        const value = Object.fromEntries([...node.matchAll(/([\w-]+)="([^"]*)"/g)].map(match => [match[1], plain(match[2])]));
+        // A text with a " in it stands between two '.
+        const value = Object.fromEntries([...node.matchAll(/([\w-]+)=(?:"([^"]*)"|'([^']*)')/g)].map(match => [match[1], plain(match[2] ?? match[3])]));
         const [x, y, right, bottom] = (value.bounds.match(/-?\d+/g) || [0, 0, 0, 0]).map(Number);
         return { type: value.class, label: [value['content-desc'], value.text, value.hint].filter(Boolean).join('\n'), x: Math.round((x + right) / 2), y: Math.round((y + bottom) / 2) };
       });
@@ -34,10 +35,20 @@ function emulator(out) {
       }
     },
     async tap(wanted, seconds) { const node = await phone.see(wanted, seconds); adb('shell', 'input', 'tap', `${node.x}`, `${node.y}`); await wait(500); },
+    shows: label => phone.nodes().some(node => label.test(node.label)),
+    /** Taps an answer of the open question. A low console shows some answers only when its list is moved. */
+    async choose(label) { for (let i = 0; i < 5 && !phone.shows(label); i++) { await phone.tap('More choices below'); await wait(1000); } await phone.tap(label); await wait(1500); },
     /** Types into the last field of the screen and closes the keyboard. */
     async type(value) {
-      const field = phone.nodes().filter(node => node.type === 'android.widget.EditText').at(-1);
-      adb('shell', 'input', 'tap', `${field.x}`, `${field.y}`); await wait(700); adb('shell', 'input', 'text', value.replaceAll(' ', '%s')); await wait(300); await phone.back();
+      const field = () => phone.nodes().filter(node => node.type === 'android.widget.EditText').at(-1), { x, y } = field();
+      adb('shell', 'input', 'tap', `${x}`, `${y}`); await wait(700);
+      // Android drops keys that wait longer than ten seconds, so a long text goes in parts.
+      for (let typed = 0; typed < value.length;) {
+        const part = value.slice(typed, typed += 60), end = Date.now() + 15000;
+        adb('shell', 'input', 'text', part.replaceAll(' ', '%s'));
+        while (!field()?.label.includes(value.slice(0, typed).trimEnd().slice(-12))) { if (Date.now() > end) { phone.picture('not-found'); throw new Error(`The phone shows only a part of what was typed: ${field()?.label}`); } await wait(300); }
+      }
+      await phone.back();
     },
     back() { adb('shell', 'input', 'keyevent', '4'); return wait(500); },
     up() { adb('shell', 'input', 'swipe', '540', '1700', '540', '900', '300'); return wait(500); },

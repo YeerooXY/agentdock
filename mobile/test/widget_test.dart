@@ -12,8 +12,10 @@ import 'package:xterm/xterm.dart';
 class FakeDock extends DockClient {
   bool markdown = false;
 
-  /// What the PC answers to console.question.
+  /// What the PC answers to console.question: the questions of the agent, and
+  /// the command, file or plan that a permission question is about.
   List<Object>? questions;
+  Map<String, Object>? asked;
   final calls = <String>[];
   final payloads = <Map<String, dynamic>>[];
   final inputs = <Map<String, dynamic>>[];
@@ -67,7 +69,9 @@ class FakeDock extends DockClient {
       inputs.add(Map.of(payload));
       await onInput?.call(payload);
     }
-    if (method == 'console.question') return {'questions': questions};
+    if (method == 'console.question') {
+      return {'questions': questions, 'request': asked};
+    }
     if (method == 'console.models') {
       return {
         'models': [
@@ -485,6 +489,20 @@ void main() {
       ),
       throwsFormatException,
     );
+    // Half a code says so, wherever it was cut off.
+    final whole = code(invite());
+    for (var length = 11; length < whole.length - 4; length++) {
+      expect(
+        () => DockClient.parseInvite(whole.substring(0, length)),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            startsWith('Part of this pairing code is missing.'),
+          ),
+        ),
+      );
+    }
   });
   testWidgets(
     'pairing screen fits a narrow phone and keeps pasted codes after errors',

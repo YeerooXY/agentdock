@@ -3,6 +3,13 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+/// A message that this phone sent to a console, [key]ed like its draft.
+typedef SentMessage = ({String key, String text});
+
+/// One that the console's conversation does not have yet, and the launch of the
+/// agent it went to.
+typedef WaitingMessage = ({Object? launch, String text});
+
 /// Drafts stay on this phone, in the same OS-backed encrypted store as pairing.
 /// The PC certificate identity + stable console key isolate chats and hosts.
 class ConsoleDrafts extends ChangeNotifier {
@@ -11,6 +18,7 @@ class ConsoleDrafts extends ChangeNotifier {
   final Map<String, String> _values = {};
   final Map<String, String> _sent = {};
   final Map<String, Map<String, num>> _views = {};
+  final _submitted = StreamController<SentMessage>.broadcast(sync: true);
   Timer? _timer;
   Future<void>? _saving;
   bool _dirty = false, _blocked = false, _disposed = false;
@@ -20,6 +28,13 @@ class ConsoleDrafts extends ChangeNotifier {
   static String key(String pc, String console) => jsonEncode([pc, console]);
   String get(String key) => _values[key] ?? '';
   String lastSent(String key) => _sent[key] ?? '';
+
+  /// Each message that the PC took.
+  Stream<SentMessage> get submitted => _submitted.stream;
+
+  /// What the chat of a console shows until its conversation has it. In memory
+  /// only, so that another console can be looked at meanwhile.
+  final waiting = <String, List<WaitingMessage>>{};
 
   /// Keep the latest acknowledged submission beside the encrypted draft.
   void recordSent(String key, String text) {
@@ -34,6 +49,7 @@ class ConsoleDrafts extends ChangeNotifier {
     _timer?.cancel();
     _timer = Timer(const Duration(milliseconds: 200), flush);
     notifyListeners();
+    _submitted.add((key: key, text: text));
   }
 
   num? position(String key, String part) => _views[key]?[part];
@@ -115,6 +131,7 @@ class ConsoleDrafts extends ChangeNotifier {
     _values.removeWhere((key, _) => (jsonDecode(key) as List).first == pc);
     _sent.removeWhere((key, _) => (jsonDecode(key) as List).first == pc);
     _views.removeWhere((key, _) => (jsonDecode(key) as List).first == pc);
+    waiting.removeWhere((key, _) => (jsonDecode(key) as List).first == pc);
     _dirty = true;
     await flush();
   }
@@ -152,6 +169,7 @@ class ConsoleDrafts extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _timer?.cancel();
+    unawaited(_submitted.close());
     unawaited(flush());
     super.dispose();
   }

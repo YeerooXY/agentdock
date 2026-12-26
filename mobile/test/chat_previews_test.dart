@@ -50,7 +50,7 @@ class PreviewDock extends FakeDock {
   PreviewDock({List<Map<String, dynamic>>? sets}) {
     state = {
       ...state,
-      'capabilities': ['console.chat'],
+      'capabilities': ['console.chat.v2'],
       'chatPreviews': sets ?? previews(),
       'sessions': [
         {...(state['sessions'] as List).first as Map<String, dynamic>, 'provider': 'claude', 'consoleKey': 'key', 'launchId': 'launch', 'alive': true, 'chat': true},
@@ -176,7 +176,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // The row of the tool call leads to its own pictures; a removed one does nothing.
-    await tester.tap(find.text('New icons'));
+    await tester.tap(find.text('Preview  New icons'));
     await tester.pumpAndSettle();
     expect(find.text('Light'), findsOneWidget);
     client.state['chatPreviews'] = [];
@@ -185,9 +185,9 @@ void main() {
     expect(find.textContaining('no longer available'), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Removed earlier'));
+    await tester.tap(find.text('Preview  Removed earlier'));
     await tester.pumpAndSettle();
-    expect(find.text('Removed earlier'), findsOneWidget);
+    expect(find.text('Preview  Removed earlier'), findsOneWidget);
   });
 
   testWidgets('pictures open on the whole screen, swap in place and can be loaded again', (tester) async {

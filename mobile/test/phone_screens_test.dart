@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:agent_dock_mobile/console_drafts.dart';
 import 'package:agent_dock_mobile/main.dart';
 
 import 'preview_pictures.dart';
@@ -97,8 +98,8 @@ class BusyDock extends FakeDock {
     selected = 'session-1';
     state = {
       'capabilities': [
-        'projects.read', 'projects.documents', 'console.agents', 'console.manage', 'console.files', 'console.chat',
-        'console.models', 'console.settings', 'console.attachments', 'console.skills', 'code.read', 'tools.status',
+        'projects.read', 'projects.documents', 'console.agents', 'console.manage', 'console.files', 'console.chat.v2',
+        'console.models', 'console.settings', 'console.attachments', 'console.skills', 'console.question', 'code.read', 'tools.status',
         'tasks.actions', 'tasks.plan', 'tasks.stop', 'tasks.continue', 'prompts', 'image.jobs',
       ],
       'sessions': [
@@ -194,6 +195,10 @@ class BusyDock extends FakeDock {
 
   bool documentWritten = true;
   Map<String, dynamic>? documentRun;
+  List<Map<String, dynamic>> chat = [
+    {'id': 'a', 'n': 1, 'rev': 1, 'kind': 'user', 'text': 'Please finish the bakery pages.'},
+    {'id': 'b', 'n': 2, 'rev': 2, 'kind': 'assistant', 'text': '# Bakery pages\n\nThe start page gets three parts.\n\n1. Opening times at the top.\n2. Bread of the week with a picture.\n3. A map.'},
+  ];
   static const documentParts = [
     {'id': 'overview', 'kind': 'overview', 'title': 'What the shop does', 'line': 'People order bread online and collect it at the bakery.', 'changed': false},
     {'id': 'buy', 'kind': 'flow', 'title': 'From the cart to a paid order', 'line': 'A customer puts bread in the cart and pays at the counter.', 'changed': true},
@@ -205,6 +210,13 @@ class BusyDock extends FakeDock {
   @override
   Future<dynamic> request(String method, [Map<String, dynamic> payload = const {}]) async => switch (method) {
     'usage' => usage,
+    'console.chat' => {
+      'available': true,
+      'reset': true,
+      'epoch': 'one',
+      'cursor': 3,
+      'items': chat,
+    },
     'images.preview' when previewPictures.containsKey(payload['id']) => {'image': previewPictures[payload['id']]},
     'projects.list' => projects,
     'projects.detail' => {
@@ -410,7 +422,88 @@ void main() {
       await shot('preview-ideas');
       await tester.tap(find.byTooltip('Back'));
       busy.state['chatPreviews'] = [];
+      // Real questions of the CLIs in consoles of 47 by 9 to 11 characters, which hide what they are about.
+      final settled = busy.sessions.toList();
+      Future<void> question(String name, String console, String file, {String? about}) async {
+        busy.selected = console;
+        busy.asked = about == null ? null : {'id': name, 'text': about};
+        busy.state['sessions'] = [
+          for (final x in settled) x['id'] == console ? {...x, 'state': 'attention', 'chat': true, if (about != null) 'request': name} : x,
+        ];
+        busy.screens[console]!.terminal
+          ..resize(47, int.parse(RegExp(r'47x(\d+)').firstMatch(file)![1]!))
+          ..write('\x1b[2J\x1b[3J\x1b[H${File('test/fixtures/$file.ansi').readAsStringSync().replaceAll('\r', '').replaceAll('\n', '\r\n')}');
+        busy.notifyListeners();
+        await shot(name);
+      }
+
+      await question(
+        'question-command',
+        'session-1',
+        'claude-2.1.358/command-47x9--shown',
+        about: [
+          for (final shop in ['main-street', 'station', 'market-square', 'harbour'])
+            'npm run publish -- --shop $shop --tag next --access public --report ./reports/$shop.json',
+          'rm -rf build/finished',
+        ].join(' && '),
+      );
+      await tester.ensureVisible(find.text('Show all'));
+      await tester.tap(find.text('Show all'));
+      await shot('question-command-all');
+      await question(
+        'question-steps',
+        'session-1',
+        'claude-2.1.358/steps-47x11--shown',
+        about: 'mkdir -p out/pages\nnode -p "1 + 1"\ncp app.js out/pages/app.js\nnode --check out/pages/app.js\nls out/pages',
+      );
+      await question(
+        'question-plan',
+        'session-1',
+        'claude-2.1.358/plan-47x9--shown',
+        about: '# Bakery pages\n\nThe start page gets three parts.\n\n1. Opening times at the top.\n2. Bread of the week with a picture.\n3. A map.\n\n## Checks\n\n- Open the page on a phone.\n- Print the price list.',
+      );
+      // The keyboard is open while an answer is typed.
+      tester.view.viewInsets = FakeViewPadding(bottom: size.height * .42);
+      await shot('question-typing');
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await question('question-codex', 'session-3', 'codex-0.179/request-47x9--shown');
+      await question('question-codex-all', 'session-3', 'codex-0.179/request-47x9--view');
+      // The chat of a console at work, with a message that it has not read, and one after a command of the program.
+      Future<void> chat(String name, String state, List<Map<String, dynamic>> more, String sent) async {
+        busy.selected = 'session-1';
+        busy.screens['session-1']!.terminal.write('\x1b[2J\x1b[3J\x1b[H');
+        busy.chat = [busy.chat.first, for (final (index, item) in more.indexed) {'id': '$name-$index', 'n': index + 2, ...item}];
+        busy.state['sessions'] = [
+          for (final x in settled) x['id'] == 'session-1' ? {...x, 'state': state, 'chat': true} : x,
+        ];
+        busy.notifyListeners();
+        await tester.pump(const Duration(seconds: 1));
+        busy.drafts.recordSent(ConsoleDrafts.key(busy.activePC, 'key-1'), sent);
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pump(const Duration(seconds: 1));
+        await shot(name, settle: false);
+      }
+
+      Map<String, dynamic> step(String tool, String summary, [String status = 'done']) => {'kind': 'tool', 'name': tool, 'summary': summary, 'detail': summary, 'output': '', 'status': status};
+      await chat('chat-working', 'active', [
+        for (final file in ['src/start.js', 'src/prices.js', 'src/map.js']) step('Read', file),
+        step('Edit', 'src/start.js'),
+        step('Bash', 'Run the tests', 'error'),
+        {'kind': 'assistant', 'text': 'One test still expects the old opening times. I change it.'},
+        step('Edit', 'tests/start.test.js'),
+        step('Bash', 'Run the tests again', 'running'),
+      ], 'Please show the prices of the week, too.');
+      await chat('chat-command', 'open', [
+        {'kind': 'user', 'text': '!npm test'},
+        step('Output', '42 tests'),
+        {'kind': 'assistant', 'text': 'All 42 tests pass.'},
+      ], '/status');
+      busy.selected = 'session-1';
+      busy.state['sessions'] = settled;
       busy.notifyListeners();
+      for (final id in ['session-1', 'session-3']) {
+        busy.screens[id]!.terminal.write('\x1b[2J\x1b[3J\x1b[HAll 42 tests pass.\r\n');
+      }
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Switch console'));
       await tester.pumpAndSettle();

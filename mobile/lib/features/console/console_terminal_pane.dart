@@ -32,7 +32,7 @@ class ConsoleTerminalPane extends StatelessWidget {
 
   /// Whether [session] can show chat on this PC.
   static bool chatAvailable(DockClient c, Map<String, dynamic> session) =>
-      session['chat'] == true && c.supports('console.chat');
+      session['chat'] == true && c.supports('console.chat.v2');
 
   final DockClient client;
   final Map<String, dynamic> session;
@@ -75,6 +75,8 @@ class ConsoleTerminalPane extends StatelessWidget {
                       key: ValueKey('chat:$id'),
                       client: c,
                       session: session,
+                      draftKey: draftKey ?? '',
+                      terminal: view?.terminal,
                       onShowTerminal: onShowTerminal ?? () {},
                     ),
                   )

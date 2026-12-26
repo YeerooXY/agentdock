@@ -1,0 +1,29 @@
+
+[0;38;2;238;238;238m                                              
+[0;1;2;38;2;238;238;238m› [0;38;2;238;238;238mplease publish the pages                    
+[0;38;2;238;238;238m                                              
+[0m                                              
+[0;2m    ▸ Calling notes.add_note                  
+[0m                                              
+
+[0m  [0;2mField 1/1[0m                                   
+[0m  Allow the notes MCP server to run tool
+[0m  "add_note"?
+
+[0m  text: Buy flour
+
+[0m  [0;1;7m› 1. Allow                   [0;7mRun the tool[0;1;7m 
+[0m  [0;1;7m                             [0;7mand continue[0;1;7m 
+[0m    2. Allow for this session  [0;2mRun the tool
+[0m                               [0;2mand remember
+[0m                               [0;2mthis choice
+[0m                               [0;2mfor this
+[0m                               [0;2msession
+[0m    3. Always allow            [0;2mRun the tool
+[0m                               [0;2mand remember
+[0m                               [0;2mthis choice[0m    
+[0m                               [0;2mfor future
+[0m                               [0;2mtool calls[0m     
+[0m    4. Cancel          [0;38;2;246;226;183m [0m       [0;2mCancel this[0m    
+[0m                               [0;2mtool call[0m      
+[0m  [0;1menter[0m to submit[0;2m | [0;1mesc[0m to cancel             

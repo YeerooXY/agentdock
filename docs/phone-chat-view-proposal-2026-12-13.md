@@ -1,6 +1,6 @@
 # Phone chat view (proposal, 13 December 2026)
 
-Status: the owner chose option 1 on 13 December 2026. Built in 0.6.0-preview.60 (`electron/mobile-chat.cjs`, `mobile/lib/features/console/console_chat_view.dart`). The first read starts 4 MB from the end of the record, so long records open quickly.
+Status: the owner chose option 1 on 13 December 2026. Built in 0.6.0-preview.60 (`electron/mobile-chat.cjs`, `mobile/lib/features/console/console_chat_view.dart`). Phones show it since 0.6.0-preview.67: before, the PC never told them that a console has a chat. The first read starts 16 MB from the end of the record, so long records open quickly. [Mobile controls](mobile-controls.md) describes the view.
 
 ## Problem
 

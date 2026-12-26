@@ -1,0 +1,30 @@
+[0m  [0;38;2;99;168;248m>_ [0;1mOpenAI Codex[0;2m (v0.179.0)
+[0m     [0;2m~\bakery                                 
+[0m                                              
+[0;2m  To get started, describe a task or try one
+[0;2mof these commands:
+[0m                                              
+[0m  /init[0;2m - create an AGENTS.md file with[0m       
+[0;2minstructions for Codex
+[0m  /status[0;2m - show current session configuration
+[0m  /permissions[0;2m - choose what Codex is allowed
+[0;2mto do[0m                                         
+[0m  /model[0;2m - choose what model and reasoning
+[0;2meffort to use
+[0m  /review[0;2m - review any changes and find issues
+
+
+[0m  Set up the Codex agent sandbox to protect
+[0m  your files and control network access.
+[0m  Learn more
+[0m  <https://developers.openai.com/codex/windo
+[0m  ws>
+
+
+[0;1;7m› 1. Set up default sandbox (requires         
+[0;1;7m     Administrator permissions)               
+[0m  2. Use non-admin sandbox (higher risk if
+[0m     prompt injected)                         
+[0m  3. Quit
+[0m                                              
+[0m  [0;1menter[0;2m select · [0;1mesc[0;2m back                     

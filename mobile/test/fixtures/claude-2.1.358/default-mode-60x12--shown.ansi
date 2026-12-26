@@ -1,0 +1,12 @@
+[0;38;2;177;185;249m────────────────────────────────────────────────────────────
+[0m  [0;1;38;2;177;185;249mMake auto mode your default permission mode?
+
+[0m  Auto mode lets Claude handle permission prompts
+[0m  automatically. Claude checks each tool call for risky
+[0m  actions and prompt injection before executing, runs the
+[0m  ones it assesses as lower-risk, and blocks the rest.
+
+[0m  [0;38;2;177;185;249m❯ Yes, set auto mode as my default permission mode        
+[0m    No, keep manual mode
+[0m                                                            
+[0m  [0;38;2;168;168;168menter to confirm · esc to decline

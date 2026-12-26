@@ -15,12 +15,20 @@ abstract final class EndpointPolicy {
         'Use a pairing code from Paddock on your PC.',
       );
     }
-    final invite = jsonDecode(
-      utf8.decode(
-        base64Url.decode(base64Url.normalize(code.trim().substring(10))),
-      ),
-    ) as Map<String, dynamic>;
-    final uri = Uri.parse(invite['url'] as String);
+    final Map<String, dynamic> invite;
+    final Uri uri;
+    try {
+      invite = jsonDecode(
+        utf8.decode(
+          base64Url.decode(base64Url.normalize(code.trim().substring(10))),
+        ),
+      ) as Map<String, dynamic>;
+      uri = Uri.parse(invite['url'] as String);
+    } catch (_) {
+      throw const FormatException(
+        'Part of this pairing code is missing. Copy the whole code from Paddock on your PC.',
+      );
+    }
     // Codes from a PC still set up for Wi-Fi or direct internet are refused
     // with the way forward.
     if (invite['v'] == 2 ||

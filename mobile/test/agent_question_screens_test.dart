@@ -1,8 +1,10 @@
 import 'dart:io';
 
+import 'package:agent_dock_mobile/agent_dialog_choice.dart';
 import 'package:agent_dock_mobile/agent_dialog_parser.dart';
 import 'package:agent_dock_mobile/agent_dialog_panel.dart';
 import 'package:agent_dock_mobile/agent_question.dart';
+import 'package:agent_dock_mobile/agent_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xterm/xterm.dart';
@@ -10,13 +12,13 @@ import 'package:xterm/xterm.dart';
 import 'agent_menu_test.dart' show paint;
 import 'widget_test.dart' show FakeDock;
 
-/// Screens of Claude Code 2.1.353, with their colors, captured from the CLI.
-AgentDialog? screen(String name) {
+/// Screens of Claude Code, with their colors, captured from the CLI.
+AgentDialog? screen(String name, {String version = '2.1.353'}) {
   final size = RegExp(r'(\d+)x(\d+)').firstMatch(name)!;
   final terminal = Terminal()
     ..resize(int.parse(size[1]!), int.parse(size[2]!))
     ..write(
-      File('test/fixtures/claude-2.1.353/$name.ansi')
+      File('test/fixtures/claude-$version/$name.ansi')
           .readAsStringSync()
           .replaceAll('\r', '')
           .replaceAll('\n', '\r\n'),
@@ -35,10 +37,7 @@ const longQuestion =
 
 AgentQuestion question(String text, {bool multiple = false}) => AgentQuestion(
   text,
-  [
-    for (final label in longLabels)
-      (label: label, description: 'About $label'),
-  ],
+  [for (final label in longLabels) (label: label, description: 'About $label')],
   multiple: multiple,
 );
 
@@ -60,6 +59,81 @@ void main() {
         expect(d.selected, i);
         expect(d.partial, isFalse);
       }
+    });
+
+    // The offer to make auto mode the default, asked once at the start.
+    test('answers without numbers whose second row looks like an answer', () {
+      const yes = 'Yes, set auto mode as my default permission mode';
+      const no = 'No, keep manual mode';
+      (AgentDialog, AgentDialog) offer(String size) => (
+        screen('default-mode-$size--shown', version: '2.1.358')!,
+        screen('default-mode-$size--down', version: '2.1.358')!,
+      );
+      for (final size in ['60x12', '46x14', '40x16']) {
+        final (first, second) = offer(size);
+        for (final d in [first, second]) {
+          expect(d.options.map((o) => o.label), [yes, no], reason: size);
+          expect(d.partial, isFalse, reason: size);
+        }
+        expect((first.selected, second.selected), (0, 1));
+        expect(second.sameAs(first), isTrue);
+      }
+      // Below ten rows, Claude Code shows only the selected answer.
+      for (final size in ['50x9', '46x8']) {
+        final (first, second) = offer(size);
+        expect(first.options.single.label, yes, reason: size);
+        expect(second.options.single.label, no, reason: size);
+        expect((first.moreBelow, second.moreBelow), (true, true));
+        expect(second.sameAs(first), isTrue);
+      }
+      final low = screen('default-mode-46x10--shown', version: '2.1.358')!;
+      expect(low.options.length, 2);
+      expect(low.partial, isFalse, reason: 'only the question is cut off');
+      expect(low.cutOff, isTrue);
+      expect(offer('60x12').$1.cutOff, isFalse, reason: 'it is all there');
+    });
+
+    testWidgets('a question that begins above the screen says so', (
+      tester,
+    ) async {
+      final low = screen('default-mode-46x10--shown', version: '2.1.358')!;
+      Future<void> show(String request) => tester.pumpWidget(
+        MaterialApp(
+          home: AgentDialogTitle(
+            low.title,
+            request: request,
+            cutOff: low.cutOff,
+          ),
+        ),
+      );
+      await show('');
+      expect(find.textContaining('… injection before'), findsOneWidget);
+      await show('npm run publish');
+      expect(find.textContaining('…'), findsNothing);
+    });
+
+    test('a label over three rows', () {
+      const rows = [
+        '  Keep it?',
+        '',
+        '  ❯ Yes, keep the',
+        '    current one and',
+        '    ask again',
+        '    No',
+        '',
+        '  enter to confirm · esc to cancel',
+      ];
+      final d = parseAgentScreen(
+        AgentScreen(rows, [
+          for (final (i, _) in rows.indexed)
+            List.filled(22, i > 1 && i < 5 ? 2 : 1),
+        ]),
+        'claude',
+      )!;
+      expect(d.options.map((o) => o.label), [
+        'Yes, keep the current one and ask again',
+        'No',
+      ]);
     });
 
     test('several questions, ticks and the Next row', () {
@@ -104,6 +178,108 @@ void main() {
       expect(write.options[1].label, endsWith('(shift+tab)'));
     });
 
+    test('a plan to carry out, also without its closing line', () {
+      const version = '2.1.358';
+      final d = screen('plan-47x14--shown', version: version)!;
+      expect(d.title, 'Would you like to proceed?');
+      expect(d.options.map((o) => o.label), [
+        'Yes, and use auto mode',
+        'Yes, manually approve edits',
+        'Tell Claude what to change',
+      ]);
+      expect(d.options.map((o) => o.needsText), [false, false, true]);
+      expect(d.partial, isFalse);
+      // 47 by 9 characters show one choice at a time and give no hint.
+      final low = [
+        for (final step in ['shown', 'down1', 'down2'])
+          screen('plan-47x9--$step', version: version)!,
+      ];
+      expect(
+        [
+          for (final d in low)
+            (d.options.single.number, d.moreAbove, d.moreBelow),
+        ],
+        [(1, false, true), (2, true, true), (3, true, false)],
+      );
+      expect(low.every((d) => d.sameAs(low.first)), isTrue);
+    });
+
+    test('a question whose command or file does not fit is cut off', () {
+      for (final name in ['command-47x9--shown', 'edit-47x9--down']) {
+        final d = screen(name, version: '2.1.358')!;
+        expect((d.clipped, d.moreBelow), (true, true), reason: name);
+      }
+      // Both lines around it are there, so only the heading is missing.
+      for (final name in ['edit-47x9--shown', 'read-47x9--shown']) {
+        final d = screen(name, version: '2.1.358')!;
+        expect((d.clipped, d.moreBelow), (false, true), reason: name);
+      }
+      final path = screen('read-47x14--long', version: '2.1.358')!;
+      expect(path.clipped, isTrue, reason: 'cut in its middle');
+      expect(path.title, contains('+3 lines (ctrl+o to see more)'));
+      expect(screen('perm-bash-46x30--shown')!.clipped, isFalse);
+      expect(screen('long-46x30--shown')!.clipped, isFalse);
+    });
+
+    // Claude Code draws a low console from its end up. The second answer to a
+    // command of several lines takes eight rows.
+    test('answers that a low console hides, or cuts at their beginning', () {
+      AgentDialog low(String name) => screen(name, version: '2.1.358')!;
+      String seen(String name) {
+        final d = low(name);
+        return [
+          if (d.moreAbove) '↑',
+          for (final (i, o) in d.options.indexed)
+            '${i == d.selected ? '❯' : ''}${o.hidden ? 'cut' : ''}${o.number ?? (o.submit ? 'Submit' : '')}',
+          if (d.moreBelow) '↓',
+        ].join(' ');
+      }
+
+      const screens = {
+        'steps-47x14--shown': '❯1 2 3 4',
+        'steps-47x11--shown': '❯1 cut2 3 ↓',
+        'steps-47x11--down1': '↑ ❯cut2 3 ↓',
+        'steps-47x11--down2': '↑ cut2 ❯3 ↓',
+        'steps-47x11--down3': '↑ cut2 3 ❯4',
+        'steps-47x10--shown': '❯1 2 ↓',
+        'steps-47x10--down2': '↑ cut2 ❯3 ↓',
+        'steps-47x9--shown': '❯1 ↓',
+        'steps-47x9--down1': '↑ ❯cut ↓',
+        'steps-47x9--down2': '↑ ❯3 ↓',
+        'steps-47x9--down3': '↑ ❯4',
+        // An arrow beside the last visible answer, or none when it is marked.
+        'short-47x11--shown': '❯1 2 3 ↓',
+        'short-47x10--down1': '1 ❯2 ↓',
+        'fetch-47x10--down2': '↑ 2 ❯3',
+        // "+4 more options" counts the answers above the visible ones too.
+        'reader-47x9--shown': '❯1 ↓',
+        'reader-47x9--down1': '↑ ❯2 ↓',
+        'reader-47x9--last': '↑ ❯5',
+        'reader-47x12--shown': '❯1 2 ↓',
+        'reader-47x12--last': '↑ 4 ❯5',
+        'colour-47x9--last': '↑ ❯3',
+        'extras-47x9--shown': '❯1 Submit ↓',
+        'extras-47x9--last': '↑ ❯4 Submit',
+        // A plan's last answer takes own words, and no arrow points to it.
+        'proceed-47x9--shown': '❯1 ↓',
+        'proceed-47x9--last': '↑ ❯3',
+        'proceed-47x10--down1': '1 ❯2 ↓',
+        'proceed-47x6--last': '↑ ❯3',
+      };
+      expect({for (final name in screens.keys) name: seen(name)}, screens);
+      for (final name in screens.keys.where((n) => n.startsWith('steps'))) {
+        final d = low(name), first = low('steps-47x9--shown');
+        expect((d.clipped, d.sameAs(first)), (true, true), reason: name);
+        expect(d.title, anyOf('', endsWith('Do you want to proceed?')));
+      }
+      expect(low('steps-47x11--shown').options.first.label, 'Yes');
+      // A panel to read has no answers.
+      const status = '  Version: 2.1.358\n  Session: bakery\n ↑ 4 more lines';
+      for (final end in ['esc to cancel', 'tab to amend · esc to cancel']) {
+        expect(parseAgentDialog('$status\n $end', 'claude'), isNull);
+      }
+    });
+
     test('a short screen says that options are hidden', () {
       final simple = screen('short-simple-46x14--shown')!;
       expect(simple.options.length, 3);
@@ -126,18 +302,40 @@ void main() {
         '✻ Churned for 9m 17s · done 9:33 PM · 2 shells\n  still running\n\n';
     const asked = '/btw home alone 2 has 4k picture rate which';
     for (final (name, text) in [
-      ('answering', '$turn❯ $asked\n\n  $asked …\n\n    ✻ Answering…\n\n  esc to close'),
-      ('answered', '$turn❯ $asked\n\n  $asked …\n\n    The first one.\n\n  esc to close'),
-      ('scrolling', '$turn❯ $asked\n\n  $asked …\n\n    The first one.\n\n  ↑/↓ to scroll · esc to close'),
-      ('older footer', '$turn❯ $asked\n\n  $asked\n\n    The first one.\n\n  Space, Enter, or Escape to dismiss'),
-      ('below an earlier message', '$turn❯ push it\n\n  $asked …\n\n    ✻ Answering…\n\n  esc to close'),
-      ('another command panel', '$turn❯ /usage\n\n  Current session\n  19% used\n\n  Esc to cancel'),
+      (
+        'answering',
+        '$turn❯ $asked\n\n  $asked …\n\n    ✻ Answering…\n\n  esc to close',
+      ),
+      (
+        'answered',
+        '$turn❯ $asked\n\n  $asked …\n\n    The first one.\n\n  esc to close',
+      ),
+      (
+        'scrolling',
+        '$turn❯ $asked\n\n  $asked …\n\n    The first one.\n\n  ↑/↓ to scroll · esc to close',
+      ),
+      (
+        'older footer',
+        '$turn❯ $asked\n\n  $asked\n\n    The first one.\n\n  Space, Enter, or Escape to dismiss',
+      ),
+      (
+        'below an earlier message',
+        '$turn❯ push it\n\n  $asked …\n\n    ✻ Answering…\n\n  esc to close',
+      ),
+      (
+        'another command panel',
+        '$turn❯ /usage\n\n  Current session\n  19% used\n\n  Esc to cancel',
+      ),
     ]) {
       expect(parseAgentDialog(text, 'claude'), isNull, reason: name);
     }
     // A list that closes with Esc still offers its rows.
-    const list = ' Background tasks\n\n ❯ Dev server\n   Tests\n\n ↑/↓ to select · Enter to view · Esc to close';
-    expect(parseAgentDialog(list, 'claude')!.options.map((o) => o.label), ['Dev server', 'Tests']);
+    const list =
+        ' Background tasks\n\n ❯ Dev server\n   Tests\n\n ↑/↓ to select · Enter to view · Esc to close';
+    expect(parseAgentDialog(list, 'claude')!.options.map((o) => o.label), [
+      'Dev server',
+      'Tests',
+    ]);
   });
 
   test('screens without a choice show none', () {
@@ -170,7 +368,8 @@ void main() {
 
   group('completes a short screen from the question on the PC', () {
     test('all options, whichever row is visible', () {
-      final reader = AgentQuestionReader()..questions = [question(longQuestion)];
+      final reader = AgentQuestionReader()
+        ..questions = [question(longQuestion)];
       final first = reader.complete(screen('short-long-46x14--shown')!);
       final third = reader.complete(screen('short-long-46x14--down2')!);
       expect(first.partial, isFalse);
@@ -181,6 +380,36 @@ void main() {
       expect(first.options[3].detail, 'About ${longLabels[3]}');
       expect((first.selected, third.selected), (0, 2));
       expect(first.sameAs(third), isTrue);
+    });
+
+    test('a question whose beginning does not fit either', () {
+      const text =
+          'How should the reader handle questions whose options are too long for a phone screen and wrap over several lines?';
+      const labels = [
+        'Keep the current reader and patch only the broken rows',
+        'Rewrite the reader',
+        'Show the terminal only',
+        'Ask again later',
+      ];
+      final reader = AgentQuestionReader()
+        ..questions = [
+          AgentQuestion(text, [
+            for (final label in labels) (label: label, description: ''),
+          ]),
+        ];
+      for (final (name, selected) in [
+        ('reader-47x9--shown', 0),
+        ('reader-47x9--down1', 1),
+        ('reader-47x9--last', 4),
+      ]) {
+        final d = reader.complete(screen(name, version: '2.1.358')!);
+        expect(d.title, text);
+        expect(d.options.map((o) => o.label), [
+          ...labels,
+          'Type something else',
+        ]);
+        expect((d.selected, d.partial), (selected, false), reason: name);
+      }
     });
 
     test('a cut-off question and ticks of hidden rows', () {

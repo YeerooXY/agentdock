@@ -1,0 +1,9 @@
+[0m [0;2m 1 [0mHello
+[0m [0;2m 2 [0mWorld                                      
+[0;38;2;80;80;80m╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+[0m Do you want to create [0;1mhello.txt[0m?
+[0m [0;38;2;177;185;249m❯ [0;38;2;168;168;168m2. [0;38;2;177;185;249mYes, and switch to [0;1;38;2;177;185;249maccept edits [0m         
+[0m      [0;1;38;2;177;185;249m(auto-approve file edits and common file
+[0m      [0;1;38;2;177;185;249mcommands)[0;38;2;177;185;249m for this session [0;1;38;2;177;185;249m(shift+tab)[0m   
+[0;38;2;255;193;7m ↑ 4 more lines
+[0m [0;38;2;168;168;168mesc to cancel                                 

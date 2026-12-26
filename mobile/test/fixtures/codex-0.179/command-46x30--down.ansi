@@ -1,0 +1,30 @@
+
+[0m  [0;38;2;99;168;248m>_ [0;1mOpenAI Codex[0;2m (v0.179.0)
+[0m     [0;2m~\bakery                                 
+
+[0;38;2;238;238;238m                                              
+[0;1;2;38;2;238;238;238m› [0;38;2;238;238;238mplease publish the pages                    
+[0;38;2;238;238;238m                                              
+
+[0;2m    ▸ Running git push origin main            
+
+
+[0m  [0;1mWould you like to run the following
+[0m  [0;1mcommand?
+
+[0m  Environment: [0;1mlocal
+
+[0m  Reason: Do you want to publish the
+[0m  finished pages?
+
+[0m  $ [0;38;2;137;180;250mgit [0;38;2;205;214;244mpush origin main
+
+
+[0m  1. Yes, proceed ([0;1my[0m)                         
+[0;1;7m› 2. Yes, and don't ask again for commands    
+[0;1;7m     that start with `git push origin main`   
+[0;1;7m     (p)                                      
+[0m  3. No, and tell Codex[0;38;2;246;226;183m [0mwhat to do differently
+[0m     ([0;1mesc[0m)                                    
+[0m                                              
+[0m  [0;2mPress [0;1menter[0;2m to confirm or [0;1mesc[0;2m to cancel     

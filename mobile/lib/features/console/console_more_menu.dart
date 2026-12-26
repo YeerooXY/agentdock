@@ -5,6 +5,7 @@ import '../../dock_client.dart';
 import '../../dock_style.dart';
 import '../previews/chat_preview.dart';
 import 'command_target.dart';
+import 'console_terminal_pane.dart';
 
 /// The app bar's More options menu.
 ///
@@ -17,6 +18,7 @@ class ConsoleMoreMenu extends StatefulWidget {
     required this.client,
     required this.consoleItems,
     required this.current,
+    required this.chatShown,
     required this.onOpened,
     required this.onCode,
     required this.onManage,
@@ -34,6 +36,7 @@ class ConsoleMoreMenu extends StatefulWidget {
 
   /// The console showing now, or null on the overview.
   final Map<String, dynamic>? current;
+  final bool Function() chatShown;
   final VoidCallback onOpened;
   final ValueChanged<LaunchTarget> onCode;
   final void Function(String action, LaunchTarget target) onManage;
@@ -192,6 +195,13 @@ class _ConsoleMoreMenuState extends State<ConsoleMoreMenu> {
         current(),
       if (ChatPreview.ofChat(c, session['consoleKey']).isNotEmpty)
         const PopupMenuItem(value: 'previews', child: Text('Previews')),
+      if (ConsoleTerminalPane.chatAvailable(c, session))
+        widget.chatShown()
+            ? const PopupMenuItem(
+                value: 'terminal',
+                child: Text('Show terminal'),
+              )
+            : const PopupMenuItem(value: 'chat', child: Text('Show chat')),
       const PopupMenuItem(value: 'view', child: Text('View options')),
       PopupMenuItem(
         value: 'keyboard',

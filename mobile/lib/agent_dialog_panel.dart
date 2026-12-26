@@ -8,6 +8,7 @@ import 'agent_dialog_choice.dart';
 import 'agent_question.dart';
 import 'dock_client.dart';
 import 'dock_style.dart';
+import 'features/console/console_chat_items.dart' show ChatCode;
 
 /// Tappable choices for a dialog the CLI is showing, such as a question, a
 /// permission request or a trust prompt.
@@ -43,11 +44,21 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
   String error = '';
   AgentDialog? _shown;
 
+  /// A new one for each question, which starts at its top.
+  Key _place = UniqueKey();
+
   final _record = AgentQuestionReader();
 
   /// The dialog whose full question was asked for, so one dialog asks once.
   AgentDialog? _asked;
   int _asks = 0;
+
+  /// What a permission question is about: the ID the PC gave the question, and
+  /// the command, file or plan. The text is null until the PC answers and empty
+  /// when it has none. Two questions can look the same in a small console, so
+  /// it counts only for its own ID.
+  ({String id, String? text})? _request;
+  String get _requestId => '${session['request'] ?? ''}';
   Timer? _askAgain, _gone;
 
   Map get session =>
@@ -77,15 +88,28 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
       return;
     }
     _gone?.cancel();
-    if (_asked?.sameAs(seen) ?? false) return;
+    final request = _requestId, known = request == (_request?.id ?? '');
+    if (known && (_asked?.sameAs(seen) ?? false)) return;
     // The next of several questions came with the first.
-    if (!identical(_record.complete(seen), seen)) return;
+    if (known && !identical(_record.complete(seen), seen)) return;
     _askAgain?.cancel();
     _asks = 0;
     _asked = seen;
-    if (session['chat'] != true || !c.supports('console.question')) return;
+    if (!known) {
+      _request = request.isEmpty ? null : (id: request, text: null);
+      if (_request != null) _place = UniqueKey();
+    }
+    if (session['chat'] != true || !c.supports('console.question')) {
+      if (_request != null) _request = (id: request, text: '');
+      return;
+    }
     // Only a question has a row for a typed answer, which may be hidden.
-    if (!seen.partial && !seen.options.any((o) => o.needsText)) return;
+    if (_request?.text != null ||
+        _request == null &&
+            !seen.partial &&
+            !seen.options.any((o) => o.needsText)) {
+      return;
+    }
     await _fetch();
   }
 
@@ -93,11 +117,12 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
     _askAgain?.cancel();
     _gone?.cancel();
     _asked = null;
+    _request = null;
     _record.clear();
   }
 
   Future<void> _fetch() async {
-    final id = c.selected, asked = _asked;
+    final id = c.selected, asked = _asked, wanted = _request?.id;
     try {
       final value = await c.request('console.question', {
         'id': id,
@@ -105,10 +130,15 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
       });
       if (!mounted || id != c.selected || asked != _asked) return;
       final found = AgentQuestion.parse(value is Map ? value['questions'] : 0);
-      if (found.isNotEmpty) {
+      final call = value is Map ? value['request'] : null;
+      if (wanted != null && call is Map && call['id'] == wanted) {
+        setState(() => _request = (id: wanted, text: '${call['text']}'));
+      } else if (found.isNotEmpty) {
         setState(() => _record.questions = found);
       } else if (++_asks < 4) {
         _askAgain = Timer(const Duration(milliseconds: 700), _fetch);
+      } else if (wanted != null) {
+        setState(() => _request = (id: wanted, text: ''));
       }
     } catch (_) {
       // The visible options still work without the record.
@@ -211,14 +241,16 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
       drive((_) async {
         final id = c.selected, current = _pin(shown);
         var now = current();
+        bool? down;
         for (var moves = 0; ; moves++) {
           final row = now.indexOf(option);
           if (row == now.selected) break;
           // A list that skips or wraps past the row would never arrive.
-          if (row < 0 || moves > 60) {
+          if (row < 0 || moves > 60 || down == row < now.selected) {
             throw StateError('The choice moved. Check the terminal.');
           }
-          now = await _step(current, row > now.selected);
+          down = row > now.selected;
+          now = await _step(current, down);
         }
         final live = now.options[now.selected];
         if (live.needsText) {
@@ -238,8 +270,9 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
           });
           return;
         }
+        final request = _requestId;
         await c.input('\r', id: id);
-        await _waitFor(() => !(_read()?.sameAs(shown) ?? false));
+        await _waitFor(() => _answered(shown, request));
       });
 
   /// Scrolls the CLI's list by moving its selector past the last visible row.
@@ -257,11 +290,19 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
     }
   });
 
-  Future<void> cancel(AgentDialog shown) => drive((_) async {
+  /// Presses one key of the CLI's own and waits until the screen moved on.
+  Future<void> _press(AgentDialog shown, String key) => drive((_) async {
     _pin(shown)();
-    await c.input('\x1b', id: c.selected);
-    await _waitFor(() => !(_read()?.sameAs(shown) ?? false));
+    final request = _requestId;
+    await c.input(key, id: c.selected);
+    await _waitFor(() => _answered(shown, request));
   });
+
+  /// [shown] is off the screen, or the PC reports the next question, which can
+  /// look the same in a low console.
+  bool _answered(AgentDialog shown, String request) =>
+      !(_read()?.sameAs(shown) ?? false) ||
+      _requestId.isNotEmpty && _requestId != request;
 
   Future<void> _waitFor(bool Function() ready) async {
     // Counted in 50 ms polls so the six-second limit follows the app clock.
@@ -284,7 +325,10 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
       _shown = null;
       return const SizedBox.shrink();
     }
-    if (_shown?.sameAs(shown) != true) error = '';
+    if (_shown?.sameAs(shown) != true) {
+      error = '';
+      _place = UniqueKey();
+    }
     _shown = shown;
     // Small screens and large text keep the room for the choices.
     final height = MediaQuery.sizeOf(context).height;
@@ -292,8 +336,8 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
         height < 600 || MediaQuery.textScalerOf(context).scale(10) > 13;
     final buttons = [
       TextButton(
-        onPressed: () => cancel(shown),
-        child: const Text('Cancel dialog'),
+        onPressed: () => _press(shown, shown.fullView ? 'q' : '\x1b'),
+        child: Text(shown.fullView ? 'Back to the question' : 'Cancel dialog'),
       ),
       if (widget.onTerminalKeys != null)
         TextButton(
@@ -305,10 +349,9 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
       padding: const EdgeInsets.symmetric(horizontal: 6),
       child: Wrap(alignment: WrapAlignment.end, children: buttons),
     );
-    Widget more(bool down) => AgentDialogMore(
-      down: down,
-      onTap: () => reveal(shown, down),
-    );
+    Widget more(bool down) =>
+        AgentDialogMore(down: down, onTap: () => reveal(shown, down));
+    final request = _request?.id == _requestId ? _request?.text : null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
       child: Material(
@@ -329,6 +372,7 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
               ),
               Flexible(
                 child: SingleChildScrollView(
+                  key: _place,
                   padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -338,10 +382,33 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
                           padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
                           child: AgentDialogProgress(tabs: shown.tabs),
                         ),
-                      if (shown.title.isNotEmpty)
+                      if (shown.fullView)
+                        Semantics(
+                          liveRegion: true,
+                          child: ChatCode(text: shown.title, wrap: true),
+                        )
+                      else if (shown.title.isNotEmpty || request != null)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
-                          child: AgentDialogTitle(shown.title),
+                          child: AgentDialogTitle(
+                            shown.title,
+                            request: request ?? '',
+                            cutOff: shown.cutOff,
+                          ),
+                        ),
+                      if (shown.clipped && provider == 'codex')
+                        TextButton.icon(
+                          onPressed: () => _press(shown, '\x01'),
+                          icon: const Icon(Icons.unfold_more, size: 20),
+                          label: const Text('Show the whole request'),
+                        )
+                      else if (shown.clipped && request == '')
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(6, 0, 6, 8),
+                          child: Text(
+                            'This console is too small to show the whole request. Make it larger on the PC to read it.',
+                            style: TextStyle(color: muted),
+                          ),
                         ),
                       if (shown.unsupported != null)
                         Padding(
@@ -363,7 +430,13 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
                           onTap: () => choose(shown, option),
                         ),
                       ],
-                      if (shown.moreBelow && !shown.options.last.submit)
+                      if (shown.fullView && shown.moreBelow)
+                        AgentDialogMore(
+                          down: true,
+                          label: 'More below',
+                          onTap: () => _press(shown, '\x1b[6~'),
+                        )
+                      else if (shown.moreBelow && !shown.options.last.submit)
                         more(true),
                       if (tight) actions,
                     ],

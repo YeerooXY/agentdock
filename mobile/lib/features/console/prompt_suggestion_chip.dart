@@ -82,7 +82,11 @@ class _PromptSuggestionChipState extends State<PromptSuggestionChip> {
   Future<void> send(String text) async {
     if (sending) return;
     setState(() => sending = true);
-    await widget.run(() => c.submit(text));
+    final key = widget.composer.draftKey;
+    await widget.run(() async {
+      await c.submit(text);
+      if (key != null) c.drafts.recordSent(key, text);
+    });
     if (mounted) setState(() => sending = false);
   }
 

@@ -226,6 +226,54 @@ void main() {
     expect(find.byType(AgentDialogChoice), findsNothing);
   });
 
+  testWidgets('a row the selector skips is never confirmed', (tester) async {
+    final c = FakeDock();
+    addTearDown(c.dispose);
+    // The first answer has two rows, and the second starts like an answer.
+    SimulatedDialog(
+      c,
+      provider: 'Claude',
+      rows: ['yes', 'no'],
+      draw: (selected) =>
+          '  Change the default?\r\n\r\n'
+          '  ${selected == 0 ? '❯' : ' '} Yes, use the new model\r\n'
+          '    Opus from now on\r\n'
+          '  ${selected == 1 ? '❯' : ' '} No\r\n\r\n'
+          '  enter to confirm · esc to decline',
+      after: '❯ ',
+    );
+    await show(tester, c);
+    await tester.tap(find.text('Opus from now on'));
+    await settle(tester);
+    expect(c.inputs.map((x) => x['data']), ['\x1b[B']);
+    expect(find.text('The choice moved. Check the terminal.'), findsOneWidget);
+  });
+
+  testWidgets('a console too low for the list shows its answers in turn', (
+    tester,
+  ) async {
+    final c = FakeDock();
+    addTearDown(c.dispose);
+    const labels = ['Yes, use it', 'No, keep manual mode'];
+    var selected = 0;
+    String draw() =>
+        '  It checks each call.\r\n\r\n  ❯ ${labels[selected]}\r\n'
+        ' ↑ 7 more lines\r\n  enter to confirm · esc to decline';
+    c.state['sessions'][0]['provider'] = 'Claude';
+    c.onInput = (input) async {
+      if (input['data'] == '\x1b[B') selected = (selected + 1) % 2;
+      paint(c, input['data'] == '\r' ? '❯ ' : draw());
+    };
+    paint(c, draw());
+    await show(tester, c);
+    expect(find.text(labels[1]), findsNothing);
+    await tester.tap(find.text('More choices below'));
+    await settle(tester);
+    await tester.tap(find.text(labels[1]));
+    await settle(tester);
+    expect(c.inputs.map((x) => x['data']), ['\x1b[B', '\r']);
+  });
+
   testWidgets(
     'a dialog that ignores the arrow reports instead of pressing Enter',
     (tester) async {
