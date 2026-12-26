@@ -34,5 +34,13 @@
 .message-plan details { margin-top: 6px; font-size: 13px; }
 .message-plan summary { cursor: pointer; color: #a5b2cc; width: fit-content; border-radius: 4px; transition: color 150ms ease; }
 .message-plan summary:hover { color: #f0f0fb; }
+.message-plan-items > li > button { margin: 6px 0 0 -9px; }
+.message-plan-next { margin: 10px 0 14px; }
+.message-plan .message-plan-command { margin: 14px 0; max-width: 520px; }
+/* The hint is about an empty field. */
+.message-plan-command input:not(:placeholder-shown) + p { display: none; }
+.task-detail .message-plan-command p { margin: 0; color: #a5b2cc; }
+.message-plan-steps { margin: 8px 0; padding-left: 20px; line-height: 1.5; }
+.message-plan-steps > li { margin: 4px 0; overflow-wrap: anywhere; }
 .message-plan-rules { margin-top: 14px; padding-top: 12px; border-top: 1px solid #ffffff14; }
 @media (prefers-reduced-motion: reduce) { .message-plan summary { transition: none; } }

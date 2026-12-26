@@ -120,6 +120,17 @@ test('saving settings preserves the desktop stream and reconnects only v2 phones
   await handlers.settings({ consoleTextSize: '14' }); assert.equal(settings.consoleTextSize, 14);
   for (const size of [6, 22, 13.5, 'big']) await assert.rejects(async () => handlers.settings({ consoleTextSize: size }), /text size from the list/);
   assert.equal(settings.consoleTextSize, 14);
+  await handlers.settings({ planSteps: 'never' }); assert.equal(settings.planSteps, 'never');
+  await handlers.settings({ restoreConsoles: false }); assert.equal(settings.planSteps, 'never', 'other settings leave it alone');
+  await handlers.settings({ planSteps: 'sometimes' }); assert.equal(settings.planSteps, 'auto');
+});
+
+test('the desktop continues plans and resumes split tasks with other accounts', async () => {
+  const calls = [], tasks = { dispatcher: { continue: async args => calls.push(['continue', args]) }, resume: async (...args) => calls.push(['resume', ...args]) };
+  const handlers = require('../electron/desktop-task-commands.cjs').desktopTaskCommands({ tasks });
+  await handlers['tasks.continueMessage']({ id: 'plan', how: 'other' });
+  await handlers['tasks.resume']({ id: 'split' }); await handlers['tasks.resume']({ id: 'split', other: true }); await handlers['tasks.resume']({ id: 'split', other: 'yes' });
+  assert.deepEqual(calls, [['continue', { id: 'plan', how: 'other' }], ['resume', 'split', undefined, { other: false }], ['resume', 'split', undefined, { other: true }], ['resume', 'split', undefined, { other: false }]]);
 });
 
 test('checking for agent updates first finds agents installed in another terminal', async () => {

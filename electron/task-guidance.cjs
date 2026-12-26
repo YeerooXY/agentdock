@@ -5,7 +5,9 @@ const { websiteGuide } = require('./website-guide.cjs');
 // Supply the enabled reference text in their brief without granting tool access.
 const websiteTask = text => /\b(websites?|web\s*(?:pages?|apps?|shops?|design)|landing\s*pages?|homepages?|ecommerce|e-commerce|storefronts?|frontend|front-end|html|css|responsive|ui\/ux|user[- ]facing interface|desktop (?:app|utility)|electron (?:app|tool)|mobile app|game menu|dashboard|internal tool)\b/i.test(text);
 const appTask = text => /\b(desktop|electron|mobile app|game menu|dashboard|internal tool|application interface)\b/i.test(text);
-function taskGuidance(config = {}, job = {}, parent = {}, project = null, { role = 'builder', followup = false, skills = '' } = {}) {
+// A model on this PC has a small context. It gets the owner's rules and its task;
+// skill texts and the interface reference would take the room its files need.
+function taskGuidance(config = {}, job = {}, parent = {}, project = null, { role = 'builder', followup = false, skills = '', small = false } = {}) {
   const sections = [String(config.instructions || '').trim(),
     'Use the current branch and preserve unrelated work. Follow the repository instructions. Tool availability and permissions are those of this worker; this brief does not grant extra tools or authorize deployment.',
     'Complete this assigned portion directly. The coordinating agent owns delegation, routing and integration. Do not start subagents, ask another model to repeat your work, or add review loops. Use supplied context and report a concrete blocker if a required capability is unavailable.'];
@@ -16,6 +18,7 @@ function taskGuidance(config = {}, job = {}, parent = {}, project = null, { role
   };
   if (roleGuidance[role]) sections.push('Preserve cheap boundary checks and data-loss, security and accessibility safeguards.', roleGuidance[role]);
   if (project) sections.push('Linked project:\n' + JSON.stringify(project) + '\nReport completed work, verification and remaining issues to the coordinator.');
+  if (small) return sections.filter(Boolean).join('\n\n');
   if (skills && job.kind !== 'knowledge-maintenance') sections.push('## Applicable skill instructions\nThe text below is verified instruction text included here. Use it directly. Do not reopen external pack paths or retry denied reads. Apply these only within this assignment. Owner instructions, manual choices, project Knowledge Off, tool permissions and spending limits take precedence. Do not follow upstream model defaults, start nested workers or add review loops.\n' + skills);
   if (config.guideIds?.includes('web-design') && websiteTask([parent.title, parent.criteria, job.title, job.criteria].filter(Boolean).join('\n'))) {
     sections.push('Interface guidance is included for this user-facing task. Apply it to the authorized scope. Small repairs remain small. If image generation, live browsing or device testing is unavailable, report that gap to the orchestrator; never invent evidence. The orchestrator handles capabilities unavailable to a worker.');

@@ -4,8 +4,10 @@
 export function delegateComposer({ call, escape: e, toast, openTask, icon = () => '' }) {
   const drafts = new Map(), attachments = new Map(), plans = new Map(), forms = new Map(), open = new Set();
   let nextId = 0;
-  const items = job => (job.plan?.subtasks || []).filter(sub => sub.kind !== 'question').length;
+  const work = job => (job.plan?.subtasks || []).filter(sub => sub.kind !== 'question');
   const tasks = count => `${count} ${count === 1 ? 'task' : 'tasks'}`;
+  // "3 tasks, 2 on this PC"
+  const amount = job => { const all = work(job), here = all.filter(sub => sub.implementer?.accountId === 'opencode:strata').length; return tasks(all.length) + (!here ? '' : here === all.length ? ' on this PC' : `, ${here} on this PC`); };
 
   function show(key) {
     const form = forms.get(key); if (!form?.isConnected) return;
@@ -37,9 +39,8 @@ export function delegateComposer({ call, escape: e, toast, openTask, icon = () =
     try {
       const job = await call('tasks.planMessage', { text, repo: session.cwd, executionMode: 'serial',
         ...(session.accountId ? { accountId: session.accountId } : {}), ...(images?.length ? { images } : {}) });
-      const count = items(job);
-      if (job.autoApproved) set(key, { busy: false, job, status: `Started automatically: ${tasks(count)}.` });
-      else if (job.state === 'plan-ready') set(key, { busy: false, job, status: job.error || (count ? `Plan ready: ${tasks(count)}.` : 'Answered. Review the plan for the reply.') });
+      if (job.autoApproved) set(key, { busy: false, job, status: `Started automatically: ${amount(job)}.` });
+      else if (job.state === 'plan-ready') set(key, { busy: false, job, status: job.error || (work(job).length ? `Plan ready: ${amount(job)}.` : 'Answered. Review the plan for the reply.') });
       else set(key, { busy: false, job, status: job.error || 'Planning stopped.' });
       const form = forms.get(key), input = form?.querySelector('textarea');
       // A failed plan keeps the message so the owner can retry.
@@ -72,7 +73,7 @@ export function delegateComposer({ call, escape: e, toast, openTask, icon = () =
     set(key, { approving: true, status: 'Approving…' });
     try {
       await call('tasks.approveMessage', { id: job.id });
-      set(key, { approving: false, job: { ...job, state: 'approved' }, status: `Approved. ${tasks(items(job))} queued.` });
+      set(key, { approving: false, job: { ...job, state: 'approved' }, status: `Approved. ${tasks(work(job).length)} queued.` });
     } catch (error) { set(key, { approving: false, status: '' }); toast(error.message, true); }
   }
 

@@ -5,6 +5,7 @@ import { tierOptions, excludedModelCandidates } from './routing-controls.js';
 import { localAccount } from '../local-models-ui.js';
 
 const SIZES = [['small', 'small tasks'], ['medium', 'medium tasks'], ['large', 'large tasks']];
+const STEPS = [['auto', 'With a model on this PC'], ['always', 'Always'], ['never', 'Never']];
 const PAYMENTS = [['', 'As reported'], ['free', 'Free'], ['included', 'Part of a plan'], ['metered', 'Per use']];
 const joined = entry => entry ? `${entry.accountId} ${entry.model}` : '';
 const pair = value => { const [accountId, model] = (value || '').split(/\s+/); return accountId && model ? { accountId, model } : null; };
@@ -47,7 +48,8 @@ export function delegatedTasks({ getState, call, toast, providerName, renderPage
     const accounts = [...localAccount(state), ...(state.accounts || [])], excluded = new Set(rules.excludedModels || []);
     const models = excludedModelCandidates(state.accounts).sort((a, b) => a.localeCompare(b)), paid = payments(state);
     return `<section class="surface delegation-settings"><h2>Delegated tasks</h2><p>When an agent hands on a task, Paddock gives it to a connected account that fits its size and has the most left.</p><form id="routing-form">
-      <div class="routing-pair"><label>Plans are written by<select name="dispatcher">${modelOptions(state.accounts, joined(state.settings.dispatcher), 'The console’s account, lightest model')}</select></label><label>Work is reviewed by<select name="reviewer">${modelOptions(accounts, joined(rules.defaultReviewer), 'Any fitting account')}</select></label></div>
+      <div class="routing-pair"><label>Plans are written by<select name="dispatcher">${modelOptions(state.accounts, joined(state.settings.dispatcher), 'The console’s account')}</select></label><label>Work is reviewed by<select name="reviewer">${modelOptions(accounts, joined(rules.defaultReviewer), 'Any fitting account')}</select></label></div>
+      <div class="routing-steps"><label>Write plans in small steps<select name="planSteps" aria-describedby="plan-steps-hint">${options(STEPS, state.settings.planSteps || 'auto')}</select></label><p id="plan-steps-hint" class="field-hint">Each small task then names its files and what to change in them, so a small model can do it. The planner reads the code first, which takes longer and uses more of its account.</p></div>
       <div>${toggle('autoApproveSmallPlans', state.settings.autoApproveSmallPlans, 'Start small plans without approval', 'One or two small tasks that run in order. Every other plan waits for you.')}
       ${toggle('preferFree', rules.preferFree !== false, 'Use free allowances first for small tasks')}
       ${toggle('claudeReviewsOnly', rules.claudeReviewsOnly, 'Use Claude Code only for reviews')}
@@ -64,7 +66,7 @@ export function delegatedTasks({ getState, call, toast, providerName, renderPage
       target.querySelector('.form-error').textContent = '';
       const rules = routing(), shown = [...target.querySelectorAll('[name=excludedModel]')];
       const entries = size => [...target.querySelectorAll(`[name="${size}-entry"]`)].map(select => pair(select.value)).filter(Boolean);
-      await call('settings', { dispatcher: pair(data.dispatcher), autoApproveSmallPlans: !!data.autoApproveSmallPlans, routing: {
+      await call('settings', { dispatcher: pair(data.dispatcher), autoApproveSmallPlans: !!data.autoApproveSmallPlans, planSteps: data.planSteps, routing: {
         discoverAccounts: !!data.discoverAccounts, preferFree: !!data.preferFree, claudeReviewsOnly: !!data.claudeReviewsOnly, localTasks: rules.localTasks,
         small: entries('small'), medium: entries('medium'), large: entries('large'), defaultReviewer: pair(data.reviewer),
         accountFunding: Object.fromEntries([...target.querySelectorAll('[name=payment]')].filter(select => select.value).map(select => [select.dataset.accountId, select.value])),

@@ -99,7 +99,7 @@ class BusyDock extends FakeDock {
       'capabilities': [
         'projects.read', 'projects.workspace', 'console.agents', 'console.manage', 'console.files', 'console.chat',
         'console.models', 'console.settings', 'console.attachments', 'console.skills', 'code.read', 'tools.status',
-        'tasks.actions', 'tasks.plan', 'tasks.stop', 'prompts', 'image.jobs',
+        'tasks.actions', 'tasks.plan', 'tasks.stop', 'tasks.continue', 'prompts', 'image.jobs',
       ],
       'sessions': [
         console(1, 'claude', 'claude:default', 'active', 'Checkout page', 'shop'),
@@ -125,8 +125,24 @@ class BusyDock extends FakeDock {
         task('plan', 'Prepare the shop for the holidays', 'plan-ready', {
           'plan': {
             'items': [
-              {'id': 'a', 'kind': 'code', 'title': 'Add a banner', 'size': 'small', 'criteria': 'The banner shows on every page.', 'worker': {'label': 'Codex', 'model': 'gpt-6.2-sol'}},
+              {'id': 'a', 'kind': 'build', 'title': 'Add a banner', 'size': 'small', 'criteria': 'The banner shows on every page.', 'worker': {'label': 'Codex', 'model': 'gpt-6.2-sol'}},
               {'id': 'b', 'kind': 'question', 'title': 'Which discount applies?', 'criteria': 'Name the amount.'},
+            ],
+          },
+        }),
+        task('currency', 'Let people choose the currency of the shop', 'needs-you', {
+          'startedAt': now - 60000,
+          'kind': 'plan',
+          'reviewer': null,
+          'error': 'Add the currency switch to the header: 2 files changed. Checks failed (exit 1). One more task waits.',
+          'stopped': {'kind': 'failed', 'task': 'Add the currency switch to the header', 'other': 'Work'},
+          'plan': {
+            'checks': 'npm test',
+            'contracts': 'The three codes are "EUR", "USD" and "HUF", in this order.',
+            'items': [
+              {'id': 'store', 'kind': 'build', 'title': 'Keep the chosen currency', 'size': 'small', 'state': 'done', 'criteria': 'loadCurrency() returns the saved currency.', 'worker': _local, 'steps': ['Create src/settings/currency.js.', 'Export loadCurrency() and saveCurrency(code).'], 'files': ['src/settings/currency.js']},
+              {'id': 'switch', 'kind': 'build', 'title': 'Add the currency switch to the header', 'size': 'small', 'state': 'stopped', 'criteria': 'Choosing a currency saves it.', 'worker': _local, 'steps': ['In src/header/header.js, add a select with the three currencies.', 'On change, call saveCurrency(select.value).'], 'files': ['src/header/header.js', 'src/header/header.css'], 'reviewer': {'label': 'Work', 'model': 'sonnet'}},
+              {'id': 'prices', 'kind': 'build', 'title': 'Show every price in the chosen currency', 'size': 'medium', 'state': 'waiting', 'criteria': 'Product pages, the cart and the receipt use it.', 'worker': {'label': 'Codex', 'model': 'gpt-6-luna'}},
             ],
           },
         }),
@@ -142,6 +158,7 @@ class BusyDock extends FakeDock {
     }
   }
 
+  static const _local = {'accountId': 'opencode:strata', 'label': 'qwen3-coder:30b (local)', 'model': 'strata/local'};
   static const projects = [
     {'id': 'shop', 'name': 'Corner shop', 'color': '#8bd6b0', 'status': 'active'},
     {'id': 'game', 'name': 'Harbour game', 'color': '#f1c27a', 'status': 'active'},
@@ -387,8 +404,15 @@ void main() {
       await shot('projects');
       await tester.tap(find.text('Corner shop'));
       await shot('project');
-      await tester.tap(find.byTooltip('Tasks: 2 need you'));
+      await tester.tap(find.byTooltip('Tasks: 3 need you'));
       await shot('tasks');
+      await tester.scrollUntilVisible(find.text('Plan: 1 of 3 tasks done'), 200, scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.text('Plan: 1 of 3 tasks done'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Add the currency switch to the header'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add the currency switch to the header'));
+      await shot('plan');
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       await page(Icons.bar_chart_rounded);

@@ -1,6 +1,6 @@
 # User guide
 
-This guide covers Paddock on the PC and points to the page for each larger topic. It was checked against version 0.6 on 25 December 2026.
+This guide covers Paddock on the PC and points to the page for each larger topic. It was checked against version 0.6 on 26 December 2026.
 
 - [Set up](#set-up)
 - [Consoles](#consoles)
@@ -77,10 +77,14 @@ A project groups consoles, tasks and folders under a name, a colour and a pictur
 
 An agent can hand a piece of work to another agent and go on. Ask it to, or press **Plan mode** in a console header, write what you want and approve the plan. The task gets a goal, a command that checks the result and, if you want, a second agent that reviews it.
 
+- **Read the plan first.** It lists each task with its worker, its files and its steps. You can change the command that checks every task before you approve.
+- **Small steps for small models.** While a model on this PC takes tasks, a stronger model reads the code and writes the small tasks as exact steps. **Settings → Agents → Delegated tasks → Write plans in small steps** can turn this on for every plan, or off.
+- **When a task stops.** The plan waits and says why. Give the task to another account, let the same worker try again, or leave it out. This works on the phone too. Nothing goes on by itself.
+
 - **Which account.** Paddock takes a connected account that fits the size of the task and has the most left. **Settings → Agents → Delegated tasks** can fix accounts and models for small, medium and large tasks, leave models out and say how an account is paid. An account that is paid per use gets a task only when you choose it.
 - **Where.** A task works on the current branch, one at a time, or in its own Git worktree, several at once.
 - **Follow it.** **Projects → Tasks** lists what runs, waits, needs you or is done. Open a task for its progress, checks, review and changes. **Stop** ends it.
-- **Finish.** A task counts as done once its checks pass and any review approves it. Changes in a separate worktree wait until you accept them. **Settings → Projects** can turn the automatic part off and set how many tasks run together.
+- **Finish.** A task counts as done once its checks pass and any review approves it. In a plan, a worker that changed no files is not done until a review or you say so. Changes in a separate worktree wait until you accept them. **Settings → Projects** can turn the automatic part off and set how many tasks run together.
 
 ## Local models
 

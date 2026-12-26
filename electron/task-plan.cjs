@@ -9,6 +9,7 @@ const SUB_ACTIVE = new Set(['implementing', 'checking', 'reviewing']);
 const idPattern = /^[a-z0-9-]{1,32}$/;
 
 const { validGlob, ownsFile, overlap } = require('./task-ownership.cjs');
+const { planStyle, stepRules, partErrors, partFields, checkParts, routePart } = require('./plan-steps.cjs');
 function sizeFromRating(difficulty, complexity) {
   const highest = Math.max(difficulty, complexity);
   if (highest <= 2) return 'small';
@@ -40,6 +41,7 @@ function validatePlan(value, { ownerMessage = false } = {}) {
     }
     if (!Array.isArray(sub.owns) || sub.owns.length < (ownerMessage && sub.kind === 'question' ? 0 : 1) || sub.owns.length > 30 || sub.owns.some(pattern => !validGlob(pattern))) errors.push(`${label}: owns must contain 1 to 30 relative globs, without .., absolute paths or .git paths.`);
     if (!Array.isArray(sub.dependsOn) || sub.dependsOn.length > maximum || sub.dependsOn.some(id => typeof id !== 'string' || !idPattern.test(id))) errors.push(`${label}: dependsOn must list subtask ids.`);
+    errors.push(...partErrors(sub).map(error => `${label}: ${error}`));
     if (ownerMessage) {
       if (!['build', 'design', 'question', 'bug'].includes(sub.kind)) errors.push(`${label}: kind must be build, design, question or bug.`);
       if (sub.kind === 'question' && (typeof sub.answer !== 'string' || !sub.answer.trim() || sub.answer.length > 6000 || sub.answer.includes('\0'))) errors.push(`${label}: include an answer of up to 6,000 characters.`);
@@ -57,10 +59,10 @@ function validatePlan(value, { ownerMessage = false } = {}) {
   for (const id of dependencies.keys()) visit(id);
   // Dependencies describe data flow. Scheduler file leases serialize ownership
   // overlap even when neither subtask depends on the other's output.
-  return { errors, plan: errors.length ? null : { contracts: value.contracts, subtasks: subtasks.map(({ id, title, criteria, owns, dependsOn, size, difficulty, complexity, kind, answer, images }) => {
+  return { errors, plan: errors.length ? null : { contracts: value.contracts, subtasks: subtasks.map(({ id, title, criteria, owns, dependsOn, size, difficulty, complexity, kind, answer, images, ...sub }) => {
     const derivedDifficulty = difficulty ?? legacySizeMap[size];
     const derivedComplexity = complexity ?? legacySizeMap[size];
-    return { id, title: title.trim(), criteria: criteria.trim(), owns: [...owns], dependsOn: [...new Set(dependsOn)], size: sizeFromRating(derivedDifficulty, derivedComplexity), difficulty: derivedDifficulty, complexity: derivedComplexity, ...(ownerMessage ? { kind, ...(kind === 'question' ? { answer: answer.trim() } : {}), images: images ?? [] } : {}) };
+    return { id, title: title.trim(), criteria: criteria.trim(), owns: [...owns], dependsOn: [...new Set(dependsOn)], size: sizeFromRating(derivedDifficulty, derivedComplexity), difficulty: derivedDifficulty, complexity: derivedComplexity, ...partFields(sub), ...(ownerMessage ? { kind, ...(kind === 'question' ? { answer: answer.trim() } : {}), images: images ?? [] } : {}) };
   }) } };
 }
 function parsePlan(text) {
@@ -71,14 +73,16 @@ function parsePlan(text) {
 function readySubtasks(subtasks) {
   return subtasks.filter(sub => sub.state === 'queued' && sub.dependsOn.every(id => subtasks.find(other => other.subtaskId === id)?.state === 'merged'));
 }
-function planPrompt(job, feedback = []) {
+function planPrompt(job, feedback = [], style = null) {
+  const steps = style?.steps === true;
   return [
     'Plan this repository task read-only. Do not edit files or change Git state. Read the repository to establish interfaces, data shapes, timing, units, limits and exact product wording.',
     `Task: ${job.title}\nAcceptance criteria:\n${job.criteria}`,
-    'Return one fenced ```json block with {"contracts":"shared interfaces, data shapes, timings and wording", "subtasks":[{"id":"short-id","title":"title","criteria":"acceptance criteria","owns":["src/foo/**"],"dependsOn":[],"difficulty":2,"complexity":3}]}. difficulty and complexity are whole numbers from 1 to 5, not strings.',
+    'Return one fenced ```json block with {"contracts":"shared interfaces, data shapes, timings and wording", "subtasks":[{"id":"short-id","title":"title","criteria":"acceptance criteria","owns":["src/foo/**"],"dependsOn":[],"difficulty":2,"complexity":3' + (steps ? ',"read":["src/example.js"],"steps":["one instruction"]' : '') + '}]}. difficulty and complexity are whole numbers from 1 to 5, not strings.',
     'Rate difficulty and complexity relative to the other subtasks. Do not estimate hours.',
+    steps ? `An item with a difficulty and complexity of 1 or 2 is small.\n${stepRules(style, { checks: job.checks, rated: true })}` : '',
     'Use 2 to 8 subtasks, unique ids matching [a-z0-9-]{1,32}, 1 to 30 relative ownership globs per subtask, criteria up to 4,000 characters each and contracts up to 12,000 characters. No .., absolute or .git paths. Dependencies must exist and be acyclic. Overlapping ownership runs in sequence through file leases. Cover all task criteria. Contracts must agree across every subtask.',
-    feedback.length ? `Repair the plan using these exact validation errors or confirmed review findings:\n${feedback.join('\n')}\nPrevious plan:\n${job.plan ? JSON.stringify(job.plan) : job.planAnswer || '(invalid JSON)'}` : ''
+    feedback.length ? `Repair the plan using these exact validation errors or confirmed review findings:\n${feedback.join('\n')}\nPrevious plan:\n${job.planAnswer || (job.plan ? JSON.stringify(job.plan) : '(invalid JSON)')}` : ''
   ].filter(Boolean).join('\n\n');
 }
 function planReviewPrompt(job) {
@@ -147,24 +151,27 @@ class SplitTasks {
     });
   }
   async plan(job) {
-    const loop = this.loop; let feedback = job.planFeedback || [];
+    const loop = this.loop, style = planStyle(loop); let feedback = job.planFeedback || [];
     job.planRounds ||= [];
     for (let number = job.planRounds.length + 1; number <= 2 && ACTIVE.has(job.state); number++) {
       const round = { number, startedAt: loop.now(), planner: { ...job.planner, role: 'planner', state: 'running', startedAt: loop.now(), usage: null } };
       job.planRounds.push(round); job.state = 'planning'; loop.changed(job);
-      let parsed;
+      // A plan that is valid but does not fit a small model gets the same single correction.
+      let usable = null;
       for (;;) {
         const step = round.repair || round.planner;
-        const reply = await loop.provider(job, step, planPrompt(job, feedback), true);
+        const reply = await loop.provider(job, step, planPrompt(job, feedback, style), true);
         if (!ACTIVE.has(job.state)) return;
         step.state = 'done'; job.planAnswer = String(reply.text || '');
-        parsed = parsePlan(job.planAnswer); step.errors = parsed.errors;
-        if (!parsed.errors.length) break;
-        feedback = parsed.errors; job.planFeedback = feedback;
+        const { plan, errors } = parsePlan(job.planAnswer), checked = plan && await checkParts(job.workFolder, plan.subtasks, style);
+        step.errors = plan ? checked.problems : errors;
+        if (plan) usable = { plan, parts: checked.parts };
+        if (!step.errors.length || job.planRepairUsed && usable) break;
+        feedback = step.errors; job.planFeedback = feedback;
         if (job.planRepairUsed) return loop.finish(job, 'needs-you', `The plan is invalid: ${feedback.join(' ')}`);
         job.planRepairUsed = true; round.repair = { ...job.planner, role: 'planner', state: 'running', startedAt: loop.now(), usage: null }; loop.changed(job);
       }
-      job.plan = parsed.plan; job.planRevision = number; delete job.planAnswer;
+      job.plan = usable.plan; job.planRevision = number; delete job.planAnswer;
       // A correction follows the one coherence check; it is presented with
       // that check's findings for owner approval, without another review call.
       const priorRound = job.planRounds.slice(0, -1).find(item => item.review && item.review.state !== 'not-set');
@@ -191,10 +198,12 @@ class SplitTasks {
       const assigned = [];
       job.subtasks = job.plan.subtasks.map(sub => {
         const counts = parallelAssignmentCounts(job.plan.subtasks, assigned, sub.id);
-        const suggested = suggestAssignment({ size: sub.size, candidates: loop.candidates(), limits: loop.getLimits(), rules: loop.getSettings().routing || defaults, now: loop.now(), assignmentCounts: counts });
+        const part = usable.parts.get(sub.id);
+        const suggested = routePart(eligible => suggestAssignment({ size: sub.size, candidates: loop.candidates(), limits: loop.getLimits(), rules: loop.getSettings().routing || defaults, now: loop.now(), assignmentCounts: counts, eligible }), part, style.local);
         const implementer = suggested.implementer ? loop.assignment(suggested.implementer, 'implementer') : null;
+        const tight = part?.fits === false && implementer?.accountId === style.local.id ? suggested.warnings[0] : '';
         assigned.push({ subtaskId: sub.id, implementer });
-        return { ...sub, subtaskId: sub.id, id: `${job.id}-${sub.id}`, parentId: job.id, state: 'queued', implementer, assignmentReason: implementer ? suggested.reasons[0] : suggested.warnings.join(' '), rounds: [], unresolved: [], log: [], elapsedMs: 0, finalDiff: '', diffStat: '' };
+        return { ...sub, subtaskId: sub.id, id: `${job.id}-${sub.id}`, parentId: job.id, state: 'queued', implementer, ...(part ? { part } : {}), assignmentReason: implementer ? [suggested.reasons[0], tight].filter(Boolean).join(' ') : suggested.warnings.join(' '), rounds: [], unresolved: [], log: [], elapsedMs: 0, finalDiff: '', diffStat: '' };
       });
       job.planFeedback = []; job.unresolved = []; job.error = ''; job.state = 'plan-ready'; loop.changed(job); await loop.record(job); return;
     }
@@ -225,7 +234,7 @@ class SplitTasks {
     if (job.state === 'building' && !loop.cancelling.has(job.id)) loop.startSplit(job, false);
     return loop.view(job);
   }
-  async resume(id) {
+  async resume(id, { other = false } = {}) {
     const loop = this.loop, job = loop.jobs.get(String(id));
     if (!job?.split || !['needs-you', 'interrupted', 'stopped'].includes(job.state)) throw new Error('Resume a split task that needs you, was interrupted or was stopped.');
     if (loop.pending.has(job.id) || loop.cancelling.has(job.id)) throw new Error('Wait for this task to stop before resuming.');
@@ -249,10 +258,17 @@ class SplitTasks {
       if ((job.planRounds?.length || 0) >= 2) throw new Error('The plan used both review rounds. Start a new task with revised criteria.');
       job.state = 'planning';
     } else {
+      const given = new Map();
       for (const sub of job.subtasks) if (sub.state !== 'merged') {
         if (this.running.has(sub.id) || loop.children.has(sub.id)) throw new Error('A subtask process is still running.');
-        loop.assignment(sub.implementer, 'implementer');
+        if (other && ['needs-you', 'failed'].includes(sub.state)) {
+          const found = loop.dispatcher.elsewhere(sub, sub.implementer?.accountId);
+          if (!found.implementer) throw new Error(`No other account is free for ${sub.title}. Look at Usage.`);
+          const implementer = loop.assignment(found.implementer, 'implementer');
+          given.set(sub, { implementer, assignmentReason: found.reasons[0], reviewer: sub.reviewer?.accountId !== implementer.accountId ? sub.reviewer : found.reviewer ? loop.assignment(found.reviewer, 'reviewer') : null });
+        } else loop.assignment(sub.implementer, 'implementer');
       }
+      for (const [sub, change] of given) Object.assign(sub, change, { why: { ...sub.why, implementer: change.assignmentReason } });
       for (const sub of job.subtasks) if (sub.state !== 'merged') {
         sub.state = 'queued'; sub.resumeRounds = true; sub.error = ''; sub.finishedAt = null;
       }

@@ -16,7 +16,7 @@ function initialSettings(saved, folder, capabilities) {
   try { knowledgeWorker = normalizeKnowledgeWorker(saved.knowledgeWorker); } catch { knowledgeWorker = null; }
   try { skillAuto = normalizeSkillAuto(saved.skillAuto || {}, { recover: true }); } catch { skillAuto = {}; }
   const defaults = {
-    autoResolveTasks: true, autoApproveSmallPlans: false, notifications: true, restoreConsoles: true, confirmConsoleEnd: true, keepAwakeWhileWorking: true, suggestProjects: true, delegationPanels: true, phonePreviews: true,
+    autoResolveTasks: true, autoApproveSmallPlans: false, planSteps: 'auto', notifications: true, restoreConsoles: true, confirmConsoleEnd: true, keepAwakeWhileWorking: true, suggestProjects: true, delegationPanels: true, phonePreviews: true,
     agentPermissions: 'default', codexScrollback: true, sidebarCollapsed: false, trimStyle: 'classic', trimWidth: 1, lighting: 'static', lightingSpeed: 'normal', starDensity: 2, ambientMotion: true, launchEffect: true, cursorBlink: false,
     slotNames: {}, slotTrims: {}, rates: {}, grid: { columns: 3, rows: 3 },
     // Pixels. Workspaces from before this setting keep the size their consoles had.

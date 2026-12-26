@@ -25,8 +25,8 @@
 .task-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
 .task-actions button, .task-list button { min-height: 36px; }
 .task-status { display: inline-block; border: 1px solid var(--line); padding: 4px 8px; border-radius: 5px; font-size: 12px; color: var(--text, #e5e7ef); }
-.task-status[data-status=passed], .task-status[data-status=accepted] { color: #9be1bd; border-color: #345f4d; }
-.task-status[data-status=failed], .task-status[data-status=needs-you], .task-status[data-status=stale] { color: #ffd2ad; border-color: #76583b; }
+.task-status:is([data-status=passed], [data-status=accepted], [data-status=done]) { color: #9be1bd; border-color: #345f4d; }
+.task-status:is([data-status=failed], [data-status=needs-you], [data-status=stopped], [data-status=stale]) { color: #ffd2ad; border-color: #76583b; }
 .task-status:is([data-status=planning], [data-status=reviewing-plan], [data-status=plan-ready], [data-status=building], [data-status=implementing], [data-status=checking], [data-status=reviewing], [data-status=running]) { color: var(--accent); border-color: var(--accent); }
 .task-detail-heading, .task-step-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .task-detail p { font-size: 13px; line-height: 1.6; margin: 10px 0; overflow-wrap: anywhere; }

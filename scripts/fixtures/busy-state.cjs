@@ -126,7 +126,11 @@ function busyState(base, now = Date.now()) {
 
 // What the commands change in this workspace, and their answers.
 const without = (list, id) => { const index = list.findIndex(item => item.id === id); if (index >= 0) list.splice(index, 1); return true; };
+const changeTask = (state, id, change) => { const task = state.tasks.find(item => item.id === id); return Object.assign(task, change(task)); };
 const busyCommands = {
+  'tasks.stop': (state, { id }) => changeTask(state, id, () => ({ state: 'stopped' })),
+  'tasks.approveMessage': (state, { id }) => changeTask(state, id, task => ({ state: 'building', progress: Object.fromEntries(task.plan.subtasks.filter(sub => sub.kind !== 'question').map((sub, index) => [sub.id, index ? 'waiting' : 'implementing'])) })),
+  'tasks.continueMessage': (state, { id }) => changeTask(state, id, task => ({ state: 'building', error: '', stopped: undefined, progress: { ...task.progress, [task.stopped.itemId]: 'implementing' } })),
   settings: (state, payload) => Object.assign(state.settings, payload),
   'mobile.configure': (state, payload) => Object.assign(state.mobile, payload),
   'mobile.revoke': (state, id) => without(state.mobile.devices, id),

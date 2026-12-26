@@ -6,6 +6,7 @@ const fs = require('node:fs'), path = require('node:path'), http = require('node
 const { chromium, webkit, devices } = require('playwright');
 const { slicesFromLegacy } = require('../electron/projections.cjs');
 const { busyState, busyCommands, terminalText, shownPreviews } = require('./fixtures/busy-state.cjs');
+const { samplePlan } = require('./fixtures/sample-plans.cjs');
 const root = path.resolve(__dirname, '..'), dist = path.join(root, 'dist'), out = path.join(root, 'artifacts/busy-workspace');
 const argument = name => process.argv.find(value => value.startsWith(`--${name}=`))?.slice(name.length + 3).split(',').filter(Boolean);
 
@@ -36,6 +37,9 @@ const SCREENS = {
   'usage-add': [[rail('usage')], ['[data-action="usage-add"]']],
   projects: [[rail('projects')]],
   tasks: [[rail('projects')], ['[data-tasks-button]']],
+  'plan-ready': [[rail('projects')], ['[data-tasks-button]'], ['[data-task-details="item-store"] summary']],
+  'plan-running': [[rail('projects')], ['[data-tasks-button]']],
+  'plan-stopped': [[rail('projects')], ['[data-tasks-button]']],
   project: [[rail('projects')], ['[data-project-inspect]']],
   'project-new': [[rail('projects')], ['.page-heading [data-project-new]']],
   'plan-message': [[rail('projects')], ['[data-tasks-button]'], ['[data-message-composer] summary']],
@@ -55,8 +59,10 @@ const SCREENS = {
 const WITHOUT = { small: ['account-menu', 'more-tools'], side: ['account-menu', 'more-tools'], wide: ['more-tools'] };
 // Screens that need another state than the busy one.
 const withPreviews = state => { state.workbench.previews = shownPreviews(state.sessions); };
+const withPlan = stage => state => { state.tasks = [samplePlan(stage), ...state.tasks]; };
 const CHANGES = {
   'chat-previews': withPreviews, 'chat-preview': withPreviews, 'chat-preview-ideas': withPreviews,
+  'plan-ready': withPlan('ready'), 'plan-running': withPlan('running'), 'plan-stopped': withPlan('stopped'),
   'first-run': state => { state.settings.setupComplete = false; },
   'account-switching': state => {
     for (const [index, session] of state.sessions.slice(0, 2).entries()) Object.assign(session, { switching: true, switchTitle: index ? 'Changing the model settings' : 'Switching to Work', switchStep: index ? 'Reading the model list' : 'Opening the conversation' });

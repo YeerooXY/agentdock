@@ -88,6 +88,20 @@ test('phone DTO fixtures match the projection builders', () => {
   assert.ok(!JSON.stringify(dto('phone-task.json').output).includes('private criteria'));
 });
 
+test('a phone sees the steps of a plan, how far it is and who could take a stopped task over', () => {
+  const { samplePlan } = require('../scripts/fixtures/sample-plans.cjs');
+  const task = J.phoneTask(samplePlan('stopped')), [store, header, prices, rates] = task.plan.items;
+  assert.deepEqual(task.stopped, { kind: 'failed', task: 'Add the currency switch to the header', other: 'Work' });
+  assert.deepEqual([store.state, header.state, prices.state, rates.state], ['done', 'stopped', 'waiting', null]);
+  assert.equal(task.plan.checks, 'npm test'); assert.equal(store.steps.length, 3); assert.deepEqual(header.files, ['src/header/header.js', 'src/header/header.css']);
+  assert.deepEqual([prices.steps, rates.answer.length > 0], [[], true]);
+  assert.deepEqual([J.phoneTask(samplePlan('ready')).stopped, J.phoneTask(samplePlan('ready')).plan.items[0].state], [null, null]);
+  // Lanes of a split task use the same words. Before the approval they have no state.
+  const split = state => J.phoneTask({ id: 's', split: true, state, rounds: [], plan: { contracts: '', subtasks: [{ id: 'a', title: 'A', owns: [] }, { id: 'b', title: 'B', owns: [] }] }, subtasks: [{ subtaskId: 'a', state: 'merged' }, { subtaskId: 'b', state: 'queued' }] }).plan.items.map(item => item.state);
+  assert.deepEqual(split('building'), ['done', 'waiting']); assert.deepEqual(split('plan-ready'), [null, null]);
+  assert.deepEqual(P.secretPaths(task), []);
+});
+
 test('phone projection exposes allowlisted slices only, without secrets', () => {
   const { store, writers, phone } = setup();
   load(writers, store, legacy());

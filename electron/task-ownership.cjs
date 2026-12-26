@@ -27,7 +27,11 @@ function validGlob(value) {
   if (typeof value !== 'string' || !value || value.length > 500 || value.includes('..') || /[\x00-\x1f\\:]/.test(value) || value.startsWith('/') || value.startsWith('-') || value.startsWith('!') || value.split('/').some(part => !part || part === '.' || part.toLowerCase() === '.git')) return false;
   try { globRegex(value); return true; } catch { return false; }
 }
-function ownsFile(subtask, file) { return subtask.owns.some(pattern => globRegex(pattern).test(file.replaceAll('\\', '/'))); }
+function ownsFile(subtask, file) {
+  const name = file.replaceAll('\\', '/');
+  // Square brackets are also part of real names, such as app/[id]/page.tsx.
+  return subtask.owns.some(pattern => pattern.toLowerCase() === name.toLowerCase() || globRegex(pattern).test(name));
+}
 function outsideScope(task, files) {
   if (!task.owns?.length) return [];
   return [...new Set(files)].filter(file => !ownsFile(task, file) && !task.includedFiles?.includes(file));

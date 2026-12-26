@@ -6,6 +6,11 @@ int? _int(Object? v) => v is num ? v.toInt() : null;
 bool _bool(Object? v, [bool fallback = false]) => v is bool ? v : fallback;
 Map<String, dynamic>? _map(Object? v) =>
     v is Map ? Map<String, dynamic>.from(v) : null;
+List<String> _texts(Object? v) => [
+  if (v is List)
+    for (final item in v)
+      if (item is String) item,
+];
 List<Map<String, dynamic>> _maps(Object? v) => [
   if (v is List)
     for (final item in v)
@@ -177,6 +182,9 @@ class Task {
 
   /// The plan's items, present once a plan exists.
   final TaskPlan? plan;
+
+  /// Where a plan waits for its owner.
+  final StoppedPlan? stopped;
   const Task({
     required this.id,
     required this.title,
@@ -199,6 +207,7 @@ class Task {
     this.reviewer,
     this.kind = 'task',
     this.plan,
+    this.stopped,
   });
   factory Task.fromJson(Map<String, dynamic> j) => Task(
     id: _str(j['id']) ?? '',
@@ -222,18 +231,33 @@ class Task {
     reviewer: TaskWorker.fromJson(j['reviewer']),
     kind: _str(j['kind']) ?? 'task',
     plan: TaskPlan.fromJson(j['plan']),
+    stopped: StoppedPlan.fromJson(j['stopped']),
   );
 }
 
+/// `failed` (a task did not pass), `design` (concepts come first) or `closed`
+/// (Paddock closed or the owner stopped the plan). `other` names the account
+/// that could take the task over.
+class StoppedPlan {
+  final String kind, task;
+  final String? other;
+  const StoppedPlan({required this.kind, this.task = '', this.other});
+  static StoppedPlan? fromJson(Object? raw) {
+    final j = _map(raw), kind = _str(j?['kind']);
+    return kind == null ? null : StoppedPlan(kind: kind, task: _str(j!['task']) ?? '', other: _str(j['other']));
+  }
+}
+
 class TaskPlan {
-  final String contracts;
+  final String contracts, checks;
   final List<TaskPlanItem> items;
-  const TaskPlan({this.contracts = '', this.items = const []});
+  const TaskPlan({this.contracts = '', this.checks = '', this.items = const []});
   static TaskPlan? fromJson(Object? raw) {
     if (raw is! Map) return null;
     final items = raw['items'];
     return TaskPlan(
       contracts: _str(raw['contracts']) ?? '',
+      checks: _str(raw['checks']) ?? '',
       items: (items is List ? items : const [])
           .whereType<Map>()
           .map((item) => TaskPlanItem.fromJson(Map<String, dynamic>.from(item)))
@@ -244,7 +268,8 @@ class TaskPlan {
 
 class TaskPlanItem {
   final String id, title, kind, criteria, answer;
-  final String? size;
+  final String? size, state;
+  final List<String> steps, files;
   final TaskWorker? worker, reviewer;
   const TaskPlanItem({
     required this.id,
@@ -253,6 +278,9 @@ class TaskPlanItem {
     this.criteria = '',
     this.answer = '',
     this.size,
+    this.state,
+    this.steps = const [],
+    this.files = const [],
     this.worker,
     this.reviewer,
   });
@@ -263,6 +291,9 @@ class TaskPlanItem {
     criteria: _str(j['criteria']) ?? '',
     answer: _str(j['answer']) ?? '',
     size: _str(j['size']),
+    state: _str(j['state']),
+    steps: _texts(j['steps']),
+    files: _texts(j['files']),
     worker: TaskWorker.fromJson(j['worker']),
     reviewer: TaskWorker.fromJson(j['reviewer']),
   );

@@ -355,6 +355,25 @@ test('local implementation edits, runs checks and returns an independent review 
   assert.throws(() => f.loop.assignment({ accountId: STRATA_ACCOUNT }, 'implementer'), /available/);
 });
 
+test('a task starts with the files to read and the steps, and refuses files that the model on this PC cannot take', async t => {
+  const profiles = [{ id: 'strata', protocol: 'chat', url: 'http://localhost:9090/v1/chat/completions', keyId: '' }];
+  let brief = '';
+  const f = fixture(t, [{ output: JSON.stringify({ type: 'text', part: { text: 'Changed b.' } }) + '\n', edit, inspect: ({ args }) => { brief = fs.readFileSync(args[args.indexOf('-f') + 1], 'utf8'); } }, { type: 'check' }, { type: 'review' }], {
+    candidates: () => [...strataTaskCandidates(opencode.executable, profiles, { readiness: 'ready', available: true, context: 64000 }), claude], getProfiles: () => profiles, environment: () => ({})
+  });
+  fs.writeFileSync(path.join(f.repo, 'large.js'), 'x'.repeat(600000));
+  const local = { implementer: { accountId: STRATA_ACCOUNT }, owns: ['app.js'] };
+  await assert.rejects(f.start({ ...local, read: ['large.js'] }), /can take \d+ KB at once\. Split the task, name fewer files or choose another account/);
+  await assert.rejects(f.start({ ...local, read: ['gone.js'] }), /gone\.js does not exist/);
+  await assert.rejects(f.start({ ...local, steps: [''] }), /steps must list up to 12 instructions/);
+  await assert.rejects(f.start({ ...local, read: ['src/*.js'] }), /read must list up to 10 exact files/);
+  assert.equal(f.loop.jobs.size, 0); assert.equal(f.spawned.length, 0);
+  const job = await f.done(await f.start({ ...local, read: ['app.js'], steps: ['In app.js, change b to 2.', ' Keep a. '] }));
+  assert.equal(job.state, 'passed', job.error); assert.deepEqual(job.steps, ['In app.js, change b to 2.', 'Keep a.']);
+  assert.match(brief, /Read these files first:\napp\.js/); assert.match(brief, /Do these steps in order:\n1\. In app\.js, change b to 2\.\n2\. Keep a\./);
+  assert.match(f.spawned.at(-1).prompt, /The worker was told:[\s\S]*1\. In app\.js/, 'the reviewer knows what was asked');
+});
+
 test('local task refuses a removed profile before launching and local reviewers cannot edit', async t => {
   let profiles = [{ id: 'strata', protocol: 'chat', url: 'http://127.0.0.1:8080/v1/chat/completions', keyId: '' }];
   const candidates = [...strataTaskCandidates(opencode.executable, profiles), codex];
@@ -1386,6 +1405,24 @@ test('Stop keeps split worktrees; startup interrupts children and Resume skips m
   await restored.stop(resumed.id); await restored.pending.get(resumed.id);
   assert.ok(recovered.subtasks.every(sub => fs.existsSync(sub.workFolder)));
   assert.equal(recovered.subtasks[0].state, 'merged'); assert.equal(f.spawned[3].child.killed, true);
+});
+test('a stopped subtask goes on with another account when the owner asks for it', async t => {
+  const { defaults } = require('../electron/task-routing.cjs'), small = [codex, claude, kiro].map(({ id }) => ({ accountId: id, model: 'm' }));
+  const write = name => cwd => fs.writeFileSync(path.join(cwd, name), name + '\n');
+  const f = fixture(t, [planned(splitPlan(true)), { type: 'implement', edit: write('first.js') }, { type: 'implement', providerError: true, code: 1 }], {
+    getSettings: () => ({ routing: { ...defaults, discoverAccounts: false, small, medium: small, large: small, accountFunding: { [kiro.id]: 'included' } } }),
+    getLimits: () => [codex, claude].map(({ id }, index) => ({ accountId: id, observedAt: Date.now() - 1000, funding: 'included', windows: [{ key: 'week', usedPercent: 10 + index * 40 }] }))
+  });
+  const job = await readyPlan(f); await approvePlan(f, job, { assignments: { first: { accountId: codex.id }, second: { accountId: codex.id } } }); await f.done(job);
+  const second = job.subtasks[1];
+  assert.equal(job.subtasks[0].state, 'merged'); assert.equal(second.state, 'failed', second.error); assert.equal(second.implementer.accountId, codex.id);
+  const before = structuredClone([job.state, job.error, job.subtasks]), elsewhere = f.loop.dispatcher.elsewhere; f.loop.dispatcher.elsewhere = () => ({ implementer: null });
+  await assert.rejects(f.loop.resume(job.id, undefined, { other: true }), /No other account is free for Second module\. Look at Usage/);
+  assert.deepEqual([job.state, job.error, job.subtasks], before, 'a refusal changes nothing');
+  f.loop.dispatcher.elsewhere = elsewhere; f.script.push({ type: 'implement', edit: write('second.js') });
+  await f.loop.resume(job.id, undefined, { other: true }); await f.done(job);
+  assert.equal(second.implementer.accountId, claude.id); assert.equal(f.spawned.at(-1).executable, claude.executable); assert.equal(second.state, 'merged', second.error);
+  assert.equal(job.subtasks[0].implementer.accountId, codex.id, 'finished work keeps its worker'); assert.equal(job.state, 'passed', job.error);
 });
 test('scheduler provider slots are shared across tasks and cancelled queued work never starts', async t => {
   const f = fixture(t); const releases = [];

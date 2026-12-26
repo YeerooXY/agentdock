@@ -2,6 +2,7 @@
 const { normalizeKnowledgeMode, normalizeKnowledgeWorker } = require('./knowledge-policy.cjs');
 const { validateRouting } = require('./task-routing.cjs');
 const { normalizeDispatcher } = require('./message-dispatcher.cjs');
+const { normalizePlanSteps } = require('./plan-steps.cjs');
 const { frameStyles, lightingStyles } = require('./console-appearance.cjs');
 const { REVIEWERS } = require('./delegation.cjs');
 const { validateExplorerWidth } = require('./domain.cjs');
@@ -81,6 +82,7 @@ function desktopSettingsCommands(h) {
       if (payload?.routing !== undefined) next.routing = validateRouting(payload.routing);
       if (payload?.dispatcher !== undefined) next.dispatcher = normalizeDispatcher(payload.dispatcher);
       if (typeof payload?.autoApproveSmallPlans === 'boolean') next.autoApproveSmallPlans = payload.autoApproveSmallPlans;
+      if (payload?.planSteps !== undefined) next.planSteps = normalizePlanSteps(payload.planSteps);
       if (typeof payload?.notifications === 'boolean') next.notifications = payload.notifications;
       if (typeof payload?.phonePreviews === 'boolean') next.phonePreviews = payload.phonePreviews;
       if (typeof payload?.confirmConsoleEnd === 'boolean') next.confirmConsoleEnd = payload.confirmConsoleEnd;

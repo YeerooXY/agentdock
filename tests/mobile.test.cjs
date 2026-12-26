@@ -904,14 +904,16 @@ test('phones plan a message from the selected console and approve ready plans', 
   const f = await fixture(t), paired = await f.pair(), c = client(f, paired.data.token);
   t.after(() => c.ws.terminate()); await once(c.ws, 'open');
   const session = f.sessions.items.get('console-1'); session.cwd = f.root; session.accountId = 'claude:default';
-  const created = [], approved = [];
+  const created = [], approved = [], continued = [];
   const jobs = new Map([['split-1', { split: true, state: 'plan-ready' }], ['msg-1', { kind: 'owner-message', state: 'plan-ready' }], ['done', { state: 'passed' }]]);
   const tasks = { jobs,
     dispatcher: { create: async (args, { onStarted }) => { created.push(args); jobs.set('new', { kind: 'owner-message', state: 'planning' }); onStarted('new'); return new Promise(() => {}); },
-      approve: async ({ id }) => { approved.push(['message', id]); } },
+      approve: async ({ id }) => { approved.push(['message', id]); },
+      continue: async args => { if (args.id !== 'msg-1') throw Error('This plan has no task to continue.'); continued.push(args); } },
     approvePlan: async ({ id }) => { approved.push(['split', id]); } };
   f.m.getTasks = () => tasks;
-  assert.ok((await c.call('state')).capabilities.includes('tasks.plan'));
+  const { capabilities } = await c.call('state');
+  assert.ok(capabilities.includes('tasks.plan')); assert.ok(capabilities.includes('tasks.continue'));
   await assert.rejects(c.call('tasks.plan', { consoleId: session.id, text: 'Do it' }), /Select an open console/);
   await c.call('subscribe', { id: session.id });
   await assert.rejects(c.call('tasks.plan', { consoleId: session.id, text: '  ' }), /Enter what/);
@@ -928,6 +930,9 @@ test('phones plan a message from the selected console and approve ready plans', 
   assert.equal(await c.call('tasks.approve', { id: 'split-1' }), true);
   assert.deepEqual(approved, [['message', 'msg-1'], ['split', 'split-1']]);
   await assert.rejects(c.call('tasks.approve', { id: 'done' }), /no longer waiting/);
+  assert.equal(await c.call('tasks.continue', { id: 'msg-1', how: 'other', implementer: 'ignored' }), true);
+  assert.deepEqual(continued, [{ id: 'msg-1', how: 'other' }]);
+  await assert.rejects(c.call('tasks.continue', { id: 'done', how: 'same' }), /no task to continue/);
   tasks.dispatcher.create = async () => { throw Error('No eligible Small dispatcher route.'); };
   await assert.rejects(c.call('tasks.plan', { consoleId: session.id, text: 'Again' }), /No eligible/);
 });

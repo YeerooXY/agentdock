@@ -595,7 +595,7 @@ app.whenReady().then(() => guardStartup(async () => {
     getInstructions: (job, phase) => {
       const parent = tasks?.jobs.get(job.parentId), projectId = job.projectId || parent?.projectId;
       const knowledge = workbench.knowledgeAccess.brief({ ...job, documentationRole: phase?.role, projectId });
-      const skills = skillPacks.guidance({ role: phase?.role || 'builder', knowledgeEnabled: workbench.knowledgeAccess.enabled(projectId) });
+      const skills = phase?.small ? '' : skillPacks.guidance({ role: phase?.role || 'builder', knowledgeEnabled: workbench.knowledgeAccess.enabled(projectId) });
       return taskGuidance(hub?.config, job, parent, projects.brief(projectId), { ...phase, skills }) + (knowledge ? '\n\n' + knowledge : '');
     },
     environment: (id, provider) => id === 'opencode:strata' ? usageEnvironment(Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.toLowerCase().startsWith('paddock_')))) : taskAccounts.environment(id, provider),

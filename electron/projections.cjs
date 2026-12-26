@@ -49,6 +49,8 @@ function phoneTask(job) {
     error: text(job.error) || '', resultId: job.resultId || null, unresolved: Array.isArray(job.unresolved) ? job.unresolved.length : 0,
     acknowledgedAt: job.acknowledgedAt ?? null, dismissedAt: job.dismissedAt ?? null, supersededBy: job.supersededBy || null,
     kind: job.kind === 'owner-message' ? 'plan' : job.split === true ? 'split' : 'task', plan: phonePlan(job),
+    // Where a plan waits, and the account that could take the task over.
+    stopped: job.stopped ? { kind: job.stopped.kind, task: text(job.plan?.subtasks?.find(sub => sub.id === job.stopped.itemId)?.title) || '', other: job.stopped.other?.label || null } : null,
   };
 }
 // The plan's items, so a phone can read a plan before approving it.
@@ -56,10 +58,11 @@ function phonePlan(job) {
   const items = Array.isArray(job.plan?.subtasks) ? job.plan.subtasks : null;
   if (!items) return null;
   const split = new Map((job.subtasks || []).map(sub => [sub.subtaskId, sub]));
+  const lane = state => ({ merged: 'done', queued: 'waiting' }[state] || state);
   const clip = (value, max) => { const out = text(value) || ''; return out.length > max ? out.slice(0, max - 1) + '…' : out; };
-  return { contracts: clip(job.plan.contracts, 1200), items: items.slice(0, 20).map(sub => ({
-    id: String(sub.id || ''), title: clip(sub.title, 200), kind: sub.kind || 'build', size: sub.size || null,
-    criteria: clip(sub.criteria, 1500), answer: clip(sub.answer, 1500),
+  return { contracts: clip(job.plan.contracts, 1200), checks: clip(job.checks, 300), items: items.slice(0, 20).map(sub => ({
+    id: String(sub.id || ''), title: clip(sub.title, 200), kind: sub.kind || 'build', size: sub.size || null, state: job.progress?.[sub.id] || job.state !== 'plan-ready' && lane(split.get(sub.id)?.state) || null,
+    criteria: clip(sub.criteria, 1500), answer: clip(sub.answer, 1500), steps: (sub.steps || []).slice(0, 12).map(step => clip(step, 240)), files: (sub.owns || []).slice(0, 6).map(file => clip(file, 200)),
     worker: assignment(sub.implementer || split.get(sub.id)?.implementer), reviewer: assignment(sub.reviewer || split.get(sub.id)?.reviewer) })) };
 }
 function phoneProject(project) {

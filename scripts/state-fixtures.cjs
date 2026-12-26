@@ -143,7 +143,7 @@ const sessionIn = { id: 's1', slot: 2, name: 'Codex', provider: 'codex', alive: 
   env: { OPENAI_API_KEY: 'sk-test' }, worktree: { branch: 'feature', path: 'C:/w/feature', secretRoot: 'x' } };
 const taskIn = { id: 't1', parentId: null, projectId: 'p1', title: 'Fix tests', state: 'reviewing', workflow: 'current', startedAt: 1762000000000, finishedAt: null,
   rounds: [{}, {}], maxRounds: 3, implementer: { accountId: 'codex:default', provider: 'codex', label: 'Codex', model: 'gpt-6', env: { X: '1' } },
-  reviewer: null, error: '', resultId: null, unresolved: ['a'], criteria: 'long private criteria', finalDiff: 'diff --git', log: ['line'] };
+  reviewer: null, error: '', resultId: null, unresolved: ['a'], acknowledgedAt: 1762000100000, dismissedAt: null, supersededBy: 't2', criteria: 'long private criteria', finalDiff: 'diff --git', log: ['line'] };
 const projectIn = { id: 'p1', name: 'Paddock', color: '#47c', status: 'active', progress: { done: 1, total: 4 }, lastActiveAt: 1762000000000, createdAt: 1761000000000,
   folders: [{ path: 'C:/Users/me/Projects/agent-dock' }], instructions: 'private' };
 const reading = { accountId: 'claude:default', provider: 'claude', accountLabel: null, plan: 'Max', source: 'claude /usage', method: 'cli', observedAt: 1762000000000, precision: 'exact',

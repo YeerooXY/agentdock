@@ -24,6 +24,20 @@ Paddock looks on the usual ports: 11434 (Ollama), 1234 (LM Studio) and 8080 (lla
 
 Tasks start on it by themselves only when the server answers, the model can use tools and its context is at least 64K. The card says which of these is missing. A local task runs one checked round. A failed one is never repeated in the cloud by itself.
 
+## How work is split for it
+
+A small model does well with one clear change and badly with a whole request. While it takes tasks, Paddock plans like this:
+
+1. A stronger model of the console's account reads the code and writes the plan. It decides names, texts and data shapes, so the small model does not have to.
+2. Each small task names at most 3 files to change, the files to read first and 2 to 8 steps. Work that needs judgement across many files stays with your accounts.
+3. Paddock measures the files. With 64K of context, a task can have about 50 KB of them. If a task names no exact files or steps, or its files are too large, the planner corrects the plan once. A task that still does not fit goes to another account.
+4. The model gets its own task, your instructions and the names the tasks share. It does not get the rest of the request, skills or design references.
+5. The plan's command checks every task. If one stops, the plan waits and **Give it to** another account passes the task on, with a note of what is done and what is open.
+
+**Settings → Agents → Delegated tasks → Write plans in small steps** has three choices: with a model on this PC, always, never. **Always** also helps when small tasks go to a light cloud model.
+
+A plan in steps costs more to write than a short one, because the stronger model reads the code. The small tasks then cost nothing.
+
 ## What the card says
 
 | Status | Meaning |
@@ -59,10 +73,23 @@ The answer is unchecked. The agent that asked verifies it before using it.
 
 The worker may read and edit files in its folder and run the task's own check command. Other commands and web access stay off.
 
+`dock/task_candidates` also returns `smallParts`: what the model can take and how to write a task for it. `owns` names the files to change, `read` up to 10 files to read first, `steps` up to 12 instructions. Paddock refuses a task whose files do not fit.
+
+```json
+{
+  "title": "Keep the chosen currency",
+  "criteria": "loadCurrency() returns the saved currency, or \"EUR\" when nothing is saved.",
+  "owns": ["src/settings/currency.js"],
+  "read": ["src/settings/language.js"],
+  "steps": ["Create src/settings/currency.js in the style of src/settings/language.js.", "Export loadCurrency() and saveCurrency(code). The storage key is \"shop.currency\"."],
+  "implementer": { "accountId": "opencode:strata", "model": "strata/local" }
+}
+```
+
 ## Checks for contributors
 
 ```sh
-node --test tests/local-runtimes.test.cjs tests/local-models.test.cjs tests/local-assist.test.cjs
+node --test tests/local-runtimes.test.cjs tests/local-models.test.cjs tests/local-assist.test.cjs tests/plan-steps.test.cjs
 npm run build && node scripts/local-models-check.cjs
 node scripts/local-worker-check.cjs <path to the OpenCode program>
 ```

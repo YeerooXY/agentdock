@@ -63,6 +63,7 @@
     "dismissedAt": null,
     "supersededBy": "t2",
     "kind": "task",
-    "plan": null
+    "plan": null,
+    "stopped": null
   }
 }

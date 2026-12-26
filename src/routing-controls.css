@@ -8,6 +8,8 @@
 .routing-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 16px; }
 .routing-pair label { display: grid; gap: 6px; margin: 0; min-width: 0; }
 #routing-form select { width: 100%; min-width: 0; margin: 0; }
+.routing-steps { display: grid; gap: 8px; }
+.routing-steps label { display: grid; gap: 6px; margin: 0; max-width: 460px; }
 .routing-size { display: grid; gap: 8px; }
 .routing-size > button { justify-self: start; }
 .routing-row { display: flex; align-items: center; gap: 8px; }

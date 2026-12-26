@@ -1,11 +1,12 @@
 'use strict';
-// Uses the first run, the project dialog, project knowledge, the plan form, the settings search, the
+// Uses the first run, the project dialog, project knowledge, the plan form, a running plan, the settings search, the
 // More tools menu of a narrow console, the phone setup, the tool form and the accounts for delegated
 // tasks headlessly, with keyboard and mouse. Build the renderer first.
 // Usage: node scripts/release-flow-check.cjs [--profiles=pc,mac,android,iphone]
 const assert = require('node:assert/strict'), path = require('node:path');
 const { openWorkspace, serve, PROFILES } = require('./busy-workspace-check.cjs');
 const { moveOn } = require('./fixtures/busy-state.cjs');
+const { samplePlan } = require('./fixtures/sample-plans.cjs');
 const root = path.resolve(__dirname, '..');
 const chosen = process.argv.find(value => value.startsWith('--profiles='))?.slice(11).split(',') || ['pc', 'mac', 'android', 'iphone'];
 
@@ -68,6 +69,41 @@ async function planForm(page) {
   await page.evaluate(() => window.fixturePublish()); await page.waitForTimeout(150);
   assert.equal(await page.locator('#message-plan-checks').inputValue(), 'npm test', 'an update keeps the draft');
   assert.equal(await page.locator('#message-plan-checks').isVisible(), true, 'an update keeps the section open');
+}
+
+// A plan from its approval to a task that stops, with its details open while news arrives.
+async function plan(page, calls, state) {
+  await page.locator('.sidebar [data-page=projects]').click(); await page.locator('[data-tasks-button]').click();
+  const action = (name, how) => page.locator(`#task-content [data-task-action="${name}"]${how ? `[data-how="${how}"]` : ''}`), sent = name => calls.findLast(([method]) => method === name)?.[1];
+  const details = page.locator('#task-content details[open]'), focused = locator => locator.evaluate(node => node === document.activeElement);
+  const news = async change => { change(state.tasks[0]); await page.evaluate(() => window.fixturePublish()); await page.waitForTimeout(150); };
+  await page.locator('[data-task-details="item-switch"] > summary').focus(); await page.keyboard.press('Enter');
+  assert.match(await details.innerText(), /saveCurrency\(select\.value\)/, 'the details show the steps');
+  await page.locator('#message-plan-command').fill(''); assert.ok(await page.locator('#message-plan-command-hint').isVisible(), 'an empty command is explained');
+  await page.locator('#message-plan-command').fill('npm run check');
+  await news(task => { task.log = ['Reading']; task.parallelLimit = 5; });
+  assert.equal(await details.count(), 1, 'an update opens no other details'); assert.equal(await page.locator('#message-plan-command').inputValue(), 'npm run check', 'an update keeps the command');
+  await action('approveMessage').focus(); await page.keyboard.press('Enter'); await action('stop').waitFor();
+  await page.waitForFunction(() => document.activeElement?.dataset.taskAction === 'stop');
+  assert.deepEqual(sent('tasks.approveMessage'), { id: 'plan-ready', checks: 'npm run check' });
+  assert.match(await page.locator('.task-list [aria-current=true]').innerText(), /0 of 3 tasks done[\s\S]*Now: Keep the chosen currency/);
+  const { error, stopped, progress, state: held } = samplePlan('stopped');
+  await news(task => Object.assign(task, { error, stopped, progress, state: held }));
+  assert.ok(await focused(page.locator('#task-content button').first()) || await focusOf(page) !== 'body', 'a plan that stops keeps focus on a control');
+  // The account in the offer took other work meanwhile. The buttons follow, and the focus stays on its choice.
+  await action('continueMessage', 'skip').focus(); await news(task => { task.stopped = { ...stopped, other: null }; });
+  assert.ok(await focused(action('continueMessage', 'skip')), 'the focus stays on Leave it out'); assert.equal(await action('continueMessage', 'other').count(), 0);
+  assert.match(await page.locator('.message-plan').innerText(), /No other account is free for this task\./);
+  await news(task => { task.stopped = stopped; });
+  await action('continueMessage', 'other').focus(); await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.dataset.taskAction === 'stop');
+  assert.deepEqual(sent('tasks.continueMessage'), { id: 'plan-ready', how: 'other' });
+  // A stopped plan moves to the history. Continuing brings it back to the active ones.
+  await page.keyboard.press('Enter'); await page.locator('[data-task-action=filter][data-id=history][aria-pressed=true]').waitFor();
+  await news(task => { task.stopped = { kind: 'closed', itemId: 'switch' }; });
+  assert.equal(await action('continueMessage').innerText(), 'Continue'); await action('continueMessage').focus(); await page.keyboard.press('Space');
+  await page.locator('[data-task-action=filter][data-id=active][aria-pressed=true]').waitFor(); await action('stop').waitFor();
+  assert.notEqual(await focusOf(page), 'body', 'continuing keeps focus on a control');
 }
 
 async function search(page) {
@@ -159,6 +195,7 @@ async function taskAccounts(page, calls, state) {
   await choices.last().selectOption('claude-work claude-sonnet-5-6');
   await form.locator('[name=payment][data-account-id="kiro:default"]').selectOption('metered');
   await form.locator('[name=excludedModel][value="gemini-4-pro"]').check();
+  assert.equal(await form.locator('[name=planSteps]').inputValue(), 'auto'); await form.locator('[name=planSteps]').selectOption('always');
   moveOn(state, 1); await page.evaluate(() => window.fixturePublish()); await page.waitForTimeout(150);
   assert.equal(await choices.count(), saved + 1, 'news keeps the new row'); assert.equal(await choices.last().inputValue(), 'claude-work claude-sonnet-5-6');
   assert.equal(await form.locator('[name=payment][data-account-id="kiro:default"]').inputValue(), 'metered', 'news keeps a changed choice');
@@ -169,13 +206,14 @@ async function taskAccounts(page, calls, state) {
   const { routing } = calls.findLast(([method, payload]) => method === 'settings' && payload.routing)[1];
   assert.deepEqual(routing.small.at(-1), { accountId: 'claude-work', model: 'claude-sonnet-5-6' }); assert.equal(routing.small.length, saved);
   assert.deepEqual(routing.accountFunding, { 'kiro:default': 'metered' });
+  assert.equal(calls.findLast(([method]) => method === 'settings')[1].planSteps, 'always');
   assert.ok(routing.excludedModels.includes('gemini-4-pro')); assert.ok(routing.excludedModels.some(id => id.startsWith('opencode')), 'models that are not listed now stay excluded');
   assert.ok(await form.locator('[type=submit]').evaluate(node => node === document.activeElement), 'Save keeps focus');
 }
 
 (async () => {
   const server = await serve(), url = `http://127.0.0.1:${server.address().port}/`;
-  const flows = { firstRun: [firstRun, state => { state.settings.setupComplete = false; }], projectDialog: [projectDialog], knowledge: [knowledge], planForm: [planForm], search: [search], moreTools: [moreTools], toolForm: [toolForm], taskAccounts: [taskAccounts],
+  const flows = { firstRun: [firstRun, state => { state.settings.setupComplete = false; }], projectDialog: [projectDialog], knowledge: [knowledge], planForm: [planForm], plan: [plan, state => { state.tasks = [samplePlan('ready'), ...state.tasks]; }], search: [search], moreTools: [moreTools], toolForm: [toolForm], taskAccounts: [taskAccounts],
     phoneSetup: [phoneSetup, state => { state.mobile = { name: 'Studio PC', enabled: false, host: '', port: 47831, mode: 'tailscale', network: { firewall: 'allowed' }, devices: [], interfaces: [{ name: 'Tailscale', address: '100.64.0.5', tailscale: true }] }; }] };
   let failed = 0;
   try {

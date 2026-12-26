@@ -121,6 +121,13 @@ function mobileContentCommands(h) {
       else await tasks.approvePlan({ id: payload.id });
       return true;
     },
+    // A plan that waits at a task goes on the way the owner chooses.
+    'tasks.continue': async (_client, payload) => {
+      const tasks = h.tasks();
+      if (!tasks?.dispatcher) throw new Error('Tasks are unavailable on this PC.');
+      await tasks.dispatcher.continue({ id: payload.id, how: payload.how });
+      return true;
+    },
     'usage.turns': async (_client, payload) => {
       const getUsageTurns = h.usageTurns();
       if (typeof getUsageTurns !== 'function') throw new Error('Turn usage is unavailable on this host.');
