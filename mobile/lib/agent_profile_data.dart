@@ -14,7 +14,7 @@ const agentProfilesJson = r'''
       "selectors": [
         "›"
       ],
-      "banner": "^>_ OpenAI Codex",
+      "banner": "^>_ OpenAI Codex|^[▸•] |^/[a-z]+ - |^Worked for ",
       "emptyPrompts": [
         "› Ask Codex to do anything"
       ]

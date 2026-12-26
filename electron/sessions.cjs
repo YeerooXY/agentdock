@@ -21,6 +21,7 @@ const { SessionLauncher, publicSession } = require('./session-launch.cjs');
 const { SessionEventRuntime } = require('./session-runtime.cjs');
 const { AccountSwitching, switchBlock } = require('./account-switching.cjs');
 const { sessionPolicy } = require('./providers/index.cjs');
+const { chatAvailable } = require('./mobile-chat.cjs');
 
 const isPanel = item => ['code', 'web', 'review'].includes(item?.kind);
 const MODEL_ID = /^[a-zA-Z0-9][a-zA-Z0-9._:/\[\]@+-]{0,199}$/;
@@ -119,6 +120,8 @@ class Sessions extends EventEmitter {
     ...publicSession(item),
     consoleCapabilities: consoleCapabilities(item, this.ownerConsoles, !!this.workerBridge),
     switchMethod: item.remote || item.taskId ? 'none' : settingsAdapter(item.provider).switchMethod,
+    // Only here is the account's folder known. It never leaves this list.
+    chat: chatAvailable(item),
       ...(this.accounts && !item.taskId && settingsAdapter(item.provider).switchMethod === 'resume' && !['login', 'setup'].includes(item.purpose) ? {
       switchTargets: this.accounts.choices(item.provider).filter(x => x.id !== item.accountId).map(({ id, label, loginCompletedAt }) => ({ id, label, ready: id.endsWith(':default') || !!loginCompletedAt })),
       switchBlock: switchBlock(item, this.isBusy(item.id))
@@ -251,6 +254,7 @@ class Sessions extends EventEmitter {
     if (typeof data !== 'string' || data.length > 65536) throw new Error('Terminal input is too large.');
     if (!sessionPolicy(item.provider).focusReports && (data === '\x1b[I' || data === '\x1b[O')) return;
     item.terminal.write(data);
+    this.eventRuntime.typed(item, data);
     const ownerTurn = !draft && /[\r\n]/.test(data);
     if (this.ownerConsoles && !draft && data && (!data.startsWith('\x1b') || data.startsWith('\x1b[200~'))) {
       const now = Date.now();
@@ -259,8 +263,8 @@ class Sessions extends EventEmitter {
         lastTypingInteraction.set(item, now);
       }
     }
-    if (!draft && !data.startsWith('\x1b')) item.lastInputAt = Date.now();
-    if (ownerTurn && cliAgents.has(item.provider) && !item.remote) {
+    if (!draft && (data === '\x1b' || !data.startsWith('\x1b'))) item.lastInputAt = Date.now();
+    if (ownerTurn && !item.request && cliAgents.has(item.provider) && !item.remote) {
       // Enter during a turn often answers a permission question; between turns it sends a message.
       if (!item.turnEvents || !['active', 'attention'].includes(item.state)) this.emit('owner-message', item);
       item.state = 'active'; item.updatedAt = Date.now(); this.emit('changed');

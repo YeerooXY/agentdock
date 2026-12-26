@@ -35,6 +35,8 @@
       "stop": true
     },
     "draftSupported": true,
+    "chat": true,
+    "request": "9f8e7d6c5b4a",
     "cwd": "C:/Users/me/Projects/x",
     "env": {
       "OPENAI_API_KEY": "sk-test"
@@ -84,12 +86,13 @@
     "sliceId": null,
     "steeringState": null,
     "steeringSupported": false,
-    "chat": false,
+    "chat": true,
     "consoleCapabilities": {
       "input": true,
       "stop": true
     },
     "draftSupported": true,
+    "request": "9f8e7d6c5b4a",
     "switchOffer": null,
     "worktree": {
       "branch": "feature",

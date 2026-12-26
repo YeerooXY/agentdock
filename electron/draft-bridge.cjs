@@ -52,8 +52,8 @@ class DraftBridge {
         this.pending.delete(key);
         // An editor that opened but never answered could still take the next request.
         if (pending.claimed) this.blocked.add(key);
-        reject(new Error(pending.claimed ? 'Paddock could not read the draft in this console. The console is still running.'
-          : 'This console did not open its message box. Close any open menu or question in it, then try again.'));
+        reject(pending.claimed ? new Error('Paddock could not read the draft in this console. The console is still running.')
+          : Object.assign(new Error('This console did not open its message box. Close any open menu or question in it, then try again.'), { code: 'message-box' }));
       }, this.timeout);
       this.pending.set(key, pending);
     });

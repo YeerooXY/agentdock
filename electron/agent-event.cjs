@@ -58,6 +58,13 @@ async function accept(raw) {
       if (['ready', 'attention', 'error'].includes(event.state)) {
         try { const summary = require('./alert-summary.cjs').hookSummary(mode === 'codex-notify' ? mode : name, input); if (summary) event.summary = summary; } catch {}
       }
+      if (name === 'PermissionRequest') {
+        const { requestDigest, requestsFile, requestLine } = require('./request-digest.cjs');
+        // Claude Code also reports its own question this way. That one asks about no command.
+        event.request = input.tool_name === 'AskUserQuestion' ? '' : requestDigest(input.tool_name, input.tool_input);
+        // Several can be open at once, and the state keeps only the last of them.
+        try { fs.mkdirSync(path.join(root, 'events'), { recursive: true }); fs.appendFileSync(requestsFile(root, session, launchId), requestLine(input), { mode: 0o600 }); } catch {}
+      }
       if (name === 'UserPromptSubmit') {
         try {
           const reading = readJson(eventFile('usage'), {});

@@ -8,8 +8,9 @@ const { resolveSelection } = require('./model-selection.cjs');
 const { hasClaudeEditorContext, validateDraftText } = require('./draft-policy.cjs');
 const { ordinaryConsole } = require('./worker-sessions.cjs');
 const { publicSession, plainTerminalText } = require('./session-launch.cjs');
-const { screenText } = require('./terminal-screen.cjs');
+const { screenText, menuOpen } = require('./terminal-screen.cjs');
 const { cleanReplay } = require('./switch-replay.cjs');
+const { setupNeeded } = require('./providers/strategies/common.cjs');
 
 // How long the new CLI may take to open a conversation of hundreds of megabytes.
 const OPENING_MS = 90000;
@@ -22,6 +23,8 @@ function switchBlock(item, busy) {
   if (item.state === 'active' || busy) return 'Wait until the current reply is finished.';
   return item.state === 'attention' ? 'Answer the question in this console first.' : null;
 }
+
+const asks = async session => menuOpen(await screenText(session));
 
 class AccountSwitching {
   constructor(host) { this.host = host; }
@@ -132,6 +135,16 @@ class AccountSwitching {
     return second;
   }
 
+  // The draft in the new console, or null while the program asks something there. The person answers it, not Paddock.
+  async captureStagedDraft(session) {
+    if (await asks(session)) return null;
+    try { return await this.captureNativeDraft(session); }
+    catch (error) {
+      if (error.code === 'message-box' && await asks(session)) return null;
+      throw error;
+    }
+  }
+
   // The new program gets the size of its console, and the drawings of the checks go. Output that cannot be tidied stays.
   async tidyStage(session, before, size) {
     const checked = session.buffer, stage = { cols: session.cols, rows: session.rows }, sequence = session.sequence;
@@ -226,6 +239,8 @@ class AccountSwitching {
         const selection = settingsSelection ? resolveSelection(await h.getModels(source.provider, source.accountId), settingsSelection, source) : null;
         if (h.items.get(id) !== source || !source.alive || source.dismissed || source.launchId !== launchId) throw new Error('This console changed. Reopen the model choices.');
         step('Checking your draft');
+        // The keys that read a draft would land in an open question or menu.
+        if (await asks(source)) throw new Error('Answer the question or close the menu in this console first.');
         const draft = await this.captureNativeDraft(source);
         strategy.checkDraft(draft, 'source', { hasClaudeEditorContext });
         step(settingsSelection ? 'Finding the conversation' : 'Copying the conversation');
@@ -264,9 +279,16 @@ class AccountSwitching {
         step('Checking the new console');
         let unchecked = null;
         if (opened?.draft == null) { await this.waitForOutputIdle(stageSession); unchecked = stageSession.buffer; }
-        const targetDraft = opened?.draft ?? await this.captureNativeDraft(stageSession);
-        strategy.checkDraft(targetDraft, 'target', { hasClaudeEditorContext });
-        if (targetDraft !== '') throw new Error('The selected account opened with a draft already present. Keep the original console open.');
+        const targetDraft = opened?.draft ?? await this.captureStagedDraft(stageSession);
+        if (targetDraft === null) {
+          // The console opens with the question, unless a draft has to go into the message box behind it.
+          if (draft !== '' || strategy.stageFailure({ screen: await screenText(stageSession), targetLabel: target.label })) {
+            throw new Error(settingsSelection ? `${strategy.label} asks a question first. Send or clear your draft, then try again.` : setupNeeded(target.label, 'asks a question first'));
+          }
+        } else {
+          strategy.checkDraft(targetDraft, 'target', { hasClaudeEditorContext });
+          if (targetDraft !== '') throw new Error('The selected account opened with a draft already present. Keep the original console open.');
+        }
         // The new composer was just read twice and is empty, like the draft.
         if (draft !== '') {
           const marker = `PDK${crypto.randomUUID().replaceAll('-', '')}`;
@@ -298,7 +320,9 @@ class AccountSwitching {
         staged = publicSession(stageSession);
       } catch (error) {
         const stageSession = stageLaunchId && h.pendingStages.get(stageLaunchId);
-        const failure = stageSession ? strategy.stageFailure({ screen: await screenText(stageSession), targetLabel: target.label }) : null;
+        // Nobody can close a menu or answer a question in the hidden new console.
+        const failure = stageSession ? strategy.stageFailure({ screen: await screenText(stageSession), targetLabel: target.label })
+          || (error.code === 'message-box' ? settingsSelection ? 'The restarted console did not open its message box. Try again.' : setupNeeded(target.label, 'did not open its message box') : null) : null;
         if (failure && h.items.get(id) === source && source.alive && !source.dismissed) {
           error = new Error(failure);
           h.emit('changed');

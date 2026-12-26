@@ -49,7 +49,7 @@ function mobileConsoleCommands(h) {
       return h.sessions.create(options, accountId ? { accountId } : undefined);
     },
     'console.chat': (client, payload) => fromChat(client, payload, session => h.chat.read(session, { epoch: payload.epoch, after: payload.after })),
-    'console.question': (client, payload) => fromChat(client, payload, async session => ({ questions: await h.chat.question(session) })),
+    'console.question': (client, payload) => fromChat(client, payload, async session => ({ questions: await h.chat.question(session), request: await h.chat.request(session) })),
     'console.skills': async (client, payload) => {
       const session = h.sessions.items.get(payload.id);
       if (!h.skillSources || client.selected !== payload.id || !session?.alive || session.dismissed || (session.launchId || null) !== (payload.launchId ?? null)) throw new Error('Select the current console first.');

@@ -44,4 +44,4 @@ function deriveScreenProfiles(adapters) {
   return { version: PROFILE_VERSION, menu: { ...MENU }, providers };
 }
 
-module.exports = { PROFILE_VERSION, deriveScreenProfiles, screenProblem };
+module.exports = { PROFILE_VERSION, deriveScreenProfiles, screenProblem, validPattern };

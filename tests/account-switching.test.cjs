@@ -25,9 +25,10 @@ const accountEnvNames = ['CODEX_HOME', 'CODEX_SQLITE_HOME', 'OPENAI_API_KEY', 'C
 function saveEnvironment() { return Object.fromEntries(accountEnvNames.map(name => [name, process.env[name]])); }
 function restoreEnvironment(saved) { for (const [name, value] of Object.entries(saved)) value === undefined ? delete process.env[name] : process.env[name] = value; }
 
+const startQuestion = '\x1b[1mMake auto mode your default permission mode?\x1b[22m\r\n\r\n\x1b[36m❯ Yes, set auto mode as my default permission mode\x1b[39m\r\n  No, keep manual mode\r\n\r\nenter to confirm · esc to decline\r\n';
 const resumeDialog = '\x1b[1mResume this conversation?\x1b[22m\r\nThis conversation has been inactive for 7s and is 385.2k\r\ntokens long.\r\n\x1b[36m❯ 1. Resume\x1b[39m\r\n  2. Start a new conversation\r\n';
 
-async function fixture(t, { model = 'gpt-5.2-codex', failResumeTarget = false, failSameResume = false, failTrustTarget = false, holdStageReady = false, deferStageSetup = false, bridgeTimeout = 12000, onEditorExit = null, claudeResumeDialog = false, claudeLines = null } = {}) {
+async function fixture(t, { model = 'gpt-5.2-codex', failResumeTarget = false, failSameResume = false, failTrustTarget = false, holdStageReady = false, deferStageSetup = false, bridgeTimeout = 12000, onEditorExit = null, claudeResumeDialog = false, claudeStartQuestion = null, claudeLines = null } = {}) {
   const root = tempRoot('paddock-account-switch-'), workspace = path.join(root, 'project');
   fs.mkdirSync(workspace);
   const accounts = new AccountProfiles(root, { env: process.env, home: path.join(root, 'home') });
@@ -45,9 +46,9 @@ async function fixture(t, { model = 'gpt-5.2-codex', failResumeTarget = false, f
   const stageSetupStarted = new Promise(resolve => { markStageSetupStarted = resolve; });
 
   class FakeTerminal {
-    constructor(options, exitCode, { initialOutput = 'READY\r\n', holdReady = false, suppressEditor = false, dialog = false, lines = null } = {}) {
+    constructor(options, exitCode, { initialOutput = 'READY\r\n', holdReady = false, suppressEditor = false, dialog = false, lateDialog = null, lines = null } = {}) {
       this.options = options; this.handlers = []; this.exits = []; this.draft = ''; this.writes = []; this.killed = false; this.exitCode = exitCode;
-      this.suppressEditor = suppressEditor; this.dialog = dialog; this.lines = lines;
+      this.suppressEditor = suppressEditor; this.dialog = dialog; this.lateDialog = lateDialog; this.lines = lines;
       if (!holdReady) setImmediate(() => { this.emitData(initialOutput); if (this.exitCode != null) this.emitExit(this.exitCode); });
     }
     onData(handler) { this.handlers.push(handler); }
@@ -56,7 +57,8 @@ async function fixture(t, { model = 'gpt-5.2-codex', failResumeTarget = false, f
     emitExit(exitCode) { if (this.killed) return; this.killed = true; for (const handler of this.exits) handler({ exitCode }); }
     write(data) {
       this.writes.push(data);
-      // An unanswered resume dialog swallows every key except its answer.
+      if (this.lateDialog && !this.dialog) { this.dialog = true; setImmediate(() => this.emitData(this.lateDialog)); }
+      // An unanswered question swallows every key except its answer.
       if (this.dialog) {
         if (data === '\r') { this.dialog = false; setImmediate(() => this.emitData('CLAUDE READY\r\n')); }
         return;
@@ -132,8 +134,8 @@ async function fixture(t, { model = 'gpt-5.2-codex', failResumeTarget = false, f
           accountId: options.env.PADDOCK_ACCOUNT_ID, providerSessionId: threadId, model: 'claude-sonnet-4-5'
         }));
         if (options.env.CLAUDE_CONFIG_DIR) {
-          const dialog = claudeResumeDialog && args.includes('--resume');
-          const terminal = new FakeTerminal(options, null, { initialOutput: dialog ? resumeDialog : claudeLines?.join('\r\n') || 'CLAUDE READY\r\n', dialog, lines: claudeLines }); terminals.push(terminal); return terminal;
+          const resumed = args.includes('--resume'), question = resumed && claudeResumeDialog ? resumeDialog : resumed && claudeStartQuestion === 'at once' ? startQuestion : null;
+          const terminal = new FakeTerminal(options, null, { initialOutput: question || claudeLines?.join('\r\n') || 'CLAUDE READY\r\n', dialog: !!question, lateDialog: resumed && claudeStartQuestion === 'late' ? startQuestion : null, lines: claudeLines }); terminals.push(terminal); return terminal;
         }
       }
       const env = { ...options.env };
@@ -857,6 +859,55 @@ test('Claude settings answer the resume dialog before capturing the draft, and n
   await assert.rejects(g.sessions.switchSettings({ id: other.id, launchId: other.launchId, model: 'opus', effort: 'high', confirmConversationReload: true }), /did not open its message box/);
   assert.deepEqual(failures.map(x => [x.provider, x.settings, x.step]), [['claude', true, 'Checking the new console']]);
   assert.equal(g.sessions.items.get(other.id), kept); assert.equal(kept.terminal.killed, false);
+});
+
+async function openClaude(f, draft = '') {
+  writeClaudeHistory(f.firstClaude.configDir, threadId);
+  const source = await f.sessions.create({ provider: 'claude', cwd: f.workspace, model: 'sonnet' }, { accountId: f.firstClaude.id, claudeTarget: { kind: 'native', path: process.execPath } });
+  await new Promise(resolve => setTimeout(resolve, 5)); f.sessions.scanEvents();
+  const original = f.sessions.items.get(source.id); original.state = 'ready'; original.terminal.draft = draft;
+  return { original, switchTo: () => f.sessions.switchAccount({ id: source.id, launchId: source.launchId, targetAccountId: f.secondClaude.id }),
+    apply: () => f.sessions.switchSettings({ id: source.id, launchId: source.launchId, model: 'opus', effort: 'high', confirmConversationReload: true }) };
+}
+
+test('a question the program asks at its start opens with the console and waits for the person', async t => {
+  for (const claudeStartQuestion of ['at once', 'late']) {
+    const f = await fixture(t, { claudeStartQuestion }), { original, switchTo } = await openClaude(f);
+    // Only the check that meets the question may time out; the draft before it starts real processes.
+    if (claudeStartQuestion === 'late') f.sessions.accountSwitching.answerResumePrompt = async () => { f.sessions.draftBridge.timeout = 300; };
+    const result = await switchTo(), current = f.sessions.items.get(result.id);
+    assert.equal(result.accountId, f.secondClaude.id); assert.equal(original.terminal.killed, true);
+    assert.equal(current.terminal.dialog, true, 'the question is still open');
+    assert.deepEqual(current.terminal.writes, claudeStartQuestion === 'late' ? ['\x07'] : [], 'no answer was typed');
+    assert.match(current.buffer, /Make auto mode your default permission mode\?/);
+    assert.equal(f.sessions.list().find(item => item.id === result.id).switching, false);
+  }
+});
+
+test('an open question or menu stops a switch before any key reaches it', async t => {
+  const f = await fixture(t), { original, switchTo, apply } = await openClaude(f, 'Claude draft');
+  // The person looked at the question, so the console no longer says that it needs them.
+  original.buffer += startQuestion; original.state = 'open';
+  for (const attempt of [switchTo, apply]) await assert.rejects(attempt(), { message: 'Answer the question or close the menu in this console first.' });
+  assert.deepEqual(original.terminal.writes, []); assert.equal(f.terminals.length, 1, 'no second console was started');
+  assert.equal(original.terminal.draft, 'Claude draft'); assert.equal(original.switching, false);
+});
+
+test('a start question keeps the console with a draft, and the message says where to answer it', async t => {
+  const f = await fixture(t, { claudeStartQuestion: 'at once' }), { original, switchTo, apply } = await openClaude(f, 'Claude draft');
+  await assert.rejects(switchTo(), { message: 'Claude Backup asks a question first. Select "Set up Claude Backup" in this console\'s account menu and answer the question there. This console is still running.' });
+  await assert.rejects(apply(), { message: 'Claude Code asks a question first. Send or clear your draft, then try again.' });
+  assert.equal(f.sessions.items.get(original.id), original); assert.equal(original.terminal.killed, false); assert.equal(original.terminal.draft, 'Claude draft');
+  assert.equal(f.terminals.filter(terminal => !terminal.killed).length, 1, 'the consoles that were not used are closed');
+});
+
+test('a new console without a message box never asks for keys in a console nobody can see', async t => {
+  const f = await fixture(t, { claudeResumeDialog: true }), { original, switchTo, apply } = await openClaude(f);
+  f.sessions.accountSwitching.answerResumePrompt = async () => { f.sessions.draftBridge.timeout = 300; };
+  await assert.rejects(switchTo(), /^Error: Claude Backup did not open its message box\. Select "Set up Claude Backup" in this console's account menu/);
+  f.sessions.draftBridge.timeout = 12000;
+  await assert.rejects(apply(), { message: 'The restarted console did not open its message box. Try again.' });
+  assert.equal(f.sessions.items.get(original.id), original); assert.equal(original.terminal.killed, false);
 });
 
 test('a restored console resumes with the model chosen through idle settings', async t => {

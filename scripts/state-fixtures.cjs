@@ -117,9 +117,9 @@ const scripts = [
     ch(1, [{ kind: 'reset', slice: 'projects', rev: 1, value: coll() }]),
   ] },
   { name: 'phone view', view: 'phone', description: 'The phone applies its own slice kinds: usage is a collection of accounts.', steps: [
-    { ...welcome, slices: ['usage', 'results'] },
-    ch(1, [{ kind: 'reset', slice: 'usage', rev: 2, value: coll({ id: 'codex:default', label: 'Codex' }) }, { kind: 'reset', slice: 'results', rev: 1, value: { unread: 0, count: 0 } }]),
-    ch(2, [{ kind: 'patch', slice: 'usage', baseRev: 2, rev: 3, upsert: { 'codex:default': { id: 'codex:default', label: 'Codex', inUse: true } }, remove: [] }, { kind: 'replace', slice: 'results', baseRev: 1, rev: 2, value: { unread: 1, count: 1 } }]),
+    { ...welcome, slices: ['usage'] },
+    ch(1, [{ kind: 'reset', slice: 'usage', rev: 2, value: coll({ id: 'codex:default', label: 'Codex' }) }]),
+    ch(2, [{ kind: 'patch', slice: 'usage', baseRev: 2, rev: 3, upsert: { 'codex:default': { id: 'codex:default', label: 'Codex', inUse: true } }, remove: [] }]),
   ] },
   { name: 'ping and error', description: 'Ping is answered with its nonce; error is surfaced.', steps: [
     welcome, { type: 'ping', nonce: 'n7' }, { type: 'error', code: 'unauthorized', message: 'This phone was removed.' },
@@ -139,7 +139,7 @@ write('sequences.json', sequences);
 const sessionIn = { id: 's1', slot: 2, name: 'Codex', provider: 'codex', alive: true, state: 'active', cols: 120, rows: 30, consoleKey: 'k1', projectId: 'p1',
   remote: null, updatedAt: 1762000000000, providerSessionId: 'thread-1', model: 'GPT-6', modelId: 'gpt-6', effort: 'high', settingsAt: 1762000000000,
   launchId: 'l1', accountId: 'codex:default', accountLabel: 'Codex', switchTargets: [{ id: 'codex:work', label: 'Work', ready: true }], switching: false,
-  purpose: 'agent', taskId: null, consoleCapabilities: { input: true, stop: true }, draftSupported: true, cwd: 'C:/Users/me/Projects/x',
+  purpose: 'agent', taskId: null, consoleCapabilities: { input: true, stop: true }, draftSupported: true, chat: true, request: '9f8e7d6c5b4a', cwd: 'C:/Users/me/Projects/x',
   env: { OPENAI_API_KEY: 'sk-test' }, worktree: { branch: 'feature', path: 'C:/w/feature', secretRoot: 'x' } };
 const taskIn = { id: 't1', parentId: null, projectId: 'p1', title: 'Fix tests', state: 'reviewing', workflow: 'current', startedAt: 1762000000000, finishedAt: null,
   rounds: [{}, {}], maxRounds: 3, implementer: { accountId: 'codex:default', provider: 'codex', label: 'Codex', model: 'gpt-6', env: { X: '1' } },

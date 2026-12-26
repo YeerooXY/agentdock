@@ -2,9 +2,9 @@
 module.exports = {
   id: 'codex',
   settings: { strategy: 'codex' },
-  session: { identityEvents: 'uuid', persistConversation: true, recentUsageDefaultOnly: true, focusReports: false, steering: true },
+  session: { identityEvents: 'uuid', persistConversation: true, recentUsageDefaultOnly: true, focusReports: false, steering: true, titles: { works: '^[⠀-⣿] ', asks: 'Action Required' } },
   console: { modelChoices: true, mobileModelChoices: true, liveModelMenu: true, permissions: true },
-  screen: { selectors: ['›'], banner: '^>_ OpenAI Codex', emptyPrompts: ['› Ask Codex to do anything'] },
+  screen: { selectors: ['›'], banner: '^>_ OpenAI Codex|^[▸•] |^/[a-z]+ - |^Worked for ', emptyPrompts: ['› Ask Codex to do anything'] },
   catalog: {
     name: 'Codex',
     command: 'codex',

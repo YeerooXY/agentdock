@@ -49,6 +49,8 @@ test('adapter schema rejects malformed adapters', () => {
     [a => { a.session = { identityEvents: 'guess' }; }, /identity event policy/],
     [a => { a.session = { focusReports: 'yes' }; }, /session flags/],
     [a => { a.session = { steering: 'yes' }; }, /session flags/],
+    [a => { a.session = { titles: { works: '(' } }; }, /pattern for work/],
+    [a => { a.session = { titles: { works: '^x', sleeps: 'y' } }; }, /unknown titles field/],
     [a => { a.console = { permissions: 'yes' }; }, /console.permissions/],
     [a => { a.console = { unknown: true }; }, /unknown console/],
     [a => { a.session = { instructionFiles: ['../AGENTS.md'] }; }, /distinct basenames/],
@@ -77,6 +79,7 @@ test('session policies are immutable, serializable and safe for unknown provider
   assert.equal(registry.sessionPolicy('antigravity').identityEvents, 'tagged-uuid');
   assert.deepEqual(registry.ids.filter(id => registry.sessionPolicy(id).persistConversation), ['codex', 'claude', 'antigravity']);
   assert.deepEqual(registry.sessionPolicy('copilot').instructionFiles, ['PADDOCK.md', 'AGENTS.md']);
+  assert.deepEqual(registry.ids.filter(id => registry.sessionPolicy(id).titles), ['codex', 'claude']);
   assert.equal(registry.sessionPolicy('__proto__').identityEvents, 'none');
   assert.equal(Object.isFrozen(registry.sessionPolicy('copilot').instructionFiles), true);
   for (const adapter of registry.adapters) assert.deepEqual(structuredClone(adapter), JSON.parse(JSON.stringify(adapter)));

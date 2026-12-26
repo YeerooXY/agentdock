@@ -172,7 +172,7 @@ test('the phone gets previews only while the owner allows it', async t => {
 
 test('Enter between turns is a new message, Enter during a turn may answer a question', () => {
   const heard = [], item = { id: 'one', provider: 'claude', alive: true, state: 'ready', turnEvents: true, terminal: { write() {} } };
-  const sessions = Object.assign(Object.create(Sessions.prototype), { items: new Map([['one', item]]), emit: (name, value) => { if (name === 'owner-message') heard.push(value.id); } });
+  const sessions = Object.assign(Object.create(Sessions.prototype), { items: new Map([['one', item]]), eventRuntime: { typed() {} }, emit: (name, value) => { if (name === 'owner-message') heard.push(value.id); } });
   sessions.write('one', 'hello'); assert.deepEqual(heard, []);
   sessions.write('one', '\r'); assert.deepEqual(heard, ['one']);
   sessions.write('one', '\r'); item.state = 'attention'; sessions.write('one', '\r');
@@ -187,6 +187,26 @@ test('an open question is told apart from the message box and from work in progr
   assert.equal(menuOpen('\u203a 1. Yes, proceed (y)\n  2. No (n)\n\n  Press enter to confirm or esc to cancel'), true);
   assert.equal(menuOpen(' \u276f 1. first point I wrote\n\n\u25cf Working\n\n\u276f \n  ? for shortcuts'), false);
   assert.equal(menuOpen(' \u276f 1. first point\n Thinking (esc to interrupt)'), false);
+  assert.equal(menuOpen('Which colour?\n\n  \u203a 1. Blue   Like the sky\n    2. Green  Like grass\n\n  tab to add notes | enter to submit answer\n  esc to interrupt'), true, 'a question of Codex');
   assert.equal(menuOpen(''), false);
+  // Claude Code's offer at the start has answers without numbers.
+  const offer = footer => `Make auto mode your default?\n\n  \u276f Yes, set auto mode as my default\n    permission mode\n    No, keep manual mode\n \u2191 2 more lines\n  ${footer}`;
+  assert.equal(menuOpen(offer('enter to confirm \u00b7 esc to decline')), true);
+  assert.equal(menuOpen(offer('Not answered yet \u00b7 \u2191/\u2193 to choose \u00b7 esc to decline')), true);
+  assert.equal(menuOpen('\u276f a message I sent\n\n\u25cf Working\n\n\u276f\n  esc to int\u2026'), false, 'a narrow status line');
+  assert.equal(menuOpen('\u276f a draft\n  Esc again to clear'), false);
+  const rule = '\u2500'.repeat(20);
+  assert.equal(menuOpen(`${rule}\n\u276f 1. fix it\n  2. press enter or esc to cancel\n${rule}\n  manual mode on`), false, 'a draft that names the keys');
+  assert.equal(menuOpen(` Which one?\n \u276f 1. Blue\n   2. Green\n${rule}\n   3. Chat about this\n Enter to select \u00b7 Esc to cancel`), true, 'a line above the last answer');
+  // Claude Code 2.1.358 in 47 x 9 characters. Ctrl+G would open the plan as if it were the draft.
+  assert.equal(menuOpen(` Ready to code?\n${rule}\n Would you like to proceed?\n \u276f 1. Yes, and use auto mode\n\n ctrl+g to edit in Node.exe \u00b7 \u2026ar-snail.md`), true, 'a plan in a low console');
+  assert.equal(menuOpen(`Would you like to proceed?\n${rule}\n\u276f \n${rule}\n  ctrl+g to edit in Node.exe`), false, 'the same words of an agent');
+  // In 47 x 12 characters the second answer to a command of several lines hides the marked first one.
+  const answers = '      app.js out/pages/app.js commands in\n      C:\\bakery\n   3. Yes, and switch to auto mode\n   4. No\n';
+  assert.equal(menuOpen(`${answers} \u2191 13 more lines\n tab to amend \u00b7 esc to cancel`), true, 'the marked answer is above the screen');
+  assert.equal(menuOpen(`      app.js commands in C:\\bakery\n esc to cancel\n \u2191 12 more lines`), true, 'the count under the closing line');
+  assert.equal(menuOpen(`       the broken rows\n \u2191 7 more lines \u00b7 +4 more options\n  enter to select \u00b7 esc to cancel`), true, 'the marked answer of a question is above the screen');
+  assert.equal(menuOpen(`\u25cf Notes\n \u2191 3 more lines\n  esc to interrupt`), false, 'work in a low console');
+  assert.equal(menuOpen('/ E X E C / / / /\nnpm run publish\n~\n\u2500\u2500\u2500\u2500 100% \u2500\n \u2191/\u2193 to scroll \u00b7 pgup/pgdn to page\n q close'), true, 'the full request in Codex');
   assert.deepEqual(await readScreen({ buffer: '\x1b[?2004hHel\x1b[1;4Hlo', cols: 40, rows: 5 }), { text: 'Hello', bracketedPaste: true });
 });

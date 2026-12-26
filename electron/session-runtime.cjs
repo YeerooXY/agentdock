@@ -3,11 +3,17 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { readJson } = require('./storage.cjs');
 const { sessionPolicy } = require('./providers/index.cjs');
+const { screenText, menuOpen } = require('./terminal-screen.cjs');
+
+// Arrow keys, focus reports and the terminal's own replies. Every other key can answer an open question.
+const NO_ANSWER = /^(?:\x1b\[[A-DIO]|\x1bO[A-D]|\x1b\[[?>\d;]*[cRn]|\x1b[\]P][^\x07\x1b]*(?:\x07|\x1b\\))+$/;
+// Every message from the phone is a paste. Claude Code keeps it, with the Enter that sends it, for after its open question.
+const PASTE = /^\x1b\[200~[\s\S]*\x1b\[201~$/;
 
 // Owns PTY callbacks and file-based provider events. The host exposes only the
 // session maps, provider services and notifications needed by this runtime.
 class SessionEventRuntime {
-  constructor(host) { this.host = host; }
+  constructor(host) { this.host = host; this.titles = new WeakMap(); this.pasted = new WeakSet(); this.answered = new WeakSet(); }
 
   bindAgent(session, { resumeId = null } = {}) {
     const h = this.host, { id, launchId, terminal } = session;
@@ -16,6 +22,7 @@ class SessionEventRuntime {
       session.lastOutputAt = Date.now();
       if (h.items.get(id) === session) h.emit('output', { id, launchId, data, sequence: ++session.sequence });
       else session.sequence++;
+      this.readTitle(session, data);
     });
     terminal.onExit(({ exitCode }) => {
       h.getHub()?.revoke(id, launchId); h.getDraftBridge()?.unregister(id, launchId);
@@ -64,11 +71,60 @@ class SessionEventRuntime {
     });
   }
 
+  tracked(item) { return this.host.items.get(item.id) === item && !item.taskId && !['login', 'setup'].includes(item.purpose) && !!item.launchId && !item.switching; }
+
+  /** The person pressed a key, which can answer an open permission question. */
+  typed(item, data) {
+    if (NO_ANSWER.test(data)) return;
+    const paste = PASTE.test(data), kept = paste || item.request && data === '\r' && this.pasted.has(item);
+    if (paste) this.pasted.add(item); else this.pasted.delete(item);
+    if (typeof item.request === 'string' && !kept) { delete item.request; this.answered.add(item); this.host.emit('changed'); }
+    // Enter and a number can also answer the one that follows. Anything else is a message or a command.
+    else if (!/^[\r\d]$/.test(data)) this.answered.delete(item);
+  }
+
+  // The window title says what a program does: a moving mark while it works and, for Codex, "Action Required" while it
+  // waits for the person. The hooks miss that, and every turn without an end: a limit, Escape, commands such as /status.
+  readTitle(session, data) {
+    const rules = data.includes('\x1b]') && sessionPolicy(session.provider).titles;
+    const title = rules && [...data.matchAll(/\x1b\][02];([^\x07\x1b]*)/g)].at(-1)?.[1];
+    if (typeof title !== 'string') return;
+    const state = rules.asks && title.includes(rules.asks) ? 'attention' : new RegExp(rules.works).test(title) ? 'active' : 'idle';
+    if (this.titles.get(session)?.state === state) return;
+    this.titles.set(session, { state, at: Date.now() });
+    if (state === 'active') { delete session.request; this.answered.delete(session); }
+    // A program that only starts has nothing to report.
+    if (state !== 'idle' && session.lastInputAt && session.state !== state && session.alive && this.tracked(session)) this.setState(session, state);
+  }
+
+  setState(session, state) {
+    const h = this.host;
+    session.state = state; session.updatedAt = Date.now(); h.emit('changed');
+    if (['ready', 'attention'].includes(state)) h.emit('attention', { ...h.listItem(session.id), turnId: null, summary: '' });
+  }
+
+  /** Ends "working" when the title has been idle for a while and nothing reported the end. */
+  async settle(item) {
+    const shown = this.titles.get(item), input = item.lastInputAt || 0, since = Math.max(shown?.at, input);
+    // Right after an Escape or a command the person is there and needs no alert.
+    const own = !input || shown?.at - input < 5000;
+    const idle = () => item.alive && item.state === 'active' && this.titles.get(item) === shown && (item.lastInputAt || 0) === input && this.tracked(item);
+    if (shown?.state !== 'idle' || shown.checked === since || Date.now() - since < (own ? 3000 : 8000) || !idle()) return;
+    shown.checked = since;
+    const screen = await screenText(item);
+    // The title can be switched off or changed. The screen names the key that interrupts work.
+    if (!idle() || /\besc\b[^\n]*\binterrupt\b/i.test(screen)) return;
+    const asks = menuOpen(screen), next = asks && this.answered.has(item);
+    // Claude Code opens several requests of one answer one after the other. It reported all of them with the first.
+    if (next) item.request = `next-${since}`;
+    this.setState(item, next || asks && shown.at > input ? 'attention' : own ? 'open' : 'ready');
+  }
+
   *eventFiles() {
     const h = this.host;
     for (const item of h.items.values()) {
       const policy = sessionPolicy(item.provider);
-      if (item.taskId || ['login', 'setup'].includes(item.purpose) || !item.launchId || item.switching) continue;
+      if (!this.tracked(item)) continue;
       for (const kind of ['identity', 'state', 'usage']) {
         const file = path.join(h.root, 'events', `${item.id}.${item.launchId}.${kind}.json`);
         yield { file, item, policy, kind };
@@ -105,7 +161,11 @@ class SessionEventRuntime {
       if (event.studyContinuation && !h.getHub()?.workbench?.completion?.canContinueStudy(item.id, event.turnId || null)) return changed;
       // An idle reminder only ends a turn that never reported its end, such as one stopped with Escape.
       if (event.idle && item.state !== 'active') return changed;
+      // Claude Code reports a message as soon as it is sent, also one that waits until its open question is answered.
+      if (event.state === 'active' && item.request) return changed;
       item.state = event.state; item.updatedAt = event.at;
+      // The reminder that Claude Code sends a few seconds after its question names no call.
+      if (event.state !== 'attention') delete item.request; else if (typeof event.request === 'string') item.request = event.request;
       changed = true;
       if (['ready', 'attention'].includes(event.state)) h.emit('attention', { ...h.listItem(item.id), turnId: event.turnId || null, summary: typeof event.summary === 'string' ? event.summary.slice(0, 200) : '' });
     }
@@ -146,6 +206,7 @@ class SessionEventRuntime {
       } catch {}
     }
     if (changed) h.emit('changed');
+    for (const item of h.items.values()) await this.settle(item).catch(() => {});
   }
 
   updateUsage(recent) {

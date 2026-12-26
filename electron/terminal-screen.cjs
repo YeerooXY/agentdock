@@ -17,7 +17,31 @@ const screenText = async session => (await readScreen(session)).text;
 // Typed text would answer it instead of reaching the agent.
 function menuOpen(text) {
   const lines = String(text || '').split('\n').map(line => line.trim()).filter(Boolean).slice(-30);
-  const footer = lines.slice(-3).join(' ');
-  return /\besc(ape)?\b/i.test(footer) && !/interrupt/i.test(footer) && lines.some(line => /^[❯›>→●]\s*(\d{1,2}[.)]|\[[ xX✓✔]\]|[☐☑☒◯◉○●])\s/.test(line));
+  // Codex shows a whole request in a view of its own. Claude's question about a plan loses its closing line in a low console.
+  const plan = lines.lastIndexOf('Would you like to proceed?');
+  if (/(^|\s)q close$/.test(lines.at(-1)) || plan >= 0 && lines.slice(plan + 1).some(line => /^[❯›]\s*\d[.)]\s/.test(line))) return true;
+  // A line closes the message box, so a draft in it is no part of the footer.
+  const end = lines.slice(-3), footer = end.slice(end.findLastIndex(line => /^[─━═╌┄┈▔▁]{8,}$/.test(line)) + 1).join(' ');
+  // "enter to submit answer | esc to interrupt" closes a question of Codex. Without the first part it is still working.
+  if (!/enter to submit/i.test(footer) && (!/\besc(ape)?\b/i.test(footer) || /interrupt/i.test(footer))) return false;
+  // A long answer can push the marked one off the top of a low console, where Claude Code counts the rows it hides.
+  if (/\besc to cancel\b/i.test(footer) && end.some(line => /^↑ \d+ more lines?( · \+\d+ more options?)?$/.test(line))) return true;
+  // An option without a number looks like a sent message, so the closing line must name how to choose as well.
+  const chooses = /\b(enter|select|choose|confirm|navigate)\b/i.test(footer);
+  return lines.some(line => /^[❯›>→●]\s*(\d{1,2}[.)]|\[[ xX✓✔]\]|[☐☑☒◯◉○●])\s/.test(line) || chooses && /^[❯›]\s*\S/.test(line));
 }
-module.exports = { screenText, readScreen, menuOpen };
+
+const letters = text => text.replace(/[^\p{L}\p{N}]+/gu, '');
+/** Whether the permission question of Claude Code on this screen is about a call: the question names its file, or what
+ *  stands between dashed lines right above it is the call, or the end of one that did not fit. Rows further up can belong
+ *  to other calls, so they say nothing. */
+function asksAbout(screen, { name, text, file }) {
+  const rows = String(screen || '').split('\n').map(row => row.trim()), at = rows.findLastIndex(row => /\bDo you want to\b/.test(row));
+  if (at < 0) return false;
+  if (file) return rows.slice(at).join(' ').includes(` ${file.split(/[\\/]/).at(-1)}?`);
+  const above = rows.slice(0, at), end = above.findLastIndex(row => /^╌{8,}$/.test(row)), start = above.slice(0, Math.max(end, 0)).findLastIndex(row => /^[─╌]{8,}$/.test(row));
+  // The console shows the name of a tool in another place.
+  const shown = letters(above.slice(start + 1, end).join('')), whole = letters(text.startsWith(`${name}\n`) ? text.slice(name.length) : text);
+  return end > 0 && (start < 0 ? shown.length > 12 && whole.endsWith(shown) : shown === whole);
+}
+module.exports = { screenText, readScreen, menuOpen, asksAbout };
