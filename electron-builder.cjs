@@ -17,7 +17,8 @@ module.exports = {
   asarUnpack: ['node_modules/node-pty/**/*', 'node_modules/sharp/**/*', 'node_modules/@img/**/*'],
   extraResources: [
     { from: '.build/runtime', to: 'runtime', filter: ['**/*', '!review/browsers/**/*'] },
-    { from: '.build/runtime/review/browsers/${arch}', to: 'runtime/review/browsers/${arch}', filter: ['**/*', '!chromium-[0-9]*/**/*'] },
+    // Playwright's .links hold folder paths of the computer that builds the installer.
+    { from: '.build/runtime/review/browsers/${arch}', to: 'runtime/review/browsers/${arch}', filter: ['**/*', '!chromium-[0-9]*/**/*', '!.links/**/*'] },
     ...(process.platform === 'win32' ? [{ from: 'electron/mobile-network.ps1', to: 'mobile-network.ps1' }] : [])
   ],
   // node-pty ships N-API binaries. The packaged smoke test loads the x64 binary
