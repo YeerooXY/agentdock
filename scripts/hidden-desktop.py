@@ -39,6 +39,7 @@ declare(user32.CreateDesktopW, w.HANDLE, w.LPCWSTR, w.LPCWSTR, ctypes.c_void_p, 
 declare(user32.CloseDesktop, w.BOOL, w.HANDLE)
 declare(user32.EnumDesktopWindows, w.BOOL, w.HANDLE, Window, w.LPARAM)
 declare(user32.GetWindowRect, w.BOOL, w.HWND, ctypes.POINTER(w.RECT))
+declare(user32.GetClassNameW, ctypes.c_int, w.HWND, w.LPWSTR, ctypes.c_int)
 declare(kernel32.CreateJobObjectW, w.HANDLE, ctypes.c_void_p, w.LPCWSTR)
 declare(kernel32.SetInformationJobObject, w.BOOL, w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD)
 declare(kernel32.AssignProcessToJobObject, w.BOOL, w.HANDLE, w.HANDLE)
@@ -62,6 +63,15 @@ def owners(desktop):
         return True
     user32.EnumDesktopWindows(desktop, Window(each), 0)
     return found
+def terminals():
+    # Windows opens one on the normal desktop, outside of this run, when a console program starts while its own console ends.
+    found, kind = set(), ctypes.create_unicode_buffer(64)
+    def each(window, _):
+        user32.GetClassNameW(window, kind, 64)
+        if kind.value == 'CASCADIA_HOSTING_WINDOW_CLASS': found.add(window)
+        return True
+    user32.EnumDesktopWindows(None, Window(each), 0)
+    return found
 def ours(process_id):
     handle = kernel32.OpenProcess(0x1000, False, process_id)  # PROCESS_QUERY_LIMITED_INFORMATION
     if not handle: return False
@@ -79,6 +89,7 @@ line = ctypes.create_unicode_buffer(f'cmd.exe /d /s /c "{command} > "{log}" 2>&1
 if not kernel32.CreateProcessW(None, line, None, None, False, 0x4 | 0x08000000, None, root, ctypes.byref(start), ctypes.byref(started)):  # suspended, no console window
     sys.exit(f'The command did not start: error {ctypes.get_last_error()}')
 if not kernel32.AssignProcessToJobObject(job, started.process): kernel32.TerminateJobObject(job, 1); sys.exit('The processes could not be grouped.')
+before = terminals()
 kernel32.ResumeThread(started.thread)
 
 began, result = time.time(), None
@@ -87,8 +98,10 @@ while result is None:
         code = w.DWORD(); kernel32.GetExitCodeProcess(started.process, ctypes.byref(code)); result = code.value
     elif any(ours(owner) for owner in owners(None)): result = 'stopped, a window reached the normal desktop'
     elif time.time() - began > seconds: result = f'stopped after {seconds:.0f} seconds'
-kernel32.TerminateJobObject(job, 1); time.sleep(.3)
+kernel32.TerminateJobObject(job, 1); time.sleep(1.5)
 user32.CloseDesktop(desktop)
 with open(log, encoding='utf-8', errors='replace') as file: tail = file.read().splitlines()[-6:]
-print('\n'.join(tail)); print(f'exit {result} in {time.time() - began:.0f} s, log: {os.path.relpath(log, root)}')
+print('\n'.join(tail))
+if terminals() - before: print('Windows Terminal opened a window on the normal desktop. Close it if it belongs to this run.')
+print(f'exit {result} in {time.time() - began:.0f} s, log: {os.path.relpath(log, root)}')
 sys.exit(0 if result == 0 else 1)

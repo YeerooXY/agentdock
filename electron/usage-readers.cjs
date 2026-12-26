@@ -14,7 +14,7 @@ const { readCursorUsage } = require('./cursor-usage.cjs');
 const { readPiUsage } = require('./pi-usage.cjs');
 const { usageSource, usageProviders } = require('./providers/index.cjs');
 
-function buildUsageReaders({ executable, accounts, usageDirectory, getOpenCodeKey = () => null, codex, credentialSwitch = null, isUpdating = () => false, env = process.env, impl = {} }) {
+function buildUsageReaders({ executable, accounts, usageDirectory, getOpenCodeKey = () => null, codex, credentialSwitch = null, isUpdating = () => false, leftovers = {}, env = process.env, impl = {} }) {
   const read = { readClaudeUsage, readCopilotUsage, readKiroUsage, readKimiUsage, readOpenCodeUsage, readAntigravityUsage, readAntigravityModels, readCursorUsage, readPiUsage, ...impl };
   const common = (choice, provider) => {
     if (choice.provider !== provider) throw new UsageError('unavailable', 'This account belongs to a different provider.');
@@ -53,12 +53,14 @@ function buildUsageReaders({ executable, accounts, usageDirectory, getOpenCodeKe
       }
     }),
     copilot: choice => read.readCopilotUsage({ executable: copilotExecutable(executable('copilot')), cwd: usageDirectory, ...common(choice, 'copilot') }),
-    cursor: choice => read.readCursorUsage({ executable: executable('cursor'), cwd: usageDirectory, ...common(choice, 'cursor') }),
+    cursor: choice => read.readCursorUsage({ executable: executable('cursor'), cwd: usageDirectory, ...common(choice, 'cursor') })
+      .finally(() => { void leftovers.cursor?.(usageDirectory); }),
     pi: choice => {
       const account = accounts.getAccount(choice.id, 'pi');
       return read.readPiUsage({ executable: executable('pi'), cwd: usageDirectory, ...common(choice, 'pi'), settingsPath: account.configDir ? path.join(account.configDir, 'settings.json') : undefined });
     },
-    kiro: choice => read.readKiroUsage({ executable: executable('kiro'), cwd: path.join(usageDirectory, 'kiro'), ...common(choice, 'kiro') }),
+    kiro: choice => read.readKiroUsage({ executable: executable('kiro'), cwd: path.join(usageDirectory, 'kiro'), ...common(choice, 'kiro') })
+      .finally(() => { void leftovers.kiro?.(path.join(usageDirectory, 'kiro')); }),
     kimi: choice => read.readKimiUsage({ executable: executable('kimi'), cwd: usageDirectory, ...common(choice, 'kimi') }),
     opencode: choice => read.readOpenCodeUsage({ executable: executable('opencode'), cwd: usageDirectory, getKey: getOpenCodeKey, ...common(choice, 'opencode') })
   };

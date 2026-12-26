@@ -9,6 +9,7 @@ const { byId } = require('./cli-catalog.cjs');
 const { installEnvironment } = require('./cli-setup.cjs');
 const { readJson, atomicJson } = require('./storage.cjs');
 const { putBack } = require('./npm-put-back.cjs');
+const { processAlive } = require('./platform.cjs');
 
 // Script-installed CLIs that also publish the same versions on npm.
 const NPM_MIRRORS = { codex: '@openai/codex', claude: '@anthropic-ai/claude-code' };
@@ -16,7 +17,6 @@ const MODES = ['notify', 'auto', 'lock'];
 const VERSION = /^\d+\.\d+\.\d+(?:-[\w.]+)?$/;
 const DAY = 24 * 60 * 60 * 1000;
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-const alive = pid => { try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; } };
 
 const packageFor = id => byId.get(id)?.npm || NPM_MIRRORS[id] || null;
 const parseVersion = text => String(text || '').match(/\d+\.\d+\.\d+(?:-[\w.]+)?/)?.[0] || null;
@@ -133,7 +133,7 @@ class CliUpdates {
   async finish(id) {
     const file = this.unfinished(id), { prefix, pid, at } = readJson(file, {}); if (!prefix) return;
     // npm can go on when only Paddock was closed. After a quarter of an hour its number belongs to another program.
-    const running = () => Date.now() - at < 15 * 60 * 1000 && alive(pid);
+    const running = () => Date.now() - at < 15 * 60 * 1000 && processAlive(pid);
     for (let i = 0; i < 12 && running(); i++) await wait(250);
     if (running()) return;
     const executable = this.cliSetup.executable(id);

@@ -515,7 +515,7 @@ app.whenReady().then(() => guardStartup(async () => {
   const usageDirectory = path.join(root, 'usage-reader'); fs.mkdirSync(usageDirectory, { recursive: true });
   subscriptionUsage = new SubscriptionUsage({
     readers: buildUsageReaders({
-      executable: id => cliSetup.executable(id), accounts, usageDirectory, credentialSwitch, isUpdating: id => !!cliSetup.updates?.busy.has(id),
+      executable: id => cliSetup.executable(id), accounts, usageDirectory, credentialSwitch, isUpdating: id => !!cliSetup.updates?.busy.has(id), leftovers: require('./usage-leftovers.cjs'),
       getOpenCodeKey: () => { const entry = vault.list().find(item => item.id.toLowerCase() === 'opencode' || item.label.toLowerCase() === 'opencode'); return entry ? vault.get(entry.id) : null; },
       codex: async choice => {
         const reader = getCodexAccount(choice.id), readings = await reader.refresh();

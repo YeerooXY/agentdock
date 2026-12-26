@@ -5,7 +5,7 @@ const { randomUUID, createHash } = require('node:crypto');
 const { EventEmitter } = require('node:events');
 const { StringDecoder } = require('node:string_decoder');
 const { atomicJson, atomicJsonAsync, readJson, readJsonAsync } = require('./storage.cjs');
-const { realRoot, programLaunch } = require('./platform.cjs');
+const { realRoot, programLaunch, processAlive } = require('./platform.cjs');
 const { permitted } = require('./code-panel.cjs');
 const { localArtifactsPathspec } = require('./capture-files.cjs');
 const { usageEnvironment } = require('./subscription-usage.cjs');
@@ -35,9 +35,6 @@ const { loadRegistry, selectTargets, validateRegistry, capture: defaultCaptureSc
 const { review: defaultReviewScreens } = require('./screens/review.cjs');
 const TASK_PROVIDERS = [...REVIEWERS, 'opencode'];
 const PROCESS_STARTED_AT = Date.now() - process.uptime() * 1000;
-function processAlive(pid) {
-  try { process.kill(pid, 0); return true; } catch (error) { return error.code !== 'ESRCH'; }
-}
 
 function openCodeEvent(state, event) {
   if (event.type === 'text' && typeof event.part?.text === 'string') state.text = event.part.text.slice(-(state.maxText || 6000));

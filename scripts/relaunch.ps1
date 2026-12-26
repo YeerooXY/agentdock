@@ -57,12 +57,14 @@ $run = Join-Path $runs (Get-Date -Format 'yyyyMMdd-HHmmss'); New-Item -ItemType 
   hours = $Hours; startDelaySeconds = $DelaySeconds; requestedAt = (Get-Date).ToString('o'); newCommit = $newCommit; lastGoodFile = $lastGoodFile
 } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $run 'config.json') -Encoding utf8
 
-# A scheduled task runs outside Paddock's process tree, in this user's desktop session.
+# A scheduled task runs outside Paddock's process tree, in this user's desktop session. conhost --headless gives it no
+# window at all. PowerShell's own -WindowStyle Hidden shows Windows Terminal first, and closing that ends the supervisor.
 $name = 'Paddock relaunch ' + (Split-Path $run -Leaf)
 $supervisor = Join-Path $PSScriptRoot 'paddock-supervisor.ps1'
-$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$supervisor`" -Root `"$run`""
+$action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$supervisor`" -Root `"$run`""
 $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Hours ([Math]::Max(1, [Math]::Ceiling($Hours + 1)))) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
+Get-ScheduledTask -TaskName 'Paddock relaunch *' -ErrorAction SilentlyContinue | Where-Object { $_.State -ne 'Running' } | Unregister-ScheduledTask -Confirm:$false -ErrorAction SilentlyContinue
 Register-ScheduledTask -TaskName $name -Action $action -Settings $settings -Principal $principal -Force | Out-Null
 Start-ScheduledTask -TaskName $name
 Write-Host "Relaunch started: new $newCommit. Status: $run\status.json"

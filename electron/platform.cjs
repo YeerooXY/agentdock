@@ -60,4 +60,6 @@ function encryptionUnavailable(detail = '') {
 function realRoot(folder) {
   try { return fs.realpathSync.native(folder); } catch { return path.resolve(folder); }
 }
-module.exports = { realRoot, secureStore, encryptionUnavailable, isWindows, psQuote, shQuote, quote, powershell, userShell, shellLaunch, programLaunch, customLaunch, loginPath };
+const processAlive = pid => { try { process.kill(pid, 0); return true; } catch (error) { return error.code !== 'ESRCH'; } };
+
+module.exports = { processAlive, realRoot, secureStore, encryptionUnavailable, isWindows, psQuote, shQuote, quote, powershell, userShell, shellLaunch, programLaunch, customLaunch, loginPath };
