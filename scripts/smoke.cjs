@@ -28,6 +28,9 @@ async function eventually(predicate, message) {
 }
 (async () => {
   const problems = [], checks = [];
+  // Every passed step is printed at once, so a run that hangs shows where. The limit ends it.
+  checks.push = text => { console.log(`PASS ${text}`); return Array.prototype.push.call(checks, text); };
+  setTimeout(() => { console.error(`FAIL: the test did not finish in 6 minutes. The last step was: ${checks.at(-1) || 'none'}`); process.exit(1); }, 360000).unref();
   await checkHiddenStartup({ root });
   await checkUserData({ root });
   checks.push('Rename startup restores the existing profile, preserves an established Paddock profile and isolates explicit test data');
@@ -575,7 +578,6 @@ async function eventually(predicate, message) {
   assert.deepEqual(problems, []);
   const metrics = await app.evaluate(({ app }) => app.getAppMetrics().map(x => ({ type: x.type, cpuPercent: x.cpu.percentCPUUsage, workingSetKB: x.memory.workingSetSize })));
   fs.writeFileSync(path.join(artifacts, 'desktop-test-report.json'), JSON.stringify({ at: new Date().toISOString(), checks, metrics, rendererErrors: problems, note: 'Test fixture; no paid API calls. Memory excludes terminal child processes.' }, null, 2));
-  console.log(checks.map(x => `PASS ${x}`).join('\n'));
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
   if (app) await app.close().catch(() => {});
   // Only this uniquely created test directory may be removed.
