@@ -14,6 +14,7 @@ from ctypes import wintypes as w
 if os.name != 'nt' or len(sys.argv) != 3: sys.exit(__doc__)
 seconds, command = float(sys.argv[1]), sys.argv[2]
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.stdout.reconfigure(errors='replace')
 home = os.path.join(root, 'test-data', 'home')
 log = os.path.join(root, 'artifacts', 'hidden-desktop', re.sub(r'[^a-z0-9]+', '-', command.lower()).strip('-')[:60] + '.log')
 for folder in (os.path.join(home, 'AppData', 'Roaming'), os.path.join(home, 'AppData', 'Local'), os.path.dirname(log)): os.makedirs(folder, exist_ok=True)

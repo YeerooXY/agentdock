@@ -102,6 +102,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(c.calls, contains('console.switch'));
     expect(find.text('Switched to Beta.'), findsOneWidget);
+    // The message leaves the box free in which the next message is typed.
+    final message = tester.getRect(find.text('Switched to Beta.'));
+    final box = tester.getRect(find.byKey(const ValueKey('reply-box')));
+    expect(message.bottom, lessThan(box.top));
+    expect(box.top - message.bottom, lessThan(40));
   });
 
   testWidgets('a failed switch says what to do, without a code word', (

@@ -24,3 +24,21 @@ Manual rows explain checks that need the desktop backend, operating system, file
 Implementation is in `scripts/release-check/items.cjs`, `fixture.cjs`, `walk.cjs`, and the HTML report template `review-html.cjs`. Cases prepare a fresh cloned state, then use the existing renderer controls. Add a case-specific `setup` for interactions after navigation, or `manual: true` with a reason. Set `scrollMain: false` for a case whose popover dismisses on outside scroll. Missing inventory entries fail early. Do not replace failed cases with successful screenshots of a different screen.
 
 Do not run Node or browsers in the authoring sandbox. Run validation and the walk in the coordinator's environment.
+
+## The phone app on an Android emulator
+
+Two checks start the real app with test data and drive the real phone app. They accept only a device named `emulator-…`, make no model request and delete their data folder at the end.
+
+| Check | What it covers | Time |
+| --- | --- | --- |
+| `node scripts/phone-emulator-check.cjs` | Pairing, a project's documentation as text and PDF, sharing a copy, changed code, a choice with previews | 2 minutes |
+| `node scripts/phone-account-check.cjs <path of claude>` | What each account has left in a new console, the chosen account, three account switches with the installed Claude Code and two invented accounts | 3 minutes |
+
+1. Turn on Tailscale. The emulator reaches this PC at its own Tailscale address.
+2. Run `npm run build`.
+3. Start an emulator that keeps nothing: `emulator -avd <name> -no-window -no-snapshot -read-only`.
+4. Build the phone app in `mobile/` with `flutter build apk --release --target-platform android-x64` and install it with `adb install`.
+5. Set `PADDOCK_ADB` when `adb` is not on `PATH`, and `PADDOCK_EMULATOR` when the device is not `emulator-5554`.
+6. Run the checks one after the other. On Windows, `python scripts/hidden-desktop.py 270 "node scripts/phone-emulator-check.cjs"` keeps the app's window off the screen.
+
+Pictures are saved in `artifacts/phone-emulator/` and `artifacts/phone-accounts/`.

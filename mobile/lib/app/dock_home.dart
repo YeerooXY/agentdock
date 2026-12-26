@@ -344,100 +344,115 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
           .firstOrNull;
       final tablet = MediaQuery.sizeOf(context).shortestSide >= 600;
       final overviewShown = !tablet && (showConsoleOverview || current == null);
-      return Scaffold(
-        appBar: AppBar(
-          leadingWidth: 34,
-          titleSpacing: 8,
-          toolbarHeight: max(
-            56,
-            MediaQuery.textScalerOf(context).scale(18) + 26,
-          ),
-          leading: Padding(
-            padding: const EdgeInsets.all(6),
-            child: page != HomePages.console || overviewShown || current == null
-                ? const DockMark()
-                : AgentMark(current['provider'] as String, size: 24),
-          ),
-          title: page == HomePages.console
-              ? ConsoleTitle(
-                  client: c,
-                  current: current,
-                  overviewShown: overviewShown,
-                  onOpened: releaseInput,
-                  onSelected: selectConsole,
-                )
-              : HomePageTitle(page: page),
-          actions: [
-            if (c.supports('tasks.actions') ||
-                (c.state['tasks'] as List? ?? const []).isNotEmpty)
-              TasksButton(client: c),
-            ConsoleMoreMenu(
-              client: c,
-              consoleItems: page == HomePages.console && !overviewShown,
-              current: overviewShown ? null : current,
-              onOpened: releaseInput,
-              onCode: openCode,
-              onManage: (action, target) =>
-                  commands.manage(context, action, target),
-              onSwitchAccount: (target, account) =>
-                  commands.switchAccount(context, target, account),
-              onSetupAccount: (target, account) =>
-                  commands.setupAccount(
-                    context,
-                    target,
-                    account,
-                    onOpened: (id) => unawaited(run(() => c.select(id))),
-                  ),
-              onApp: () => showAppOptions(context, c, run),
-              onView: viewOptions,
-              onConsoleAction: consoleAction,
+      // A message at the bottom leaves the box free in which the person writes.
+      final theme = Theme.of(context);
+      final box = MediaQuery.textScalerOf(context).scale(22.4) + 44;
+      return Theme(
+        data: page != HomePages.console || overviewShown
+            ? theme
+            : theme.copyWith(
+                snackBarTheme: theme.snackBarTheme.copyWith(
+                  insetPadding: EdgeInsets.fromLTRB(16, 4, 16, box),
+                ),
+              ),
+        child: Scaffold(
+          appBar: AppBar(
+            leadingWidth: 34,
+            titleSpacing: 8,
+            toolbarHeight: max(
+              56,
+              MediaQuery.textScalerOf(context).scale(18) + 26,
             ),
-          ],
-        ),
-        body: SafeArea(
-          top: false,
-          child: Column(
-            children: [
-              if (!c.connected)
-                DisconnectedBanner(client: c, onRetry: () => run(c.reconnect)),
-              if (c.state['imageJobsRunning'] == true && c.connected)
-                ImageJobsChip(client: c),
-              Expanded(
-                child: page == HomePages.console
-                    ? AnimatedBuilder(
-                        animation: composer,
-                        builder: (context, _) =>
-                            workspace(current, tablet, overviewShown),
-                      )
-                    : page == HomePages.projects
-                    ? ProjectsPage(
-                        client: c,
-                        onNewConsole: newConsole,
-                        onConsoleSelected: () {
-                          setState(() {
-                            page = HomePages.console;
-                            showConsoleOverview = false;
-                          });
-                          unawaited(run(() => c.setStreaming(true)));
-                        },
-                      )
-                    : SettingsPage(
-                        client: c,
-                        usageOnly: page == HomePages.usage,
-                      ),
+            leading: Padding(
+              padding: const EdgeInsets.all(6),
+              child:
+                  page != HomePages.console || overviewShown || current == null
+                  ? const DockMark()
+                  : AgentMark(current['provider'] as String, size: 24),
+            ),
+            title: page == HomePages.console
+                ? ConsoleTitle(
+                    client: c,
+                    current: current,
+                    overviewShown: overviewShown,
+                    onOpened: releaseInput,
+                    onSelected: selectConsole,
+                  )
+                : HomePageTitle(page: page),
+            actions: [
+              if (c.supports('tasks.actions') ||
+                  (c.state['tasks'] as List? ?? const []).isNotEmpty)
+                TasksButton(client: c),
+              ConsoleMoreMenu(
+                client: c,
+                consoleItems: page == HomePages.console && !overviewShown,
+                current: overviewShown ? null : current,
+                onOpened: releaseInput,
+                onCode: openCode,
+                onManage: (action, target) =>
+                    commands.manage(context, action, target),
+                onSwitchAccount: (target, account) =>
+                    commands.switchAccount(context, target, account),
+                onSetupAccount: (target, account) => commands.setupAccount(
+                  context,
+                  target,
+                  account,
+                  onOpened: (id) => unawaited(run(() => c.select(id))),
+                ),
+                onApp: () => showAppOptions(context, c, run),
+                onView: viewOptions,
+                onConsoleAction: consoleAction,
               ),
             ],
           ),
+          body: SafeArea(
+            top: false,
+            child: Column(
+              children: [
+                if (!c.connected)
+                  DisconnectedBanner(
+                    client: c,
+                    onRetry: () => run(c.reconnect),
+                  ),
+                if (c.state['imageJobsRunning'] == true && c.connected)
+                  ImageJobsChip(client: c),
+                Expanded(
+                  child: page == HomePages.console
+                      ? AnimatedBuilder(
+                          animation: composer,
+                          builder: (context, _) =>
+                              workspace(current, tablet, overviewShown),
+                        )
+                      : page == HomePages.projects
+                      ? ProjectsPage(
+                          client: c,
+                          onNewConsole: newConsole,
+                          onConsoleSelected: () {
+                            setState(() {
+                              page = HomePages.console;
+                              showConsoleOverview = false;
+                            });
+                            unawaited(run(() => c.setStreaming(true)));
+                          },
+                        )
+                      : SettingsPage(
+                          client: c,
+                          usageOnly: page == HomePages.usage,
+                        ),
+                ),
+              ],
+            ),
+          ),
+          bottomNavigationBar:
+              MediaQuery.viewInsetsOf(context).bottom > 0 ||
+                  (terminalKeyboard && page == HomePages.console)
+              ? null
+              : HomeNavigationBar(
+                  page: page,
+                  projectAccess: canReadProjects(c),
+                  onPage: selectPage,
+                ),
         ),
-        bottomNavigationBar:
-            MediaQuery.viewInsetsOf(context).bottom > 0 ||
-                (terminalKeyboard && page == HomePages.console)
-            ? null
-            : HomeNavigationBar(
-                page: page,
-                projectAccess: canReadProjects(c),
-                onPage: selectPage,
-              ),
       );
     },
   );

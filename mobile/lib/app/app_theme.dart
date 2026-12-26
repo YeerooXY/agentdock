@@ -86,6 +86,14 @@ ThemeData buildDockTheme() {
         ),
       ),
     ),
+    // A short message is a dark card above the bars, like every other surface.
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: const Color(0xff1b1e2d),
+      contentTextStyle: const TextStyle(color: Color(0xffe8eaf6), fontSize: 14),
+      actionTextColor: blue,
+      shape: control,
+    ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: const Color(0xff090a11),
       indicatorColor: const Color(0xff2b2847),

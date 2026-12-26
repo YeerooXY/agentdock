@@ -28,7 +28,7 @@ Tasks start on it by themselves only when the server answers, the model can use 
 
 A small model does well with one clear change and badly with a whole request. While it takes tasks, Paddock plans like this:
 
-1. A stronger model of the console's account reads the code and writes the plan. It decides names, texts and data shapes, so the small model does not have to.
+1. A stronger model reads the code and writes the plan. **Plans are written by** in **Delegated tasks** names it; otherwise it is a model of the console's account, or of another of your accounts when that one has no fitting model. Its provider sees the code it reads. It decides names, texts and data shapes, so the small model does not have to.
 2. Each small task names at most 3 files to change, the files to read first and 2 to 8 steps. Work that needs judgement across many files stays with your accounts.
 3. Paddock measures the files. With 64K of context, a task can have about 50 KB of them. If a task names no exact files or steps, or its files are too large, the planner corrects the plan once. A task that still does not fit goes to another account.
 4. The model gets its own task, your instructions and the names the tasks share. It does not get the rest of the request, skills or design references.

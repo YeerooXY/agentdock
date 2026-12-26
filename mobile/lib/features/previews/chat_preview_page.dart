@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../console_drafts.dart';
 import '../../dock_client.dart';
 import '../../dock_style.dart';
 import '../console/console_chat_items.dart';
@@ -33,7 +34,6 @@ class _ChatPreviewPageState extends State<ChatPreviewPage> {
   late String id = widget.id;
 
   Future<void> choose(ChatPreview preview, int? item) async {
-    final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     final sent = await showModalBottomSheet<bool>(
       context: context,
@@ -42,26 +42,13 @@ class _ChatPreviewPageState extends State<ChatPreviewPage> {
       builder: (_) =>
           _ChoiceSheet(client: widget.client, preview: preview, item: item),
     );
-    if (sent != true || !mounted) return;
-    navigator.pop();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          item == null
-              ? 'Sent: none of these.'
-              : 'Sent: ${preview.label(item)}.',
-        ),
-      ),
-    );
+    if (sent == true && mounted) navigator.pop();
   }
 
   void enlarge(ChatPreview preview, int index) => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => _PicturePage(
-        client: widget.client,
-        preview: preview,
-        first: index,
-      ),
+      builder: (_) =>
+          _PicturePage(client: widget.client, preview: preview, first: index),
     ),
   );
 
@@ -298,11 +285,18 @@ class _ChoiceSheetState extends State<_ChoiceSheet> {
       error = '';
     });
     try {
-      await widget.client.request('previews.choose', {
+      final answer = await widget.client.request('previews.choose', {
         'id': widget.preview.id,
         'item': widget.item,
         'note': note.text,
       });
+      // The console shows it like a message that was typed there.
+      if (answer case {'sent': final String text}) {
+        widget.client.drafts.recordSent(
+          ConsoleDrafts.key(widget.client.activePC, widget.preview.consoleKey),
+          text,
+        );
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {

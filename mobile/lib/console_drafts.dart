@@ -33,6 +33,7 @@ class ConsoleDrafts extends ChangeNotifier {
     _dirty = true;
     _timer?.cancel();
     _timer = Timer(const Duration(milliseconds: 200), flush);
+    notifyListeners();
   }
 
   num? position(String key, String part) => _views[key]?[part];

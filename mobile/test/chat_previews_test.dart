@@ -68,7 +68,10 @@ class PreviewDock extends FakeDock {
       return {'image': _pixel};
     }
     final value = await super.request(method, payload);
-    if (method == 'previews.choose' && refuse != null) throw StateError(refuse!);
+    if (method == 'previews.choose') {
+      if (refuse != null) throw StateError(refuse!);
+      return {'sent': 'I choose B, "Wide hero". ${payload['note']}'};
+    }
     if (method == 'console.chat') {
       return {
         'available': true,
@@ -129,7 +132,9 @@ void main() {
     await tester.tap(find.text('Send'));
     await tester.pumpAndSettle();
     expect(client.payloads.last, {'id': 'set-2', 'item': 1, 'note': 'with the colors of A'});
-    expect(find.text('Sent: B, Wide hero.'), findsOneWidget);
+    // Like a typed message, in the line above the box and not on top of it.
+    expect(find.text('I choose B, "Wide hero". with the colors of A'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
     expect(find.byKey(const ValueKey('chat-preview')), findsOneWidget);
   });
 

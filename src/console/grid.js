@@ -90,7 +90,8 @@ export function consoleGrid({ getState, view, clearExpanded, appearance, termina
       const session = allPanels(state).find(x => x.slot === slot && isOpenConsole(x));
       let panel = grid.children[slot - 1];
       if (!panel || (panel.dataset.consoleId || '') !== (session?.id || '')) {
-        const returnFocus = !session && panel?.contains(document.activeElement);
+        // The pressed button goes with the empty slot. The new console's card holds the focus until its terminal is ready.
+        const heldFocus = panel?.contains(document.activeElement) && (!session || !panel.dataset.consoleId);
         const previous = terminals.get(panel?.dataset.consoleId);
         if (previous && panel.contains(previous.node)) $('#terminal-cache').append(previous.node);
         const template = document.createElement('template'); template.innerHTML = card(slot);
@@ -98,7 +99,8 @@ export function consoleGrid({ getState, view, clearExpanded, appearance, termina
         if (panel) panel.replaceWith(replacement); else grid.append(replacement);
         panel = replacement;
         if (launched) requestAnimationFrame(() => launchBurst(replacement));
-        if (returnFocus) replacement.querySelector('[data-action="new"]')?.focus({ preventScroll: true });
+        replacement.tabIndex = -1;
+        if (heldFocus) (session ? replacement : replacement.querySelector('[data-action="new"]'))?.focus({ preventScroll: true });
       }
       panel.hidden = covered.has(slot) && covered.get(slot).slot !== slot;
       const isExpanded = !!expanded && session?.id === expanded.id;
@@ -118,7 +120,6 @@ export function consoleGrid({ getState, view, clearExpanded, appearance, termina
       }
       names.sync(panel.querySelector('.console-name'), slot, session);
       if (session?.taskId) panel.querySelector('.console-name').readOnly = true;
-      panel.tabIndex = -1;
       panel.setAttribute('aria-label', `Console ${slot}${session?.name || state.settings.slotNames?.[slot] ? ': ' + (session?.name || state.settings.slotNames[slot]) : ''}`);
       mountSky(panel, slot);
       if (!session) {
