@@ -107,6 +107,17 @@ test('format: status badges escape and window labels name their span', async () 
 });
 
 
+test('dates and times read the same on every page, whatever the language of the computer', async () => {
+  const { day, clock, dayAndTime } = await formatModule;
+  const at = new Date(2026, 11, 26, 19, 5).getTime();
+  assert.deepEqual([day(at), clock(at), dayAndTime(at)], ['26 December 2026', '19:05', '26 Dec 2026, 19:05']);
+  assert.equal(clock(new Date(2026, 11, 26, 0, 5)), '00:05');
+  // A page that asks for the computer's own way would write 7:05 PM next to 19:05.
+  const fs = require('node:fs'), path = require('node:path'), folder = path.join(__dirname, '../src');
+  const own = fs.readdirSync(folder, { recursive: true }).filter(file => /\.js$/.test(file) && /toLocale\w*String\((\[\]|\))/.test(fs.readFileSync(path.join(folder, file), 'utf8')));
+  assert.deepEqual(own.filter(file => file !== 'project-usage.js'), [], 'project-usage.js is not part of the app any more');
+});
+
 test('saving settings preserves the desktop stream and reconnects only v2 phones', async () => {
   let settings = { restoreConsoles: false, stateSyncV2: true }, closes = 0;
   const handlers = require('../electron/desktop-settings-commands.cjs').desktopSettingsCommands({

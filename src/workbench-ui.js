@@ -1,12 +1,12 @@
 import { imageGeometry } from './image-viewer-geometry.js';
 import { setBusy } from './ui/busy.js';
+import { dayAndTime } from './ui/format.js';
 
 export function workbenchUI({ call, getState, escape: e, toast, openNoticeConsole, navigate }) {
   const api = (method, value) => call('workbench.' + method, value);
   const previews = new Map();
   let detail = null, modalVersion = 0;
   const data = () => getState()?.workbench || { results: [], concepts: [] };
-  const date = at => new Date(at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
   const button = (action, label, id = '', cls = 'subtle', disabled = false) => `<button ${disabled ? 'disabled' : ''} class="${cls}" data-wb="${action}" data-id="${e(id)}">${label}</button>`;
   const consoleName = x => x.consoleName || getState().sessions.find(s => s.id === x.sessionId)?.name || (x.sessionId ? 'Earlier console' : x.source === 'Agent' ? 'API' : x.source || 'Dock');
   const dialog = document.createElement('dialog'); dialog.className = 'wb-dialog'; dialog.setAttribute('aria-label','Image preview'); document.body.append(dialog);
@@ -47,7 +47,7 @@ export function workbenchUI({ call, getState, escape: e, toast, openNoticeConsol
     const id = item.id, version = ++modalVersion;
     detail = { type: 'result', id, entry: null }; imageZoom = 'fit'; imagePan = { x: 0, y: 0 }; imageDrag = null;
     dialog.classList.add('image-gallery');
-    show(`<div id="result-preview" class="image-stage" tabindex="0" aria-label="Image viewer" aria-live="polite">Loading…</div><div id="image-navigation"></div><details class="image-details"><summary>Details</summary><div class="image-details-content"><h2>${e(item.title)}</h2><div class="result-detail-meta">${e(consoleName(item))}, ${e(item.status.replaceAll('-', ' '))}. ${date(item.at)}</div></div></details>`, false);
+    show(`<div id="result-preview" class="image-stage" tabindex="0" aria-label="Image viewer" aria-live="polite">Loading…</div><div id="image-navigation"></div><details class="image-details"><summary>Details</summary><div class="image-details-content"><h2>${e(item.title)}</h2><div class="result-detail-meta">${e(consoleName(item))}, ${e(item.status.replaceAll('-', ' '))}. ${dayAndTime(item.at)}</div></div></details>`, false);
     updateImageNavigation(id);
     dialog.querySelector('.image-filmstrip').open = stripOpen;
     dialog.querySelector('.image-details').open = detailsOpen;

@@ -32,7 +32,7 @@
 .document-part strong { font-size:15px; font-weight:550; color:#e9edf8; overflow-wrap:anywhere }
 .document-part span { font-size:13px; line-height:1.5; color:#a9b3cb; overflow-wrap:anywhere }
 .document-part em, .document-old { font-style:normal; font-size:12px; color:#ffd9a8 }
-.document-more > summary { width:fit-content; min-height:32px; padding:4px 0; cursor:pointer; font-size:14px; color:color-mix(in srgb, var(--accent-blue) 45%, #dfe4f2) }
+:is(.document-more, .document-reader details) > summary { width:fit-content; min-height:32px; padding:4px 0; cursor:pointer; font-size:14px; color:color-mix(in srgb, var(--accent-blue) 45%, #dfe4f2) }
 .document-more > :not(summary) { margin-top:14px }
 .document-options { align-items:end; padding-top:18px; border-top:1px solid var(--line) }
 .document-options > div { display:grid; justify-items:end; gap:4px }

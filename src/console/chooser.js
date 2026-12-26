@@ -4,7 +4,7 @@ import { escapeHtml as escape } from '../html-escape.js';
 import { remainingPercent } from '../account-identity.js';
 import { holdToChoose } from '../launch-gesture.js';
 import { shellPicker } from '../shell-picker.js';
-import { number } from '../ui/format.js';
+import { number, usageSpan } from '../ui/format.js';
 import { limitAccountId } from '../ui/providers.js';
 import { gridCapacity, coveredSlots } from './panels.js';
 import { markProjectSelect } from '../project-colors.js';
@@ -14,11 +14,6 @@ const recentChoices = () => { try { return JSON.parse(localStorage.getItem(RECEN
 function rememberChoice(provider, accountId) {
   const recent = recentChoices(); recent[`${provider}|${accountId || ''}`] = Date.now();
   try { localStorage.setItem(RECENT_KEY, JSON.stringify(recent)); } catch { /* order falls back to open consoles */ }
-}
-function shortReset(at) {
-  if (!at || at <= Date.now()) return '';
-  const date = new Date(at);
-  return at - Date.now() < 86400000 ? date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : date.toLocaleDateString([], { weekday: 'short' });
 }
 
 export function consoleChooser({ call, getState, view, providerName, consoleProviders, shellMark, openSetup, projects, openNew, toast }) {
@@ -37,8 +32,8 @@ export function consoleChooser({ call, getState, view, providerName, consoleProv
       }
     }
     if (!tightest) return { left: null, detail: '' };
-    const reset = shortReset(tightest.resetsAt);
-    return { left: tightest.left, detail: `${number(tightest.left)}% left${reset ? ', resets ' + reset : ''}${stale ? ', cached' : ''}` };
+    const wait = tightest.resetsAt - Date.now();
+    return { left: tightest.left, detail: `${number(tightest.left)}% left${wait > 0 ? `, resets in ${usageSpan(wait)}` : ''}${stale ? ', cached' : ''}` };
   }
   function consoleFeatures(provider) {
     return getState().agents?.find(agent => agent.id === provider)?.consoleFeatures || {};

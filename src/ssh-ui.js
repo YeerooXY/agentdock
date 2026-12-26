@@ -1,11 +1,12 @@
 import { setBusy } from './ui/busy.js';
+import { dayAndTime } from './ui/format.js';
 export function sshUI({ call, escape, getState, toast, render, providerName }) {
   let probe = null, busy = false;
   function html() {
     return `<section class="surface"><div class="section-label"><h2>Linux hosts</h2><button type="button" class="primary" data-ssh="add">Add SSH host</button></div>
       <p class="field-hint">Connect from this PC. The paired phone uses the same connection. Install SSH and tmux on the Linux host.</p>
       <div class="device-list">${(getState().sshHosts || []).map(h => `<article class="device-row" data-key="${h.id}"><div><strong>${escape(h.name)}</strong><p>${escape(h.user)}@${escape(h.host)}:${h.port}, folder ${escape(h.folder)}</p>
-        <p>${h.checkedAt ? `Checked ${escape(new Date(h.checkedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }))}. Found ${h.agents.map(id => escape(providerName(id))).join(', ') || 'a Linux shell'}.` : 'Not checked yet.'}</p></div>
+        <p>${h.checkedAt ? `Checked ${dayAndTime(h.checkedAt)}. Found ${h.agents.map(id => escape(providerName(id))).join(', ') || 'a Linux shell'}.` : 'Not checked yet.'}</p></div>
         <div class="button-row"><button type="button" class="secondary" data-ssh="check" data-id="${h.id}">Check connection</button><button type="button" class="subtle" data-ssh="edit" data-id="${h.id}">Edit</button><button type="button" class="subtle danger" data-ssh="remove" data-id="${h.id}">Remove</button></div></article>`).join('')}</div>
       <p class="field-hint">Remote consoles reconnect through tmux. They have no shared tools, ready alerts or usage readings.</p></section>`;
   }

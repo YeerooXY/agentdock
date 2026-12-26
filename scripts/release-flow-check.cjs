@@ -160,7 +160,7 @@ async function plan(page, calls, state) {
 }
 
 async function search(page) {
-  for (const [words, label] of [['ollama', 'Models and keys'], ['phone', 'Devices'], ['updates', 'General']]) {
+  for (const [words, label] of [['ollama', 'Models and keys'], ['phone', 'Devices'], ['updates', 'General'], ['text size', 'Appearance']]) {
     await page.locator('[data-action=open-search]').first().click();
     await page.locator('#command-search input').fill(words);
     assert.ok((await page.locator('#command-search [role=option]').allInnerTexts()).some(text => text.includes(label)), `"${words}" finds ${label}`);

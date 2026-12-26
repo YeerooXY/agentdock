@@ -35,7 +35,7 @@ export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toa
     return '<span class="task-status task-result-verdict" data-status="needs-you">Needs you</span>';
   };
   const elapsed = value => value == null ? 'Running' : `${Math.floor(value / 60000)}m ${Math.floor(value / 1000) % 60}s`;
-  const count = value => value == null ? 'not reported' : Number(value).toLocaleString();
+  const count = value => value == null ? 'not reported' : Number(value).toLocaleString('en');
   const usage = value => value ? `${count(value.inputTokens)} input / ${count(value.outputTokens)} output tokens${value.cachedInputTokens != null ? ` / ${count(value.cachedInputTokens)} cached input` : ''}${value.reportedCost != null ? ` / OpenCode reported cost $${value.reportedCost}` : ''}` : 'Usage not reported';
   const time = value => value.elapsedMs == null && value.startedAt ? `data-task-elapsed="${value.startedAt}"` : '';
   const options = (items, value) => items.map(item => `<option value="${e(item.id ?? item.path)}" ${(item.id ?? item.path) === value ? 'selected' : ''}>${e(item.label)}</option>`).join('');

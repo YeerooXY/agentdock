@@ -15,6 +15,11 @@ export function usageSpan(ms, round = Math.ceil) {
   const total = Math.max(1, round(ms / 60000)), d = Math.floor(total / 1440), h = Math.floor(total % 1440 / 60), m = total % 60;
   return d ? (h ? `${d}d ${h}h` : `${d}d`) : h ? (m ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
 }
+// Dates and times read the same on every page: "26 December 2026", "19:30", "26 Dec 2026, 19:30".
+const written = options => at => new Date(at).toLocaleString('en-GB', options);
+export const day = written({ day: 'numeric', month: 'long', year: 'numeric' });
+export const clock = written({ hour: '2-digit', minute: '2-digit' });
+export const dayAndTime = written({ dateStyle: 'medium', timeStyle: 'short' });
 export function badge(status) { return `<span class="status ${escape(status)}"><span class="dot"></span>${escape(statusLabels[status] || status)}</span>`; }
 export function pageHeading(eyebrow, title, description, action = '') {
   return `<div class="page-heading"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1><p>${description}</p></div>${action}</div>`;

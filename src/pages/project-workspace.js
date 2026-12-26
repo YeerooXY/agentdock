@@ -1,10 +1,9 @@
 // The page of a project: its documentation, who writes it, and the ways to the PDF and a copy.
 // Pure markup. The controller loads the data and answers the controls.
 import { busyMarkup } from '../ui/busy.js';
+import { clock, day } from '../ui/format.js';
 
 const GROUPS = [['overview', 'Overview'], ['flow', 'How it works'], ['part', 'Parts'], ['goal', 'Goals']];
-const day = at => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-const clock = at => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const count = (amount, one, many = `${one}s`) => `${amount} ${amount === 1 ? one : many}`;
 const waiting = text => `<span class="spinner" aria-hidden="true"></span><span>${text}</span>`;
 // The keys tell the page patcher which control is which, so a pressed button never turns into another one.

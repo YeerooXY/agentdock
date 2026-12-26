@@ -10,6 +10,7 @@ import stripeLogo from './assets/tool-logos/stripe.png';
 import githubLogo from './assets/tool-logos/github.svg';
 import mirofishLogo from './assets/tool-logos/mirofish.png';
 import { busyMarkup, setBusy } from './ui/busy.js';
+import { day } from './ui/format.js';
 
 const logos = { blender: blenderLogo, unity: unityLogo, meshy: meshyLogo, playwright: playwrightLogo, 'chrome-devtools': chromeDevtoolsLogo, context7: context7Logo, notion: notionLogo, stripe: stripeLogo, github: githubLogo, mirofish: mirofishLogo };
 // Tools without a published logo get a plain monogram instead of borrowed art.
@@ -30,7 +31,7 @@ export async function storeKey(container, call) {
 }
 export function savedKeys(state, e) {
   if (!state.vault.entries.length) return '';
-  return `<section class="surface saved-key-list"><h2>Saved keys</h2><p class="field-hint">Encrypted with ${({ win32: 'your Windows account', darwin: 'the macOS Keychain' })[state.platform] || 'your system keyring'}. Replace a key from the tool or API that uses it.</p><div class="saved-keys">${state.vault.entries.map(x => `<div class="saved-key"><div><strong>${e(x.label)}</strong><small>${e(x.id)}, saved ${new Date(x.savedAt).toLocaleDateString([], { dateStyle: 'medium' })}</small></div><button class="subtle danger" data-remove-key="${e(x.id)}">Remove</button></div>`).join('')}</div></section>`;
+  return `<section class="surface saved-key-list"><h2>Saved keys</h2><p class="field-hint">Encrypted with ${({ win32: 'your Windows account', darwin: 'the macOS Keychain' })[state.platform] || 'your system keyring'}. Replace a key from the tool or API that uses it.</p><div class="saved-keys">${state.vault.entries.map(x => `<div class="saved-key"><div><strong>${e(x.label)}</strong><small>${e(x.id)}, saved ${day(x.savedAt)}</small></div><button class="subtle danger" data-remove-key="${e(x.id)}">Remove</button></div>`).join('')}</div></section>`;
 }
 
 export function integrationNote(item) {
