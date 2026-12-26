@@ -37,7 +37,7 @@ async function findTranscript(configDir, provider, sessionId) {
 
 /** The record of another agent of a conversation. Claude Code keeps it in a folder beside the main one. */
 async function agentRecord(file, sessionId, agent) {
-  const folder = path.dirname(file), found = path.join(folder, sessionId, 'subagents', `agent-${agent}.jsonl`);
+  const folder = await fs.realpath(path.dirname(file)), found = path.join(folder, sessionId, 'subagents', `agent-${agent}.jsonl`);
   if (!(await fs.lstat(found)).isFile() || !inside(folder, await fs.realpath(found))) throw new Error('No record of this agent.');
   return found;
 }
