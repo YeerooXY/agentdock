@@ -12,6 +12,7 @@ typedef DocumentWriterChoice = ({
   String label,
   String model,
   bool local,
+  bool perUse,
 });
 
 /// A project's documentation as the PC describes it: who wrote it, the run that
@@ -46,10 +47,12 @@ class Documentation {
             label: '${writer['label'] ?? ''}',
             model: '${writer['model'] ?? ''}',
             local: writer['local'] == true,
+            perUse: writer['funding'] == 'metered',
           ),
       ],
       folders = [
-        for (final folder in _maps(value['folders'])) '${folder['label'] ?? ''}',
+        for (final folder in _maps(value['folders']))
+          '${folder['label'] ?? ''}',
       ],
       parts = [
         for (final part in _maps(value['parts']))
@@ -95,18 +98,21 @@ class Documentation {
 
   static Iterable<Map> _maps(Object? value) =>
       (value is List ? value : const []).whereType<Map>();
-  static DateTime? _date(Object? value) => value is num
-      ? DateTime.fromMillisecondsSinceEpoch(value.toInt())
-      : null;
+  static DateTime? _date(Object? value) =>
+      value is num ? DateTime.fromMillisecondsSinceEpoch(value.toInt()) : null;
 }
 
 /// What the PC reports about a project between requests.
 Map? liveProject(DockClient client, String id) =>
-    (client.state['projects'] is List ? client.state['projects'] as List : const [])
+    (client.state['projects'] is List
+            ? client.state['projects'] as List
+            : const [])
         .whereType<Map>()
         .where((project) => project['id'] == id)
         .firstOrNull;
 
 /// A PC from before the documentation page cannot answer for it.
 bool canReadDocumentation(DockClient client) =>
-    (client.state['capabilities'] as List? ?? []).contains('projects.documents');
+    (client.state['capabilities'] as List? ?? []).contains(
+      'projects.documents',
+    );

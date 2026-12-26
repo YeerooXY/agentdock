@@ -34,6 +34,14 @@ function updatePrompt({ name, guide, changed, files, wish, local }) {
     `The other parts:\n${guide.parts.filter(item => !changed.has(item.id)).map(item => `${item.kind} | ${item.id} | ${item.title}`).join('\n')}`,
     local ? 'Keep each part under 1500 characters.' : ''].filter(Boolean).join('\n\n');
 }
+/** A model strong enough for the work. An account whose models are not known writes with its program's default. */
+function writerModel(account, now) {
+  if (account.local) return { model: account.model };
+  const strong = selectModel(account, { size: 'medium', now });
+  return strong.blocked ? selectModel(account, { size: 'small', now }) : strong;
+}
+// Accounts with a usage reading first, then the others, the model on this PC, and last what is paid per use.
+const rank = ({ step, local }) => step.funding === 'metered' ? 3 : local ? 2 : step.allowanceStatus === 'unknown' ? 1 : 0;
 const repairPrompt = (prompt, answer, problems) => `${prompt}\n\nYour last answer cannot be used yet:\n${problems.slice(0, 12).map(text => `- ${text}`).join('\n')}\nSend the whole answer again with these points corrected. The last answer was:\n\n${answer.slice(0, 60000)}`;
 
 class DocumentWriter {
@@ -42,19 +50,19 @@ class DocumentWriter {
   writers() {
     const loop = this.getLoop(), now = loop.now(), candidates = loop.candidates();
     const list = candidates.flatMap(account => {
-      const { model, blocked } = account.local ? { model: account.model } : selectModel(account, { size: 'medium', now });
+      const { model, blocked } = writerModel(account, now);
       if (blocked) return [];
-      try { const step = loop.assignment({ accountId: account.id, model }, 'documentation'); return [{ accountId: step.accountId, model: step.model, label: step.label, provider: step.provider, local: account.local === true, funding: step.funding }]; }
+      try { return [{ step: loop.assignment({ accountId: account.id, model }, 'documentation', candidates), local: account.local === true }]; }
       catch { return []; }
-    });
+    }).sort((a, b) => rank(a) - rank(b)).map(({ step, local }) => ({ accountId: step.accountId, model: step.model, label: step.label, provider: step.provider, local, funding: step.funding }));
     const route = loop.dispatcher.route('medium', {}, entry => list.some(item => item.accountId === entry.accountId && !item.local)).implementer;
-    return { list, suggested: list.find(item => item.accountId === route?.accountId)?.accountId || list[0]?.accountId || null };
+    return { list, suggested: route?.accountId || list[0]?.accountId || null };
   }
   /** The latest run for a project while it writes, and for a day when it ended without a result. */
   run(projectId) {
     const job = [...this.getLoop().jobs.values()].filter(item => item.kind === 'documentation' && item.projectId === projectId).sort((a, b) => b.startedAt - a.startedAt)[0];
     if (!job || job.state === 'passed' || this.getLoop().now() - job.finishedAt > DAY) return null;
-    return { state: job.state === 'planning' ? 'writing' : job.state, update: job.update === true, startedAt: job.startedAt, by: job.implementer.label, model: job.implementer.model, error: job.error || '' };
+    return { state: job.state === 'planning' ? 'writing' : job.state, update: job.update === true, startedAt: job.startedAt, by: job.implementer.label, model: job.implementer.model === STRATA_MODEL ? '' : job.implementer.model, error: job.error || '' };
   }
   running() { return [...this.getLoop()?.jobs.values() || []].filter(job => job.kind === 'documentation' && job.state === 'planning').map(job => job.projectId); }
   start(projectId, { folder, accountId, model, wish = '', update = false, notes = [] }) {
@@ -64,7 +72,7 @@ class DocumentWriter {
     if (typeof wish !== 'string' || wish.length > 1000) throw new Error('Describe your wishes in up to 1,000 characters.');
     if (update && !guide) throw new Error('There is no documentation to update yet.');
     const writer = list.find(item => item.accountId === (accountId || suggested));
-    if (!writer) throw new Error('No account is free to write this. Look at Usage or sign in to an agent.');
+    if (!writer) throw new Error(accountId && list.length ? 'This account cannot write now. Choose another one.' : 'No account is free to write this. Look at Usage or sign in to an agent.');
     const step = { ...loop.assignment({ accountId: writer.accountId, model: model || writer.model }, 'documentation'), role: 'planner', state: 'running', startedAt: loop.now() };
     const local = step.model === STRATA_MODEL, minutes = local ? 45 : 20, name = this.getName(projectId);
     const job = { id: randomUUID(), kind: 'documentation', projectId, title: `Documentation of ${name}`, criteria: redactText(wish), repo: folder, workFolder: folder, images: [], workflow: 'current', state: 'planning', update,

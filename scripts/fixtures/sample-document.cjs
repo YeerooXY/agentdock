@@ -27,7 +27,7 @@ function documentOf(state, id) {
 const change = (state, id, values) => { Object.assign(documentOf(state, id), values); state.workbench.documents = { epoch: (state.workbench.documents?.epoch || 0) + 1, writing: [] }; };
 const RUN = { state: 'writing', update: false, startedAt: Date.UTC(2026, 11, 12, 12, 5), by: 'Claude', model: 'claude-sonnet-5-5', error: '' };
 const documentCommands = {
-  'documents.state': (state, { id }) => { const { folders, parts, ...rest } = documentOf(state, id); return { ...rest, writers: WRITERS, suggested: WRITERS[1].accountId, folders: folders.map((label, index) => ({ index, label })), parts: parts.map(({ id: key, kind, title, line, changed }) => ({ id: key, kind, title, line, changed })) }; },
+  'documents.state': (state, { id }) => { const { folders, parts, writers = WRITERS, ...rest } = documentOf(state, id); return { ...rest, writers, suggested: writers[1]?.accountId || null, folders: folders.map((label, index) => ({ index, label })), parts: parts.map(({ id: key, kind, title, line, changed }) => ({ id: key, kind, title, line, changed })) }; },
   'documents.read': (state, { id, part: wanted }) => { const { parts } = documentOf(state, id), found = parts.find(item => item.id === wanted); return { ...found, links: found.links.map(key => { const { id: linked, title } = parts.find(item => item.id === key); return { id: linked, title }; }) }; },
   'documents.write': (state, { id, update, accountId }) => change(state, id, { run: { ...RUN, update: update === true, by: WRITERS.find(writer => writer.accountId === (accountId || WRITERS[1].accountId)).label } }),
   'documents.stop': (state, { id }) => change(state, id, { run: { ...RUN, state: 'stopped', error: 'You stopped the writing. The documentation was not changed.' } }),
@@ -35,4 +35,4 @@ const documentCommands = {
   'documents.open': () => ({ name: 'Corner shop documentation.pdf' }),
   'documents.save': (_state, { format }) => ({ name: `Corner shop documentation.${format}` })
 };
-module.exports = { documentCommands, changeDocument: change, RUN };
+module.exports = { documentCommands, documentOf, changeDocument: change, RUN };

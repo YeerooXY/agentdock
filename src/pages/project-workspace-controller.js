@@ -15,12 +15,13 @@ export function projectWorkspaceController({ call, getState, getPage, renderPage
   const page = css => document.querySelector(`[data-project-workspace] ${css}`);
   const heading = () => document.querySelector('#project-workspace-title, [data-project-new]');
   // Whatever can change the documentation, or who may write it, loads it again.
-  const sourceKey = () => { const { documents, knowledgeEpoch } = getState().workbench || {}; return JSON.stringify([selected, isOn(), documents?.epoch, knowledgeEpoch]); };
+  const sourceKey = () => { const { workbench, lastRefresh, localModel } = getState(); return JSON.stringify([selected, isOn(), workbench?.documents?.epoch, workbench?.knowledgeEpoch, lastRefresh, localModel?.readiness]); };
   const stampKey = () => { const { accountId, folderIndex, deleting } = draft(); return JSON.stringify([project(), appMode(), data, problem, busy, accountId, folderIndex, deleting]); };
 
   function render() {
     if (!project()) { selected = ''; return null; }
-    if (source !== sourceKey()) queueMicrotask(reload);
+    // The page also loads again for someone who comes back to it, for example after signing in to an agent.
+    if (source !== sourceKey() || !document.querySelector('[data-project-workspace]')) queueMicrotask(reload);
     stamp = stampKey();
     return view.renderProjectWorkspace({ project: project(), appMode: appMode(), data, problem, draft: draft(), busy, percent: writer => accountAllowance(getState(), writer.provider, writer.accountId).left, escape, icon });
   }
@@ -58,8 +59,8 @@ export function projectWorkspaceController({ call, getState, getPage, renderPage
   }
 
   const write = async (update = false) => {
-    const { accountId, folderIndex = 0, wish } = draft();
-    await call('documents.write', { id: selected, update, folderIndex: Number(folderIndex), ...(accountId ? { accountId } : {}), ...(wish === undefined ? {} : { wish }) });
+    const { folderIndex = 0, wish } = draft();
+    await call('documents.write', { id: selected, update, folderIndex: Number(folderIndex), accountId: view.chosenWriter(data, draft())?.accountId, ...(wish === undefined ? {} : { wish }) });
     Object.assign(draft(), { again: false, wish: undefined });
   };
   const copy = opener => {

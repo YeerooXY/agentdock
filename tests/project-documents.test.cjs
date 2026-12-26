@@ -162,6 +162,18 @@ test('stopping keeps the documentation, and a run that Paddock closed on says so
   again.interruptAll();
 });
 
+test('an account whose models are not known writes with its default model, and what is paid per use stands last', async t => {
+  const copilot = { id: 'copilot:default', provider: 'copilot', label: 'GitHub Copilot', executable: '/fake/copilot.exe', installed: true, models: [] };
+  const old = { ...claude, models: claude.models.map(model => ({ ...model, observedAt: Date.now() - 3600000 })) }, small = { ...codex, signedIn: true, models: [{ id: 'gpt-5.4-mini', available: true, observedAt: Date.now() - 1000 }] };
+  const paid = { ...claude, id: 'claude:paid', label: 'Claude (paid)', funding: 'metered', models: [] }, local = strataTaskCandidates('/fake/opencode.exe', [LOCAL], { readiness: 'ready', available: true });
+  const f = fixture(t, [{ reply: GUIDE, inspect({ args }) { assert.ok(!args.includes('--model'), 'the program chooses'); } }], { candidates: [paid, copilot, ...local, small, old] });
+  const { writers, suggested } = await f.documents.state('p1');
+  assert.deepEqual([writers.map(writer => [writer.accountId, writer.model, writer.funding]), suggested], [[[claude.id, '', 'included'], [copilot.id, '', 'unknown'], [codex.id, 'gpt-5.4-mini', 'unknown'], [STRATA_ACCOUNT, 'strata/local', 'local'], ['claude:paid', '', 'metered']], claude.id]);
+  assert.equal((await f.documents.write('p1')).model, ''); await f.finished();
+  assert.equal((await f.documents.state('p1')).parts.length, 3);
+  await assert.rejects(f.documents.write('p1', { accountId: 'claude:gone' }), /This account cannot write now\. Choose another one\./);
+});
+
 test('the model on this PC writes too, without a Git repository, and a cut answer is not saved', async t => {
   const local = strataTaskCandidates('/fake/opencode.exe', [LOCAL], { readiness: 'ready', available: true, context: 64000 });
   const f = fixture(t, [{ reply: GUIDE, inspect({ prompt }) { assert.match(prompt, /Write 4 to 7 parts/); } }, { reply: GUIDE, reason: 'length' }], { candidates: local });

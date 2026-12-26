@@ -28,7 +28,7 @@ class _DocumentationPageState extends State<DocumentationPage> {
   };
   final wish = TextEditingController();
   late final pc = client.activePC;
-  late Object stamp = _stamp();
+  late Object stamp;
   Documentation? data;
   String error = '', busy = '', account = '';
   int folder = 0, ticket = 0;
@@ -38,8 +38,13 @@ class _DocumentationPageState extends State<DocumentationPage> {
 
   /// Whatever can change the documentation, or who may write it.
   Object _stamp() {
-    final live = liveProject(client, widget.id);
+    final live = liveProject(client, widget.id), usage = client.state['usage'];
     return (
+      [
+        for (final item in (usage is List ? usage : const []).whereType<Map>())
+          if (item['check'] case final Map check)
+            '${item['id']} ${check['status']} ${check['observedAt']}',
+      ].join(','),
       client.connected,
       client.activePC,
       live?['knowledgeMode'],
@@ -51,6 +56,7 @@ class _DocumentationPageState extends State<DocumentationPage> {
   @override
   void initState() {
     super.initState();
+    stamp = _stamp();
     client.addListener(changed);
     load();
   }
@@ -116,7 +122,7 @@ class _DocumentationPageState extends State<DocumentationPage> {
       'id': widget.id,
       'update': update,
       'folderIndex': folder,
-      if (account.isNotEmpty) 'accountId': account,
+      'accountId': ?data?.writer(account)?.accountId,
       'wish': wish.text,
     }),
   );
@@ -134,10 +140,14 @@ class _DocumentationPageState extends State<DocumentationPage> {
 
   Widget _body(BuildContext context) {
     if (client.activePC != pc) {
-      return _message('This project is on another PC. Go back and open a project of the connected one.');
+      return _message(
+        'This project is on another PC. Go back and open a project of the connected one.',
+      );
     }
     if (off) {
-      return _message('Documentation is off for this project. Turn it on on the project\'s page in Paddock on your PC.');
+      return _message(
+        'Documentation is off for this project. Turn it on on the project\'s page in Paddock on your PC.',
+      );
     }
     final data = this.data;
     if (data == null) {
@@ -246,7 +256,8 @@ class _DocumentationPageState extends State<DocumentationPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${changed == 1 ? 'One part describes' : '$changed parts describe'} code that changed since.',
+                  '${changed == 1 ? 'One part describes' : '$changed parts describe'} code that changed since.'
+                  '${writer?.perUse ?? false ? ' The update is paid per use.' : ''}',
                 ),
                 const SizedBox(height: 10),
                 if (writer == null)
@@ -257,7 +268,10 @@ class _DocumentationPageState extends State<DocumentationPage> {
                 else
                   OutlinedButton.icon(
                     onPressed: () => write(update: true),
-                    icon: DocumentBusyIcon(Icons.refresh, busy: busy == 'update'),
+                    icon: DocumentBusyIcon(
+                      Icons.refresh,
+                      busy: busy == 'update',
+                    ),
                     label: Text('Update with ${writer.label}'),
                   ),
               ],
@@ -265,8 +279,8 @@ class _DocumentationPageState extends State<DocumentationPage> {
           ),
         ),
       for (final MapEntry(:key, :value) in groups.entries)
-        if (parts.where((part) => part.kind == key).toList()
-            case final group when group.isNotEmpty) ...[
+        if (parts.where((part) => part.kind == key).toList() case final group
+            when group.isNotEmpty) ...[
           _heading(value),
           _list(group),
         ],
@@ -313,7 +327,8 @@ class _DocumentationPageState extends State<DocumentationPage> {
     }
     final since = run.since == null
         ? ''
-        : ', since ${TimeOfDay.fromDateTime(run.since!).format(context)}';
+        : TimeOfDay.fromDateTime(run.since!).format(context);
+    final model = run.model.isEmpty ? 'Since' : '${run.model}, since';
     return [
       Card(
         margin: EdgeInsets.only(top: data.written == null ? 0 : 16),
@@ -342,7 +357,7 @@ class _DocumentationPageState extends State<DocumentationPage> {
               ),
               const SizedBox(height: 8),
               Text(
-                '${run.model}$since. You can leave this page.',
+                '${since.isEmpty ? '' : '$model $since. '}You can leave this page.',
                 style: const TextStyle(color: muted),
               ),
               const SizedBox(height: 10),
@@ -445,7 +460,8 @@ class _DocumentationPageState extends State<DocumentationPage> {
                         TextSpan(text: part.line),
                         if (part.changed)
                           TextSpan(
-                            text: '${part.line.isEmpty ? '' : '\n'}Code changed',
+                            text:
+                                '${part.line.isEmpty ? '' : '\n'}Code changed',
                             style: const TextStyle(color: Color(0xffffcf70)),
                           ),
                       ],

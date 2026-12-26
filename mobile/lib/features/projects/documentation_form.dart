@@ -83,7 +83,11 @@ class DocumentationForm extends StatelessWidget {
             borderRadius: BorderRadius.circular(DockRadius.control),
             decoration: InputDecoration(
               labelText: 'Written by',
-              helperText: writer.local ? null : writer.model,
+              helperText: writer.local
+                  ? null
+                  : writer.model.isEmpty
+                  ? 'Its default model'
+                  : writer.model,
             ),
             items: [
               for (final item in data.writers)
@@ -132,7 +136,11 @@ class DocumentationForm extends StatelessWidget {
         const SizedBox(height: 10),
         Text(
           'The agent reads the project and changes no files. It can take up to '
-          '${writer.local ? '45 minutes.' : '20 minutes and counts toward the usage of this account.'}'
+          '${writer.local
+              ? '45 minutes.'
+              : writer.perUse
+              ? '20 minutes and is paid per use on this account.'
+              : '20 minutes and counts toward the usage of this account.'}'
           '${again ? ' The new text replaces this one when it is finished.' : ''}',
           style: const TextStyle(color: muted),
         ),
@@ -140,7 +148,9 @@ class DocumentationForm extends StatelessWidget {
         FilledButton.icon(
           onPressed: onSubmit,
           icon: DocumentBusyIcon(Icons.edit_note, busy: busy),
-          label: Text(again ? 'Write a new version' : 'Write the documentation'),
+          label: Text(
+            again ? 'Write a new version' : 'Write the documentation',
+          ),
         ),
       ],
     );

@@ -15,6 +15,8 @@ export const documentationOn = (appMode, project) => ['read', 'automatic'].inclu
 /** What people read stands above what agents noted for each other. */
 export const documentedParts = data => data.written ? data.parts.filter(part => part.kind !== 'note') : [];
 export const agentNotes = data => data.written ? data.parts.filter(part => part.kind === 'note') : data.parts;
+/** The account the person chose while it can write, else the one Paddock suggests. */
+export const chosenWriter = (data, draft) => data.writers.find(writer => writer.accountId === draft.accountId) || data.writers.find(writer => writer.accountId === data.suggested) || data.writers[0];
 
 export function renderProjectWorkspace({ project, appMode = 'off', data = null, problem = '', draft = {}, busy = '', percent = () => null, escape: e, icon }) {
   const on = documentationOn(appMode, project);
@@ -35,30 +37,29 @@ export function renderProjectWorkspace({ project, appMode = 'off', data = null, 
       <p>An agent can read this project and write down what it does, how it works and where things are. You read it here or as a PDF. Nothing is written until you ask for it.</p>
       ${button('on', everywhere ? 'Turn on for all projects' : 'Turn on for this project', { kind: 'primary', busy: busy === 'on' })}</section>`;
   }
-  const writerName = () => data.writers.find(writer => writer.accountId === (draft.accountId || data.suggested)) || data.writers[0];
 
   function form(again) {
     if (!data.writers.length) return `<p>No agent can write now. Sign in to one, or wait until its limit resets.</p><button type="button" class="secondary" data-page="agent-settings">Open agent settings</button>`;
-    const chosen = writerName(), minutes = chosen.local ? 45 : 20;
+    const chosen = chosenWriter(data, draft), minutes = chosen.local ? 45 : 20;
     const left = writer => { const value = writer.local ? null : percent(writer); return value === null ? '' : `, ${Math.round(value)}% left`; };
     return `<form class="document-form" data-project-document-form>
-      <label>Written by<select name="accountId">${data.writers.map(writer => `<option value="${e(writer.accountId)}"${writer === chosen ? ' selected' : ''}>${e(writer.local ? writer.label : `${writer.label}, ${writer.model}`)}${left(writer)}</option>`).join('')}</select></label>
+      <label>Written by<select name="accountId">${data.writers.map(writer => `<option value="${e(writer.accountId)}"${writer === chosen ? ' selected' : ''}>${e(writer.local ? writer.label : `${writer.label}, ${writer.model || 'its default model'}`)}${left(writer)}</option>`).join('')}</select></label>
       ${data.folders.length > 1 ? `<label>Folder<select name="folderIndex">${data.folders.map(folder => `<option value="${folder.index}"${folder.index === Number(draft.folderIndex || 0) ? ' selected' : ''}>${e(folder.label)}</option>`).join('')}</select></label>` : ''}
       <label class="document-wish">Your wishes<textarea name="wish" rows="2" maxlength="1000" placeholder="For example: in Hungarian, short, for people who do not write code">${e(draft.wish ?? data.written?.wish ?? '')}</textarea></label>
-      <p class="field-hint">The agent reads the project and changes no files. It can take up to ${minutes} minutes${chosen.local ? '' : ' and counts toward the usage of this account'}.${again ? ' The new text replaces this one when it is finished.' : ''}</p>
+      <p class="field-hint">The agent reads the project and changes no files. It can take up to ${minutes} minutes${chosen.local ? '' : chosen.funding === 'metered' ? ' and is paid per use on this account' : ' and counts toward the usage of this account'}.${again ? ' The new text replaces this one when it is finished.' : ''}</p>
       <button type="submit" data-key="submit" class="${again ? 'secondary' : 'primary'}" ${busyMarkup(busy === 'write')}>${again ? 'Write a new version' : 'Write the documentation'}</button></form>`;
   }
   function run() {
     const { state, update, by, model, startedAt, error } = data.run;
-    if (state === 'writing') return `<div class="surface document-run" data-key="run"><div role="status" tabindex="-1">${waiting(`<strong>${e(by)} is ${update ? 'updating' : 'writing'} the documentation</strong><small>${e(model)}, since ${clock(startedAt)}. You can leave this page.</small>`)}</div>${button('stop', 'Stop', { busy: busy === 'stop' })}</div>`;
+    if (state === 'writing') return `<div class="surface document-run" data-key="run"><div role="status" tabindex="-1">${waiting(`<strong>${e(by)} is ${update ? 'updating' : 'writing'} the documentation</strong><small>${model ? `${e(model)}, since` : 'Since'} ${clock(startedAt)}. You can leave this page.</small>`)}</div>${button('stop', 'Stop', { busy: busy === 'stop' })}</div>`;
     return `<p class="${state === 'stopped' ? 'field-hint' : 'form-error'}" role="status">${e(error || 'The documentation could not be written.')}</p>`;
   }
   function written() {
-    const parts = documentedParts(data), changed = parts.filter(part => part.changed).length, writing = data.run?.state === 'writing', by = writerName();
+    const parts = documentedParts(data), changed = parts.filter(part => part.changed).length, writing = data.run?.state === 'writing', by = chosenWriter(data, draft);
     return `<div class="document-top" data-key="top"><div><h2 tabindex="-1">Documentation</h2><p class="document-status" role="status">${busy === 'open' ? waiting('Making the PDF') : `${day(data.written.updatedAt)}, written by ${e(data.written.by || 'an agent')}`}</p></div>
         <div class="document-actions">${button('save', 'Save a copy')}${button('open', 'Open PDF', { kind: 'primary', busy: busy === 'open' })}</div></div>
       ${data.run ? run() : ''}
-      ${changed && !writing ? `<div class="surface document-changes" data-key="changes"><p>${changed === 1 ? 'One part describes' : `${changed} parts describe`} code that changed since.</p>${by ? button('update', `Update with ${e(by.label)}`, { busy: busy === 'write' }) : '<p class="field-hint">To update it, sign in to an agent or wait until its limit resets.</p>'}</div>` : ''}
+      ${changed && !writing ? `<div class="surface document-changes" data-key="changes"><p>${changed === 1 ? 'One part describes' : `${changed} parts describe`} code that changed since.${by?.funding === 'metered' ? ' The update is paid per use.' : ''}</p>${by ? button('update', `Update with ${e(by.label)}`, { busy: busy === 'write' }) : '<p class="field-hint">To update it, sign in to an agent or wait until its limit resets.</p>'}</div>` : ''}
       <div class="surface document-contents" data-key="contents">${GROUPS.map(([kind, title]) => { const group = parts.filter(part => part.kind === kind); return group.length ? `<h3 id="document-${kind}">${title}</h3>${rows(group, `document-${kind}`)}` : ''; }).join('')}</div>
       ${writing ? '' : `<details class="document-more" data-key="again" data-project-document-section="again"${draft.again ? ' open' : ''}><summary>Write it again</summary>${form(true)}</details>`}`;
   }

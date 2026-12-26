@@ -43,10 +43,26 @@ class DocumentDock extends FakeDock {
     'id': 'p1', 'name': 'Bakery', 'knowledgeMode': mode, 'knowledgeVersion': 0, 'documentVersion': version, 'documentWriting': run?['state'] == 'writing',
   };
 
+  List<Map<String, dynamic>> writers = [
+    {'accountId': 'claude:default', 'label': 'Claude', 'model': 'claude-sonnet-5-5', 'local': false},
+    {'accountId': 'opencode:strata', 'label': 'qwen3 (local)', 'model': 'strata/local', 'local': true},
+  ];
+
   /// The PC tells the phone that something about the documentation changed.
   void news({String mode = 'read'}) {
     version++;
     state = {...state, 'projects': [live(mode: mode)]};
+    notifyListeners();
+  }
+
+  /// The PC read an account's usage, for example after a sign-in.
+  void usageChecked(String id) {
+    state = {
+      ...state,
+      'usage': [
+        {'id': id, 'label': 'Codex', 'check': {'status': 'current', 'observedAt': 1}, 'windows': <Map>[]},
+      ],
+    };
     notifyListeners();
   }
 
@@ -67,10 +83,7 @@ class DocumentDock extends FakeDock {
           'run': run,
           'upkeep': null,
           'suggested': 'claude:default',
-          'writers': [
-            {'accountId': 'claude:default', 'label': 'Claude', 'model': 'claude-sonnet-5-5', 'local': false},
-            {'accountId': 'opencode:strata', 'label': 'qwen3 (local)', 'model': 'strata/local', 'local': true},
-          ],
+          'writers': writers,
           'folders': [{'index': 0, 'label': 'Shop'}, {'index': 1, 'label': 'Tools'}],
           'parts': written ? parts : [parts.last],
         };
@@ -263,6 +276,24 @@ void main() {
     expect(find.text('Write the documentation'), findsOneWidget);
   });
 
+  testWidgets('an account that signs in on the PC can write without a reload', (tester) async {
+    final client = DocumentDock()..writers = [];
+    await show(tester, client);
+    expect(find.textContaining('To update it, sign in to an agent on your PC'), findsOneWidget);
+    client
+      ..writers = [
+        {'accountId': 'codex:paid', 'label': 'Codex', 'model': '', 'local': false, 'funding': 'metered'},
+      ]
+      ..usageChecked('codex:paid');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.textContaining('code that changed since. The update is paid per use.'), findsOneWidget);
+    expect(find.text('Update with Codex'), findsOneWidget);
+    await reveal(tester, find.text('Write it again'));
+    await tapAndPump(tester, find.text('Write it again'));
+    expect(find.text('Its default model'), findsOneWidget);
+    expect(find.textContaining('20 minutes and is paid per use on this account.'), findsOneWidget);
+  });
+
   testWidgets('news from the PC show without a tap, and off hides everything', (tester) async {
     final client = DocumentDock();
     await show(tester, client);
@@ -295,7 +326,7 @@ void main() {
     expect(find.text('Short'), findsOneWidget, reason: 'the section stays open');
     await reveal(tester, find.text('Write a new version'));
     await tapAndPump(tester, find.text('Write a new version'));
-    expect(client.payloads[client.calls.indexOf('projects.document.write')], {'id': 'p1', 'update': false, 'folderIndex': 0, 'wish': 'Short'});
+    expect(client.payloads[client.calls.indexOf('projects.document.write')], {'id': 'p1', 'update': false, 'folderIndex': 0, 'accountId': 'claude:default', 'wish': 'Short'});
     expect(tester.takeException(), isNull);
   });
 

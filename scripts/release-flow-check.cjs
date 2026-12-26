@@ -6,7 +6,7 @@
 const assert = require('node:assert/strict'), path = require('node:path');
 const { openWorkspace, serve, PROFILES } = require('./busy-workspace-check.cjs');
 const { moveOn } = require('./fixtures/busy-state.cjs');
-const { samplePlan } = require('./fixtures/sample-plans.cjs');
+const { samplePlan } = require('./fixtures/sample-plans.cjs'), { documentOf } = require('./fixtures/sample-document.cjs');
 const root = path.resolve(__dirname, '..');
 const argument = name => process.argv.find(value => value.startsWith(`--${name}=`))?.slice(name.length + 3).split(',');
 const chosen = argument('profiles') || ['pc', 'mac', 'android', 'iphone'], wanted = argument('flows');
@@ -50,13 +50,19 @@ async function projectDialog(page, calls) {
 }
 
 // Documentation from "off" to a running agent, for a project where nothing is written.
-async function writeDocument(page, calls) {
+async function writeDocument(page, calls, state) {
   const last = wanted => calls.findLast(([method]) => method === wanted)?.[1], action = name => page.locator(`[data-project-document="${name}"]`), form = page.locator('[data-project-document-form]');
   await page.locator('.sidebar [data-page=projects]').click(); await page.locator('[data-project-inspect="p-game"]').click();
   await page.locator('#project-workspace-title').waitFor(); assert.equal(await focusOf(page), 'project-workspace-title');
-  await action('on').focus(); await page.keyboard.press('Enter'); await form.waitFor();
+  // Nobody can write yet. A new usage reading shows the form, and so does coming back to the page.
+  const sample = documentOf(state, 'p-game'), nobody = page.getByText('No agent can write now'); sample.writers = [];
+  await action('on').focus(); await page.keyboard.press('Enter'); await nobody.waitFor();
   assert.deepEqual(last('settings'), { knowledgeMode: 'read' });
   assert.equal(await focusOf(page), 'project-workspace-title', 'the title takes the focus of the button that went away');
+  delete sample.writers; state.lastRefresh = Date.now(); await page.evaluate(() => window.fixturePublish()); await form.waitFor();
+  assert.equal(await focusOf(page), 'project-workspace-title');
+  const open = async name => { await page.locator(`.sidebar [data-page=${name}]`).focus(); await page.keyboard.press('Enter'); }, away = async () => { await open('usage'); await page.evaluate(() => window.fixturePublish()); await open('projects'); };
+  sample.writers = []; await away(); await nobody.waitFor(); delete sample.writers; await away(); await form.waitFor();
   await form.locator('[name=accountId]').selectOption('opencode:strata'); await form.getByText('up to 45 minutes').waitFor();
   assert.equal(await form.locator('[name=accountId]').evaluate(node => node === document.activeElement || document.activeElement !== document.body), true);
   await form.locator('[name=folderIndex]').selectOption('1');
