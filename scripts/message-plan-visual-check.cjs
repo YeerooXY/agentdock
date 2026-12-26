@@ -94,7 +94,7 @@ function jobFixture() {
       if (parallel) {
         assert.match(await page.locator('#task-content').innerText(), /6 work lanes/);
         assert.equal(await page.locator('#task-content .task-subtasks > li').count(), 7);
-        assert.match(await page.locator('#task-content').innerText(), /Integration worker: codex:default \/ integration-code/);
+        assert.match(await page.locator('#task-content').innerText(), /Integration: .*integration-code, not reviewed/);
         assert.match(await page.locator('#task-content').innerText(), /Commit or stash local changes/);
         assert.equal(await page.locator('#message-parallel-limit').inputValue(), '6');
         await page.locator('#message-parallel-limit').focus(); await page.keyboard.press('Tab'); await page.keyboard.press('Shift+Tab');
@@ -142,7 +142,7 @@ function jobFixture() {
         const design = jobFixture(); design.id = 'design-message'; design.plan.subtasks[0].kind = 'design'; design.plan.subtasks[0].phase = 'concepts-required';
         state.tasks = [design]; await page.evaluate(value => window.fixtureStateTransport.publish(value), state);
         await page.waitForFunction(() => document.querySelector('#task-content')?.textContent.includes('Select concepts before starting parallel lanes.'));
-        await page.getByText('Concept selection required. Start the design review from a console. Select concepts before starting parallel lanes.', { exact: true }).scrollIntoViewIfNeeded();
+        await page.getByText('Concept selection required. Select concepts before starting parallel lanes.', { exact: true }).scrollIntoViewIfNeeded();
         await page.screenshot({ path: path.join(out, `${name}-concepts.png`), animations: 'disabled' });
       }
       assert.equal(await page.evaluate(() => document.activeElement === document.body), false);

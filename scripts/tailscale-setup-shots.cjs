@@ -22,7 +22,7 @@ const profiles = [['pc', chromium, { viewport: { width: 1440, height: 900 } }], 
       let page;
       await context.exposeFunction('fixtureCall', async (method) => {
         if (method === 'state') return { ok: true, value: state };
-        if (method === 'mobile.status') return { ok: true, value: state.mobile };
+        if (['mobile.status', 'mobile.check-firewall'].includes(method)) return { ok: true, value: state.mobile };
         return { ok: true, value: [] };
       });
       await installStateTransport(context);
@@ -30,7 +30,7 @@ await context.addInitScript(() => { window.dock = { call: (m, p) => window.fixtu
       page = await context.newPage(); page.on('pageerror', e => errors.push(`${name}: ${e.message}`));
       await page.goto(`http://127.0.0.1:${server.address().port}`); await page.locator('.session-grid').waitFor();
       await page.locator('.sidebar-bottom [data-page=settings]').click(); await page.locator('.settings-navigation [data-page=devices]').click();
-      await page.locator('[data-mobile=open]').click(); await page.waitForTimeout(1200);
+      await page.locator('[data-mobile=open]').click(); await page.locator('[data-mobile=step][data-step="0"]').click(); await page.waitForTimeout(1200);
       await page.screenshot({ path: path.join(out, `tailscale-${name}-${link}.png`) });
       if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) errors.push(`${name}: overflow`);
       if (await page.evaluate(() => { const d = document.querySelector('.mobile-setup[open]'); return !d || d.scrollWidth > d.clientWidth + 1 || d.getBoundingClientRect().right > innerWidth + 1; })) errors.push(`${name}: setup dialog overflow`);

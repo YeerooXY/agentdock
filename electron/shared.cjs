@@ -8,8 +8,6 @@ const { Client } = require('@modelcontextprotocol/sdk/client/index.js');
 const { StdioClientTransport } = require('@modelcontextprotocol/sdk/client/stdio.js');
 const { StreamableHTTPClientTransport } = require('@modelcontextprotocol/sdk/client/streamableHttp.js');
 const { SSEClientTransport } = require('@modelcontextprotocol/sdk/client/sse.js');
-const Ajv = require('ajv');
-const Ajv2020 = require('ajv/dist/2020');
 const { readJson, atomicJson, validateKeyId } = require('./storage.cjs');
 const { moveFile } = require('./move-file.cjs');
 const { textResult, describedTools } = require('./tool-contract.cjs');
@@ -23,9 +21,7 @@ const { creativeTools } = require('./creative-tools.cjs');
 const { ToolPolicy, validatePolicy, known: policyLimits } = require('./tool-policy.cjs');
 const { byId: catalogTools, catalog } = require('./mcp-catalog.cjs');
 const { defaults: imageDefaults, imageSettings, imageInstructions } = require('./image-generation.cjs');
-const ajv = new Ajv({ strict: false, allErrors: false });
-const ajv2020 = new Ajv2020({ strict: false, allErrors: false });
-function compileSchema(schema) { return (schema?.$schema?.includes('json-schema.org/draft/2020-12/') ? ajv2020 : ajv).compile(schema); }
+const { compileSchema, schemaProblems } = require('./tool-schema.cjs');
 const DEFAULT_INSTRUCTIONS = 'Keep replies short, natural and direct. Lead with the result. Skip filler and repeated explanations.\nFollow the project’s instructions. Ask when a missing detail changes the work.\nUse the shared tools when they help with the task.';
 function discoveryDescription(value, limit) {
   const line = String(value || '').split(/\r?\n/)[0].trim();
@@ -434,7 +430,7 @@ class SharedHub extends EventEmitter {
       const schema = this.workbench.tools(ownerId).find(x => x.name === args.tool)?.inputSchema;
       if (!schema) throw new Error('Unknown Paddock tool. Refresh dock_tools.');
       const validate = compileSchema(schema);
-      if (!validate(args.arguments || {})) throw new Error('Invalid Paddock tool arguments: ' + validate.errors.map(x => `${x.instancePath || 'arguments'} ${x.message}${x.params?.missingProperty ? ' (' + x.params.missingProperty + ')' : ''}`).join('; '));
+      if (!validate(args.arguments || {})) throw new Error('Invalid Paddock tool arguments: ' + schemaProblems(validate.errors));
       if (owner && !this.isLaunchCurrent(owner)) throw new Error('This console launch has ended.');
       return textResult(JSON.stringify(await this.workbench.invoke(args.tool, args.arguments || {}, ownerId)));
     }
@@ -447,7 +443,7 @@ class SharedHub extends EventEmitter {
     else { remote = await this.connect(connection); schema = remote.tools.find(x => x.name === toolName)?.inputSchema; }
     if (!schema) throw new Error('Tool not found. Call dock_tools to refresh the list.');
     let valid, validate; try { validate = compileSchema(schema); valid = validate(input); } catch { throw new Error('This tool has an unsupported input schema.'); }
-    if (!valid) throw new Error('Tool arguments do not match its input schema: ' + validate.errors.map(x => `${x.instancePath || 'arguments'} ${x.message}${x.params?.missingProperty ? ' (' + x.params.missingProperty + ')' : ''}`).join('; '));
+    if (!valid) throw new Error('Tool arguments do not match its input schema: ' + schemaProblems(validate.errors));
     const credits = policyLimits[connection.id]?.credits;
     const balance = remote && credits ? async () => {
       const reply = await remote.client.callTool({ name: credits.tool, arguments: {} }, undefined, { timeout: 30000 });

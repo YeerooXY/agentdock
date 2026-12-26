@@ -18,6 +18,7 @@ export function messagePlanUI({ call, escape: e, getChoices, selectJob, toast, c
   const onThisPC = value => value?.accountId === 'opencode:strata';
   const model = value => !value ? 'Not available' : onThisPC(value) && value.label ? value.label : (value.model || 'Agent default').split('/').pop();
   const account = value => !value || onThisPC(value) || !value.label ? model(value) : `${value.label}, ${model(value)}`;
+  const reviewed = value => value ? `reviewed by ${e(account(value))}` : 'not reviewed';
   const amount = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
   const kilobytes = bytes => `${Math.max(1, Math.round(bytes / 1024))} KB`;
   // The attempt that counts: one that was given to somebody else does not.
@@ -40,7 +41,7 @@ export function messagePlanUI({ call, escape: e, getChoices, selectJob, toast, c
       <p>${amount(count, 'work lane')}. Independent lanes use separate worktrees. Shared files and dependencies run in order.</p>
       ${ready ? `<div class="task-field"><label for="message-parallel-limit">Maximum simultaneous lanes</label><input id="message-parallel-limit" data-message-limit="${e(job.id)}" type="number" min="1" max="10" step="1" required value="${e(limits.get(job.id) ?? job.parallelLimit ?? 6)}" aria-describedby="message-lane-capacity"></div>` : `<p>Maximum simultaneous lanes: ${e(job.parallelLimit ?? 6)}.</p>`}
       <p id="message-lane-capacity" class="field-hint">Project and account capacity may reduce the number running at once.</p>
-      <p>Integration: ${e(model(integration?.implementer))}, reviewed by ${e(model(integration?.reviewer))}. It merges the lane results and runs combined checks.</p>${ready ? '<p>Commit or stash local changes before starting parallel lanes.</p>' : ''}
+      <p>Integration: ${e(account(integration?.implementer))}, ${reviewed(integration?.reviewer)}. It merges the lane results and runs combined checks.</p>${ready ? '<p>Commit or stash local changes before starting parallel lanes.</p>' : ''}
       ${integration?.warnings?.length ? `<p>${e(integration.warnings.join(' '))}</p>` : ''}</section>`;
   }
   function task(job, sub, items) {
@@ -48,7 +49,7 @@ export function messagePlanUI({ call, escape: e, getChoices, selectJob, toast, c
     const parallel = job.executionMode === 'parallel', state = job.progress?.[sub.id], started = !parallel && attempt(job, sub.id), kind = `${sub.kind}, ${sub.size}`;
     const code = files => `<code>${e(files.join(', '))}</code>`, titles = ids => ids.map(id => items.find(item => item.id === id)?.title || id).join(', ');
     return `<li><div class="message-plan-row"><h3>${e(sub.title)}</h3>${state ? chip(state) : `<span class="message-plan-tag" data-size="${e(sub.size)}">${e(kind)}</span>`}</div>
-      <p class="message-plan-route">${e(account(sub.implementer))} <span>${sub.reviewer ? `reviewed by ${e(account(sub.reviewer))}` : 'not reviewed'}</span></p>
+      <p class="message-plan-route">${e(account(sub.implementer))} <span>${reviewed(sub.reviewer)}</span></p>
       ${sub.kind === 'design' ? `<p class="message-plan-note">Concept selection required. ${parallel ? 'Select concepts before starting parallel lanes.' : 'The queue pauses here.'}</p>` : ''}
       ${sub.warnings?.length ? `<p class="message-plan-note">${e(sub.warnings.join(' '))}</p>` : ''}
       <details data-task-details="item-${e(sub.id)}"><summary aria-label="Details of ${e(sub.title)}">Details</summary><p class="task-criteria">${e(sub.criteria)}</p>
