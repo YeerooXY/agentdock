@@ -1,0 +1,56 @@
+/* Pictures and ideas from an agent: the bar under a console and the dialog to compare them. */
+.preview-bar { display:flex; align-items:center; gap:4px; padding:4px 6px;
+  background:color-mix(in srgb, var(--frame-a, #89b4ff) 8%, var(--theme-header, #10131f));
+  border-top:1px solid color-mix(in srgb, var(--frame-a, #89b4ff) 30%, transparent) }
+.preview-open { flex:1 1 auto; min-width:0; min-height:48px; display:flex; align-items:center; gap:10px; padding:4px 6px; border:0; border-radius:var(--radius-md);
+  background:none; color:var(--theme-text, #f0f0fb); font:inherit; font-size:13px; text-align:left; cursor:pointer; transition:background-color .15s ease-out }
+.preview-open:is(:hover, :focus-visible) { background:color-mix(in srgb, var(--frame-a, #89b4ff) 14%, transparent) }
+.preview-thumbs { display:flex; flex:0 1 auto; gap:4px; overflow:hidden }
+.preview-thumb { position:relative; flex:0 0 auto; width:52px; height:40px; display:grid; place-items:center; overflow:hidden; border-radius:var(--radius-sm); background:#0006 }
+.preview-thumb .preview-frame { position:absolute; inset:0 }
+.preview-thumb img { width:100%; height:100%; object-fit:cover }
+.preview-thumb b { position:relative; font-size:15px }
+.preview-thumb .preview-frame + b { position:absolute; left:2px; bottom:2px; padding:0 4px; border-radius:var(--radius-sm); background:#000b; font-size:11px; line-height:15px }
+.preview-thumb .preview-missing, .preview-thumb .spinner { display:none }
+.preview-question { flex:1 1 60px; min-width:0; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-height:1.3; overflow-wrap:anywhere }
+.preview-verb { flex:0 0 auto; padding:5px 10px; border-radius:var(--radius-md); font-weight:600;
+  background:color-mix(in srgb, var(--frame-a, #89b4ff) 24%, transparent) }
+/* A narrow console keeps the pictures; the question is one click away and in the button's name. */
+@container console (max-width:300px) { .preview-question { display:none } .preview-thumbs { flex:1 1 auto } }
+.session-card .preview-bar .icon-button { flex:0 0 44px; width:44px; height:44px }
+
+.preview-frame { display:grid; grid-template:minmax(0, 1fr) / minmax(0, 1fr); place-items:center; min-width:0 }
+.preview-frame > * { grid-area:1 / 1 }
+.preview-frame img { opacity:0; transition:opacity .2s ease-out }
+.preview-frame.loaded img { opacity:1 }
+.preview-frame:is(.loaded, .failed) .spinner, .preview-frame:not(.failed) .preview-missing { display:none }
+.preview-missing { font-size:12px; color:#bcb5cd }
+
+.wb-dialog.preview-dialog { width:min(1400px, 96vw); max-height:94dvh; box-sizing:border-box; padding:0 20px 20px }
+.preview-top { position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 0 10px; background:#050409 }
+.preview-top h2 { margin:0; outline:none }
+.preview-items { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap:16px }
+.preview-item { display:flex; flex-direction:column; gap:10px; min-width:0; padding:12px; border-radius:var(--radius-lg); background:#100e17 }
+.preview-item[data-chosen] { background:#1b1730 }
+.preview-item h3 { display:flex; align-items:center; gap:8px; margin:0; overflow-wrap:anywhere }
+.preview-letter { flex:0 0 auto; min-width:24px; height:24px; display:grid; place-items:center; border-radius:var(--radius-md); background:linear-gradient(120deg, var(--accent-blue), var(--accent-pink)); color:#08080c; font-size:13px }
+.preview-chosen { margin-left:auto; color:#9fdcb8; font-size:12px; font-weight:600 }
+.preview-picture { padding:0; border:0; border-radius:var(--radius-md); overflow:hidden; background:#08070c; cursor:zoom-in; transition:box-shadow .15s ease-out }
+.preview-picture:is(:hover, :focus-visible) { box-shadow:0 0 18px color-mix(in srgb, var(--accent-blue) 45%, transparent) }
+.preview-picture .preview-frame { width:100%; aspect-ratio:var(--shape, 1.6); max-height:clamp(150px, 42dvh, 520px) }
+.preview-items[data-count="1"] .preview-picture .preview-frame { max-height:clamp(200px, 66dvh, 900px) }
+.preview-picture img { display:block; width:100%; height:100%; object-fit:contain }
+.preview-text { flex:1 1 auto; font-size:13px; line-height:1.55; color:#d9d3e6; overflow-wrap:anywhere }
+.preview-text > :first-child { margin-top:0 } .preview-text > :last-child { margin-bottom:0 }
+.preview-item > .primary { margin-top:auto; min-height:44px }
+.preview-error:empty { display:none }
+.wb-dialog .preview-error { color:#ffb4c4 }
+.preview-answer { display:flex; align-items:flex-end; gap:12px; margin-top:16px }
+.preview-answer label { flex:1 1 auto; min-width:0; margin:0; display:grid; gap:6px; font-size:13px; color:#d9d3e6 }
+.preview-answer input { width:100%; min-height:44px; box-sizing:border-box }
+.preview-answer button, .preview-history button { flex:0 0 auto; min-height:44px }
+.preview-history { display:flex; align-items:center; justify-content:center; gap:14px; margin-top:16px; font-size:13px; color:#bcb5cd }
+/* One below the other: every picture keeps its own shape. */
+@media (max-width:640px) { .preview-picture .preview-frame { aspect-ratio:var(--ratio, 1.6); max-height:70dvh } }
+@media (max-width:520px) { .preview-answer { flex-wrap:wrap } .preview-answer label { flex-basis:100% } }
+@media (prefers-reduced-motion:reduce) { .preview-open, .preview-frame img, .preview-picture { transition:none } }

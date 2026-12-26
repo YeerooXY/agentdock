@@ -19,7 +19,7 @@ const { consoleCapabilities } = require('../electron/worker-placement.cjs');
 const loadClient = () => import('../src/state-client.js');
 const settle = async () => { for (let i = 0; i < 10; i++) await new Promise(resolve => setImmediate(resolve)); };
 const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
-const EXTRA_FIELDS = ['connection', 'previews', 'projects', 'imageJobs', 'imageJobsRunning', 'capabilities', 'alerts'];
+const EXTRA_FIELDS = ['connection', 'previews', 'chatPreviews', 'projects', 'imageJobs', 'imageJobsRunning', 'capabilities', 'alerts'];
 
 // sessions.list() computes consoleCapabilities; the recorded sessions do the same.
 const session = fields => ({ ...fields, consoleCapabilities: consoleCapabilities(fields, undefined, false) });
@@ -40,7 +40,7 @@ function base() {
     projects: [{ id: 'p1', name: 'P', status: 'active', color: '#47c', progress: { done: 0, total: 1 } }, { id: 'p2', name: 'Old', status: 'archived' }],
     messages: [{ at: 1, tokens: 3 }],
     mobile: { enabled: true, devices: [{ id: 'dev', name: 'Phone', connected: false }], pendingPairing: { id: 'pp', name: 'Phone', code: '123456', expires: 9, state: 'pending' } },
-    workbench: { results: [{ id: 'res1', title: 'R', seenAt: null }], concepts: [], conceptUsage: {}, meshyAuth: { state: 'waiting', code: 'ABCD-EFGH', url: 'https://example.test/device' }, setupRequests: [] },
+    workbench: { results: [{ id: 'res1', title: 'R', seenAt: null }], previews: [{ id: 'set1', consoleKey: 'k', question: 'Which?', choice: true, items: [{ title: 'A' }, { title: 'B' }], at: 1, state: 'open', chosen: null }], concepts: [], conceptUsage: {}, meshyAuth: { state: 'waiting', code: 'ABCD-EFGH', url: 'https://example.test/device' }, setupRequests: [] },
     vault: { available: true, entries: [{ id: 'openai', provider: 'openai', label: 'OpenAI', savedAt: 1 }] },
     ledger: [{ id: 'l1', cost: 0.1 }], summary: { total: 0.1 }, shared: { instructions: 'Hi', connections: [] }, updates: { state: 'idle' },
     grid: { columns: 3, rows: 2 }, settings: { notifications: true, routing: {} }, storageError: null, workspaceError: null, shortcutAvailable: true, safeMode: false, startupNotices: [],

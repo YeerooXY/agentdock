@@ -5,7 +5,7 @@
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http');
 const { chromium, webkit, devices } = require('playwright');
 const { slicesFromLegacy } = require('../electron/projections.cjs');
-const { busyState, busyCommands, terminalText } = require('./fixtures/busy-state.cjs');
+const { busyState, busyCommands, terminalText, shownPreviews } = require('./fixtures/busy-state.cjs');
 const root = path.resolve(__dirname, '..'), dist = path.join(root, 'dist'), out = path.join(root, 'artifacts/busy-workspace');
 const argument = name => process.argv.find(value => value.startsWith(`--${name}=`))?.slice(name.length + 3).split(',').filter(Boolean);
 
@@ -25,6 +25,9 @@ const settings = page => [['.sidebar-bottom [data-page="settings"]'], [`.setting
 const SCREENS = {
   consoles: [],
   'account-switching': [],
+  'chat-previews': [],
+  'chat-preview': [['[data-preview-open="preview-start"]']],
+  'chat-preview-ideas': [['[data-preview-open="preview-icons"]'], ['[data-preview="earlier"]']],
   'account-menu': [['[data-console-id="session-1"] [data-account-menu-toggle]']],
   'more-tools': [['[data-console-id="session-1"] .console-more-tools > button']],
   chooser: [['.session-card.empty [data-action="new"]', { button: 'right' }]],
@@ -51,7 +54,9 @@ const SCREENS = {
 // Three consoles in the smallest window have no room for these menus; wide ones hide no tools.
 const WITHOUT = { small: ['account-menu', 'more-tools'], side: ['account-menu', 'more-tools'], wide: ['more-tools'] };
 // Screens that need another state than the busy one.
+const withPreviews = state => { state.workbench.previews = shownPreviews(state.sessions); };
 const CHANGES = {
+  'chat-previews': withPreviews, 'chat-preview': withPreviews, 'chat-preview-ideas': withPreviews,
   'first-run': state => { state.settings.setupComplete = false; },
   'account-switching': state => {
     for (const [index, session] of state.sessions.slice(0, 2).entries()) Object.assign(session, { switching: true, switchTitle: index ? 'Changing the model settings' : 'Switching to Work', switchStep: index ? 'Reading the model list' : 'Opening the conversation' });

@@ -23,7 +23,7 @@ function imageSettings(raw = {}) {
 function imageInstructions(raw = defaults) {
   const config = { ...defaults, ...raw };
   return '\n\n## Screen previews\n' + (config.previewFirst
-    ? 'For an ambiguous visual request such as "improve this screen", inspect the current screen and try to generate one flat 2D preview first. Show it and let the user choose the direction before a substantial redesign. Specific change requests can proceed directly. If generation is unavailable, say so; do not present a screenshot as a generated concept.\n'
+    ? 'For an ambiguous visual request such as "improve this screen", inspect the current screen and try to generate one flat 2D preview first. Show it, or two to four different directions, with dock/show_preview and let the user choose before a substantial redesign. Specific change requests can proceed directly. If generation is unavailable, say so; do not present a screenshot as a generated concept.\n'
     : 'Generate a screen preview when the user asks for one.\n') +
     (config.provider === 'agent'
       ? 'Use your own image generation capability first. Use Meshy only if your image generator is unavailable or fails.\n'

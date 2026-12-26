@@ -26,6 +26,9 @@ import '../features/console/console_workspace.dart';
 import '../features/console/prompt_suggestion_chip.dart';
 import '../features/console/switch_cover.dart';
 import '../features/console/terminal_typing.dart';
+import '../features/previews/chat_preview.dart';
+import '../features/previews/chat_preview_card.dart';
+import '../features/previews/chat_preview_page.dart';
 import '../pair_page.dart';
 import '../projects_page.dart';
 import '../settings_page.dart';
@@ -258,6 +261,9 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('Mobile history cleared')));
+      case 'previews':
+        final latest = ChatPreview.ofChat(c, session['consoleKey']).firstOrNull;
+        if (latest != null) unawaited(showChatPreview(context, c, latest.id));
       case 'files':
         unawaited(sheets.pickFile(context));
       case 'image':
@@ -494,6 +500,8 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
                   onTerminalKeys: openTerminalKeyboard,
                   onTypeAnswer: showMessageBox,
                 ),
+              if (!SwitchCover.shownFor(session))
+                ChatPreviewCard(client: c, session: session, run: run),
               if (terminalKeyboard)
                 TerminalKeys(
                   key: const ValueKey('terminal-keys'),

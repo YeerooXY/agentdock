@@ -112,10 +112,14 @@ class ChatToolRow extends StatelessWidget {
     required this.item,
     required this.open,
     required this.onToggle,
+    this.onPreview,
   });
   final Map<String, dynamic> item;
   final bool open;
   final VoidCallback onToggle;
+
+  /// Set for a row that leads to pictures or ideas.
+  final VoidCallback? onPreview;
 
   @override
   Widget build(BuildContext context) {
@@ -141,7 +145,11 @@ class ChatToolRow extends StatelessWidget {
         size: 18,
         color: Color(0xffff8a8a),
       ),
-      _ => const Icon(Icons.check, size: 18, color: muted),
+      _ => Icon(
+        onPreview == null ? Icons.check : Icons.image_outlined,
+        size: 18,
+        color: onPreview == null ? muted : blue,
+      ),
     };
     final label =
         '${item['name']}, ${item['summary']}, ${status == 'running'
@@ -172,13 +180,13 @@ class ChatToolRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Semantics(
-            button: expandable,
+            button: expandable || onPreview != null,
             expanded: expandable ? open : null,
             label: label,
             excludeSemantics: true,
             child: InkWell(
               borderRadius: BorderRadius.circular(DockRadius.control),
-              onTap: expandable ? onToggle : null,
+              onTap: onPreview ?? (expandable ? onToggle : null),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 44),
                 child: Padding(

@@ -101,6 +101,7 @@ class SessionEventRuntime {
       changed = true;
     }
     if (event.state && item.alive) {
+      item.turnEvents = true;
       if (event.studyContinuation && !h.getHub()?.workbench?.completion?.canContinueStudy(item.id, event.turnId || null)) return changed;
       // An idle reminder only ends a turn that never reported its end, such as one stopped with Escape.
       if (event.idle && item.state !== 'active') return changed;

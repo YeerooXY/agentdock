@@ -123,6 +123,7 @@ class SharedHub extends EventEmitter {
       'Built-in tool catalog: ' + definitions.map(x => `${x.name} (${x.id})`).join(', ') + '. Before reporting a tool missing, check dock/setup_status for installation and connection status. Catalog entries require setup before use.',
       'Creative exclusions: no website demo labels, three short radiating strokes, art callouts or pointer labels. Generate text-free artwork; use live accessible text/controls. Preserve selected compositions and these exclusions in handoffs/reviews.',
       'Preserve keyboard focus after updates; removed controls need a logical successor. Test Tab/Shift+Tab/Enter/Space. Focus must not fall to body.',
+      'Show pictures, mockups or ideas in this chat with dock/show_preview; two or more items let the owner pick A, B or C on the PC or phone.',
       'Details on demand: dock_context({detail:"shared"}) for setup, creative tools, image-preview policy and skills; Use setup_status/prepare_setup for configuration; keys go in Settings.',
       ...(skills.length ? ['Installed skills: ' + skills.slice(0, 20).join(', ') + (skills.length > 20 ? ` (+${skills.length - 20})` : '') + '. Read shared details for their paths before using them.'] : []),
       this.automaticSkillSummary({ knowledgeEnabled }),

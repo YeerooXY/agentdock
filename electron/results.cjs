@@ -8,6 +8,8 @@ const extensions = new Set(['.png', '.jpg', '.jpeg', '.webp', '.txt', '.md', '.j
 const imageExtensions = new Set(['.png', '.jpg', '.jpeg', '.webp']);
 const inside = (root, file) => { const relative = path.relative(root, file); return relative !== '' && !relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative); };
 const short = (value, max = 120) => String(value || '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').slice(0, max);
+// Reports and other saved files stay inside the PC.
+const viewable = item => !!item.reviewId || ['concept', 'preview'].includes(item.kind);
 class Results extends EventEmitter {
   constructor(root, { trash, nativeImage } = {}) {
     super(); this.root = root; this.dir = path.join(root, 'results'); this.file = path.join(this.dir, 'index.json');
@@ -49,23 +51,34 @@ class Results extends EventEmitter {
     if ((!imageExtensions.has(ext) && ext !== '.json') || buffer.length > 50 * 1024 * 1024) throw new Error('Unsupported result file.');
     if (this.items.reduce((sum, x) => sum + x.size, 0) + buffer.length > 1024 ** 3) throw new Error('Review storage has reached 1 GB. Remove an old review first.');
     const item = { id: crypto.randomUUID(), title: short(raw.title || (raw.file && path.basename(raw.file)) || 'Result'), ext, size: buffer.length, at: Date.now(),
-      kind: ['screenshot', 'concept', 'review'].includes(raw.kind) ? raw.kind : 'report',
+      kind: ['screenshot', 'concept', 'review', 'preview'].includes(raw.kind) ? raw.kind : 'report',
       status: ['passed', 'failed', 'needs-review'].includes(raw.status) ? raw.status : 'needs-review',
       summary: short(raw.summary, 1500), project: short(project, 1000), sessionId, consoleKey: consoleKey || sessionId, consoleName: short(consoleName, 64), seenAt: null, reviewId: trusted ? short(raw.reviewId, 80) : null, groupId: short(turnId || raw.groupId, 80), originalFile: raw.file && project ? path.relative(project, raw.file).replaceAll('\\', '/') : null, source: short(raw.source || 'Agent', 60) };
     const dir = this.directory(item.id); fs.mkdirSync(dir); fs.writeFileSync(path.join(dir, 'result' + ext), buffer, { flag: 'wx' });
     item.projectId = projectId;
     this.persist([item, ...this.items]); return item;
   }
-  preview(id, thumbnail = false, entry = null, original = false) {
+  // Width divided by height, null when Paddock cannot show the picture.
+  ratio(source) {
+    if (!this.nativeImage) return undefined;
+    const image = Buffer.isBuffer(source) ? this.nativeImage.createFromBuffer(source) : this.nativeImage.createFromPath(this.path(source));
+    const { width, height } = image.getSize();
+    return width && height ? Math.round(width / height * 1000) / 1000 : null;
+  }
+  // maxLength keeps a detailed picture within one phone message by saving it as JPEG.
+  preview(id, thumbnail = false, entry = null, original = false, maxLength = Infinity) {
     const item = this.items.find(x => x.id === id), file = this.path(id);
-    if (!item.reviewId && item.kind !== 'concept') throw new Error('Only review and preview images can be opened.');
+    if (!viewable(item)) throw new Error('Only review and preview images can be opened.');
     if (imageExtensions.has(item.ext) && this.nativeImage) {
       const source = this.nativeImage.createFromPath(file);
       if (source.isEmpty()) throw new Error('This image could not be read.');
       if (original && !thumbnail) return { image: source.toDataURL() };
       const size = source.getSize();
       const scale = Math.min(1, (thumbnail ? 360 : 1440) / size.width, (thumbnail ? 400 : 1800) / size.height);
-      return { image: source.resize({ width: Math.max(1, Math.round(size.width * scale)), height: Math.max(1, Math.round(size.height * scale)) }).toDataURL() };
+      const picture = source.resize({ width: Math.max(1, Math.round(size.width * scale)), height: Math.max(1, Math.round(size.height * scale)) });
+      let image = picture.toDataURL();
+      for (const quality of [90, 75, 55]) if (image.length > maxLength) image = `data:image/jpeg;base64,${picture.toJPEG(quality).toString('base64')}`;
+      return { image };
     }
     throw new Error('Only review and preview images can be opened.');
   }
@@ -89,4 +102,4 @@ class Results extends EventEmitter {
     } finally { this.deleting = false; }
   }
 }
-module.exports = { Results, inside };
+module.exports = { Results, inside, viewable };

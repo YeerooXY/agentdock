@@ -37,6 +37,14 @@ function toolSummary(name, input = {}) {
   return firstLine(Array.isArray(value) ? value.join(' ') : value) || name;
 }
 
+// A dock/show_preview call: the phone shows it as a link to the pictures.
+function shownPreview(input) {
+  let args = input?.tool === 'dock/show_preview' ? input.arguments : null;
+  if (typeof args === 'string') { try { args = JSON.parse(args); } catch { args = null; } }
+  return args && typeof args === 'object' ? firstLine(args.question) || 'Preview' : null;
+}
+const previewId = output => /"id"\s*:\s*"([a-f0-9-]{36})"/.exec(output)?.[1] || null;
+
 function toolDetail(name, input = {}) {
   if (typeof input.old_string === 'string' || typeof input.new_string === 'string') {
     const lines = (text, mark) => String(text || '').split(/\r?\n/).map(x => `${mark} ${x}`).join('\n');
@@ -87,7 +95,10 @@ class ChatLog {
   finishTool(callId, output, error) {
     if (this.question?.callId === callId) this.question = null;
     const id = this.tools.get(callId);
-    if (id && this.items.has(id)) this.put(id, { status: error ? 'error' : 'done', output: clip(output, OUTPUT) });
+    const item = id && this.items.get(id);
+    if (!item) return;
+    const preview = item.name === 'Preview' && !error ? previewId(output) : null;
+    this.put(id, { status: error ? 'error' : 'done', ...(preview ? { preview } : { output: clip(output, OUTPUT) }) });
   }
   claude(entry, at) {
     if (!['user', 'assistant'].includes(entry.type) || entry.isSidechain || entry.isMeta) return;
@@ -104,7 +115,9 @@ class ChatLog {
           const questions = askedQuestions(block.input);
           this.question = questions && { callId: block.id, questions };
         }
-        this.put(id, { kind: 'tool', name: String(block.name || 'Tool').slice(0, 60), summary: toolSummary(block.name, block.input), detail: toolDetail(block.name, block.input), status: 'running' });
+        const shown = shownPreview(block.input);
+        if (shown) this.put(id, { kind: 'tool', name: 'Preview', summary: shown, detail: '', status: 'running' });
+        else this.put(id, { kind: 'tool', name: String(block.name || 'Tool').slice(0, 60), summary: toolSummary(block.name, block.input), detail: toolDetail(block.name, block.input), status: 'running' });
       } else if (block?.type === 'tool_result') {
         this.finishTool(block.tool_use_id, resultText(block.content), block.is_error === true);
       }
@@ -123,6 +136,8 @@ class ChatLog {
       const files = [...patch.matchAll(/^\*\*\* (?:Update|Add|Delete) File: (.+)$/gm)].map(x => x[1]);
       const id = `${at}:0`;
       this.tools.set(p.call_id || p.id, id);
+      const shown = shownPreview(input);
+      if (shown) { this.put(id, { kind: 'tool', name: 'Preview', summary: shown, detail: '', status: 'running' }); return; }
       this.put(id, { kind: 'tool', name: String(p.name || 'shell').slice(0, 60),
         summary: files.length ? files.join(', ').slice(0, 160) : patch ? firstLine(patch) : toolSummary(p.name, input),
         detail: patch ? clip(patch, DETAIL) : toolDetail(p.name, input), status: p.status === 'completed' && p.type === 'local_shell_call' ? 'done' : 'running' });

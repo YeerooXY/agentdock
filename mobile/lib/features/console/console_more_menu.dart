@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../account_usage.dart';
 import '../../dock_client.dart';
 import '../../dock_style.dart';
+import '../previews/chat_preview.dart';
 import 'command_target.dart';
 
 /// The app bar's More options menu.
@@ -189,6 +190,8 @@ class _ConsoleMoreMenuState extends State<ConsoleMoreMenu> {
           ),
       ] else if (session['accountLabel'] is String)
         current(),
+      if (ChatPreview.ofChat(c, session['consoleKey']).isNotEmpty)
+        const PopupMenuItem(value: 'previews', child: Text('Previews')),
       const PopupMenuItem(value: 'view', child: Text('View options')),
       PopupMenuItem(
         value: 'keyboard',

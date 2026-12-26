@@ -141,8 +141,30 @@ const busyCommands = {
   'vault.remove': (state, id) => without(state.vault.entries, id),
   'ssh.remove': (state, id) => without(state.sshHosts, id),
   'projects.remove': (state, id) => without(state.projects, id),
-  'workbench.setup.dismiss': (state, id) => without(state.workbench.setupRequests, id)
+  'workbench.setup.dismiss': (state, id) => without(state.workbench.setupRequests, id),
+  'workbench.images.preview': (_state, { id }) => ({ image: mockup(id) }),
+  'workbench.previews.close': (state, { id }) => { const set = state.workbench.previews.find(item => item.id === id); if (set) set.state = 'closed'; },
+  'workbench.previews.choose': (state, { id, item }) => { const set = state.workbench.previews.find(entry => entry.id === id); Object.assign(set, { state: 'chosen', chosen: item }); return { sent: '' }; }
 };
+// Start pages as an agent would show them: a calm one, one with a large picture and a phone screen.
+const mockups = {
+  calm: [640, 400, '#f5f1e8', '<rect x="60" y="40" width="90" height="14" rx="4" fill="#3d3a33"/><rect x="60" y="130" width="230" height="26" rx="5" fill="#3d3a33"/><rect x="60" y="170" width="190" height="12" rx="4" fill="#a49c8a"/><rect x="60" y="214" width="110" height="34" rx="6" fill="#6b8f71"/><circle cx="450" cy="200" r="96" fill="#d9c9a3"/><rect x="60" y="330" width="520" height="2" fill="#d5cdbb"/>'],
+  hero: [640, 400, '#14213d', '<rect width="640" height="250" fill="#e07a3f"/><circle cx="500" cy="90" r="50" fill="#ffd166"/><path d="M0 250 150 120l110 90 120-140 260 180z" fill="#7b2d26"/><rect x="40" y="280" width="300" height="28" rx="5" fill="#fff"/><rect x="40" y="326" width="140" height="36" rx="6" fill="#ffd166"/>'],
+  phone: [390, 844, '#101624', '<rect x="24" y="60" width="180" height="24" rx="6" fill="#dfe7ff"/><rect x="24" y="110" width="342" height="200" rx="14" fill="#31436f"/><rect x="24" y="330" width="342" height="90" rx="14" fill="#1d2944"/><rect x="24" y="436" width="342" height="90" rx="14" fill="#1d2944"/><rect x="24" y="542" width="342" height="90" rx="14" fill="#1d2944"/><rect x="24" y="750" width="342" height="56" rx="14" fill="#7aa2ff"/>']
+};
+function mockup(id) {
+  const [width, height, fill, shapes] = mockups[id] || mockups.calm;
+  return `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="${fill}"/>${shapes}</svg>`).toString('base64')}`;
+}
+// What agents showed: an open choice in one chat, an open result and an earlier choice in another.
+const shownPreviews = sessions => [
+  { id: 'preview-start', consoleKey: sessions[0].consoleKey, question: 'Which start page fits the corner shop?', choice: true, state: 'open', chosen: null, at: Date.now() - 60000, items: [
+    { title: 'Calm and light', image: 'calm', ratio: 1.6, text: 'Warm paper tones and one clear button.' },
+    { title: 'Large picture', image: 'hero', ratio: 1.6, text: 'The season sets the picture.\n\n- strongest first impression\n- needs a new photo every month' },
+    { title: 'Phone first', image: 'phone', ratio: 0.462, text: 'Built around the phone, then widened.' }] },
+  { id: 'preview-icons', consoleKey: sessions[1].consoleKey, question: 'The finished level editor', choice: false, state: 'open', chosen: null, at: Date.now() - 90000, items: [{ title: 'Level editor', image: 'hero', ratio: 1.6 }] },
+  { id: 'preview-names', consoleKey: sessions[1].consoleKey, question: 'Which name for the harbour level?', choice: true, state: 'chosen', chosen: 1, at: Date.now() - 900000, items: [{ title: 'Low tide', text: 'Quiet, for the first level.' }, { title: 'Storm warning', text: 'Points at the weather that turns later.' }] }
+];
 // News that arrives while a person is looking: other states, readings and running jobs with each step.
 function moveOn(state, step, now = Date.now()) {
   const odd = step % 2 === 1, turns = ['active', 'ready', 'attention', 'open'];
@@ -170,4 +192,4 @@ const terminalText = {
   'session-5': `PS C:\\Projects\\corner-shop> npm run dev\r\n\r\n  ${good('ready')} in 412 ms\r\n  Local: http://localhost:5173/\r\n`
 };
 
-module.exports = { busyState, busyCommands, moveOn, terminalText };
+module.exports = { busyState, busyCommands, moveOn, terminalText, shownPreviews };

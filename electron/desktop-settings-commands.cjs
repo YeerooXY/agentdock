@@ -82,6 +82,7 @@ function desktopSettingsCommands(h) {
       if (payload?.dispatcher !== undefined) next.dispatcher = normalizeDispatcher(payload.dispatcher);
       if (typeof payload?.autoApproveSmallPlans === 'boolean') next.autoApproveSmallPlans = payload.autoApproveSmallPlans;
       if (typeof payload?.notifications === 'boolean') next.notifications = payload.notifications;
+      if (typeof payload?.phonePreviews === 'boolean') next.phonePreviews = payload.phonePreviews;
       if (typeof payload?.confirmConsoleEnd === 'boolean') next.confirmConsoleEnd = payload.confirmConsoleEnd;
       if (typeof payload?.keepAwakeWhileWorking === 'boolean') next.keepAwakeWhileWorking = payload.keepAwakeWhileWorking;
       if (typeof payload?.restoreConsoles === 'boolean') {
@@ -148,6 +149,7 @@ function desktopSettingsCommands(h) {
       workspace.setEnabled(next.restoreConsoles);
       const v2Was = stateV2Enabled();
       persistSettings(next);
+      if (next.phonePreviews !== settings.phonePreviews) mobile.scheduleState();
       if (v2Was && !stateV2Enabled()) { for (const client of mobile.clients) if (client.v2) client.ws.close(1012, 'Reconnect'); }
       publish(); return NO_VALUE;
     }

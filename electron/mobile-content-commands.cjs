@@ -5,6 +5,8 @@ const { settingsSummary } = require('./mobile-settings.cjs');
 const { resumableImageJob } = require('./mobile-images.cjs');
 const { turnPage } = require('./mobile-usage.cjs');
 
+const previewsOff = 'Previews on the phone are off. Turn them on under Settings, Devices on your PC.';
+
 // Read models, project/result content and account-level phone actions. These
 // handlers never receive desktop administration services or vault credentials.
 function mobileContentCommands(h) {
@@ -52,9 +54,20 @@ function mobileContentCommands(h) {
     'images.preview': async (_client, payload) => {
       if (typeof payload.id !== 'string' || !/^[a-f0-9-]{36}$/.test(payload.id)) throw new Error('Choose a result.');
       if (payload.thumbnail !== undefined && typeof payload.thumbnail !== 'boolean') throw new Error('Invalid thumbnail option.');
-      const value = await h.results.preview(payload.id, payload.thumbnail !== false, payload.entry);
+      if (!h.chatPreviews() && h.results.items?.some(item => item.id === payload.id && item.kind === 'preview')) throw new Error(previewsOff);
+      const value = await h.results.preview(payload.id, payload.thumbnail !== false, payload.entry, false, 3 * 1024 * 1024 - 64);
       if (JSON.stringify(value).length > 3 * 1024 * 1024) throw new Error('This preview is too large. Open it on your PC.');
       return value;
+    },
+    'previews.choose': async (_client, payload) => {
+      if (typeof payload.id !== 'string' || !(payload.item === null || Number.isInteger(payload.item))) throw new Error('Choose one of the shown items.');
+      if (payload.note !== undefined && typeof payload.note !== 'string') throw new Error('Enter your note as text.');
+      if (!h.chatPreviews()) throw new Error(previewsOff);
+      return h.chatPreviews().choose({ id: payload.id, item: payload.item, note: payload.note });
+    },
+    'previews.close': async (_client, payload) => {
+      if (!h.chatPreviews()) throw new Error(previewsOff);
+      h.chatPreviews().close({ id: payload.id }); return true;
     },
     'tasks.seen': async (_client, payload) => {
       const tasks = h.tasks();

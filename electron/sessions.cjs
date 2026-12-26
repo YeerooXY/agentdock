@@ -260,7 +260,11 @@ class Sessions extends EventEmitter {
       }
     }
     if (!draft && !data.startsWith('\x1b')) item.lastInputAt = Date.now();
-    if (ownerTurn && cliAgents.has(item.provider) && !item.remote) { item.state = 'active'; item.updatedAt = Date.now(); this.emit('changed'); }
+    if (ownerTurn && cliAgents.has(item.provider) && !item.remote) {
+      // Enter during a turn often answers a permission question; between turns it sends a message.
+      if (!item.turnEvents || !['active', 'attention'].includes(item.state)) this.emit('owner-message', item);
+      item.state = 'active'; item.updatedAt = Date.now(); this.emit('changed');
+    }
   }
   ownerInteraction(id, kind, flags = {}) {
     const item = this.items.get(id);

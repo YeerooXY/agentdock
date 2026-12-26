@@ -12,7 +12,9 @@ export function workbenchUI({ call, getState, escape: e, toast, openNoticeConsol
   const dialog = document.createElement('dialog'); dialog.className = 'wb-dialog'; dialog.setAttribute('aria-label','Image preview'); document.body.append(dialog);
   let previewOpener = null, previewOpenerKey = null;
   let imageZoom = 'fit', imagePan = { x: 0, y: 0 }, imageDrag = null;
-  const imageItems = id => { const item = data().results.find(x => x.id === id); return item ? data().results.filter(x => x.image && (x.reviewId || x.groupId) === (item.reviewId || item.groupId)).sort((a,b) => a.at-b.at || a.id.localeCompare(b.id)) : []; };
+  // Whoever opens a picture can name the ones that belong to it, in their order.
+  let gallery = null;
+  const imageItems = id => { if (gallery?.includes(id)) return gallery.flatMap(key => data().results.find(x => x.id === key && x.image) || []); const item = data().results.find(x => x.id === id); return item ? data().results.filter(x => x.image && (x.reviewId || x.groupId) === (item.reviewId || item.groupId)).sort((a,b) => a.at-b.at || a.id.localeCompare(b.id)) : []; };
   function layoutImage() {
     const stage = dialog.querySelector('#result-preview'), img = stage?.querySelector('.result-full-image');
     if (!img?.naturalWidth || !stage.clientWidth || !stage.clientHeight) return;
@@ -32,7 +34,8 @@ export function workbenchUI({ call, getState, escape: e, toast, openNoticeConsol
     if (!dialog.open) dialog.showModal();
     loadImages(dialog);
   }
-  async function preview(id) {
+  async function preview(id, related = null) {
+    gallery = related;
     const item = data().results.find(x => x.id === id && x.image);
     if (!item) throw new Error('This preview is no longer available.');
     if (!dialog.contains(document.activeElement)) { previewOpener = document.activeElement; previewOpenerKey = { id }; }

@@ -6,7 +6,8 @@ export function mobileUI({ call, getState, escape: e, icon, toast, navigate }) {
   let invite = null, step = 0, busy = false, deviceStamp = '', networkStamp = '', checkId = 0, draft = null, current = null;
   const state = () => current || getState().mobile || { interfaces: [], devices: [], network: {} };
   const button = (action, label, primary = false) => `<button type="button" data-mobile="${action}" class="${primary ? 'primary' : 'secondary'}">${label}</button>`;
-  const renderSettings = () => `<section class="surface"><div class="section-label"><h2>Android</h2>${button('open', 'Connect a phone', true)}</div><div data-phone-settings>${settingsRows()}</div></section>`;
+  const renderSettings = () => `<section class="surface"><div class="section-label"><h2>Android</h2>${button('open', 'Connect a phone', true)}</div><div data-phone-settings>${settingsRows()}</div>
+    <label class="toggle-row"><span><strong>Show previews on the phone</strong><small>Pictures and choices that agents show in a chat.</small></span><input type="checkbox" data-setting="phonePreviews"${getState().settings.phonePreviews === false ? '' : ' checked'}></label></section>`;
   const deviceState = d => `${d.connected ? 'Connected' : 'Paired'}${d.alerts ? ', alerts on' : ''}`;
   const settingsRows = () => `${state().enabled ? state().devices.length ? '' : '<p class="field-hint">No phones paired yet.</p>' : '<p class="field-hint">Phone connection is off.</p>'}${state().error ? `<p role="alert">${e(state().error)}</p>` : ''}
     <div class="device-list">${state().devices.map(d => `<article class="device-row" data-key="${e(d.id)}"><div><strong>${e(d.name)}</strong><p>${deviceState(d)}</p></div><div class="button-row"><button type="button" class="subtle danger" data-phone-remove="${e(d.id)}" aria-label="Remove ${e(d.name)}">Remove</button></div></article>`).join('')}</div>`;

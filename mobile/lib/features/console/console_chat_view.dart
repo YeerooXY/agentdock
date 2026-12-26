@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../../dock_client.dart';
 import '../../dock_style.dart';
 import '../../latest_output_button.dart';
+import '../previews/chat_preview.dart';
+import '../previews/chat_preview_page.dart';
 import 'console_chat_items.dart';
 
 /// The console's conversation as chat: messages, then one row per tool call.
@@ -172,6 +174,15 @@ class _ConsoleChatViewState extends State<ConsoleChatView> {
     _toEnd();
   }
 
+  /// Opens the pictures an agent showed at this point of the chat.
+  VoidCallback? _previewOf(Map<String, dynamic> item) {
+    final id = item['preview'];
+    if (id == null || !ChatPreview.all(widget.client).any((x) => x.id == id)) {
+      return null;
+    }
+    return () => showChatPreview(context, widget.client, '$id');
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_status != _Status.ready || _list.isEmpty) return _notice();
@@ -193,6 +204,7 @@ class _ConsoleChatViewState extends State<ConsoleChatView> {
                   'tool' => ChatToolRow(
                     item: item,
                     open: _open.contains(item['id']),
+                    onPreview: _previewOf(item),
                     onToggle: () => setState(() {
                       final id = item['id'] as String;
                       if (!_open.remove(id)) _open.add(id);

@@ -46,6 +46,12 @@ After a restart Paddock opens your consoles again. Claude Code, Codex and Antigr
 
 Consoles can also run on a Linux computer over SSH. See [Linux hosts](ssh-hosts.md).
 
+### Pictures and choices in a chat
+
+An agent can show pictures, mockups or written ideas in its chat. They appear in a bar under the console. Several of them are a choice: **Choose** puts them side by side, you pick A, B or C and add a note if you like. Your pick reaches the agent as your next message. The picture button in the header opens earlier ones.
+
+On the phone they appear above the message box. **Settings → Devices → Show previews on the phone** turns that off. Ask for it in your own words, for example "show me three versions before you build one".
+
 ## Accounts and usage
 
 **Usage** shows what is left of each limit and when it returns. A limit belongs to the whole account, so it includes work outside Paddock. An old reading says when it was taken, and a missing one stays unknown.
@@ -121,6 +127,7 @@ Everything is on your PC, in `%APPDATA%\Paddock` on Windows, `~/Library/Applicat
 | `agents/`, `integrations/`, `skill-packs/`, `updates/` | Things Paddock downloaded for you |
 | `limits.json`, `message-usage.json`, `ledger.json` | Readings, token counts and costs. No prompts and no answers |
 | `mobile.json` | The phone connection and the paired phones, encrypted |
+| `chat-previews.json` | What agents showed in a chat, for 30 days. The pictures are in `results/` |
 | `sessions/`, `tasks/`, `results/`, `screenshots/` | Files of consoles and tasks, pictures and reports |
 | `logs/` | Errors, with keys and your user folder removed |
 

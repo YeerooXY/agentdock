@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:agent_dock_mobile/main.dart';
 
+import 'preview_pictures.dart';
 import 'widget_test.dart' show FakeDock;
 
 /// Every main screen with a full and an empty PC, on a small phone, with large
@@ -147,10 +148,37 @@ class BusyDock extends FakeDock {
     {'id': 'notes', 'name': 'Lecture notes with a deliberately long project name', 'color': '#b79bf0', 'status': 'planning'},
   ];
   late final Map<String, dynamic> usage;
+  static const previews = [
+    {
+      'id': 'start',
+      'consoleKey': 'key-1',
+      'question': 'Which start page fits the corner shop?',
+      'choice': true,
+      'state': 'open',
+      'items': [
+        {'title': 'Calm and light', 'image': 'calm', 'ratio': 1.6, 'text': 'Warm paper tones and one clear button.'},
+        {'title': 'Large picture', 'image': 'hero', 'ratio': 1.6, 'text': 'The season sets the picture.\n\n- strongest first impression\n- needs a new photo every month'},
+        {'title': 'Phone first', 'image': 'phone', 'ratio': 0.462},
+      ],
+    },
+    {
+      'id': 'names',
+      'consoleKey': 'key-1',
+      'question': 'Which name for the spring sale?',
+      'choice': true,
+      'state': 'chosen',
+      'chosen': 1,
+      'items': [
+        {'title': 'Fresh start', 'text': 'Plain and short.'},
+        {'title': 'Garden week', 'text': 'Names what is on sale.'},
+      ],
+    },
+  ];
 
   @override
   Future<dynamic> request(String method, [Map<String, dynamic> payload = const {}]) async => switch (method) {
     'usage' => usage,
+    'images.preview' when previewPictures.containsKey(payload['id']) => {'image': previewPictures[payload['id']]},
     'projects.list' => projects,
     'projects.detail' => {
       ...projects.firstWhere((p) => p['id'] == payload['id']),
@@ -310,6 +338,43 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await shot('switching', settle: false);
       busy.state['sessions'] = before;
+      busy.notifyListeners();
+      await tester.pumpAndSettle();
+      busy.state['chatPreviews'] = BusyDock.previews;
+      busy.notifyListeners();
+      // Pictures are decoded outside the test's own clock.
+      Future<void> pictures() async {
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {
+          for (final element in find.byType(Image).evaluate().toList()) {
+            await precacheImage((element.widget as Image).image, element);
+          }
+        });
+        await tester.pumpAndSettle();
+      }
+
+      await pictures();
+      await shot('preview-card');
+      await tester.tap(find.byKey(const ValueKey('chat-preview')));
+      await pictures();
+      await shot('preview');
+      await tester.scrollUntilVisible(find.text('Choose C'), 300, scrollable: find.byType(Scrollable).first);
+      await pictures();
+      await shot('preview-end');
+      await tester.tap(find.bySemanticsLabel('Enlarge C, Phone first'));
+      await pictures();
+      await shot('preview-picture');
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Choose C'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Choose C'));
+      await shot('preview-choose');
+      await dismiss();
+      await tester.tap(find.byTooltip('Earlier preview'));
+      await shot('preview-ideas');
+      await tester.tap(find.byTooltip('Back'));
+      busy.state['chatPreviews'] = [];
       busy.notifyListeners();
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Switch console'));

@@ -11,6 +11,7 @@
 @import './projects.css';
 @import './worker-composer.css';
 @import './delegate-composer.css';
+@import './chat-previews.css';
 @import './review-panel.css';
 @import './skills-picker.css';
 @import './task-loop.css';

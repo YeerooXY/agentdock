@@ -88,6 +88,27 @@ test('Codex rollout skips injected context and pairs tool output', async t => {
   ]);
 });
 
+test('a shown preview becomes a row that leads to its pictures', async t => {
+  const id = '0b6c4a52-6a0e-4b57-9f0b-0f6f3c7f9a11', call = { tool: 'dock/show_preview', arguments: { question: 'Which start page?', items: [] } };
+  const claude = fixture(t, 'claude', [
+    { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'p1', name: 'mcp__paddock__dock_call', input: call }] } },
+    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'p1', content: [{ type: 'text', text: JSON.stringify({ id, shown: true, pictures: ['C:/private/a.png'] }) }] }] } },
+    { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'p2', name: 'mcp__paddock__dock_call', input: { ...call, arguments: JSON.stringify(call.arguments) } }] } },
+    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'p2', is_error: true, content: '"a.png" was not found.' }] } },
+    { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'p3', name: 'mcp__paddock__dock_call', input: { tool: 'dock/notify', arguments: {} } }] } },
+  ]);
+  const items = (await claude.chat.read(claude.session)).items;
+  assert.deepEqual(items.slice(0, 2).map(x => [x.name, x.summary, x.status, x.preview, x.output]), [
+    ['Preview', 'Which start page?', 'done', id, undefined], ['Preview', 'Which start page?', 'error', undefined, '"a.png" was not found.'],
+  ]);
+  assert.notEqual(items[2].name, 'Preview');
+  const codex = fixture(t, 'codex', [
+    { type: 'response_item', payload: { type: 'function_call', name: 'mcp__paddock__dock_call', call_id: 'c1', arguments: JSON.stringify(call) } },
+    { type: 'response_item', payload: { type: 'function_call_output', call_id: 'c1', output: JSON.stringify({ id, shown: true }) } },
+  ]);
+  assert.deepEqual((await codex.chat.read(codex.session)).items.map(x => [x.name, x.summary, x.status, x.preview]), [['Preview', 'Which start page?', 'done', id]]);
+});
+
 test('chat is offered only for local Claude and Codex consoles with a record', async t => {
   assert.equal(chatAvailable({ provider: 'claude', accountConfigDir: 'x' }), true);
   assert.equal(chatAvailable({ provider: 'claude', accountConfigDir: 'x', remote: { host: 'h' } }), false);

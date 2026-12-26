@@ -28,7 +28,7 @@ function legacy() {
     sshHosts: [{ id: '00000000-0000-4000-8000-000000000000', name: 'box' }], capabilities: { codex: true }, projects: [{ id: 'p1', name: 'P', status: 'active', progress: { done: 0, total: 1 } }, { id: 'p2', name: 'Old', status: 'archived' }],
     messages: [{ at: 1, tokens: 3 }],
     mobile: { enabled: true, devices: [{ id: 'dev', name: 'Phone', connected: false }], pendingPairing: { id: 'pp', name: 'Phone', code: '123456', expires: 9, state: 'pending' } },
-    workbench: { results: [{ id: 'res1', title: 'R', seenAt: null }], concepts: [], conceptUsage: {}, meshyAuth: { state: 'waiting', code: 'ABCD-EFGH', url: 'https://example.test/device' }, setupRequests: [{ id: 'sr1', kind: 'tool', config: { id: 'x' } }] },
+    workbench: { results: [{ id: 'res1', title: 'R', seenAt: null }], previews: [{ id: 'set1', consoleKey: 'k', question: 'Which?', choice: true, items: [{ title: 'A' }, { title: 'B' }], at: 1, state: 'open', chosen: null }], concepts: [], conceptUsage: {}, meshyAuth: { state: 'waiting', code: 'ABCD-EFGH', url: 'https://example.test/device' }, setupRequests: [{ id: 'sr1', kind: 'tool', config: { id: 'x' } }] },
     vault: { available: true, entries: [{ id: 'openai', provider: 'openai', label: 'OpenAI', savedAt: 1 }] },
     ledger: [{ id: 'l1', cost: 0.1 }], summary: { total: 0.1 }, shared: { instructions: 'Hi', connections: [{ id: 'c', envKeys: { API: { key: 'openai', prefix: '' } } }] }, updates: { state: 'idle' },
     grid: { columns: 3, rows: 2 }, settings: { notifications: true, routing: {} }, storageError: null, workspaceError: null, shortcutAvailable: true, safeMode: false, startupNotices: [],
