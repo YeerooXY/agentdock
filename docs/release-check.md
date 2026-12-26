@@ -25,6 +25,15 @@ Implementation is in `scripts/release-check/items.cjs`, `fixture.cjs`, `walk.cjs
 
 Do not run Node or browsers in the authoring sandbox. Run validation and the walk in the coordinator's environment.
 
+## The installed agent programs
+
+`node scripts/agent-programs-check.cjs <paths of claude, codex and opencode>` runs these programs with test data. A small server on this PC answers instead of a model, so the check needs no account and costs nothing. Run it after one of the programs was updated, and name only the ones you have. It takes half a minute.
+
+- Each program reads a project, writes its documentation, corrects an unfinished answer and updates what changed. None of them can change a file.
+- Claude Code finds Paddock's tools in a chat, shows two ideas and a picture, and gets the choice.
+
+On Windows, `python scripts/hidden-desktop.py 110 "node scripts/agent-programs-check.cjs <paths>"` keeps the app's window off the screen. Write the paths with forward slashes.
+
 ## The phone app on an Android emulator
 
 Two checks start the real app with test data and drive the real phone app. They accept only a device named `emulator-…`, make no model request and delete their data folder at the end.
