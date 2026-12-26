@@ -41,6 +41,7 @@ Install the new version on the PC and on the phone. The phone needs both for the
 - The first start, Settings, Projects, Tools and the plan form are clearer, and every control works with the keyboard.
 - New consoles start with a smaller text, so more fits in a line. **Settings → Appearance** changes the size. If you use Paddock already, your size stays.
 - Paddock looks for a new version once a day and shows it on **Settings**.
+- After a very slow start, for example on an older computer, the window sometimes never appeared. It opens now.
 
 ## On the phone
 

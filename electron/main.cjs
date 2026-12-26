@@ -66,6 +66,7 @@ const { createTaskAccounts } = require('./task-accounts.cjs');
 const { clineRoute } = require('./native-account-route.cjs');
 const { consoleFeaturesFor } = require('./providers/index.cjs');
 const { CrashReport, diagnose, redact, guardStartup } = require('./crash-report.cjs');
+const { loadPage } = require('./page-load.cjs');
 const { SLICES, toCollection } = require('./state-protocol.cjs');
 const { StateStore, jsonEqual } = require('./state-store.cjs');
 const { desktopProjection, phoneProjection, slicesFromLegacy, legacySnapshot, ephemeralFromLegacy } = require('./projections.cjs');
@@ -955,7 +956,7 @@ app.whenReady().then(() => guardStartup(async () => {
     } catch (error) { return { ok: false, error: error.message || 'This action could not be completed.' }; }
   });
   crash.step = 'opening the window'; crash.log('INFO', crash.step);
-  await window.loadFile(entryFile);
+  await loadPage(window, entryFile, { onRetry: () => crash.log('WARN', 'The window did not load. Loading it again.') });
   startupComplete = true; await finishWindow();
 }, startupCrash)).catch(error => { void startupCrash(error); });
 app.on('second-instance', (_event, args) => { if (args.some(isStudyLaunch)) void openStudyCourse(args); else void setMode('dashboard'); });

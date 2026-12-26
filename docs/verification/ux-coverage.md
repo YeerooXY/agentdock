@@ -41,6 +41,7 @@ Known hints that were left: the console grid has many controls on one screen, an
 ## The real app
 
 - The desktop suites (`setup`, `skill-policy`, `project-workspace`, `task-loop`, `workbench`, `layout` and `smoke`) ran in the real app on Windows 11, on an invisible desktop, with test data.
+- 24 starts were held up for 1 to 25 seconds before the window opens, as on a slow computer. The window appeared every time.
 - `scripts/agent-programs-check.cjs` ran with the installed Claude Code 2.1.358, Codex 0.179 and OpenCode 1.19.6. A small server answered instead of a model.
 - Account switches ran with the installed Claude Code and Codex and invented accounts, with consoles from 48 x 8 to 200 x 50 characters, a draft in the message box and several switches in a row. In consoles narrower than 40 characters some lines stay doubled after a switch.
 - The state of a console was watched in both programs after a reached limit, Escape, `/status`, a request for permission, a refusal and a question. It became free or asked for the person every time.
