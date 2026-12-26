@@ -11,12 +11,14 @@ const { SSEClientTransport } = require('@modelcontextprotocol/sdk/client/sse.js'
 const Ajv = require('ajv');
 const Ajv2020 = require('ajv/dist/2020');
 const { readJson, atomicJson, validateKeyId } = require('./storage.cjs');
+const { moveFile } = require('./move-file.cjs');
 const { textResult, describedTools } = require('./tool-contract.cjs');
 const { selectSkills, FORCE_DELEGATION_ID } = require('./skill-policy.cjs');
 const { studyContextSnapshot, studyRefresh } = require('./study-context.cjs');
 const { guides, guideIds } = require('./guides.cjs');
 const { definitions, unityProject } = require('./integrations.cjs');
 const { mirofishEndpoint } = require('./mirofish.cjs');
+const { localFields } = require('./local-models.cjs');
 const { creativeTools } = require('./creative-tools.cjs');
 const { ToolPolicy, validatePolicy, known: policyLimits } = require('./tool-policy.cjs');
 const { byId: catalogTools, catalog } = require('./mcp-catalog.cjs');
@@ -94,7 +96,7 @@ function validateConnection(raw) {
 function validateProfile(raw) {
   const id = validateKeyId(raw?.id), keyId = raw.keyId ? validateKeyId(raw.keyId) : '';
   if (!['responses', 'anthropic', 'chat'].includes(raw.protocol)) throw new Error('Choose an API format.');
-  return { id, name: String(raw.name || id).slice(0, 80), keyId, protocol: raw.protocol, url: endpoint(raw.url) };
+  return { id, name: String(raw.name || id).slice(0, 80), keyId, protocol: raw.protocol, url: endpoint(raw.url), ...localFields({ ...raw, id }) };
 }
 class SharedHub extends EventEmitter {
   constructor(root, vault, { integrations, workbench, skills = () => [], readSkill = null, knowledgeEnabled = () => false, confirm, isLaunchCurrent = () => true } = {}) {
@@ -182,7 +184,7 @@ class SharedHub extends EventEmitter {
       (off.length ? `\nTurned off by the user: ${off.map(x => x.id).join(', ')}.` : '') +
       (missing.length ? `\nNot added yet; the user can add these in Tools: ${missing.map(x => x.name).join(', ')}.` : '') + '\n';
   }
-  writeSummary() { fs.mkdirSync(path.dirname(this.summaryPath), { recursive: true }); const temp = this.summaryPath + '.tmp'; fs.writeFileSync(temp, this.summary(), { mode: 0o600 }); fs.renameSync(temp, this.summaryPath); this.emit('context-changed'); }
+  writeSummary() { fs.mkdirSync(path.dirname(this.summaryPath), { recursive: true }); const temp = this.summaryPath + '.tmp'; fs.writeFileSync(temp, this.summary(), { mode: 0o600 }); moveFile(temp, this.summaryPath); this.emit('context-changed'); }
   snapshot() { return { ...this.config, creativeTools, guides: guides.map(x => ({ ...x, enabled: this.config.guideIds.includes(x.id) })), connections: this.config.connections.map(x => ({ ...x, status: this.status.get(x.id) || null })), summary: this.summary(), summaryPath: this.summaryPath }; }
   save(next) { atomicJson(this.file, next); this.config = next; this.writeSummary(); }
   instructions(text) { if (typeof text !== 'string' || text.length > 20000) throw new Error('Keep shared instructions under 20,000 characters.'); this.save({ ...this.config, instructions: text }); }
@@ -194,7 +196,12 @@ class SharedHub extends EventEmitter {
   }
   async saveConnection(raw) { const item = validateConnection(raw); await this.disconnect(item.id); this.save({ ...this.config, connections: [...this.config.connections.filter(x => x.id !== item.id), item] }); }
   async removeConnection(id) { await this.disconnect(id); this.save({ ...this.config, connections: this.config.connections.filter(x => x.id !== id) }); }
-  saveProfile(raw) { const item = validateProfile(raw); this.save({ ...this.config, profiles: [...this.config.profiles.filter(x => x.id !== item.id), item] }); }
+  saveProfile(raw) {
+    const before = this.config.profiles.find(x => x.id === raw?.id);
+    // The API form edits a name or address; the model chosen on that server stays.
+    const item = validateProfile(raw?.model === undefined && before?.model && before.url === raw?.url ? { ...before, ...raw, model: before.model } : raw);
+    this.save({ ...this.config, profiles: [...this.config.profiles.filter(x => x.id !== item.id), item] });
+  }
   removeProfile(id) { this.save({ ...this.config, profiles: this.config.profiles.filter(x => x.id !== id) }); }
   resolve(map = {}) { return Object.fromEntries(Object.entries(map).map(([name, ref]) => [name, ref.prefix + this.vault.get(ref.key)])); }
   redact(result) {

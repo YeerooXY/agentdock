@@ -10,9 +10,9 @@ Packaged releases can lag the working tree; their feature set must be checked ag
 
 - Bootstrap: `src/app.js` manages window view state, page routing, selected/expanded console IDs, and keyboard dispatch.
 - Window shell: `src/ui/shell.js` defines top-level markup and navigation buttons (Consoles, Projects, Usage, Settings).
-- Projects workspace controller: `src/pages/project-workspace-controller.js` manages Overview, Work, Outputs, and Knowledge tabs, knowledge epoch invalidation, and focus retention.
-- Projects workspace renderer: `src/pages/project-workspace.js` renders workspace tabs, task cards, outputs, and knowledge records.
-- Project management and plans: `src/projects-ui.js` and `src/project-plan-ui.js` handle project listings, cards, and plan section reviews.
+- Project page: `src/pages/project-workspace-controller.js` and `src/pages/project-workspace.js` show a project's knowledge records and keep focus across updates.
+- Project management: `src/projects-ui.js` handles project listings, cards and the project dialog.
+- Tasks: `src/task-loop-ui.js` and `src/message-plan-ui.js` list tasks and plan a message; Projects links to them, and the Projects badge counts what waits for the user.
 - Console grid and terminals: `src/console/grid.js`, `src/console/terminals.js`, `src/console/panels.js`, `src/console/terminal-fit.js`, and `src/console/chooser.js`.
 - Pages: `src/pages/usage-page.js`, `src/pages/accounts-settings.js`, `src/pages/tools-page.js`, and `src/pages/settings-page.js`.
 - State bridge: `src/state-client.js` connects renderer views to Electron main-process state.
@@ -25,7 +25,8 @@ Packaged releases can lag the working tree; their feature set must be checked ag
 - CLI arguments and configuration: `electron/cli-launch.cjs` serializes provider MCP configuration and permission flags.
 - Provider strategies: `electron/providers/` defines provider catalogs and capabilities; `electron/providers/strategies/` provides CLI-specific execution logic.
 - Passive checks: automatic refresh skips interactive Cursor/Antigravity usage CLIs; explicit Refresh retains native quota reads. Cached readings retain their original observation time.
-- Account routing: `electron/task-accounts.cjs` evaluates accounts, quota freshness, funding, and free-tier routes.
+- Account routing: `electron/task-accounts.cjs` evaluates accounts, quota freshness, funding, and free-tier routes; `electron/usage-reading.cjs` decides whether a reading is current.
+- Local models: `electron/local-runtimes.cjs` finds servers on this PC; `electron/local-models.cjs` offers the chosen model to consoles and tasks.
 
 ## Shared Tools, Task Scheduling, and Resolution
 
@@ -54,8 +55,9 @@ Packaged releases can lag the working tree; their feature set must be checked ag
 - Transport and security: `electron/mobile.cjs` hosts HTTPS/WSS over Tailscale with safeStorage pairing tokens and protocol v2 state streaming.
 - Phone command routing: `electron/mobile-commands.cjs` dispatches phone requests for consoles, projects, tasks, and outputs.
 - Flutter client: `mobile/lib/dock_client.dart` maintains transport connections and decodes protocol v2 frames.
-- Mobile shell: `mobile/lib/app/dock_home.dart` coordinates mobile pages; `mobile/lib/app/home_chrome.dart` dynamically presents navigation destinations (Consoles, Projects, Usage, Settings when `projects.workspace` capability is present; standalone Results on legacy PC hosts).
-- Mobile projects workspace: `mobile/lib/features/projects/project_workspace.dart` and `mobile/lib/projects_page.dart` render Overview, Work, Outputs, and Knowledge tabs on mobile.
+- Mobile shell: `mobile/lib/app/dock_home.dart` coordinates mobile pages; `mobile/lib/app/home_chrome.dart` draws the bottom bar: Console, Projects, Usage and Settings. Projects needs a PC that offers project access.
+- Mobile projects: `mobile/lib/projects_page.dart` shows each project's consoles and open tasks; `mobile/lib/features/projects/project_workspace.dart` shows its knowledge.
+- Mobile tasks: `mobile/lib/tasks_page.dart` lists tasks, approves plans and stops running ones when the PC offers `tasks.actions` and `tasks.stop`.
 
 ## Validation Commands
 

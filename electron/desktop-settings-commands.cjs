@@ -45,7 +45,8 @@ function desktopSettingsCommands(h) {
     'agents.install': async payload => {
       const result = await cliSetup.install(payload); skillPacks.list(); refreshAgents(); return result;
     },
-    'agents.checkUpdates': async () => { await cliSetup.updates.check(); return cliSetup.snapshot(); },
+    // Agents installed in another terminal since the last look are found here too.
+    'agents.checkUpdates': async () => { cliSetup.refresh(); skillPacks.list(); refreshAgents(); await cliSetup.updates.check(); return cliSetup.snapshot(); },
     'agents.update': async payload => {
       if (!payload || typeof payload.id !== 'string') throw new Error('Choose an agent from the list.');
       await cliSetup.updates.update(payload.id, typeof payload.version === 'string' ? payload.version : 'latest');
@@ -77,7 +78,6 @@ function desktopSettingsCommands(h) {
       if (payload?.knowledgeWorker !== undefined) next.knowledgeWorker = normalizeKnowledgeWorker(payload.knowledgeWorker);
       if (typeof payload?.autoResolveTasks === 'boolean') next.autoResolveTasks = payload.autoResolveTasks;
       if (payload?.knowledgeMode !== undefined) next.knowledgeMode = normalizeKnowledgeMode(payload.knowledgeMode);
-      if (typeof payload?.knowledgeAutomatic === 'boolean') { next.knowledgeMode = payload.knowledgeAutomatic ? 'automatic' : 'read'; next.knowledgeWorker = null; }
       if (payload?.routing !== undefined) next.routing = validateRouting(payload.routing);
       if (payload?.dispatcher !== undefined) next.dispatcher = normalizeDispatcher(payload.dispatcher);
       if (typeof payload?.autoApproveSmallPlans === 'boolean') next.autoApproveSmallPlans = payload.autoApproveSmallPlans;
@@ -110,6 +110,11 @@ function desktopSettingsCommands(h) {
       if (payload?.explorerWidth !== undefined) next.explorerWidth = validateExplorerWidth(payload.explorerWidth);
       if (typeof payload?.sidebarCollapsed === 'boolean') next.sidebarCollapsed = payload.sidebarCollapsed;
       if (typeof payload?.cursorBlink === 'boolean') next.cursorBlink = payload.cursorBlink;
+      if (payload?.consoleTextSize !== undefined) {
+        const size = Number(payload.consoleTextSize);
+        if (!Number.isInteger(size) || size < 7 || size > 21) throw new Error('Choose a text size from the list.');
+        next.consoleTextSize = size;
+      }
       if (payload?.lighting !== undefined) {
         if (!lightingStyles.includes(payload.lighting)) throw new Error('Choose an available lighting effect.');
         next.lighting = payload.lighting;

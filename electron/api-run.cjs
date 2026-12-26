@@ -3,6 +3,7 @@ const crypto = require('node:crypto');
 const { validateRequest, normalizeUsage, estimateCost } = require('./domain.cjs');
 const { endpoint } = require('./shared.cjs');
 const { DOCK_TOOLS, textResult } = require('./tool-contract.cjs');
+const { httpProblem } = require('./http-problem.cjs');
 function toolContent(result, protocol) {
   return (result.content || []).flatMap(item => {
     if (item.type === 'text') return [{ type: protocol === 'responses' ? 'input_text' : 'text', text: item.text }];
@@ -29,7 +30,7 @@ async function runApi(raw, key, rates, { profile, hub, fetcher = fetch, onEntry 
     let data;
     try {
       const response = await fetcher(profile.url, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body), redirect: 'error', signal: AbortSignal.timeout(180000) });
-      if (!response.ok) return finish({ ...entry, httpStatus: response.status, durationMs: Date.now() - entry.at }, { error: `Provider returned HTTP ${response.status}. Check the model, key and account limits. Not retried.` });
+      if (!response.ok) return finish({ ...entry, httpStatus: response.status, durationMs: Date.now() - entry.at }, { error: `${httpProblem('The provider', response.status)} The request was not repeated.` });
       data = await response.json();
     } catch { return finish({ ...entry, status: 'unknown', durationMs: Date.now() - entry.at }, { error: 'Request interrupted. It may still be billed if it reached the provider. Not retried.' }); }
     const usage = protocol === 'chat' && data.usage ? { input_tokens: data.usage.prompt_tokens, output_tokens: data.usage.completion_tokens, input_tokens_details: data.usage.prompt_tokens_details } : data.usage;

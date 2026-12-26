@@ -38,6 +38,7 @@ import { selectHold } from './ui/select-hold.js';
 import { startupNotices, pendingCliUpdates } from './ui/startup-notices.js';
 import { applyTheme, ensureBackdropSky } from './ui/theme-sync.js';
 import { formSubmitter } from './ui/form-submit.js';
+import { ignoreBusyPresses, setBusy } from './ui/busy.js';
 import { isOpenConsole, isReady, gridSize, gridCapacity, coveredSlots, openPanel, resizeHandles } from './console/panels.js';
 import { consoleMarks } from './console/marks.js';
 import { consoleTerminals } from './console/terminals.js';
@@ -46,6 +47,8 @@ import { consoleChooser } from './console/chooser.js';
 import { installCommandSearch } from './ui/command-search.js';
 import { slotNames } from './console/slot-names.js';
 import { installAccountMenus } from './console/account-menu.js';
+import { installMoreTools } from './console/more-tools.js';
+import { taskCounts } from './project-activity.js';
 import { usagePage } from './pages/usage-page.js';
 import { accountSettings } from './pages/accounts-settings.js';
 import { toolsPage } from './pages/tools-page.js';
@@ -149,11 +152,12 @@ const commandSearch = installCommandSearch({ getState, providerName, openConsole
   openPage: page => { navigatePage(page); setTimeout(() => document.querySelector('#content:not([hidden])')?.focus({ preventScroll: true })); } });
 const names = slotNames({ call, toast, getState });
 const accountMenuActions = installAccountMenus({ call, toast });
+installMoreTools();
 const grid = consoleGrid({
   getState, view: readView, clearExpanded: () => { view.expandedId = null; }, appearance, terminals, workerComposers, delegateComposers, names, providerName, readyIcon, reducedMotion, applySidebar, lightingChanged: lights.changed,
   panels: { reviewPanels: () => reviewPanels, projectChats: () => projectChats, motion: () => layoutMotion }
 });
-const usage = usagePage({ getState, call, toast, providerName, renderPage, openNewAccount: provider => accounts.openNewAccount(provider) });
+const usage = usagePage({ getState, call, toast, providerName, renderPage, openNewAccount: provider => accounts.openNewAccount(provider), openProvider: provider => openNew(undefined, { provider, name: '' }) });
 const tools = toolsPage({ getState, receiveState: receive, call, toast, getPage, renderPage, navigate: navigatePage, imageGenerator: () => imageGenerator, submitForm });
 const settings = settingsPage({ getState, getPage, call, toast, providerName, consoleProviders, appearance, accounts, tools, submitForm,
   panels: { remoteHosts: () => remoteHosts, phone: () => phone, updates: () => updates } });
@@ -170,9 +174,10 @@ function renderPage() {
   const settingsView = isSettingsPage(page), settingsOpening = settingsView && !isSettingsPage(renderedView);
   if (!settingsView) pageBeforeSettings = page;
   if (settingsView) { document.body.dataset.settingsOpen = ''; document.body.style.setProperty('--titlebar-h', $('.titlebar').offsetHeight + 'px'); } else delete document.body.dataset.settingsOpen;
+  const content = $('#content'), leaving = content.contains(document.activeElement);
   $('#consoles-page').hidden = !consoleView;
-  $('#content').hidden = consoleView;
-  $('#content').dataset.view = page;
+  content.hidden = consoleView;
+  content.dataset.view = page;
   terminals.renderScreenshot();
   const changed = renderedView !== null && renderedView !== page;
   // Moving between Settings categories keeps the heading and tabs still; only the panel fades.
@@ -189,11 +194,16 @@ function renderPage() {
   }
   document.querySelectorAll('[data-page]').forEach(button => button.classList.toggle('selected', button.dataset.page === (page === 'tasks' ? 'projects' : page) || button.closest('.sidebar-bottom') && settingsView));
   document.querySelectorAll('.sidebar [data-page]').forEach(button => { if (button.classList.contains('selected') && !button.classList.contains('brand')) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current'); });
-  if (consoleView) { grid.render(); return; }
+  if (consoleView) {
+    grid.render();
+    // Consoles has no heading. Its page holds the focus of a control that is gone until a terminal is ready.
+    if (leaving) $('#consoles-page').focus({ preventScroll: true });
+    return;
+  }
   const renderer = settingsView ? settings.render : { projects: () => projects.render(), tasks: () => taskLoops.render(), usage: usage.render }[page] || settings.render;
-  const content = $('#content');
+  const leftFocus = changed && leaving;
   const backgroundLayer = content.querySelector(':scope > .page-background-layer');
-  const markup = (state.storageError ? `<div class="error-banner" role="alert">${escape(state.storageError)}</div>` : '') + (page === 'tasks' ? '<div class="project-actions"><button type="button" class="subtle" data-page="projects">Projects</button></div>' : '') + renderer();
+  const markup = (state.storageError ? `<div class="error-banner" role="alert">${escape(state.storageError)}</div>` : '') + (page === 'tasks' ? `<div class="page-back"><button type="button" class="subtle" data-page="projects">${icon('back')}Projects</button></div>` : '') + renderer();
   // The same view is patched in place; a different view is replaced outright.
   if (changed || !content.firstElementChild || content.dataset.patched !== page) { content.innerHTML = markup; content.dataset.patched = page; }
   else patchChildren(content, markup);
@@ -213,6 +223,14 @@ function renderPage() {
   if (settingsSwitch && !view.windowMoving && !reducedMotion.matches) { viewAnimation?.cancel(); viewAnimation = $('.settings-content')?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' }); }
   tools.mount();
   settings.mount();
+  const category = changed ? content.querySelector('.settings-navigation .selected') : null;
+  category?.scrollIntoView({ block: 'nearest' });
+  // The pressed control went with its page: the chosen Settings category or the new page's heading takes the focus.
+  if (leftFocus && document.activeElement === document.body) {
+    const next = category || content.querySelector('h1');
+    if (next?.tagName === 'H1') next.tabIndex = -1;
+    next?.focus({ preventScroll: true });
+  }
 }
 
 function receive(next, knownSlices) {
@@ -279,16 +297,19 @@ function receive(next, knownSlices) {
   const readyCount = state.sessions.filter(isReady).length;
   $('#ready-count').textContent = readyCount; $('#ready-count').hidden = !readyCount;
   $('#ready-count').closest('button').setAttribute('aria-label', readyCount ? `Consoles, ${readyCount} ready for you` : 'Consoles');
-  const updateCount = pendingCliUpdates(state).length;
+  const waiting = taskCounts(state).attention;
+  $('#task-count').textContent = waiting; $('#task-count').hidden = !waiting;
+  $('#task-count').closest('button').setAttribute('aria-label', waiting ? `Projects, ${waiting} ${waiting === 1 ? 'task needs' : 'tasks need'} you` : 'Projects');
+  const updateCount = pendingCliUpdates(state).length + (state.updates?.release ? 1 : 0);
   $('#update-count').textContent = updateCount; $('#update-count').hidden = !updateCount;
-  $('#update-count').closest('button').setAttribute('aria-label', updateCount ? `Settings, ${updateCount} agent ${updateCount === 1 ? 'update' : 'updates'} available` : 'Settings');
+  $('#update-count').closest('button').setAttribute('aria-label', updateCount ? `Settings, ${updateCount} ${updateCount === 1 ? 'update' : 'updates'} available` : 'Settings');
   terminals.renderScreenshot();
   applySidebar();
   tools.receive();
   syncIntegrationJobs(state);
   tools.afterReceive();
   if (['overview', 'consoles', 'usage', 'agent-settings'].includes(view.page) &&
-    (knownSlices ? (view.page === 'consoles' ? changedSlices.some(slice => ['sessions', 'panels', 'preferences', 'projects', 'accounts', 'agents', 'shell', 'queues', 'prompts', 'delegations'].includes(slice)) : changedSlices.length > 0) : (changedSlices.length || !['usage', 'agent-settings'].includes(view.page)))) renderPage();
+    (knownSlices ? (view.page === 'consoles' ? changedSlices.some(slice => ['sessions', 'panels', 'preferences', 'projects', 'accounts', 'usage', 'agents', 'shell', 'queues', 'prompts', 'delegations'].includes(slice)) : changedSlices.length > 0) : (changedSlices.length || !['usage', 'agent-settings'].includes(view.page)))) renderPage();
   terminals.disposeClosed(state);
   for (const [id, effect] of sessionEffects) {
     const panel = [...document.querySelectorAll('.session-grid .session-card[data-console-id]')].find(item => item.dataset.consoleId === id);
@@ -380,7 +401,7 @@ async function openNew(slot, overrides = null) {
   if (!slot) slot = Array.from({ length: gridCapacity(state) }, (_, i) => i + 1).find(x => !coveredSlots(state).has(x));
   if (slot && coveredSlots(state).has(Number(slot))) { toast('That space is already open.'); return; }
   view.openingConsole = true;
-  document.querySelectorAll('[data-action="new"]').forEach(button => button.disabled = true);
+  document.querySelectorAll('[data-action="new"]').forEach(button => setBusy(button));
   try {
     // A click on plus can blur an edited title; finish that save before launching.
     await names.settled();
@@ -399,7 +420,7 @@ async function openNew(slot, overrides = null) {
     renderPage(); toast(error.message, true);
   } finally {
     view.openingConsole = false;
-    document.querySelectorAll('[data-action="new"]').forEach(button => button.disabled = false);
+    document.querySelectorAll('[data-action="new"]').forEach(button => setBusy(button, false));
   }
 }
 
@@ -449,11 +470,12 @@ const actions = {
   },
   'paste-screenshot': () => terminals.pasteScreenshot(view.selectedId),
   async 'retry-session'(button) {
-    button.disabled = true;
+    setBusy(button);
     try { const restored = await call('session.retry', button.dataset.id); if (view.expandedId === button.dataset.id) { view.expandedId = restored.id; view.selectedId = restored.id; } renderPage(); }
-    finally { button.disabled = false; }
+    finally { setBusy(button, false); }
   }
 };
+ignoreBusyPresses();
 document.addEventListener('click', async event => {
   const button = event.target.closest('button'); if (!button) return;
   try {
@@ -527,7 +549,7 @@ phone = mobileUI({ call, escape, icon, getState, toast, navigate: navigatePage }
 projects = projectsUI({ call, getState, escape, icon, toast, renderPage, openNew, preview: value => openFile(null, value), getPage });
 projectChats = consoleProjects({ call, getState, getView: () => ({ page: view.page, selectedId: view.selectedId }), projects, navigate: navigatePage, escape, icon, toast });
 imageGenerator = imageGenerationUI({ call, getState, escape, toast });
-remoteHosts = sshUI({ call, escape, getState, toast, render: renderPage });
+remoteHosts = sshUI({ call, escape, getState, toast, render: renderPage, providerName });
 updates = updatesUI({ call, getState, escape, icon, toast });
 setup = firstRun({ call, escape, icon, pdMark, getState });
 windowDragging(call, getState);
@@ -541,5 +563,5 @@ workbench = workbenchUI({ call, getState, getPage, renderPage, escape, toast, na
   }
 });
 taskLoops = taskLoopUI({ call, getState, getPage, renderPage, escape, toast });
-toolFeatures({ call, getState, navigate: navigatePage, render: tools.refreshSections, toast, escape });
+toolFeatures({ call, getState, navigate: navigatePage, render: tools.refresh, toast, escape });
 try { state = await call('state'); receive(state); renderPage(); } catch (error) { $('#content').textContent = error.message; }

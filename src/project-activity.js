@@ -15,7 +15,14 @@ function needsAttention(item, newest) {
   return ['plan-ready', 'needs-verification'].includes(item.state) || taskTime(item) >= newest;
 }
 
-export const attentionLabel = count => `${count} ${count === 1 ? 'needs' : 'need'} attention`;
+export const attentionLabel = count => `${count} ${count === 1 ? 'needs' : 'need'} you`;
+
+/** Running and waiting tasks across every project, with or without a saved project. */
+export function taskCounts(state) {
+  const tasks = (state.tasks || []).filter(item => !item.parentId), owner = projectResolver(state.projects || []), newest = new Map();
+  for (const item of tasks) newest.set(owner(item), Math.max(newest.get(owner(item)) || 0, taskTime(item)));
+  return { running: tasks.filter(item => runningStates.has(item.state)).length, attention: tasks.filter(item => needsAttention(item, newest.get(owner(item)))).length };
+}
 
 // Folder matching uses the most specific registered project; explicit bindings win.
 export function projectActivity(state) {

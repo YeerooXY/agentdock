@@ -8,7 +8,7 @@ Reviewed 18 October 2026. Native Android Usage/Console and the desktop Settings 
 - Refresh works by button, pull gesture and after reconnection. Failed refreshes keep the last readings and show an error. API estimates remain separate, limited to Paddock requests over the last 30 days.
 - Console borders, focused inputs and Send follow the existing pink-blue palette. The scrolling/focus behavior from preview 5 is preserved.
 - Settings → Results → **Automatically save results** defaults on and persists locally. Off prevents new automatic snapshots, diffs and image copies, discards unfinished captures, and leaves explicitly saved/imported files available. Re-enabling applies to the next turn. MCP context reports when capture is off. Logical turn IDs and ready notifications still work.
-- Firebase remains the implemented optional background-alert transport. The [Android guide](android-setup.md#can-alerts-work-without-firebase) explains direct connections and UnifiedPush as possible future options, not shipped features.
+- Firebase remains the implemented optional background-alert transport. The [Android guide](android-setup.md#alerts) explains direct connections and UnifiedPush as possible future options, not shipped features.
 
 ## Verification
 

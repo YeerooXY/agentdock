@@ -49,7 +49,8 @@ jobs:
             grep -E '\[E\]|Expected:|Actual:|Which:' flutter-test.log | head -30 | while IFS= read -r line; do echo "::error title=flutter test::$line"; done
           fi
           exit "$status"
-      - run: flutter build apk --debug --split-per-abi
+      # Gradle downloads the Android NDK during the build, and that download breaks now and then.
+      - run: flutter build apk --debug --split-per-abi || flutter build apk --debug --split-per-abi
         working-directory: mobile
       - uses: actions/upload-artifact@v4
         with:

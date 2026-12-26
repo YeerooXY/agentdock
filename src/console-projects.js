@@ -1,4 +1,5 @@
 import { markProjectSelect } from './project-colors.js';
+import { setBusy } from './ui/busy.js';
 
 // Project suggestions never take focus from a running terminal.
 export function consoleProjects({ call, getState, getView, projects, navigate, escape: e, icon, toast }) {
@@ -83,10 +84,10 @@ export function consoleProjects({ call, getState, getView, projects, navigate, e
     event.preventDefault(); if (busy) return;
     const id = targetId, projectId = form.elements.projectId.value;
     const useProjectName = form.elements.useProjectName.checked;
-    busy = true; for (const b of form.querySelectorAll('button, select, input')) b.disabled = true;
+    busy = true; for (const b of form.querySelectorAll('button')) setBusy(b);
     try { await attach(id, projectId, useProjectName); dialog.close(); }
     catch (error) { form.querySelector('.form-error').textContent = error.message; }
-    finally { busy = false; for (const b of form.querySelectorAll('button, select, input')) b.disabled = false; }
+    finally { busy = false; for (const b of form.querySelectorAll('button')) setBusy(b, false); }
   });
   document.addEventListener('click', async event => {
     const b = event.target.closest('button'); if (!b) return;
@@ -94,11 +95,9 @@ export function consoleProjects({ call, getState, getView, projects, navigate, e
       if (b.dataset.consoleProject) open(b.dataset.consoleProject, b);
       if (b.hasAttribute('data-project-setup')) open(prompt.dataset.sessionId, b);
       if (b.hasAttribute('data-project-stop')) {
-        // A disabled button loses focus, so sync() could not move it to the console.
-        if (b.getAttribute('aria-disabled') === 'true') return;
-        b.setAttribute('aria-disabled', 'true');
+        setBusy(b);
         try { await call('settings', { suggestProjects: false }); sync(); toast('Project suggestions off. Turn them on in Settings → Projects.'); }
-        finally { b.removeAttribute('aria-disabled'); }
+        finally { setBusy(b, false); }
       }
       if (b.hasAttribute('data-project-picker-close') && !busy) dialog.close();
       if (b.hasAttribute('data-project-view')) {

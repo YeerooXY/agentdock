@@ -1,6 +1,6 @@
 # Cross-agent reviews
 
-An agent can ask another of your subscriptions to review its changes. It is off by default. Turn it on in **Usage → Cross-agent reviews**.
+An agent can ask another of your subscriptions to review its changes. It is off by default. Turn it on in **Settings → Agents → Cross-agent reviews**.
 
 ## How a review runs
 
@@ -17,7 +17,7 @@ An agent can ask another of your subscriptions to review its changes. It is off 
    - Codex: `codex exec --sandbox read-only --ephemeral`. On Windows Paddock adds `-c windows.sandbox=unelevated`; Codex's default Windows sandbox rejects every command, including reads.
    - Kiro: `kiro-cli chat --no-interactive --trust-tools=fs_read`. Kiro writes notes before its answer, so Paddock keeps only the last `VERDICT:` block.
    The reviewer gets no Paddock tools, so it cannot start reviews of its own.
-5. The agent reads the answer with `dock/delegation_status` (it can wait up to 45 seconds per call). The answer is a verdict and at most 12 findings as `path:line — severity — problem — fix`, capped at 6,000 characters. The full review is saved in Results.
+5. The agent reads the answer with `dock/delegation_status` (it can wait up to 45 seconds per call). The answer is a verdict and at most 12 findings as `path:line — severity — problem — fix`, capped at 6,000 characters. The full review is saved on the PC.
 
 ## Limits
 

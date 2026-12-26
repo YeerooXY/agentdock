@@ -22,7 +22,7 @@ All twenty items apply to the affected screens as recorded below. This is a scop
 
 | Item | Status and reason |
 | --- | --- |
-| 1. Privacy | Checked: no new collection or transfer; existing [data-use notes](android-setup.md#data-use-and-privacy) remain linked. |
+| 1. Privacy | Checked: no new collection or transfer; existing [data-use notes](android-setup.md#your-data) remain linked. |
 | 2. Terms | Not applicable: no new service or account. |
 | 3. Refunds | Not applicable: no sale. |
 | 4. Cookies/storage | Checked: no new storage or tracking. |

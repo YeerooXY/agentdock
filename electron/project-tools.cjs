@@ -15,7 +15,7 @@ function createProject(projects, { name, folders, knowledgeMode } = {}) {
   }
   let project = projects.save({ name, folders: folders.map(folder => ({ path: folder })) });
   if (knowledgeMode !== undefined) project = projects.setKnowledgeMode(project.id, knowledgeMode);
-  return { created: true, project, note: knowledgeMode === 'automatic' ? 'Automatic upkeep selects an eligible worker while Automatic documentation is enabled in Settings.' : undefined };
+  return { created: true, project, note: knowledgeMode === 'automatic' ? 'Automatic upkeep selects an eligible worker while Project knowledge is Automatic in Settings.' : undefined };
 }
 
 async function openConsole({ projects, sessions, settings }, { projectId, provider, model, effort, name } = {}) {

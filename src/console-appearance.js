@@ -1,5 +1,6 @@
 import { consoleTheme, frameStyles } from './console-themes.js';
 import { openConsoleEffect } from './console-effects.js';
+import { setBusy } from './ui/busy.js';
 export { frameStyles } from './console-themes.js';
 
 const skin = '<span class="console-skin" aria-hidden="true"><i class="theme-halo"></i><i class="theme-wave"></i><i class="theme-trace"></i></span>';
@@ -43,10 +44,10 @@ export function consoleAppearance({ call, getState }) {
   });
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    const button = form.querySelector('[type=submit]'); button.disabled = true;
+    const button = form.querySelector('[type=submit]'); setBusy(button);
     try { await call('slot.trim', { ...target, style: form.elements.frame.value }); dialog.close(); }
     catch (error) { form.querySelector('.form-error').textContent = error.message; }
-    finally { button.disabled = false; }
+    finally { setBusy(button, false); }
   });
   return {
     button: slot => `<button class="icon-button console-color-button" data-frame-slot="${slot}" aria-label="Console ${slot} theme" title="Console theme" aria-haspopup="dialog"><span class="frame-swatch" aria-hidden="true"></span></button>`,

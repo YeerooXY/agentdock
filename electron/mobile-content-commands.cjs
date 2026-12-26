@@ -70,6 +70,15 @@ function mobileContentCommands(h) {
       if (!reason || reason.length > 300) throw new Error('Enter a reason up to 300 characters.');
       return tasks.dismiss(payload.id, { reason, by: 'owner' });
     },
+    // The phone asks for confirmation first. Work done so far is kept.
+    'tasks.stop': async (_client, payload) => {
+      const tasks = h.tasks();
+      if (!tasks) throw new Error('Tasks are unavailable on this PC.');
+      if (payload.confirm !== true) throw new Error('Confirm stopping the task first.');
+      const job = typeof payload.id === 'string' ? tasks.jobs?.get(payload.id) : null;
+      if (!job || job.finishedAt) throw new Error('This task is no longer running.');
+      await tasks.stop(payload.id); return true;
+    },
     // Plan mode from the phone: the selected console's folder and account plan the message, like
     // the desktop Plan mode field. Planning runs on; the task appears in Tasks as it progresses.
     'tasks.plan': async (client, payload) => {

@@ -220,10 +220,14 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> newConsole() => commands.create(
+  Future<void> newConsole([String? projectId]) => commands.create(
     context,
+    projectId: projectId,
     onCreated: (id, chooseModel) async {
-      setState(() => showConsoleOverview = false);
+      setState(() {
+        page = HomePages.console;
+        showConsoleOverview = false;
+      });
       await c.select(id);
       if (chooseModel && mounted) await sheets.liveControls(context, 'Model');
     },
@@ -343,7 +347,7 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
           ),
           leading: Padding(
             padding: const EdgeInsets.all(6),
-            child: overviewShown || current == null
+            child: page != HomePages.console || overviewShown || current == null
                 ? const DockMark()
                 : AgentMark(current['provider'] as String, size: 24),
           ),
@@ -357,9 +361,8 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
                 )
               : HomePageTitle(page: page),
           actions: [
-            if (!(c.state['capabilities'] as List? ?? []).contains(
-              'projects.workspace',
-            ))
+            if (c.supports('tasks.actions') ||
+                (c.state['tasks'] as List? ?? const []).isNotEmpty)
               TasksButton(client: c),
             ConsoleMoreMenu(
               client: c,
@@ -397,6 +400,7 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
                     : page == HomePages.projects
                     ? ProjectsPage(
                         client: c,
+                        onNewConsole: newConsole,
                         onConsoleSelected: () {
                           setState(() {
                             page = HomePages.console;

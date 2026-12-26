@@ -397,8 +397,57 @@ void main() {
     expect(usageStatusLabel({'status': 'not-isolated'}), 'Not isolated');
     expect(usageStatusLabel({'status': 'unsupported', 'reason': 'no-source'}), 'No quota source');
     expect(usageStatusLabel({'status': 'stale', 'failure': 'inactive'}), 'Stale');
-    expect(usageStaleReason({'stale': true, 'staleReason': 'old'}), 'Older than five minutes.');
+    expect(usageStaleReason({'stale': true, 'staleReason': 'age'}), 'No recent check.');
     expect(usageStaleReason({'stale': true, 'failure': 'inactive', 'message': 'Another account is open.'}), 'Another account is open.');
     expect(usageStaleReason({'stale': true, 'staleReason': 'check-failed', 'failure': 'timeout'}), 'The last check failed. Timed out.');
+  });
+
+  test('the switch menu wording matches the PC', () {
+    final now = DateTime.fromMillisecondsSinceEpoch(1700000000000);
+    const reset = 1700000000000 + 90 * 60000;
+    Map<String, dynamic> account(
+      String id,
+      List<Map<String, dynamic>> windows, {
+      String provider = 'claude',
+      Map<String, dynamic> check = const {'status': 'current'},
+    }) => {'id': id, 'provider': provider, 'windows': windows, 'check': check};
+    String text(Map<String, dynamic> value) =>
+        accountAllowance([value], value['id'], now).text;
+    expect(
+      text(account('a', [
+        {'label': '5-hour', 'usedPercent': 12, 'resetsAt': reset},
+        {'label': 'Weekly', 'usedPercent': 4},
+      ])),
+      '88% left (5-hour), resets in 1h 30m',
+    );
+    expect(
+      text(account('a', [
+        {'label': 'Weekly', 'usedPercent': 100, 'resetsAt': reset},
+      ])),
+      'Used up (Weekly), resets in 1h 30m',
+    );
+    // One model's own limit does not stop the whole account.
+    expect(
+      text(account('a', [
+        {'key': 'seven_day_opus', 'label': 'Opus', 'usedPercent': 100},
+        {'label': 'Weekly', 'usedPercent': 50},
+      ])),
+      '50% left (Weekly)',
+    );
+    expect(
+      text(account('a', [
+        {'label': 'Chat', 'unlimited': true, 'key': 'chat'},
+      ], provider: 'copilot')),
+      'No limit',
+    );
+    expect(text(account('a', [], check: {'status': 'sign-in'})), 'Sign in needed');
+    expect(text(account('a', [])), 'Limits not checked yet');
+    expect(accountAllowance(null, 'a', now).left, isNull);
+    expect(
+      text(account('a', [
+        {'label': 'Weekly', 'usedPercent': 30},
+      ], check: {'status': 'stale', 'stale': true, 'staleReason': 'age'})),
+      '70% left (Weekly), old reading',
+    );
   });
 }

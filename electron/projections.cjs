@@ -180,7 +180,7 @@ function slicesFromLegacy(raw, onError = (slice, error) => { throw error; }) {
     usageHistory: () => ({ recent: raw.recent, messages: raw.messages, ledger: raw.ledger, summary: raw.summary }),
     imageJobs: () => (raw.workbench ? { results: workbench.results || [], ...(workbench.knowledgeEpoch !== undefined ? { knowledgeEpoch: workbench.knowledgeEpoch } : {}), concepts: workbench.concepts, conceptUsage: workbench.conceptUsage, meshyAuth: withoutCode(workbench.meshyAuth) } : null),
     setupRequests: () => (toCollection(workbench.setupRequests || [])),
-    tools: () => ({ shared: raw.shared, integrations: raw.integrations, toolCatalog: raw.toolCatalog, toolLimits: raw.toolLimits }),
+    tools: () => ({ shared: raw.shared, integrations: raw.integrations, toolCatalog: raw.toolCatalog, toolLimits: raw.toolLimits, localModel: raw.localModel }),
     keyMetadata: () => (raw.vault),
     sshHosts: () => (toCollection(raw.sshHosts || [])),
     mobileStatus: () => (mobile ?? null),

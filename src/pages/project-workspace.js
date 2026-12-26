@@ -26,7 +26,7 @@ function renderKnowledge(project, knowledge, mode, e, status = 'ready', error = 
   `</div>`;
 
   if (mode !== 'read') {
-    return `<div class="project-knowledge-content">${selectHtml}<p class="field-hint">Project knowledge is off.</p><p class="field-hint">Enable Project knowledge in Settings to allow on-demand access. A project set to Off stays disabled.</p></div>`;
+    return `<div class="project-knowledge-content">${selectHtml}<p class="field-hint">Project knowledge is off.</p>${selectedMode === 'off' ? '' : `<p class="field-hint">Turned on, Paddock keeps a map of each project that its agents can look up.</p><button type="button" class="primary" data-project-knowledge-enable>Turn on for all projects</button>`}</div>`;
   }
 
   const inventoryBtn = `<button type="button" class="secondary" data-project-initialize="${e(project?.id || '')}">Build project map</button><button type="button" class="subtle" data-project-inventory="${e(project?.id || '')}">Scan folder</button>`;
@@ -57,7 +57,7 @@ function renderKnowledge(project, knowledge, mode, e, status = 'ready', error = 
     (knowledge?.maintenance && (knowledge.maintenance.pending || knowledge.maintenance.blocked || knowledge.maintenance.waitingReason) ? `<details open><summary>Documentation maintenance</summary><p>${e(knowledge.maintenance.pending || 0)} pending. ${e(knowledge.maintenance.blocked || 0)} need technical reconciliation.</p>${knowledge.maintenance.waitingReason ? `<p>${e(knowledge.maintenance.waitingReason)}</p>` : ''}</details>` : '') +
     entriesHtml +
     (status === 'error' ? `<p role="alert">${e(error)}</p><button type="button" data-project-knowledge-retry>Retry</button>` : '') +
-    (knowledge?.nextCursor ? `<p class="field-hint">${e(items.length)} of ${e(knowledge.total)} sections</p><button type="button" data-project-knowledge-more ${status === 'loading' ? 'disabled' : ''}>Load more</button>` : '') +
+    (knowledge?.nextCursor ? `<p class="field-hint">${e(items.length)} of ${e(knowledge.total)} sections</p><button type="button" data-project-knowledge-more ${status === 'loading' ? 'aria-disabled="true"' : ''}>Load more</button>` : '') +
   `</div>`;
 }
 
@@ -76,7 +76,7 @@ export function renderProjectWorkspace({
 
   const header = `<header class="page-heading project-workspace-header">` +
     `<div class="project-workspace-nav">` +
-      `<button type="button" class="subtle" data-project-back>${renderIcon('arrow')}Back</button>` +
+      `<button type="button" class="subtle" data-project-back>${renderIcon('back')}Projects</button>` +
     `</div>` +
     `<h1 id="project-workspace-title" tabindex="-1">${e(project?.name || 'Project')}</h1>` +
   `</header>`;

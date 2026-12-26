@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../account_usage.dart';
 import '../../agent_identity.dart';
 import '../../agent_profiles.dart';
 import '../../dock_client.dart';
@@ -10,7 +11,10 @@ import '../../dock_style.dart';
 /// Choices for a new console: computer, project, agent, account and model.
 class NewConsoleSheet extends StatefulWidget {
   final DockClient client;
-  const NewConsoleSheet({super.key, required this.client});
+
+  /// The project it opens in, when it starts from a project's page.
+  final String? projectId;
+  const NewConsoleSheet({super.key, required this.client, this.projectId});
   @override
   State<NewConsoleSheet> createState() => _NewConsoleSheetState();
 }
@@ -65,6 +69,9 @@ class _NewConsoleSheetState extends State<NewConsoleSheet> {
           agent = preferred;
         }
         folder = result['defaultFolder'] as String? ?? '';
+        if (projects.any((p) => p['id'] == widget.projectId)) {
+          project = widget.projectId!;
+        }
         loading = false;
       });
       await Future.wait([loadModels(), loadRoot()]);
@@ -153,6 +160,30 @@ class _NewConsoleSheetState extends State<NewConsoleSheet> {
     final id = agent?.isNotEmpty == true ? agent : defaultAgent;
     final entry = agents.where((a) => a['id'] == id).firstOrNull;
     return (entry?['accounts'] as List? ?? []).cast<Map<String, dynamic>>();
+  }
+
+  /// The account with what it has left, as in the console's switch menu.
+  Widget _accountChoice(Map<String, dynamic> account) {
+    final left = accountAllowance(
+      widget.client.state['usage'],
+      account['id'],
+      DateTime.now(),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(account['label'] as String, overflow: TextOverflow.ellipsis),
+        Text(
+          left.text,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 12,
+            color: (left.left ?? 100) <= 10 ? pink : muted,
+          ),
+        ),
+      ],
+    );
   }
 
   Map<String, dynamic> get selectedFeatures {
@@ -277,7 +308,7 @@ class _NewConsoleSheetState extends State<NewConsoleSheet> {
                     : null,
               ),
               const SizedBox(height: 12),
-              if (host.isEmpty && project.isNotEmpty)
+              if (host.isEmpty && project.isNotEmpty) ...[
                 DropdownButtonFormField<int>(
                   key: ValueKey(project),
                   initialValue: folderIndex,
@@ -307,7 +338,8 @@ class _NewConsoleSheetState extends State<NewConsoleSheet> {
                         }
                       : null,
                 ),
-              const SizedBox(height: 12),
+                const SizedBox(height: 12),
+              ],
             ],
             if (repositoryRoot && host.isEmpty)
               SwitchListTile(
@@ -324,8 +356,12 @@ class _NewConsoleSheetState extends State<NewConsoleSheet> {
             TextField(
               controller: name,
               maxLength: 64,
-              decoration: const InputDecoration(labelText: 'Name (optional)'),
+              decoration: const InputDecoration(
+                labelText: 'Name (optional)',
+                counterText: '',
+              ),
             ),
+            const SizedBox(height: 12),
             if (loading) const LinearProgressIndicator(),
             if (!supported)
               const Text(
@@ -382,11 +418,12 @@ class _NewConsoleSheetState extends State<NewConsoleSheet> {
                     DropdownMenuItem(
                       // The PC default needs no ID, so older launches match.
                       value: index == 0 ? '' : a['id'] as String,
-                      child: Text(
-                        a['label'] as String,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                      child: _accountChoice(a),
                     ),
+                ],
+                selectedItemBuilder: (_) => [
+                  for (final a in accounts)
+                    Text(a['label'] as String, overflow: TextOverflow.ellipsis),
                 ],
                 onChanged: current
                     ? (value) => setState(() => account = value!)
@@ -420,7 +457,9 @@ class _NewConsoleSheetState extends State<NewConsoleSheet> {
                     : null,
               ),
             ],
-            if (selectedFeatures['liveModelMenu'] == true)
+            if (selectedFeatures['liveModelMenu'] == true &&
+                models.isEmpty &&
+                !modelLoading)
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Choose model in the live menu'),

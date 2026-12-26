@@ -46,6 +46,7 @@ class _ConsoleSwitcherState extends State<ConsoleSwitcher> {
     final project = activeProject(session);
     final color = projectColor(project?['color']);
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         if (color != null) ...[
           CircleAvatar(radius: 4, backgroundColor: color),
@@ -187,7 +188,7 @@ class _ConsoleSwitcherState extends State<ConsoleSwitcher> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(children: [
+                    Row(mainAxisSize: MainAxisSize.min, children: [
                       Flexible(child: Text(
                       widget.name,
                       maxLines: 1,

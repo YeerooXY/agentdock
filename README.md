@@ -1,330 +1,86 @@
 # Paddock
 
-## Downloads
+Paddock is a desktop app for working with several coding agents at once. It runs Claude Code, Codex, GitHub Copilot, Cursor and nine other agents side by side in one window. It shows how much of each account's allowance is left, and it lets one agent hand work to another agent or to a model on your own PC. An Android app opens the same consoles on your phone.
 
-| Device | Download |
+![Five consoles in a grid: two coding agents at work, one that finished, one with a question and a shell](docs/images/consoles.webp)
+
+Paddock is a preview. Things still change between versions.
+
+## Download
+
+Take the newest version from the [releases page](https://github.com/YeerooXY/agentdock/releases).
+
+| Device | File |
 | --- | --- |
-| Windows 10/11 (64-bit Intel or AMD) | **[Windows installer](https://github.com/YeerooXY/agentdock/releases/download/v0.6.0-preview.52/Paddock-0.6.0-preview.52-Setup-x64.exe)** |
-| Android (ARM64, most phones) | **[Android APK](https://github.com/YeerooXY/agentdock/releases/download/v0.6.0-preview.51/Paddock-0.6.0-preview.51-Android-arm64.apk)** |
-| Android (ARMv7, older 32-bit phones) | [Android ARMv7 APK](https://github.com/YeerooXY/agentdock/releases/download/v0.6.0-preview.51/Paddock-0.6.0-preview.51-Android-armv7.apk) |
-| Android (x64) | [Android x64 APK](https://github.com/YeerooXY/agentdock/releases/download/v0.6.0-preview.51/Paddock-0.6.0-preview.51-Android-x64.apk) |
+| Windows 10 or 11, 64-bit | `Paddock-…-Setup-x64.exe` |
+| Android 7 or later | `Paddock-…-Android-arm64.apk`. Older 32-bit phones need `armv7`. |
+| macOS and Linux | No installer yet. [Run it from source.](#run-it-from-source) |
 
-[Windows preview 52 release notes](https://github.com/YeerooXY/agentdock/releases/tag/v0.6.0-preview.52)
+The Windows installer is not signed yet, so Windows warns about an unknown publisher. Download it only from this page. To check a file, compare the output of `Get-FileHash <file>` in PowerShell with `SHA256SUMS.txt` in the same release.
 
-A desktop app for Windows, Linux and macOS: agent consoles, projects, shared tools and usage tracking. Linux and macOS installers come from the next release; until then, run Paddock from source on those systems.
+## Start
 
-## Updates
+1. Run the installer. The setup window lists the agents it finds on your PC and can install others.
+2. Open a console with **+** and sign in to the agent there, as you would in any terminal. Paddock itself needs no account.
+3. Right-click **+** to choose the agent, account, model, project and folder for one console.
+4. To use your phone, open **Settings → Devices → Connect a phone**. Both devices need [Tailscale](https://tailscale.com/download).
 
-- **Windows:** open **Settings → General → Updates → Check for updates**, then **Download update → Install update**. Paddock verifies the download and asks before ending open consoles. Let active work finish before installing. Settings, keys and supported conversation IDs stay in your local profile.
-- **Android:** tap **Updates** on the connection screen, **App updates** above your consoles, or **Settings → General → Updates**. From preview 12, **App updates** is under the **⋮** menu. Check and download directly from GitHub, even without a paired or reachable PC. Open the APK and confirm the update over your installed app; do not uninstall or clear app data first. Android may ask you to allow installs from that browser. Pairing stays saved when upgrading a build signed with the same key. Reopen Paddock to reconnect; PC consoles keep running. **All downloads** is available if the version check fails.
+The [user guide](docs/guide.md) explains every page.
 
-**No update button in your version?** Use the downloads above and run the Windows installer or open the Android APK to update the existing app. You do not need to uninstall first. Use the current preview on both devices for new pairing: scan the QR, compare the six-digit code, then approve on the PC. Existing pairing is preserved during an upgrade.
+## What it does
 
-Updates are manual. Preview builds can see newer previews; stable builds only offer stable releases. To switch from stable to this preview, use the downloads above. These buttons update Paddock. See [projects, usage and updates](docs/projects-and-updates.md) for data storage and limits.
+**Consoles.** Up to 64 terminals in a grid you can resize and rearrange. Each header shows the name, the account and whether the agent is working, finished or waiting for you. Closing the window keeps them running in the tray. After a restart Paddock opens them again and continues the chats of agents that support it.
 
-## Install
+**Accounts and usage.** One page shows what is left of every limit and when it returns, for Claude Code, Codex, Copilot, Cursor, Antigravity, Kimi Code, Kiro, OpenCode and Pi. A Claude Code or Codex chat can continue in another of your accounts.
 
-1. Run the installer and choose where to install Paddock. It adds desktop and Start menu shortcuts.
-2. Choose your **project folder**. Tick any agents you want Paddock to install; already installed agents are detected.
-3. Choose your **default console**. Tick **Open this console when setup finishes** to launch it immediately.
-4. Optionally tick **Connect my Android phone next**. Paddock walks you through the Tailscale connection, Windows Firewall, pairing and optional alerts.
-5. Sign in through that agent's console. After setup, **+** launches your saved choice. Run the wizard again from **Settings → Consoles → Set up agents**.
+![The usage page with the remaining allowance of four accounts](docs/images/usage.webp)
 
-Paddock includes Node.js and its package installer; you do not need a separate Node installation. PowerShell works immediately. Optional agents download from their official installers or npm packages and use your own accounts or API billing. Some agents have newer Windows requirements, shown in setup. Git and other project tools may still be needed by your chosen agent. Additional MCP servers may need their own software.
+**Tasks.** An agent can give a task to another agent. Paddock can pick the account by its allowance, run the checks you name and have a second agent review the result. You see every running task, read its changes and can stop it.
 
-The wizard offers Codex, Claude Code, Google Antigravity, GitHub Copilot, OpenCode, Cursor, Grok Build, Kiro, Qwen Code, Kimi Code, Cline, Factory Droid, Pi and Gemini CLI. Z.AI/GLM can be connected through OpenCode. Grok and Z.AI also have model API presets in Settings → API. See the [agent setup notes](docs/agent-setup.md) for sources, sign-in and integration details. Other CLIs can use **Custom command**.
+**Local models.** Small tasks can go to a model on your PC first, through Ollama, LM Studio, llama.cpp or Strata. They cost nothing and the code stays on your PC. See [local models](docs/local-models.md).
 
-### Linux
+**Shared tools.** Set up an MCP server or an API once and every agent can use it. You choose which tools need your approval. Blender, Unity, Meshy AI and others are ready to connect.
 
-Download the AppImage, make it executable (`chmod +x Paddock-*-Linux-x64.AppImage`) and run it, or install the `.deb` with `sudo apt install ./Paddock-*-Linux-x64.deb`. Paddock stores keys through your system keyring (GNOME Keyring or KWallet), which most desktop sessions already run. Without one, Paddock refuses to store keys rather than saving them as plain text. Consoles open your login shell. The setup wizard installs agents with each vendor's own Linux installer or npm.
+**Phone.** Read and answer your consoles, start new ones, check allowances and tasks, and get an alert when an agent needs you.
 
-### macOS
+## Before you use it
 
-Open the `.dmg` for your Mac (`Mac-arm64` for Apple silicon, `Mac-x64` for Intel) and drag Paddock to Applications. The app is not signed yet, so macOS blocks the first launch: open **System Settings → Privacy & Security** and choose **Open Anyway**, or run `xattr -d com.apple.quarantine /Applications/Paddock.app`. Keys are stored in the macOS Keychain. Consoles open your login shell.
+- **Permissions.** Agents start with their own permission prompts. **Settings → Consoles → Permissions → Unrestricted** starts them without prompts. They can then change any file you can.
+- **Your phone controls your PC.** A paired phone can type into your consoles. Pair only your own.
+- **Provider terms.** Each provider has its own rules for its accounts. OpenAI and Anthropic forbid getting around usage limits. Paddock never switches an account by itself.
 
-### Windows
+## What leaves your PC
 
-This release is unsigned, so Windows may show an unknown-publisher or SmartScreen prompt. Only download it from this repository's releases. Existing users keep their settings, keys and saved panels. Uninstalling leaves that local data in `%APPDATA%\Paddock`.
+Paddock has no server, no account and no telemetry. It connects to:
 
-## Workspace
+- the providers of your agents, to read your allowances with the sign-in the agent saved on this PC,
+- GitHub and the npm registry, once a day, to look for new versions of Paddock and of your agents,
+- your phone, through your own Tailscale network,
+- the tools, models and APIs you connect yourself.
+- Google, when the phone scans the pairing code: its scanner reports usage data. You can paste the code instead.
 
-Consoles, Projects, Usage and Settings are available from the navigation strip; Projects contains Overview, Work and Knowledge, with Worker history available separately. Agent account and routing settings are under **Settings → Agents**. Click a file path in a console to preview supported files. The desktop file explorer, Code panels and embedded website Preview panels were removed in preview 30.
+The agents send your prompts and files to their providers, as they do in any terminal. API keys are encrypted with Windows, the macOS Keychain or your Linux keyring. Paddock's data is in `%APPDATA%\Paddock` on Windows. The [guide](docs/guide.md#your-data) lists what each file holds, and [SECURITY.md](SECURITY.md) explains how to report a problem.
 
-See the [current state guide](docs/project-current-state.md) for mapped source entry points and architecture. [Preview 30 changes and limitations](docs/release-preview30.md).
+## Run it from source
 
-## Android preview
+You need Git and Node.js 24.
 
-The native Android companion controls your PC consoles, provides the Projects workspace (Overview, Work, Knowledge) on workspace-capable hosts, shows account usage, and receives optional completion alerts. The header shows the harness icon, chat name, connection status and PC name.
-
-The message pill sits below the terminal beside Terminal keys, attachments, one model/effort control and dictation. Its image shortcut attaches the latest accessible phone image. Send submits the draft. Each console retains its draft, caret and reading position. The top More options menu contains display, copy, links, history and direct keyboard controls.
-
-Messages go directly to the CLI; Paddock does not maintain a separate message queue.
-
-Tap the **chat name → New console** to select a saved project/folder and an installed agent. Tap the current model or effort, make both choices, then press **Apply**. Browsing and cancelling send no terminal input. Effort can change while keeping the current model. Unknown menu layouts remain in the terminal. The message **+** attaches a project file or selected image. [Mobile controls](docs/mobile-controls.md).
-
-Use **Settings → Devices** to name your phone, add computers and switch between saved PCs. Each PC keeps its pairing and address. On Windows, **Settings → Devices → Connect a phone → Connection** names the PC; **Pair phone** manages its paired phones. [Multiple-device setup](docs/android-setup.md#multiple-computers-and-phones).
-
-**Settings → General → Stay connected** turns on alerts. They come straight from your PC; no cloud account is needed. After pairing, the app offers to turn them on. Android shows an ongoing notification; battery restrictions can delay alerts.
-
-**Linux VM through SSH:** add a host in **Settings → Devices → Linux hosts**, verify its fingerprint on the VM, then check the connection. Choose it when opening a console. tmux keeps the remote session available after Paddock disconnects. A paired phone controls that same console through the PC. [SSH setup](docs/ssh-hosts.md).
-
-The phone reaches your PC only through [Tailscale](https://tailscale.com/download), at home or away. Install it on both devices and sign in to the same account. Only devices on your Tailscale account can connect, so other devices on a shared Wi-Fi cannot reach Paddock, and no router port is opened. Paddock helps with Windows Firewall and pairs your phone by QR code. No terminal traffic goes through a Paddock account or hosted relay. See the [setup and privacy guide](docs/android-setup.md).
-
-## Run from source
-
-With Node.js 24.22.1 and Git installed (on Linux also a C++ toolchain: `sudo apt install python3 make g++`, which builds the terminal library):
-
-```powershell
+```sh
 git clone https://github.com/YeerooXY/agentdock.git
 cd agentdock
 npm ci
-npm run prepare:runtime
 npm run build
 npm start
 ```
 
-To add desktop and Start menu shortcuts, run `powershell -File scripts/desktop-shortcut.ps1` after building. `Launch Paddock.cmd` also opens the app. Keep the project folder in place; the shortcuts point to it.
+Website reviews and the Meshy tools also need `npm run prepare:runtime`. It downloads a separate Node.js, its tools and test browsers, about 1.5 GB on disk. [CONTRIBUTING.md](CONTRIBUTING.md) covers tests, the Android app and building installers.
 
-## Build an installer
+## Help
 
-With Node.js 24.22.1, run `npm ci`, then the command for the system you are on: `npm run dist` (Windows x64), `npm run dist:linux` (AppImage and `.deb`) or `npm run dist:mac` (Apple silicon and Intel `.dmg`). Each system builds its own installers. The installers and `SHA256SUMS.txt` are written to `release/`. The CI workflow builds all three when a `v*` tag is pushed or the workflow is run by hand. `npm run pack` builds an unpacked app for inspection; `npm run test:packaged` tests it with a temporary profile and no system Node on PATH.
+- [User guide](docs/guide.md)
+- [All documents](docs/README.md)
+- [Report a bug or ask for a feature](https://github.com/YeerooXY/agentdock/issues)
 
-`powershell -NoProfile -File scripts/test-installer.ps1` also checks installation, the Start menu shortcut and removal. It refuses to run when Paddock is already installed and preserves existing development shortcuts.
+## License
 
-The build downloads a pinned Node.js runtime, checks its SHA-256, bundles [npm 12.2.1 with dependency security fixes](vendor/README.md), the completion/MCP helpers and Meshy server outside ASAR, and includes their dependency licenses. `node-pty` uses its supplied Windows x64 N-API binaries. Only application code, built UI, bundled guides, icons, production dependencies and the runtime go into the installer. Local settings, credentials, sessions and test data are excluded. Packaging uses [electron-builder's NSIS target](https://www.electron.build/v26/docs/nsis/).
-
-## Use it
-
-Start with **+**, or open **Projects ? New project**. Give it a name and folder. Projects groups consoles and provides the project identity for documentation and Knowledge.
-
-- **AI shells** show their icons in the chooser, console headers, fullscreen tabs and corner HUD. Tools without a bundled logo use a colored initial. **?** in a panel header ends that console after confirmation.
-- **Move consoles** with the shell icon in each panel header. A frozen copy of the terminal follows your pointer while other panels slide into place. On release, the copy expands into its destination. Drop on an empty slot to move, or an occupied slot to swap. Processes, output, names and saved conversations stay with their consoles. With the icon focused, **Alt+1–9** moves it by keyboard.
-- **Resize consoles** by dragging an edge or corner. It snaps to your grid, which starts at 3×3, including 3×1 and 2×2 panels. Other panels move to make room. A pink-blue grid preview, active edge and live size label show the new footprint. An occupied layout turns red. Escape cancels; an impossible size leaves the saved layout intact. Focus a resize handle and use arrow keys to move that edge by one cell. Sizes are saved with your workspace. Narrow browser previews stack panels for readability.
-- **Git workflow** defaults to the current branch. Shared agent instructions require a user request before creating or switching branches.
-- **Completion alerts** go to Windows and paired phones. Clicking a Windows notification opens its console, image preview, or requested settings. Paddock keeps no notification inbox or read history; console badges show pending work.
-- **Website reviews** run through your agent. Ask it to review a page; the review tools return findings and screenshot paths. The tools capture desktop/mobile viewports, check accessibility and overflow, and check up to 12 same-origin links. The 20-item checklist needs a human or agent review; an automated scan is not certification. There is no separate review page.
-
-- **Consoles** fills the window with live terminals. Click **+** to launch using **Settings → Console defaults**. When the grid is full, adding a console shrinks a larger panel by one cell or grows the grid, up to 64 consoles. **Settings → Console grid** lets you choose 2–8 rows and columns. More agents use more memory and CPU. You can type directly in a panel or expand it fullscreen. Returning to **Consoles** keeps the window fullscreen. Thinking uses a blue-purple outline; ready uses green.
-- **Projects** stores names, categories, colours, status, folders and Knowledge settings. Consoles can launch in any saved folder or subfolder.
-- **Bring an existing chat into Projects:** an ungrouped console shows **Set up project**. Link it to an existing project or create one with its current name and folder already filled in. The selected project identity becomes available through `dock_context`. Linking preserves the running chat and files; it does not import earlier conversation transcripts. **Don't ask again** switches suggestions off across all consoles, including after a restart. Re-enable them in **Settings → Projects → Suggest project setup**. The folder button in each console header always lets you link, change or remove its project, or jump to **View project**. Project management is currently in the desktop app.
-- **Chat project and title:** linked chats receive their exact project ID, name, launch folder and brief. Automatic titles follow project renames. Custom names stay yours; enable **Use project name as chat title** in the console's folder menu to switch back. An unlinked chat is explicitly marked as unlinked in its agent context; Paddock does not assign projects by guessing from a title or message.
-- **Usage ? Project turns** groups recent turns by project. Filter a project or expand its group to see tokens, API cost estimates and observed changes in provider quota windows. These account-wide changes are estimates: other work can overlap, readings can be rounded, and resets or missing baselines stay unavailable. API messages include their tool-call rounds. Subscription prices are separate from API billing.
-- **Project colors** are set when creating or editing a project. The same color appears beside its name, in linked consoles and on its usage bars. Project names and status labels stay visible.
-- **Keys** stores named credentials from any service, encrypted with Windows DPAPI.
-- **Settings → Tools** connects MCP servers and HTTP tools. **Settings → API** configures model APIs. Ask an agent to help configure one: it can prepare the settings here for you to apply. Missing keys are entered directly in Keys.
-- **Instructions** sets the working style shared by supported agents.
-
-**Ctrl + Shift + N** creates a console in the first free cell while Paddock is focused, using your defaults. **Ctrl + Alt + Space** shows or collapses the app. **Ctrl + Alt + 1–9** opens a console fullscreen. **×** hides Paddock in the Windows system tray, keeping consoles running. Click its tray icon or use the shortcut to return. **–** minimizes to the taskbar; **Quit** stops the processes.
-
-Drag the grip in the top bar to move the window, including out of fullscreen. Drag the name in the HUD to move it. Double-click either grip to toggle fullscreen. Reopening from the tray keeps the window's position and fullscreen state.
-
-**Settings → Startup → Restore previous consoles** is on by default. After quitting or restarting Windows, Paddock reopens the same numbered panels with their agents, names, launch folders and permissions. The layout is saved as it changes, including before shutdown. Ending an individual console removes it from the saved layout. Turning the setting off clears the saved layout and leaves currently open consoles running.
-
-Saved Codex and Claude conversations resume by their exact session IDs, so consoles sharing a folder keep separate chats. Codex's session-start hook records its ID before the first reply finishes, including when you quit during that first task. Paddock trusts only its own metadata hook for that launch and leaves your Codex configuration files alone. Older Codex installations without hook support show an update message and keep completion-based tracking. Claude records its ID when the chat opens. Consoles without a recorded ID start a new chat. Paddock uses [`codex resume <ID>`](https://learn.chatgpt.com/docs/cli/reference) and [`claude --resume <ID>`](https://code.claude.com/docs/en/cli-reference) without submitting a prompt. WSL Claude sessions keep their original distribution even if a native installation is added later.
-
-Other agents, shells and custom startup commands launch fresh. Running jobs, shell variables, typed input and terminal scrollback are not restored. A missing project folder leaves its panel available to retry; other panels still reopen.
-
-The top-left button hides or shows the sidebar. Its state is saved.
-
-**Settings → Desktop → Keep PC awake while agents work** is on by default. Paddock keeps the computer awake while any console is marked Thinking, a plain shell or custom command has printed output in the last 5 minutes (for example a running build), or a Paddock API request is running, including in the tray or HUD. The screen can still turn off. Normal automatic sleep resumes once all work finishes, needs input, or stops. Turning the setting off releases the request immediately. This follows Paddock's agent status; plain shells and custom commands without status reporting are not detected automatically. Manual Sleep, lid actions and Windows power-policy limits still apply. See the [verification and limits](docs/keep-awake-review.md).
-
-Click a panel's title to name it, for example **Trader** or **Robonslaught**. On an empty panel, the name field appears at the top when you hover or tab into it. Enter or clicking away saves; Escape cancels. The name follows the console into fullscreen and the HUD, survives restarts, and stays on its slot after you close the console. Clear it to return to folder names. Hovering over an empty console smoothly reveals **New console** beside the plus.
-
-The folder button above the grid changes the launch folder for new consoles. You can also choose it in **Settings → Console defaults**, alongside the agent, optional name and custom command. Preferences are stored for each Windows user. On a new computer the initial folder is that user's Projects folder, or their home folder if Projects does not exist.
-
-Hold **+** for a moment, or right-click it, to choose a project, name, agent, model and folder for that panel. You can create a project from this chooser too. **Options** has a permission override and **Work in a new Git worktree**. These choices apply only to that console; a regular click still uses your saved defaults. Escape or Cancel closes the chooser without opening anything. This also works in the HUD. With a keyboard, hold Space or press Shift+Enter on a plus button.
-
-A worktree console gets its own branch (`paddock/<name>-<id>`) and folder inside Paddock's data folder, started from the current commit of the chosen folder's repository, so agents working in parallel do not overwrite each other. The console opens in the same subfolder. Its header shows a branch icon; hover it for the branch and path, and wide consoles also show the branch name. When you end the console, **End and remove worktree** appears only if the worktree has no uncommitted changes; the branch and its commits stay in the repository for you to merge. A worktree with uncommitted changes is always kept. Worktrees are available for consoles on this PC, not SSH hosts.
-
-Pink-blue accents are the default. **Settings → Appearance** also offers blue or pink. Ready consoles pulse green and show a red badge on their terminal icon. Click inside a console, type or paste, or open it fullscreen to clear its badge. Reduced-motion preferences disable panel motion and the ready pulse. Fullscreen terminals leave space below the last line. Window controls sit at the top right: HUD, minimize, fullscreen/restore, close to tray.
-
-The console cursor is steady by default. **Settings → Appearance → Blink cursor** turns blinking back on. Paddock batches short output fragments and gives split cursor hide/redraw/show sequences up to 48 ms to arrive together. It also skips unchanged terminal fits to reduce redraw flicker. Programs can still deliberately hide and show their cursor; Paddock preserves those terminal commands. This setting affects Paddock, not CMD or other terminal apps. For Codex outside Paddock, `codex -c tui.animations=false` disables its animations for that launch; this is a troubleshooting option, not a confirmed fix for every flicker. See [Codex TUI options](https://learn.chatgpt.com/docs/config-file/config-advanced#tui-options).
-
-Codex model suggestions come from its local model cache. Claude offers its [model aliases](https://code.claude.com/docs/en/model-config). **Enter a model…** accepts another model name or alias; the CLI checks availability. **Agent default** keeps the CLI's configured model. A one-time model choice is kept with that console when startup restoration is enabled.
-
-The HUD is a normal desktop window, covered by other apps by default. It is not attached to the wallpaper; Win + D hides it too. Use the shortcut or taskbar to bring it back. Settings has an optional always-on-top switch.
-
-## Vim controls
-
-Turn on **Settings → Keyboard → Vim controls**. It is off by default and remembers your choice. **Ctrl+Shift+Space** moves focus out of the terminal and into Paddock's **NORMAL** mode. **i** returns to typing (**INSERT**). When the terminal or a form field has focus, its usual keys—including Escape and Ctrl+w—pass through unchanged.
-
-| Key in NORMAL mode | Action |
-| --- | --- |
-| h / j / k / l | Select the slot to the left / below / above / right |
-| 1–9 | Select a numbered slot |
-| Enter | Expand the selected console, or launch an empty slot |
-| i | Type in the selected console without expanding the grid |
-| n / N | Open a console with defaults / open the one-time chooser |
-| r | Edit the selected slot's name |
-| gg / G | First / last slot; top / bottom on other pages |
-| gc / gu / ga | Consoles / Usage / API |
-| gv / gt / gi / gs | Keys / Tools / Instructions / Settings |
-| b / f / d | Toggle sidebar / fullscreen / collapse to HUD |
-| → | Show the shortcut list |
-
-On other pages, j/k scroll and Ctrl+d/u scroll half a page. Press the two keys in a `g` shortcut within a second. No Vim shortcut ends a running console. This controls Paddock's interface; your editor or agent keeps its own editing mode.
-
-## Claude and permissions
-
-Claude Code is detected on Windows PATH, in its usual native install folders, and inside installed WSL distributions. Open a Claude console to complete any first-run setup and sign-in.
-
-A fresh installation uses **Agent defaults** for permissions. Select **Unrestricted** in **Settings → Console defaults** to start every new agent console without approval prompts. Paddock passes each agent's own flag:
-
-| Agent | Flag |
-| --- | --- |
-| Codex | `--dangerously-bypass-approvals-and-sandbox` |
-| Claude Code, Google Antigravity | `--dangerously-skip-permissions` |
-| GitHub Copilot | `--allow-all` |
-| OpenCode | `--auto` |
-| Cursor | `--force` |
-| Grok Build | `--always-approve` |
-| Kiro | `--trust-tools=fs_read,fs_write` (file reads and edits run without asking; shell commands still ask, because Kiro has no local sandbox) |
-| Qwen Code, Gemini CLI | `--approval-mode yolo` |
-| Kimi Code | `--yolo` |
-| Cline | `--auto-approve true` |
-| Factory Droid | `--auto high` |
-
-Pi has no approval prompts, so the setting does not apply to it. Consoles on a Linux host through SSH always use Agent defaults.
-
-Codex consoles run inline (`--no-alt-screen`), so you can scroll up and select text to copy. Turn this off in **Settings → Consoles → Keep scrollback in Codex consoles**; Codex then uses its full-screen view, where Shift+drag selects text. Paddock tells an agent its new size once a resize stops, so Codex repaints once per drag. Existing consoles keep their permissions. Full access uses the signed-in OS account's permissions; it does not grant administrator rights or remove provider limits. First-run setup and sign-in still apply.
-
-Per-session hooks report completion and attention states. Claude's status line reports usage when available. User and project CLI configuration files are not edited. Existing processes outside Paddock are not controlled.
-
-## Shared tools and instructions
-
-1. Save a credential in **Keys**, using a short ID such as `blender_service`.
-2. Add a connection in **Tools**. Local MCP servers need their executable and arguments; remote servers need an endpoint. Bind a saved key to the required environment variable, HTTP header or query parameter.
-3. Test an MCP connection to discover its tools. Checking an ordinary HTTP API validates its setup without sending a request.
-4. Write your preferences in **Instructions**. Managed agents and API sessions receive shared context through their launch configuration or the MCP bridge. See the [adapter details](docs/agent-setup.md).
-
-The **Built-in tools** cards handle these integrations:
-
-| Tool | Setup in Paddock | What you need |
-| --- | --- | --- |
-| Blender | **Set up Blender** installs a pinned MCP server in a separate local Python environment and installs its add-on. **Update tools** reapplies the version shipped with Paddock. | Install Blender first. The setup uses Blender's bundled Python. Open Blender and start **MCP for Blender** in the N sidebar; enable it in Preferences → Add-ons if setup could not do that while Blender was open. |
-| Unity | Pick your project folder and press **Connect**. Paddock installs Unity Pipeline into that project and uses the official Unity CLI MCP connection. | Install [Unity CLI](https://docs.unity.com/en-us/unity-cli/unity-cli-reference) and a compatible Unity Editor. Open the selected project to use editor tools. |
-| Meshy AI | **Add key** saves your Meshy key in the encrypted vault. Select it and press **Connect**. The MCP server and runtime are included. | Your own [Meshy API key](https://www.meshy.ai/developers/keys). Asset generation uses Meshy credits. |
-
-| Reverse Engineer Anything | **Set up REA** installs the pinned local MCP package and shares its tools and investigation guidance. | No service key; external engines/browser depend on the target. [Setup](docs/reverse-engineering.md). |
-| MiroFish | Enter your local backend URL and **Connect MiroFish**. Agents can prepare scenarios, run bounded simulations and retrieve reports. | A separately running MiroFish backend with its own model/Zep configuration and billing. [Setup and limits](docs/mirofish.md). |
-
-**Browse tools** shows discovered tool names, descriptions and inputs. Connecting or browsing Meshy does not generate assets or verify account credits. Installers need an internet connection; Blender is a community integration, while Unity CLI and Meshy's MCP server are provided by their respective vendors. Blender server telemetry is disabled for Paddock's managed connection. No other agent configuration is rewritten.
-
-REA helps agents investigate existing software and record evidence. MiroFish is an
-optional step after building and before launch, for exploring audience reactions
-and testing assumptions. Its simulated personas do not replace actual customer
-feedback. Both integrations share relevant guidance through `dock_context` while
-enabled; opening Tools starts no analysis or simulation.
-
-**Free creative tools** offers optional ArtCraft MCP presets when you have no
-preferred alternative. Preparing a preset saves and starts nothing. Paddock keeps a
-readable inventory of managed tool downloads and asks to open it for manual cleanup
-at interactive uninstall; it never automatically deletes downloaded repositories.
-[Creative tools and download review](docs/tool-downloads.md).
-
-### Web design
-
-For a vague request such as **“improve this screen”**, agents are now instructed to inspect the screen, try one visual preview and show it before a substantial redesign. Specific edits can proceed directly. Turn this preference off in **Tools → Screen previews** if you prefer.
-
-Choose your **Image generator** there: the agent's own tool, OpenAI, Gemini / Nano Banana, Meshy, or a compatible image API. The default still tries the agent's own tool first, with Meshy as fallback. For an API, add its credential in **Keys**, select that saved key and an image model, then save. Agent help can prepare these settings in Tools for you to apply. Saving does not generate or bill anything. [Provider setup and limits](docs/screen-previews.md).
-
-Ask your agent to review the page and generate a screen preview. It uses the shared review and image tools with your selected generator, then returns screenshots, findings and the generated image. Configure generation in **Tools → Screen previews**; **Meshy CLI sign-in** is there too. Agents can list saved reviews, update checklist evidence and delete a review with its saved files.
-
-Meshy fallback uses the bundled official CLI and its own sign-in, separate from the API-key MCP connection in Tools. **Check sign-in** reuses an existing CLI account; **Connect Meshy** provides a code and a browser sign-in link. The CLI manages its credentials; Paddock does not copy them into its vault. Generating a concept uploads the reference screenshot to Meshy and uses credits. Accepted task IDs are saved, so **Resume task** continues checking the same job without another submission. Reported credits appear in **Usage** and remain after deleting a job. No credit amount is invented when Meshy does not report one.
-
-Agents and API sessions can discover review, preview and notification tools through `dock_tools`. Generated preview paths are returned by `dock/concept_status`.
-
-**Instructions → Ways of working → Web design** is off by default; the **Web UX/UI** skill pack below carries the same research for agents to load when a task needs it. Turned on, its [shared guide](guides/web-design.md) covers layout, typography, responsive behavior, accessibility, performance and a 20-point page review: policies, consent, data collection, SDKs, honest claims and reviews, fees, business details, children's data, unsubscribe, asset licenses and deletion requests.
-
-Agents review every item on every page, recording checked, needs work or not applicable with a reason. Policies and consent flows must match the actual site and applicable rules; the guide is not a legal certification or an automated enforcement engine. You can read or disable it in Instructions, alongside your own preferences.
-
-### Skill packs
-
-**Instructions → Skill packs** installs optional knowledge as [Agent Skills](https://agentskills.io/) folders. The first-run wizard offers the same choice. Installing copies a pack into `~/.agents/skills`, which Codex, Gemini CLI, Copilot, Cursor, OpenCode, Kimi Code, Cline and Pi read, and into the folders of installed agents that use their own location: `~/.claude/skills`, `~/.kiro/skills`, `~/.qwen/skills`, `~/.factory/skills`, `~/.grok/skills` and `~/.gemini/antigravity/skills`. Agents load a pack when a task matches its description.
-
-Paddock includes **Web UX/UI** ([`skills/web-ux-ui`](skills/web-ux-ui/SKILL.md)): the 23 October 2026 web research as a handbook, topic guides, reference atlas, verification workbook, source register and the 70-item page and security checklist. `dock/website_guide` reads the same topic files. Third-party screenshots from that study are not included.
-
-Your own packs go in `%APPDATA%\Paddock\skill-packs\<name>\SKILL.md`. They appear as **Local** and never enter the repository or a release. A pack's `name` must match its folder.
-
-Each installed folder holds a `.paddock-skill.json` manifest with file hashes. **Update** replaces an unchanged install. Paddock never overwrites a folder it did not create or one whose files you changed. **Uninstall** removes the unchanged files it added and keeps your edits. Installed locations are listed in `managed-downloads.txt` for review when uninstalling Paddock.
-
-The shared summary is `%APPDATA%\Paddock\shared\PADDOCK.md`. Each new console receives its own `sessions/<session ID>/PADDOCK.md` with the chat's project binding. These files contain instructions, enabled connection descriptions and credential names, never key values. Live console copies refresh when the project link, project details or shared instructions change. Running agents still need to call `dock_context` or reread their file to consume updates.
-
-All supported sessions receive three shared functions:
-
-- `dock_context`: current instructions and connection summary.
-- `dock_tools`: tool discovery with input schemas.
-- `dock_call`: invoke a configured tool with its bound credentials.
-
-Open sessions can fetch updates with `dock_context`. Codex receives the summary as additional developer instructions; Claude appends the file to its system prompt. When a large summary would exceed Windows command-line limits, Codex receives an instruction to load it through `dock_context` or the file. Existing project instructions still apply.
-
-Custom commands can use `{instructions}` and `{mcp_config}` placeholders; Paddock replaces them with quoted file paths. The same paths are available in `PADDOCK_INSTRUCTIONS` and `PADDOCK_MCP_CONFIG`. A custom agent must support those integrations. Arbitrary programs do not automatically become MCP clients. Agents launched outside Paddock are not modified.
-
-Supported connections: MCP stdio, Streamable HTTP and legacy SSE; fixed HTTP endpoints with GET/POST/PUT/PATCH/DELETE and JSON Schema inputs. MCP OAuth browser login, resources/prompts, arbitrary model protocols and streaming model output are not implemented.
-
-## API requests and usage
-
-Model API connections support OpenAI Responses, Anthropic Messages and OpenAI-compatible Chat Completions. Configure the full endpoint and a saved credential in **Settings → API → Model APIs**. Local endpoints may omit a key.
-
-Each API request starts a new conversation, receives shared instructions and can use connected tools. Runs stop after at most eight model steps. Every model request gets its own ledger entry, including a failed continuation. No automatic retries are made. Text and supported image tool results are passed to Responses/Messages; Chat Completions tool results are text only.
-
-Subscription percentages come from provider reports and are account-wide. Desktop per-turn quota change compares fresh readings for the same window, labels the result as an estimate, and never adds percentages across sessions or projects. A reported 0% can reflect rounding. Monthly capacity is not inferred from a subscription price or token totals. Missing windows are not inferred. Codex account reads do not run model inference. Claude usage arrives from managed sessions after responses. API usage here covers requests sent through Paddock, not other apps or a provider's entire bill. External HTTP/MCP service charges are not estimated automatically.
-
-Cost estimates use the per-model USD rates you enter in **Usage**. Unknown rates or token counts stay unknown. Cached tokens are counted once. Export includes all API records; the table shows the latest 100.
-
-## Storage and access
-
-Local data is in `%APPDATA%\Paddock`:
-
-- `vault.json`: encrypted credentials and labels.
-- `workspace.json`: encrypted console launch details and conversation IDs for startup restoration; no terminal input, output or transcripts.
-- `shared.json`: instructions, connection settings and credential IDs.
-- `shared/PADDOCK.md`: generated summary without secrets.
-- `integrations`: installed Blender server, setup versions and add-on setup notes. The Blender add-on itself lives in Blender's user add-ons folder. Unity Pipeline lives in the project you selected.
-- `ledger.json`: model, time, tokens, request status and estimated cost; no prompts or responses.
-- `results/`, `reviews.json`: saved files, page screenshots, findings and manual checklist notes. These can contain project or page content. Ask your agent to delete a whole review with `dock/delete_review`. Legacy saved files remain on disk.
-- `mobile.json`: connection settings plus an OS-encrypted payload containing paired device tokens and TLS identity. Disable the connection or remove phones in Android setup.
-- `concept-jobs/` holds image job metadata, prompts and Meshy temporary downloads; `concept-usage.json` keeps reported usage and request IDs to prevent repeat billing. Completed images use the existing local review storage. Removing a job deletes its prompt and temporary files; usage metadata remains. [Image data and deletion](docs/screen-previews.md#data-and-usage).
-- `settings.json`, `limits.json`, `events`, `sessions`: preferences, cached quotas and per-session tracking/configuration.
-- `projects.json`: project records, including the chosen color. `message-usage.json` retains up to 5,000 turn records with token counts, project IDs and reported quota changes; the desktop view shows the latest 200. A per-console `events/*.quota-start.json` file keeps the starting quota reading. These tracking fields contain no prompts, answers, key values or credit balances.
-
-Older profiles may retain `inbox.json` from previous builds. Paddock no longer reads or updates it; it can be deleted after quitting the app. Live phone alert delivery keeps at most 50 event IDs, titles and timestamps in memory and resets when the host restarts. Pairing remains saved.
-
-Keys are decrypted in the main process. A configured local MCP server receives only the credentials explicitly bound to it. Agent consoles do not receive vault keys. Remote keys are sent only to their configured connection, with redirects disabled. Do not paste credentials into commands, URLs, descriptions or instructions; use key bindings.
-
-The renderer is sandboxed and cannot read decrypted keys or make network requests directly. CLI tools connect through a token-authenticated loopback bridge bound to 127.0.0.1; tokens are passed in memory via environment variables and revoked when the session ends. The optional Android companion adds a separate, disabled-by-default HTTPS/WSS listener on a selected private or Tailscale address. Pairing requires a single-use invitation and matching-code approval on the PC; devices can be revoked; see the [mobile data flow](docs/android-setup.md#data-use-and-privacy). Windows encryption does not protect against software already running with your account's access.
-
-API prompts, responses and terminal scrollback stay in memory. Agent CLIs and connected tools may independently keep their own histories. Remote model providers receive the shared instructions, connection descriptions and tool results needed for their requests.
-
-## Development
-
-See [Module boundaries](docs/module-boundaries.md) for source ownership and
-controller contracts.
-
-```powershell
-npm ci
-npm run prepare:runtime
-npm run build
-npm start
-npm test
-npm run test:linux
-```
-
-This is a local development build, not a signed installer. It uses Electron, xterm.js and ConPTY. Each console, MCP server and WSL distribution adds its own resource usage. Background tool connections are opened on demand and reused. Terminal buffers and recent-log scans are bounded.
-
-After a build, `npm test` also checks the renderer bundle: xterm.js has its own chunk, the application chunk stays under 400 kB and no chunk exceeds 500 kB. Raise these limits in `tests/bundle-budget.test.cjs` deliberately, or move a page behind a dynamic import.
-
-`npm run build` checks generated theme data, phone provider profiles and desktop,
-backend and mobile import boundaries before bundling. See
-[Theme authoring](docs/theme-authoring.md) for palette and effect changes.
-`npm run test:linux` requires Docker and runs desktop checks on a virtual display.
-CI also runs native desktop checks on Windows and macOS.
-
-Validation includes real Windows encryption, nine live shell consoles, HUD/fullscreen persistence, installed agent startup, MCP subprocess/loopback integration, HTTP credential bindings, all three model tool loops with mocked responses, form failures and narrow layouts. Agent-specific checks depend on the CLIs installed on the test machine. Tests use temporary data and never submit paid model requests. Screenshots and reports are in `artifacts` and stay out of Git.
-
-## References
-
-- [Codex configuration](https://learn.chatgpt.com/docs/config-file/config-reference)
-- [Claude CLI options](https://code.claude.com/docs/en/cli-reference) and [MCP](https://code.claude.com/docs/en/mcp)
-- [MCP TypeScript SDK](https://ts.sdk.modelcontextprotocol.io/client)
-- [OpenAI function calling](https://developers.openai.com/api/docs/guides/function-calling)
+This repository has no license yet. You may read the code; reusing it needs the owner's permission.

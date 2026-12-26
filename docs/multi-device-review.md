@@ -48,4 +48,4 @@ Scope: changed desktop Phone setup and Android device/pairing screens. Existing 
 
 Each PC still permits nine paired phones. Android streams one selected PC at a time; it does not aggregate all computers' terminals or usage into one dashboard. Multiple-PC cloud alerts require a common Firebase project; token rotation requires reconnecting each host. New Android consoles still use that host's defaults. SSH, a desktop remote-PC picker and per-host mobile provider selection remain future work.
 
-See [security findings](mobile-security-review.md), [setup instructions](android-setup.md#multiple-computers-and-phones), and [audience research](target-users-research.md).
+See [security findings](mobile-security-review.md), [setup instructions](android-setup.md#several-pcs-and-phones), and [audience research](target-users-research.md).

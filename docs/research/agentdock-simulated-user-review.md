@@ -117,7 +117,7 @@ Record task completion, wrong turns, assistance, interpretation of labels and th
 
 ## Page review record
 
-All 20 items below apply to the reviewed first-use, project, phone-setup, Usage, Keys and Results views. This task added no shipped data flow or policy. Unchanged retention, SDK and distribution questions remain in the [earlier page review](../settings-results-controls-review.md#page-review) and [phone privacy guide](../android-setup.md#data-use-and-privacy). “Checked” is limited to the evidence stated here.
+All 20 items below apply to the reviewed first-use, project, phone-setup, Usage, Keys and Results views. This task added no shipped data flow or policy. Unchanged retention, SDK and distribution questions remain in the [earlier page review](../settings-results-controls-review.md#page-review) and [phone privacy guide](../android-setup.md#your-data). “Checked” is limited to the evidence stated here.
 
 | Item | Status | Evidence or reason |
 | --- | --- | --- |

@@ -1,11 +1,13 @@
 // Settings > Tools and Add tools, APIs and Instructions: shared tool
 // connections, tool catalogs, API profiles and the shared instructions form.
 import { sharedViews } from '../shared-ui.js';
-import { setupRequests, apiPresets } from '../setup-ui.js';
+import { apiPresets } from '../setup-ui.js';
 import { escapeHtml as escape } from '../html-escape.js';
 import { icon } from '../ui/icons.js';
 import { pageHeading } from '../ui/format.js';
 import { flattenSettings } from '../settings-ui.js';
+import { localModels } from '../local-models-ui.js';
+import { setBusy } from '../ui/busy.js';
 
 function toolPayload(form, data) {
   const parse = (value, field) => { try { return JSON.parse(value || '{}'); } catch { throw new Error(`${field} needs valid JSON.`); } };
@@ -28,8 +30,12 @@ function toolFields() {
 export function toolsPage({ getState, receiveState, call, toast, getPage, renderPage, navigate, imageGenerator, submitForm }) {
   const $ = selector => document.querySelector(selector);
   const views = () => sharedViews(getState(), { escape, icon, pageHeading });
-  // Connections and integration states shown by the Tools lists, without live status.
-  const listKey = () => { const state = getState(); return JSON.stringify([state.shared.connections.map(x => [x.id, x.enabled, x.integration]), (state.integrations || []).map(x => [x.id, x.connected, x.ready, x.enabled])]); };
+  const local = localModels({ getState, call, toast, escape, icon, getPage, refresh(selector, markup) {
+    const template = document.createElement('template'); template.innerHTML = flattenSettings(markup);
+    document.querySelector(selector)?.replaceWith(template.content.firstElementChild);
+  } });
+  // Connections, integration states and setup requests shown by the Tools lists, without live status.
+  const listKey = () => { const state = getState(); return JSON.stringify([state.shared.connections.map(x => [x.id, x.enabled, x.integration]), (state.integrations || []).map(x => [x.id, x.connected, x.ready, x.enabled]), state.workbench?.setupRequests || []]); };
   let renderedList = '';
 
   const onToolsPage = () => getPage() === 'tools' || getPage() === 'add-tools';
@@ -37,38 +43,9 @@ export function toolsPage({ getState, receiveState, call, toast, getPage, render
   function render() { const v = views(); return v.tools() + v.skills() + v.addTools({ section: true }); }
   // Settings renders either Tools page through here so state updates can tell when the lists changed.
   function renderTracked() { const markup = render(); renderedList = listKey(); return markup; }
-  function refreshSections(focused = document.activeElement) {
-    if (!onToolsPage()) return;
-    renderedList = listKey();
-    const active = focused;
-    const drafts = [...document.querySelectorAll('.integrations input[name], .integrations select[name], .integrations textarea[name]')].map(field => {
-      const card = field.closest('[data-integration], [data-catalog], [data-key]');
-      const kind = card?.dataset.integration ? 'integration' : card?.dataset.catalog ? 'catalog' : 'key';
-      const id = card?.dataset[kind];
-      return { field, selector: `[data-${kind}="${CSS.escape(id || '')}"] [name="${CSS.escape(field.name)}"]`, value: field.value };
-    });
-    const focusSelector = active?.dataset.integrationSetup ? `[data-integration-setup="${CSS.escape(active.dataset.integrationSetup)}"]`
-      : active?.dataset.catalogAdd ? `[data-catalog="${CSS.escape(active.dataset.catalogAdd)}"] [data-catalog-add]`
-      : active?.dataset.testTool ? `[data-test-tool="${CSS.escape(active.dataset.testTool)}"]`
-      : active?.dataset.browseTool ? `[data-browse-tool="${CSS.escape(active.dataset.browseTool)}"]`
-      : active?.dataset.editTool ? `[data-edit-tool="${CSS.escape(active.dataset.editTool)}"]`
-      : active?.dataset.removeTool ? `[data-remove-tool="${CSS.escape(active.dataset.removeTool)}"]`
-      : active?.type === 'submit' && active.form?.dataset.toolPolicy ? `[data-tool-policy="${CSS.escape(active.form.dataset.toolPolicy)}"] [type=submit]`
-      : active?.hasAttribute('data-integration-refresh') ? '[data-integration-refresh]'
-      : drafts.find(item => item.field === active)?.selector;
-    const template = document.createElement('template'); template.innerHTML = flattenSettings(render());
-    for (const selector of ['.integrations', '.connection-list', '.setup-requests']) {
-      const next = template.content.querySelectorAll(selector);
-      document.querySelectorAll(selector).forEach((section, index) => { if (next[index]) section.replaceWith(next[index]); });
-    }
-    for (const { selector, value } of drafts) { const field = document.querySelector(selector); if (field) field.value = value; }
-    let focus = focusSelector && document.querySelector(focusSelector);
-    if (!focus && active?.dataset.catalogAdd) focus = document.querySelector('[data-catalog-add]:not(:disabled)');
-    if (!focus && active?.dataset.integrationSetup) focus = document.querySelector('[data-integration-setup]:not(:disabled)');
-    if (!focus && focusSelector) focus = document.querySelector('[data-integration-refresh]') || $('#tool-form [name=id]') || $('.settings-navigation [aria-current="page"]');
-    focus?.focus({ preventScroll: true });
-  }
-  // Live connection status, list changes and setup requests while either Tools page is open.
+  // The page is patched in place, so focus and typed keys stay.
+  function refresh() { if (onToolsPage()) renderPage(); }
+  // Live connection status while either Tools page is open.
   function receive() {
     if (!onToolsPage()) return;
     const state = getState();
@@ -79,15 +56,21 @@ export function toolsPage({ getState, receiveState, call, toast, getPage, render
   }
   // A setup call can return before its state update arrives; redraw once it does.
   function afterReceive() {
-    if (!onToolsPage()) return;
-    const state = getState();
-    if (renderedList && renderedList !== listKey()) refreshSections();
-    const section = document.querySelector('.setup-requests');
-    const next = JSON.stringify(state.workbench?.setupRequests || []);
-    if (section && section.dataset.items !== next) { const template = document.createElement('template'); template.innerHTML = setupRequests(state, escape); template.content.firstElementChild.dataset.items = next; section.replaceWith(template.content.firstElementChild); }
+    local.afterReceive();
+    if (renderedList !== listKey()) refresh();
   }
+  // Drawing the page again keeps these nodes, so the form stays in editing and the page does not scroll twice.
+  let edited = null, scrolledTo = null;
+  function markToolForm() {
+    const form = $('#tool-form'); if (!form) return;
+    form.elements.id.readOnly = form === edited; $('#tool-form-title').textContent = form === edited ? 'Edit tool' : 'Connect another tool'; toolFields();
+  }
+  function clearToolForm() { $('#tool-form').reset(); edited = null; markToolForm(); }
   function mount() {
-    if (getPage() === 'add-tools') document.getElementById('add-tools')?.scrollIntoView({ block: 'start' });
+    local.mount(); markToolForm();
+    const heading = getPage() === 'add-tools' ? $('#add-tools') : null;
+    if (heading && heading !== scrolledTo) heading.scrollIntoView({ block: 'start' });
+    scrolledTo = heading;
     if (getPage() !== 'previews') return;
     $('.settings-content .page-heading').insertAdjacentHTML('afterend', flattenSettings(imageGenerator().render())); imageGenerator().mount();
   }
@@ -95,7 +78,7 @@ export function toolsPage({ getState, receiveState, call, toast, getPage, render
     const item = getState().shared.connections.find(x => x.id === id); if (!item) return;
     if (!$('#tool-form')) navigate('add-tools');
     const form = $('#tool-form'); if (!form) return;
-    form.reset(); form.elements.id.readOnly = true;
+    form.reset(); edited = form;
     for (const key of ['id', 'name', 'description', 'type', 'command', 'cwd', 'url', 'method']) if (item[key]) form.elements[key].value = item[key];
     form.elements.enabled.checked = item.enabled;
     form.elements.args.value = (item.args || []).join('\n');
@@ -104,7 +87,7 @@ export function toolsPage({ getState, receiveState, call, toast, getPage, render
     form.elements.extraKeys.value = JSON.stringify(Object.fromEntries(pairs), null, 2);
     form.elements.queryKeys.value = JSON.stringify(item.queryKeys || {}, null, 2);
     if (item.inputSchema) form.elements.inputSchema.value = JSON.stringify(item.inputSchema, null, 2);
-    $('#tool-form-title').textContent = 'Edit tool'; toolFields(); form.scrollIntoView({ block: 'start' }); form.elements.name.focus({ preventScroll: true });
+    markToolForm(); form.scrollIntoView({ block: 'start' }); form.elements.name.focus({ preventScroll: true });
   }
 
   document.addEventListener('change', event => {
@@ -115,9 +98,9 @@ export function toolsPage({ getState, receiveState, call, toast, getPage, render
   // Data-attribute buttons, checked in this order.
   const clicks = [
     ['setupApply', async (button, id) => {
-      button.disabled = true;
+      setBusy(button);
       try { await call('workbench.setup.apply', id); receiveState(await call('state')); renderPage(); toast('Settings saved.'); }
-      finally { button.disabled = false; }
+      finally { setBusy(button, false); }
     }],
     ['setupDismiss', async (button, id) => { await call('workbench.setup.dismiss', id); }],
     ['setupKey', async (button, id) => {
@@ -144,9 +127,9 @@ export function toolsPage({ getState, receiveState, call, toast, getPage, render
       if (document.activeElement === document.body) (document.querySelector('.connection-list button:not(:disabled)') || document.querySelector('[data-page="add-tools"]') || document.querySelector('[data-integration-refresh]'))?.focus({ preventScroll: true });
     }],
     ['testTool', async (button, id) => {
-      button.disabled = true; button.textContent = 'Connecting…';
+      setBusy(button); button.textContent = 'Connecting…';
       try { const result = await call('tools.test', id); toast(result.message); }
-      finally { button.disabled = false; button.textContent = 'Test connection'; }
+      finally { setBusy(button, false); button.textContent = 'Test connection'; }
     }],
     ['removeProfile', async (button, id) => { await call('profiles.remove', id); renderPage(); }],
     ['editProfile', (button, id) => {
@@ -157,24 +140,25 @@ export function toolsPage({ getState, receiveState, call, toast, getPage, render
   ];
   // Returns false when no tool button matched, else true or the running promise.
   function click(button) {
+    if (local.click(button)) return true;
     for (const [key, run] of clicks) if (button.dataset[key]) return run(button, button.dataset[key]) || true;
     return false;
   }
   const actions = {
-    'reset-tool'() { $('#tool-form').reset(); $('#tool-form').elements.id.readOnly = false; $('#tool-form-title').textContent = 'Add a tool'; toolFields(); }
+    'reset-tool': clearToolForm
   };
   const submits = {
     'instructions-form': (form, data) => submitForm(form, async () => { await call('shared.instructions', data.instructions); renderPage(); toast('Instructions saved.'); }),
-    'tool-form': (form, data) => submitForm(form, async () => { await call('tools.save', toolPayload(form, data)); renderPage(); toast('Tool saved.'); }),
+    'tool-form': (form, data) => submitForm(form, async () => { await call('tools.save', toolPayload(form, data)); clearToolForm(); renderPage(); toast('Tool saved.'); }),
     'profile-form': (form, data) => submitForm(form, async () => {
       const { newKey, ...profile } = data;
       if (newKey?.trim()) { await call('vault.save', { provider: profile.id, key: newKey.trim(), label: profile.name || profile.id }); profile.keyId = profile.id; }
-      await call('profiles.save', profile); renderPage(); toast('API saved.');
+      await call('profiles.save', profile); form.reset(); form.elements.id.readOnly = false; renderPage(); toast('API saved.');
     })
   };
   return {
-    render, renderTracked, refreshSections, receive, afterReceive, mount, click, actions, submits,
-    renderApis: () => views().apis(),
+    render, renderTracked, refresh, receive, afterReceive, mount, click, actions, submits,
+    renderApis: () => views().apis(local.render()),
     renderInstructions: () => views().instructions()
   };
 }

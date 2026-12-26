@@ -18,6 +18,16 @@ test('downloads verify size and SHA-256 before installation; tampered files are 
   fs.writeFileSync(file,'tampered');await assert.rejects(u.verifiedFile(),/verify/);
   invalid=true;await assert.rejects(u.download(),/verification/);assert.equal(u.snapshot().downloaded,false);assert.ok(!fs.existsSync(file+'.partial'));
 });
+test('the daily look finds a release without a click, stays silent when it fails and never downloads',async t=>{
+  t.mock.timers.enable({apis:['setTimeout','setInterval']});const asked=[];let online=false;
+  const u=new Updates('unused','0.6.0-preview.4',{asset:'Setup-x64.exe',fetcher:async url=>{asked.push(url);if(!online)throw Error('offline');return {ok:true,json:async()=>[release('0.6.0-preview.5')]};}});
+  const settled=()=>new Promise(resolve=>setImmediate(resolve));
+  u.start({delay:10,every:100});assert.equal(asked.length,0);
+  t.mock.timers.tick(10);await settled();assert.equal(asked.length,1);assert.equal(u.snapshot().error,'');assert.equal(u.snapshot().release,null);
+  online=true;t.mock.timers.tick(90);await settled();
+  assert.equal(u.snapshot().release.version,'0.6.0-preview.5');assert.equal(u.snapshot().downloaded,false);assert.ok(asked.every(url=>url.includes('api.github.com')));
+  online=false;await u.check();assert.equal(u.snapshot().error,'offline','a check by the person reports its failure');
+});
 test('each system downloads its own installer file',()=>{
   assert.equal(releaseAsset('win32','x64'),'Setup-x64.exe');
   assert.equal(releaseAsset('linux','x64'),'Linux-x64.AppImage');

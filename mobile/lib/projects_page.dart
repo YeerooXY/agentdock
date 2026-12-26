@@ -4,8 +4,11 @@ import 'build_counts.dart';
 
 import 'package:flutter/material.dart';
 
+import 'agent_identity.dart';
+import 'console_overview.dart';
 import 'dock_client.dart';
 import 'dock_style.dart';
+import 'tasks_page.dart';
 import 'features/projects/project_workspace.dart';
 
 bool canReadProjects(DockClient client) =>
@@ -14,10 +17,14 @@ bool canReadProjects(DockClient client) =>
 class ProjectsPage extends StatefulWidget {
   final DockClient client;
   final VoidCallback onConsoleSelected;
+
+  /// Opens the new-console sheet for a project.
+  final ValueChanged<String>? onNewConsole;
   const ProjectsPage({
     super.key,
     required this.client,
     required this.onConsoleSelected,
+    this.onNewConsole,
   });
 
   @override
@@ -270,7 +277,10 @@ class _ProjectsPageState extends State<ProjectsPage> {
           ],
           if (selected == null) ...[
             if (projects != null && projects!.isEmpty)
-              const Text('No projects.'),
+              const Text(
+                'No projects yet. Create one in Paddock on your PC.',
+                style: TextStyle(color: muted),
+              ),
             for (final project in projects ?? []) projectCard(project as Map),
           ] else if (detail != null) ...[
             if (detail!['workspace'] == true) ...[
@@ -281,10 +291,6 @@ class _ProjectsPageState extends State<ProjectsPage> {
                 onLoadMore: knowledgeData?['nextCursor'] != null
                     ? () => loadKnowledge(more: true)
                     : null,
-              ),
-              ExpansionTile(
-                title: const Text('Project details'),
-                children: projectDetail(detail!),
               ),
             ] else
               ...projectDetail(detail!),
@@ -445,19 +451,86 @@ class _ProjectsPageState extends State<ProjectsPage> {
     ),
   );
 
-  List<Widget> projectDetail(Map project) => [
-    projectTitle(project),
-    Text(statuses[project['status']] ?? '${project['status']}'),
-    heading('Linked consoles'),
-    if ((project['consoles'] as List? ?? []).isEmpty)
-      const Text('No live consoles.'),
-    for (final console in project['consoles'] as List? ?? [])
-      Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton(
-          onPressed: () => openConsole(console['id'] as String),
-          child: Text('${console['name']}'),
+  List<Widget> projectDetail(Map project) {
+    final client = widget.client;
+    final tasks = visibleTasks(client.state['tasks'])
+        .where((task) => task.projectId == project['id'])
+        .where((task) => taskRunning(task) || taskNeedsAttention(task))
+        .toList();
+    return [
+      projectTitle(project),
+      Text(statuses[project['status']] ?? '${project['status']}'),
+      if (tasks.isNotEmpty) ...[
+        heading('Tasks'),
+        for (final task in tasks)
+          tile(
+            leading: Icon(Icons.assignment_outlined, color: blue),
+            title: task.title.isEmpty ? 'Untitled task' : task.title,
+            state: Text(
+              taskStateLabel(task.state),
+              style: TextStyle(color: taskStateColor(task)),
+            ),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => TasksPage(client: client)),
+            ),
+          ),
+      ],
+      heading('Consoles'),
+      if ((project['consoles'] as List? ?? []).isEmpty)
+        const Text('No console is open.', style: TextStyle(color: muted)),
+      for (final console in project['consoles'] as List? ?? [])
+        consoleTile(console as Map),
+      if (widget.onNewConsole != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: client.connected
+                  ? () => widget.onNewConsole!(project['id'] as String)
+                  : null,
+              icon: const Icon(Icons.add),
+              label: const Text('New console'),
+            ),
+          ),
         ),
-      ),
-  ];
+    ];
+  }
+
+  Widget consoleTile(Map console) => ListenableBuilder(
+    listenable: widget.client,
+    builder: (context, _) {
+      final session = widget.client.sessions
+          .where((s) => s['id'] == console['id'])
+          .firstOrNull;
+      final (label, color) = consoleStateLabel(session);
+      return tile(
+        leading: session == null
+            ? Icon(Icons.terminal, color: blue)
+            : AgentMark(session['provider'] as String, size: 24),
+        title: '${console['name']}',
+        state: session == null
+            ? null
+            : Text(label, style: TextStyle(color: color)),
+        onTap: () => openConsole(console['id'] as String),
+      );
+    },
+  );
+
+  Widget tile({
+    required Widget leading,
+    required String title,
+    required VoidCallback onTap,
+    Widget? state,
+  }) => Card(
+    margin: const EdgeInsets.only(bottom: 8),
+    clipBehavior: Clip.antiAlias,
+    child: ListTile(
+      leading: leading,
+      title: Text(title),
+      subtitle: state,
+      onTap: onTap,
+    ),
+  );
 }

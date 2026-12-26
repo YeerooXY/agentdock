@@ -35,7 +35,7 @@ All twenty items were reviewed for the affected Results gallery and preview dial
 
 | Item | Status and reason |
 | --- | --- |
-| 1. Privacy | Checked: previews and Git metadata stay in existing local Results storage; no new external transfer. Existing [privacy notes](android-setup.md#data-use-and-privacy) apply. |
+| 1. Privacy | Checked: previews and Git metadata stay in existing local Results storage; no new external transfer. Existing [privacy notes](android-setup.md#your-data) apply. |
 | 2. Terms | Not applicable: no new hosted service or agreement. |
 | 3. Refunds | Not applicable: no purchase flow. |
 | 4. Cookies/storage | Checked: local result records and saved copies; no tracking cookies. |

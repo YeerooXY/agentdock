@@ -6,7 +6,7 @@ test('comparable included allowances prefer the newer discovered Sonnet release 
   const now = 100;
   const candidates = [
     { id: 'antigravity:default', label: 'Default', provider: 'antigravity', models: [{ id: 'claude-sonnet-4-6', available: true, observedAt: now }] },
-    { id: 'antigravity:student', label: 'StudentAnti', provider: 'antigravity', models: [{ id: 'claude-sonnet-5-5-medium', available: true, observedAt: now }] },
+    { id: 'antigravity:student', label: 'Second account', provider: 'antigravity', models: [{ id: 'claude-sonnet-5-5-medium', available: true, observedAt: now }] },
     { id: 'claude:default', label: 'Claude', provider: 'claude', roles: { builder: false }, models: [{ id: 'sonnet', available: true, observedAt: now }] }
   ];
   const limits = candidates.map((c, i) => ({ accountId: c.id, observedAt: now, funding: 'included', windows: [{ usedPercent: i === 1 ? 56 : 51 }] }));
@@ -14,7 +14,7 @@ test('comparable included allowances prefer the newer discovered Sonnet release 
   const result = suggestAssignment({ size: 'medium', candidates, limits, rules, now });
   assert.equal(result.implementer.accountId, 'antigravity:student');
   assert.ok(result.reviewer); assert.notEqual(result.reviewer.accountId, result.implementer.accountId);
-  assert.match(result.reasons[0], /newer discovered model version/);
+  assert.match(result.reasons[0], /the newest one among accounts with a similar allowance\. .*% left, read just now\./);
   // A wider allowance gap keeps the newer release while it has 20% or more left.
   limits[1].windows[0].usedPercent = 64;
   assert.equal(suggestAssignment({ size: 'medium', candidates, limits, rules, now }).implementer.accountId, 'antigravity:student');
@@ -37,7 +37,7 @@ test('medium tasks can use included Antigravity and Claude discovered models', (
   assert.deepEqual(result.reviewer, { accountId: 'claude:default', model: 'sonnet' });
   assert.deepEqual(result.warnings, []);
   const missing = suggestAssignment({ size: 'medium', candidates: candidates.map(c => ({ ...c, models: [] })), now });
-  assert.ok(missing.warnings.every(w => /model discovery/.test(w)));
+  assert.ok(missing.warnings.every(w => /does not know yet which models/.test(w)));
   assert.ok(missing.warnings.some(w => /Antigravity/.test(w)));
 });
 
@@ -137,6 +137,25 @@ test('automatic bounded tasks prefer ready local implementation over measured cl
   assert.equal(suggestAssignment({size:'small',candidates:[cloud,local],limits,rules:{...defaults,discoverAccounts:false}}).implementer.accountId,cloud.id);
 });
 
+test('the user chooses which task sizes a ready local model takes first', () => {
+  const local = { id: 'opencode:strata', provider: 'opencode', label: 'qwen3 (local)', model: 'strata/local', local: true, available: true, readiness: 'ready' };
+  const cloud = { id: 'codex:default', provider: 'codex', label: 'Codex', models: [{ id: 'gpt-6.1-terra', available: true, observedAt: Date.now() }] };
+  const limits = [{ accountId: cloud.id, observedAt: Date.now(), windows: [{ label: 'Weekly', usedPercent: 0, minutes: 10080 }] }];
+  const chosen = (localTasks, size) => suggestAssignment({ size, candidates: [cloud, local], limits, rules: validateRouting({ ...defaults, localTasks }) }).implementer.accountId;
+  assert.deepEqual(['small', 'medium', 'large'].map(size => chosen('none', size)), [cloud.id, cloud.id, cloud.id]);
+  assert.deepEqual(['small', 'medium', 'large'].map(size => chosen('small', size)), [local.id, cloud.id, cloud.id]);
+  assert.deepEqual(['small', 'medium', 'large'].map(size => chosen('medium', size)), [local.id, local.id, cloud.id]);
+  assert.throws(() => validateRouting({ ...defaults, localTasks: 'large' }), /which tasks/);
+  assert.equal(migrateRouting({ ...defaults, localTasks: undefined }).localTasks, 'small');
+  assert.equal(migrateRouting(validateRouting({ ...defaults, localTasks: 'none' })).localTasks, 'none');
+});
+
+test('a local model in a routing list is still there after a restart', () => {
+  const entry = { accountId: 'opencode:strata', model: 'strata/local' }, saved = validateRouting({ ...defaults, medium: [entry] }), restarted = migrateRouting(saved);
+  assert.deepEqual(restarted.medium, [entry]); assert.ok(!restarted.needsSetup.some(item => /valid account and model/.test(item.reason)));
+  assert.deepEqual(migrateRouting({ ...defaults, medium: [{ accountId: 'opencode:default', model: 'strata/local' }] }).medium, [], 'another OpenCode account cannot use it');
+});
+
 test('compares every candidate to the best headroom before applying the ten-point preference', () => {
   const candidates = ['one', 'two', 'three'].map(id => ({ id: `codex:${id}`, provider: 'codex', label: id }));
   const rules = { ...defaults, small: candidates.map(c => ({ accountId: c.id, model: 'test' })) };
@@ -180,7 +199,7 @@ test('explicit review choices stay available when other vendors have no capabili
 test('broader tasks stay unassigned without fresh model capability discovery', () => {
   const result = suggestAssignment({ size: 'medium', candidates: [{ id: 'claude:default', provider: 'claude', label: 'Claude' }] });
   assert.equal(result.implementer, null); assert.equal(result.reviewer, null);
-  assert.ok(result.warnings.some(w => w.startsWith('No automatic builder suggestion.')));
+  assert.ok(result.warnings.some(w => w.startsWith('No account fits this task. Paddock does not know yet which models Claude can use.')));
 });
 
 test('Kiro and OpenCode can distribute work without a Codex account', () => {
@@ -249,7 +268,7 @@ test('a below-floor reviewer is left unassigned', () => {
     { id: 'claude:default', provider: 'claude', label: 'Reviewer', models: [row('claude-haiku-5')] }
   ] });
   assert.equal(result.reviewer, null);
-  assert.ok(result.warnings.some(w => /No automatic reviewer suggestion/.test(w)));
+  assert.ok(result.warnings.some(w => /^No account fits the review\./.test(w)));
 });
 
 
@@ -283,7 +302,7 @@ test('a configured small-model reviewer is not proposed automatically for broade
   const candidates = [{ id: 'opencode:default', provider: 'opencode', label: 'OpenCode' }];
   const result = suggestAssignment({ size: 'medium', candidates, rules });
   assert.equal(result.reviewer, null);
-  assert.ok(result.warnings.some(message => /below this task/.test(message)));
+  assert.ok(result.warnings.some(message => /is too light for this task\./.test(message)));
 });
 
 test('an unsuitable saved reviewer produces a suitable automatic suggestion', () => {
@@ -295,6 +314,14 @@ test('an unsuitable saved reviewer produces a suitable automatic suggestion', ()
   ];
   const result = suggestAssignment({ size: 'medium', candidates, rules, now });
   assert.deepEqual(result.reviewer, { accountId: 'claude:default', model: 'sonnet' });
-  assert.ok(result.warnings.some(message => /Suggested Claude \(sonnet\) instead/.test(message)));
+  assert.ok(result.warnings.some(message => /so Claude \(sonnet\) reviews it\./.test(message)));
   assert.ok(result.warnings.every(message => !message.includes('No independent reviewer is available')));
+});
+test('a new PC starts without fixed accounts and gives tasks to the ones it finds', () => {
+  const { initialSettings } = require('../electron/settings.cjs'), now = Date.now();
+  const routing = initialSettings({}, '.', {}).routing;
+  assert.deepEqual([routing.small, routing.medium, routing.large], [[], [], []]); assert.equal(routing.discoverAccounts, true);
+  const candidates = [{ id: 'claude:default', provider: 'claude', label: 'Claude Code', installed: true, models: [{ id: 'claude-sonnet-5-6', available: true, observedAt: now }] }];
+  for (const size of ['small', 'medium']) assert.deepEqual(suggestAssignment({ size, candidates, rules: routing, now }).implementer, { accountId: 'claude:default', model: 'claude-sonnet-5-6' });
+  assert.deepEqual(initialSettings({ notifications: true }, '.', {}).routing.small, defaults.small, 'settings from before keep their lists');
 });

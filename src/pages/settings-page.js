@@ -7,6 +7,7 @@ import { openConsoleEffect } from '../console-effects.js';
 import { frameStyles as themeChoices, lightingStyles, starLevels } from '../console-themes.js';
 import { icon } from '../ui/icons.js';
 import { pageHeading } from '../ui/format.js';
+import { setBusy } from '../ui/busy.js';
 import { starLevel } from '../ui/theme-sync.js';
 import { gridSize } from '../console/panels.js';
 
@@ -17,7 +18,7 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
 
   function launchDefaults() {
     const state = getState(), defaults = state.settings.consoleDefaults;
-    return `<form id="console-defaults-form" class="surface"><h2>Console defaults</h2><div class="form-pair"><label>Agent or shell<select name="provider">${consoleProviders().map(provider => `<option value="${provider}" ${defaults.provider === provider ? 'selected' : ''}>${providerName(provider)}</option>`).join('')}</select></label><label id="default-permissions">Permissions<select name="permissions" data-setting="agentPermissions"><option value="unrestricted" ${state.settings.agentPermissions === 'unrestricted' ? 'selected' : ''}>Unrestricted</option><option value="default" ${state.settings.agentPermissions !== 'unrestricted' ? 'selected' : ''}>Agent defaults</option></select></label></div><label>Startup folder<div class="folder-input"><input name="cwd" required value="${escape(defaults.cwd)}"><button type="button" data-action="pick-folder" aria-label="Choose startup folder">${icon('folder')}</button></div></label><label>Name <span class="optional">optional</span><input name="name" maxlength="64" value="${escape(defaults.name)}" placeholder="Uses the folder name"></label><label id="default-command">Custom command<textarea name="command" rows="3" maxlength="4000" spellcheck="false" placeholder="The command to run">${escape(defaults.command)}</textarea></label><p id="default-provider-hint" class="field-hint"></p><p class="form-error" role="alert"></p><button type="submit" class="primary">Save defaults</button></form>`;
+    return `<form id="console-defaults-form" class="surface"><h2>Console defaults</h2><p class="field-hint">Used when you click +. Right-click + to choose something else.</p><div class="form-pair"><label>Agent or shell<select name="provider">${consoleProviders().map(provider => `<option value="${provider}" ${defaults.provider === provider ? 'selected' : ''}>${providerName(provider)}</option>`).join('')}</select></label><label id="default-permissions">Permissions<select name="permissions" data-setting="agentPermissions"><option value="unrestricted" ${state.settings.agentPermissions === 'unrestricted' ? 'selected' : ''}>Unrestricted</option><option value="default" ${state.settings.agentPermissions !== 'unrestricted' ? 'selected' : ''}>Agent defaults</option></select></label></div><label>Startup folder<div class="folder-input"><input name="cwd" required value="${escape(defaults.cwd)}"><button type="button" data-action="pick-folder" aria-label="Choose startup folder">${icon('folder')}</button></div></label><label>Name <span class="optional">optional</span><input name="name" maxlength="64" value="${escape(defaults.name)}" placeholder="Uses the folder name"></label><label id="default-command">Custom command<textarea name="command" rows="3" maxlength="4000" spellcheck="false" placeholder="The command to run">${escape(defaults.command)}</textarea></label><p id="default-provider-hint" class="field-hint"></p><p class="form-error" role="alert"></p><button type="submit" class="primary">Save defaults</button></form>`;
   }
   function desktopSettings() {
     const state = getState();
@@ -36,7 +37,7 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
       return update.latest ? `${version}. Up to date` : version;
     };
     const updateControls = agent => {
-      const update = agent.update || {}, id = escape(agent.id), modes = [['notify', 'Notify'], ['auto', 'Auto'], ...(update.lockable ? [['lock', 'Lock']] : [])];
+      const update = agent.update || {}, id = escape(agent.id), modes = [['notify', 'Ask before updating'], ['auto', 'Update automatically'], ...(update.lockable ? [['lock', 'Stay on a version']] : [])];
       const select = update.checkable ? `<select class="agent-update-mode" data-agent-update-mode="${id}" aria-label="${escape(agent.name)} updates" ${update.updating ? 'aria-disabled="true"' : ''}>${modes.map(([value, label]) => `<option value="${value}" ${update.mode === value ? 'selected' : ''}>${label}</option>`).join('')}</select>` : '';
       const lock = update.mode === 'lock' ? `<input class="agent-lock-version" data-agent-lock-version="${id}" value="${escape(update.locked || '')}" aria-label="${escape(agent.name)} locked version" inputmode="decimal" spellcheck="false" size="9">` : '';
       const button = update.target ? `<button type="button" class="primary btn-row" data-agent-update="${id}" data-version="${escape(update.mode === 'lock' ? update.target : 'latest')}" ${update.updating ? 'aria-disabled="true"' : ''}>${update.mode === 'lock' ? 'Install' : 'Update to'} ${escape(update.target)}</button>`
@@ -46,17 +47,21 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
     };
     const agentRow = agent => {
       const job = agent.job, busy = job?.state === 'installing' || job?.state === 'queued';
-      const sub = job?.state === 'error' ? escape(job.error) : job?.state === 'installing' ? 'Installing…' : job?.state === 'queued' ? 'Waiting…' : agent.installed ? updateSub(agent.update) : !agent.installable && agent.requirement ? escape(agent.requirement) : 'Available to install';
-      const action = agent.installed ? updateControls(agent) : `<button type="button" class="primary btn-row" data-agent-install="${escape(agent.id)}" ${busy ? 'disabled' : ''}>Install</button>`;
-      return `<div class="agent-row" data-agent-row="${escape(agent.id)}">${accountMark(agent.id)}<div class="agent-row-main"><div class="agent-row-title"><strong class="agent-row-name">${escape(agent.name)}</strong>${agent.command ? `<code class="cmd-badge">${escape(agent.command)}</code>` : ''}</div><small class="agent-row-sub">${sub}</small></div>${action}</div>`;
+      const sub = job?.state === 'error' ? escape(job.error) : job?.state === 'installing' ? 'Installing…' : job?.state === 'queued' ? 'Waiting…' : agent.installed ? updateSub(agent.update) : !agent.installable && agent.requirement ? `Needs ${escape(agent.requirement)}` : '';
+      const action = agent.installed ? updateControls(agent) : agent.installable ? `<button type="button" class="primary btn-row" data-agent-install="${escape(agent.id)}" aria-label="Install ${escape(agent.name)}" ${busy ? 'aria-disabled="true"' : ''}>Install</button>` : '';
+      return `<div class="agent-row" data-agent-row="${escape(agent.id)}">${accountMark(agent.id)}<div class="agent-row-main"><div class="agent-row-title"><strong class="agent-row-name">${escape(agent.name)}</strong>${agent.command ? `<code class="cmd-badge">${escape(agent.command)}</code>` : ''}</div>${sub ? `<small class="agent-row-sub">${sub}</small>` : ''}</div>${action}</div>`;
     };
-    return `<section class="surface installed-agents-surface"><div class="section-label"><div><h2>Installed agents</h2><p class="field-hint">${installed.length} ready on this PC, ${available.length} available to install</p></div><div class="agent-header-actions"><button type="button" class="secondary" data-agent-check-updates>Check for updates</button><button type="button" class="secondary" data-action="agent-setup">Set up agents</button></div></div><div class="directory-split"><div class="dir-column" aria-label="Installed on this PC"><div class="dir-col-head"><h3 class="dir-col-title">Installed on this PC</h3><span class="count-tag">${installed.length} ready</span></div>${installed.length ? installed.map(agentRow).join('') : '<p class="field-hint">No agents detected on this PC yet.</p>'}</div><div class="dir-column" aria-label="Available to install"><div class="dir-col-head"><h3 class="dir-col-title">Available to install</h3><span class="count-tag muted">${available.length} available</span></div>${available.length ? available.map(agentRow).join('') : '<p class="field-hint">All supported agents are installed.</p>'}</div></div></section>`;
+    return `<section class="surface installed-agents-surface"><div class="section-label"><h2>Agents on this PC</h2><div class="agent-header-actions"><button type="button" class="secondary" data-agent-check-updates>Check for updates</button><button type="button" class="secondary" data-action="agent-setup">Set up agents</button></div></div><div class="directory-split"><div class="dir-column"><h3 class="dir-col-title">Installed</h3>${installed.length ? installed.map(agentRow).join('') : '<p class="field-hint">No agents detected on this PC yet.</p>'}</div><div class="dir-column"><h3 class="dir-col-title">Not installed</h3>${available.length ? available.map(agentRow).join('') : '<p class="field-hint">All supported agents are installed.</p>'}</div></div></section>`;
   }
   function quitSettings() {
     return '<section class="surface"><div class="setting-row"><span><strong>Quit Paddock</strong><small>Ends every console. Closing the window keeps them running in the tray.</small></span><button class="secondary danger" data-action="quit">Quit Paddock</button></div></section>';
   }
   function shortcutSettings() {
-    return '<section class="surface"><h2>Shortcuts</h2><div class="shortcut-row"><span>Show or hide Paddock</span><kbd>Ctrl Alt Space</kbd></div><div class="shortcut-row"><span>Search consoles and pages</span><kbd>Ctrl K</kbd></div><div class="shortcut-row"><span>Open a console</span><kbd>Ctrl Alt 1-9</kbd></div><div class="shortcut-row"><span>Restore expanded console</span><kbd>Ctrl Shift Enter</kbd></div><p class="field-hint">Close hides Paddock in the system tray. Consoles keep running. Use Quit to stop the app.</p></section>';
+    // The first two work while another program is in front, so the system decides whether Paddock gets them.
+    const state = getState(), anywhere = state.platform === 'darwin' ? 'Cmd Option' : 'Ctrl Alt';
+    const rows = [['Show or hide Paddock', `${anywhere} Space`, state.shortcutAvailable === false ? 'Another program uses this shortcut.' : ''], ['Open a console by its number', `${anywhere} 1-9`],
+      ['New console', 'Ctrl Shift N'], ['Search', 'Ctrl K'], ['Switch project', 'Ctrl Shift K'], ['Restore an expanded console', 'Ctrl Shift Enter'], ['Fullscreen', 'F11']];
+    return `<section class="surface"><h2>Shortcuts</h2>${rows.map(([label, keys, note]) => `<div class="shortcut-row"><span>${label}${note ? `<small>${note}</small>` : ''}</span><kbd>${keys}</kbd></div>`).join('')}<p class="field-hint">Closing the window keeps consoles running in the system tray.</p></section>`;
   }
   function startupSettings() {
     const state = getState();
@@ -64,7 +69,7 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
   }
   function projectSettings() {
     const settings = getState().settings;
-    return `<section class="surface" id="project-settings"><h2>Projects</h2><label class="toggle-row"><span><strong>Tasks per project</strong><small>The most delegated tasks and reviews that run together in each project. Tasks on the same current branch still run one at a time.</small></span><select data-setting="maxParallelTasks">${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}" ${(settings.maxParallelTasks || 5) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label><label class="toggle-row"><span><strong>Suggest project setup</strong><small>Ask when a chat has no project. “Don't ask again” turns this off.</small></span><input type="checkbox" data-setting="suggestProjects" ${getState().settings.suggestProjects !== false ? 'checked' : ''}></label><label class="toggle-row"><span><strong>Automatic documentation</strong><small>Chooses an available local, free or included worker. Up to four attempts per hour per project. When off, notes remain available on demand.</small></span><input type="checkbox" data-setting="knowledgeAutomatic" ${settings.knowledgeMode === 'automatic' ? 'checked' : ''}></label><label class="toggle-row"><span><strong>Resolve verified tasks automatically</strong><small>Record successful execution without an Accept action. Isolated publication still requires current checks.</small></span><input type="checkbox" data-setting="autoResolveTasks" ${settings.autoResolveTasks !== false ? 'checked' : ''}></label><button class="subtle" data-page="projects">View project progress ${icon('arrow')}</button></section>`;
+    return `<section class="surface" id="project-settings"><h2>Projects</h2><label class="toggle-row"><span><strong>Tasks per project</strong><small>The most delegated tasks and reviews that run together in each project. Tasks on the same current branch still run one at a time.</small></span><select data-setting="maxParallelTasks">${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}" ${(settings.maxParallelTasks || 5) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label><label class="toggle-row"><span><strong>Suggest project setup</strong><small>Ask when a chat has no project. “Don't ask again” turns this off.</small></span><input type="checkbox" data-setting="suggestProjects" ${getState().settings.suggestProjects !== false ? 'checked' : ''}></label><label class="toggle-row"><span><strong>Project knowledge</strong><small>A map of each project that agents can look up. Automatic also keeps it current with an available local, free or included model, at most four times an hour per project.</small></span><select data-setting="knowledgeMode">${[['off', 'Off'], ['read', 'On demand'], ['automatic', 'Automatic']].map(([value, label]) => `<option value="${value}" ${(settings.knowledgeMode || 'off') === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label><label class="toggle-row"><span><strong>Accept checked tasks automatically</strong><small>A task counts as done once its checks pass, any review approves it and nothing changed since. Work in a separate worktree still waits for you.</small></span><input type="checkbox" data-setting="autoResolveTasks" ${settings.autoResolveTasks !== false ? 'checked' : ''}></label><button class="subtle" data-page="projects">Open Projects ${icon('arrow')}</button></section>`;
   }
   function appearanceSettings() {
     const state = getState();
@@ -86,6 +91,8 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
     <label class="toggle-row"><span><strong>Ambient motion</strong><small>Drifting stars, shooting stars and lighting effects.</small></span><input type="checkbox" data-setting="ambientMotion" ${state.settings.ambientMotion !== false ? 'checked' : ''}></label>
   </section>
   <section class="surface"><h2>Consoles</h2>
+    <label>Text size<select data-setting="consoleTextSize">${options([11, 12, 13, 14, 16, 18, 21].map(value => [String(value), `${value} px`]), String(state.settings.consoleTextSize || 21))}</select></label>
+    <p class="field-hint">A console you resized with A− or A+ keeps its own size.</p>
     <label class="toggle-row"><span><strong>Console animations</strong><small>Theme openings and session effects.</small></span><input type="checkbox" data-setting="launchEffect" ${state.settings.launchEffect !== false ? 'checked' : ''}></label>
     <label class="toggle-row"><span><strong>Blink cursor</strong></span><input type="checkbox" data-setting="cursorBlink" ${state.settings.cursorBlink ? 'checked' : ''}></label>
   </section>`;
@@ -98,7 +105,7 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
       const active = c <= curCol && r <= curRow, cursor = c === curCol && r === curRow;
       return `<button type="button" class="matrix-cell${active ? ' active' : ''}${cursor ? ' cursor' : ''}" data-grid-col="${c}" data-grid-row="${r}" tabindex="${cursor ? '0' : '-1'}" aria-label="${c} ${c === 1 ? 'column' : 'columns'} by ${r} ${r === 1 ? 'row' : 'rows'}" aria-pressed="${c === columns && r === rows}"></button>`;
     })).join('');
-    return `<section id="grid-form" class="surface matrix-card"><div class="matrix-head"><div><h2>Console grid</h2><p class="field-hint">Hover and click a cell, or use arrow keys and Enter. Minimum 2 × 2, up to 8 × 8.</p></div><output class="matrix-badge" id="matrix-readout">${curCol} × ${curRow} <small>(${curCol * curRow} consoles)</small></output></div><div class="matrix-picker"><div class="matrix-axis-cols" aria-hidden="true">${nums.map(n => `<span>${n}</span>`).join('')}</div><div class="matrix-body"><div class="matrix-axis-rows" aria-hidden="true">${nums.map(n => `<span>${n}</span>`).join('')}</div><div class="matrix-cells" role="grid" aria-label="Console grid size">${cells}</div></div></div><div class="matrix-footer"><span class="matrix-status" id="matrix-status">Saved layout: <strong>${columns} columns × ${rows} rows</strong></span><span class="field-hint">Full grids grow automatically when you add a console.</span></div><p class="form-error" role="alert"></p></section>`;
+    return `<section id="grid-form" class="surface matrix-card"><div class="matrix-head"><div><h2>Console grid</h2><p class="field-hint">Hover and click a cell, or use arrow keys and Enter. Minimum 2 × 2, up to 8 × 8.</p></div><output class="matrix-badge" id="matrix-readout">${curCol} × ${curRow} <small>(${curCol * curRow} consoles)</small></output></div><div class="matrix-picker"><div class="matrix-axis-cols" aria-hidden="true">${nums.map(n => `<span>${n}</span>`).join('')}</div><div class="matrix-body"><div class="matrix-axis-rows" aria-hidden="true">${nums.map(n => `<span>${n}</span>`).join('')}</div><div class="matrix-cells" role="group" aria-label="Console grid size">${cells}</div></div></div><div class="matrix-footer"><span class="matrix-status" id="matrix-status">Saved layout: <strong>${columns} columns × ${rows} rows</strong></span><span class="field-hint">Full grids grow automatically when you add a console.</span></div><p class="form-error" role="alert"></p></section>`;
   }
   function previewGrid(col, row) {
     const c = Math.max(2, Math.min(8, col)), r = Math.max(2, Math.min(8, row));
@@ -110,15 +117,12 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
       cell.classList.toggle('cursor', cc === c && cr === r);
     }
   }
-  function keyboardSettings() {
-    return `<section class="surface"><h2>Keyboard</h2><div class="shortcut-row"><span>New console</span><kbd>Ctrl Shift N</kbd></div><p class="field-hint">Right-click + to choose a name, agent or folder.</p></section>`;
-  }
 
   function render() {
     const page = getPage(), state = getState();
     let content;
     if (page === 'appearance') content = appearanceSettings();
-    else if (page === 'console-settings') content = '<div class="settings-column">' + launchDefaults() + keyboardSettings() + '</div><div class="settings-column">' + gridSettings() + '</div>';
+    else if (page === 'console-settings') content = '<div class="settings-column">' + launchDefaults() + '</div><div class="settings-column">' + gridSettings() + '</div>';
     else if (page === 'agent-settings') content = installedAgents() + accounts.render();
     else if (page === 'project-settings') content = projectSettings();
     else if (page === 'devices') content = (panels.remoteHosts()?.html() || '') + (panels.phone()?.renderSettings() || '');
@@ -194,15 +198,12 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
     if (modeFor) return agentAction(modeFor, () => call('agents.updateMode', { id: modeFor, mode: input.value }));
     if (lockFor) return agentAction(lockFor, () => call('agents.updateMode', { id: lockFor, mode: 'lock', version: input.value.trim() }));
     if (input.dataset.setting) {
-      const checkbox = input.type === 'checkbox', key = input.dataset.setting, wasFocused = document.activeElement === input;
+      const checkbox = input.type === 'checkbox', key = input.dataset.setting;
       const previous = getState().settings[key] ?? (checkbox ? !input.checked : input.value);
-      input.disabled = true;
+      setBusy(input);
       try { await call('settings', { [key]: checkbox ? input.checked : input.value }); }
       catch (error) { if (checkbox) input.checked = previous; else input.value = previous; toast(error.message, true); }
-      finally {
-        input.disabled = false;
-        if (wasFocused && input.isConnected && document.activeElement === document.body) input.focus({ preventScroll: true });
-      }
+      finally { setBusy(input, false); }
     }
   });
   document.addEventListener('input', event => {
@@ -249,14 +250,15 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
     }
     if (button.dataset.agentInstall) {
       const id = button.dataset.agentInstall;
-      focusAgentId = id; button.disabled = true;
+      if (button.getAttribute('aria-disabled') === 'true') return true;
+      focusAgentId = id; button.setAttribute('aria-disabled', 'true');
       call('agents.install', [id]).then(next => {
         const agent = next?.agents?.find(x => x.id === id);
         if (agent?.job?.state === 'error') toast(agent.job.error, true);
         else toast(agent?.installed ? `${agent.name} is ready.` : `${id} updated.`);
       }).catch(error => toast(error.message, true)).finally(() => {
         const target = $(`[data-agent-install="${CSS.escape(id)}"]`);
-        if (target) { target.disabled = false; if (document.activeElement === document.body) target.focus({ preventScroll: true }); }
+        if (target) { target.removeAttribute('aria-disabled'); if (document.activeElement === document.body) target.focus({ preventScroll: true }); }
       });
       return true;
     }

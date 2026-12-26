@@ -1,6 +1,6 @@
 # Linux hosts over SSH
 
-Available in Windows and Android preview 15. Paddock connects from your PC to a Linux VM or machine. Your paired phone uses the existing PC connection; it does not need a separate route or pairing to the VM.
+Paddock connects from your PC to a Linux VM or machine. Your paired phone uses the existing PC connection; it does not need a separate route or pairing to the VM.
 
 ## Prepare the VM
 
@@ -21,7 +21,7 @@ On Windows, the OpenSSH Client optional feature provides `ssh`. Current Git for 
 
 ## Add the connection
 
-1. Open **Settings → Linux hosts → Add SSH host**.
+1. Open **Settings → Devices → Linux hosts → Add SSH host**.
 2. Enter a name, hostname/IP, SSH port, Linux username and folder. Use an absolute Linux path, or `.` for the user's home. Optionally select an existing private-key file on the PC.
 3. Click **Scan host identity**. In the VM's own console, run the displayed `ssh-keygen -lf ...` command. Compare the SHA256 fingerprint, tick the confirmation, then **Save trusted host**. The network scan alone is not proof of identity.
 4. Click **Check connection**. It verifies Linux, tmux and available agent commands using SSH-key login.
@@ -42,7 +42,7 @@ tmux preserves a process while Linux is running; it does not preserve it through
 - Host names, addresses, usernames, folders, public fingerprints and selected key **paths** are stored in Paddock's local `ssh/hosts.json`. Private keys and passwords are not copied into it or sent to the phone.
 - No SSH agent, X11, local port or tool bridge is forwarded. Personal SSH config hooks and proxies are not executed by these saved profiles.
 - The phone streams the same remote terminal through the PC. It can use the agent's live commands and models.
-- Remote file browsing, image uploads, automatic Results capture, usage hooks and agent-completion tracking are not connected to the VM in this first version. The console remains **open**, rather than guessing whether a remote agent has finished. Configure tools and project instructions inside Linux.
+- Shared tools, image uploads, usage readings and ready alerts do not reach the VM. The console remains **open**, rather than guessing whether a remote agent has finished. Configure tools and project instructions inside Linux.
 - The PC must stay on and reachable for phone access. The VM must also remain on. A reachable private VPN route is compatible; a privacy VPN alone does not create that route.
 
 References checked 20 October 2026: [Ubuntu SSH installation](https://ubuntu.com/server/docs/how-to/security/openssh-server/), [OpenSSH configuration](https://man.openbsd.org/ssh_config), [host-key scanning](https://man.openbsd.org/ssh-keyscan), [tmux sessions](https://github.com/tmux/tmux/wiki/Getting-Started).

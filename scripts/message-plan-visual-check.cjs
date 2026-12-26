@@ -75,6 +75,7 @@ function jobFixture() {
       await page.keyboard.press('Tab'); assert.equal(await page.locator('#message-plan-repo').evaluate(node => node === document.activeElement), true);
       await page.locator('#message-plan-repo').selectOption('C:\\fixture');
       await page.locator('#message-plan-text').fill('Fix the PDF import error and explain file storage.');
+      await page.locator('[data-message-more] > summary').click();
       await page.locator('#message-plan-images').fill('C:\\screens\\import.png');
       await page.locator('#message-plan-checks').fill('npm test');
       await page.locator('#message-plan-text').focus(); await page.keyboard.press('Shift+Tab');

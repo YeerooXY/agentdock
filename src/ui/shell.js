@@ -11,7 +11,7 @@ export function mountShell(root, { consoleProviders, providerName }) {
     <button class="brand" data-page="consoles" aria-label="Paddock home"><span class="brand-mark">${pdMark()}</span><span>pad<span class="brand-light">dock</span></span></button>
     <nav aria-label="Main navigation">
       <button data-page="consoles"><span class="notification-icon">${icon('terminal')}<span id="ready-count" class="notification-badge" hidden></span></span>Consoles <span id="nav-count">0</span></button>
-      <button data-page="projects">${icon('folders')}Projects</button>
+      <button data-page="projects"><span class="notification-icon">${icon('folders')}<span id="task-count" class="notification-badge" hidden></span></span>Projects</button>
       <button data-page="usage">${icon('chart')}Usage</button>
     </nav>
     <span class="sidebar-edge" aria-hidden="true"></span>
@@ -20,7 +20,7 @@ export function mountShell(root, { consoleProviders, providerName }) {
     <div class="window-drag-handle" data-window-drag title="Drag to move. Double-click for fullscreen." aria-hidden="true"></div><button class="titlebar-search" data-action="open-search" aria-label="Search projects, consoles and pages" aria-keyshortcuts="Control+K" aria-haspopup="dialog" title="Search projects, consoles and pages">${icon('search')}<span>Search projects, consoles and pages</span><kbd aria-hidden="true">Ctrl K</kbd></button><div class="window-actions"><button data-action="minimize" aria-label="Minimize">${icon('minus')}</button><button data-action="fullscreen" aria-label="Fullscreen" title="Fullscreen">${icon('expand')}</button><button data-action="tray" aria-label="Hide in system tray" title="Hide in system tray">${icon('close')}</button></div></header>
     <div id="startup-notices" aria-live="polite"></div>
     <main id="content" tabindex="-1"></main>
-    <section id="consoles-page" class="console-grid-view" hidden aria-label="Consoles"><div class="consoles-only"><div class="session-grid"></div></div><button id="grid-add" class="primary" data-action="new" aria-label="Add console" title="Add console, Ctrl Shift N" hidden>${icon('plus')}</button></section>
+    <section id="consoles-page" class="console-grid-view" tabindex="-1" hidden aria-label="Consoles"><div class="consoles-only"><div class="session-grid"></div></div><button id="grid-add" class="primary" data-action="new" aria-label="Add console" title="Add console, Ctrl Shift N" hidden>${icon('plus')}</button></section>
     <div id="terminal-cache" hidden></div>
   </div>
 </div>

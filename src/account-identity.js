@@ -47,6 +47,4 @@ export function accountMark(provider) {
   const { name, color, logo } = accountIdentity(provider);
   return `<span class="account-mark" aria-hidden="true" style="--provider-accent:${color}">${logo ? `<img src="${logo}" alt="" width="28" height="28">` : escape(name.slice(0, 1))}</span>`;
 }
-export function remainingPercent(used) {
-  return typeof used === 'number' && Number.isFinite(used) && used >= 0 && used <= 100 ? 100 - used : null;
-}
+export { remainingPercent } from './quota-state.js';

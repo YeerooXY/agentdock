@@ -1,9 +1,10 @@
-// Shared submit handling for desktop forms: disables the submit button while
+import { setBusy } from './busy.js';
+// Shared submit handling for desktop forms: the submit button is busy while
 // the request runs and shows a failure in the form's .form-error, else a toast.
 export function formSubmitter(toast) {
   return async function submitForm(form, run, { onError, onDone } = {}) {
     const submit = form.querySelector('[type="submit"]');
-    if (submit) submit.disabled = true;
+    setBusy(submit);
     try { await run(); }
     catch (error) {
       onError?.(error);
@@ -11,7 +12,7 @@ export function formSubmitter(toast) {
       if (target) target.textContent = error.message; else toast(error.message, true);
     } finally {
       onDone?.(submit);
-      if (submit?.isConnected) submit.disabled = false;
+      setBusy(submit, false);
     }
   };
 }

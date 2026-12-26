@@ -51,7 +51,9 @@ function inspectInterface() {
   const stack = el => {
     const kids = [...el.children].filter(visible); if (kids.length < 2) return null;
     const [a, b] = kids.map(k => k.getBoundingClientRect());
-    return Math.abs(a.top - b.top) < 4 ? 'row' : a.bottom <= b.top + 2 ? 'column' : 'overlapping';
+    if (Math.abs(a.top - b.top) < 4) return 'row';
+    // A tall text beside a centred switch is a row too.
+    return a.bottom <= b.top + 2 ? 'column' : a.right <= b.left + 2 || b.right <= a.left + 2 ? 'row' : 'overlapping';
   };
   const groups = new Map();
   for (const el of all) {

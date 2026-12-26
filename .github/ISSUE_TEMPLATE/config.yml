@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://github.com/YeerooXY/agentdock/security/advisories/new
+    about: Report it privately. Do not open a public issue.
+  - name: User guide
+    url: https://github.com/YeerooXY/agentdock/blob/main/docs/guide.md
+    about: Setup, accounts, tasks, phone and troubleshooting.

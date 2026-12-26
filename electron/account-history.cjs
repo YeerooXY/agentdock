@@ -3,6 +3,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { inside } = require('./account-profiles.cjs');
+const { moveFileAsync } = require('./move-file.cjs');
 
 const MAX_FILE_BYTES = 160 * 1024 * 1024;
 const MAX_SCAN_ENTRIES = 50000;
@@ -163,7 +164,7 @@ async function atomicTranscript(root, relative, buffer, provider, sessionId, isT
       if (initialState !== 'prefix' || crypto.createHash('sha256').update(current).digest('hex') !== initialHash || current.length >= buffer.length || current.at(-1) !== 0x0a || !buffer.subarray(0, current.length).equals(current)) throw new Error('The target account already has different history for this conversation. Keep the current console open.');
       if (isTargetInUse()) throw new Error('Another console is using this conversation in the target account. Keep both consoles open.');
     } catch (error) { if (error.code !== 'ENOENT') throw error; }
-    await fs.rename(temp, file);
+    await moveFileAsync(temp, file);
   } catch (error) {
     await fs.rm(temp, { force: true });
     throw error;

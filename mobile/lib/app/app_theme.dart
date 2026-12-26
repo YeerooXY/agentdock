@@ -21,8 +21,24 @@ ThemeData buildDockTheme() {
       secondary: pink,
       surface: const Color(0xff0b0c14),
       error: const Color(0xffffa7bc),
+      // Frames, chips and dividers follow the accent, not plain white.
+      outline: blue.withValues(alpha: .55),
+      outlineVariant: blue.withValues(alpha: .35),
     ),
-    appBarTheme: const AppBarTheme(backgroundColor: ink, centerTitle: false),
+    appBarTheme: AppBarTheme(
+      backgroundColor: ink,
+      centerTitle: false,
+      titleTextStyle: TextStyle(
+        fontSize: 20,
+        color: pink,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      shape: control,
+      backgroundColor: blue,
+      foregroundColor: ink,
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: const Color(0xff11131e),

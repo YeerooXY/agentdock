@@ -23,7 +23,8 @@ export function consoleTerminals({ call, toast, getState, view, openFile, acknow
   const textSteps = (() => { try { return JSON.parse(localStorage.getItem('console-text-steps') || '{}'); } catch { return {}; } })();
   // Keyed by the console's stable key: session ids change when Paddock restarts.
   const textKey = id => getState().sessions.find(s => s.id === id)?.consoleKey || id;
-  const textStep = id => textSteps[textKey(id)] ?? textSteps[id] ?? 10;
+  // A console without its own size follows Settings, Appearance.
+  const textStep = id => textSteps[textKey(id)] ?? textSteps[id] ?? (getState().settings.consoleTextSize ?? 21) - 11;
   const textSize = (id, compact) => (compact ? 11 : 14) + textStep(id);
   function textSizeButtons(id, name) {
     const step = textStep(id);
@@ -34,9 +35,15 @@ export function consoleTerminals({ call, toast, getState, view, openFile, acknow
     delete textSteps[id];
     textSteps[textKey(id)] = step;
     try { localStorage.setItem('console-text-steps', JSON.stringify(textSteps)); } catch { /* keep the size for this session only */ }
-    const record = terminals.get(id);
-    if (record) { record.term.options.fontSize = textSize(id, record.compact); record.dimensions = null; scheduleFits(); }
-    document.querySelectorAll(`[data-text-size][data-id="${id}"]`).forEach(button => { button.disabled = button.dataset.textSize === '1' ? step >= 10 : step <= -4; });
+    applyTextSize(terminals.get(id));
+  }
+  function applyTextSize(record) {
+    if (!record || record.term.options.fontSize === textSize(record.id, record.compact)) return;
+    record.term.options.fontSize = textSize(record.id, record.compact); record.dimensions = null; scheduleFits();
+    const step = textStep(record.id), buttons = [...document.querySelectorAll(`[data-text-size][data-id="${record.id}"]`)], pressed = document.activeElement;
+    for (const button of buttons) button.disabled = button.dataset.textSize === '1' ? step >= 10 : step <= -4;
+    // The last step switches the pressed button off; its partner takes the focus.
+    if (buttons.includes(pressed) && pressed.disabled) buttons.find(button => !button.disabled && button.parentElement === pressed.parentElement)?.focus({ preventScroll: true });
   }
 
   function scheduleFits() {
@@ -233,7 +240,10 @@ export function consoleTerminals({ call, toast, getState, view, openFile, acknow
 
   // Applies state that every open terminal follows, and disposes closed consoles.
   function receive(state) {
-    for (const record of terminals.values()) if (record.term.options.cursorBlink !== !!state.settings.cursorBlink) record.term.options.cursorBlink = !!state.settings.cursorBlink;
+    for (const record of terminals.values()) {
+      if (record.term.options.cursorBlink !== !!state.settings.cursorBlink) record.term.options.cursorBlink = !!state.settings.cursorBlink;
+      applyTextSize(record);
+    }
   }
   function disposeClosed(state) {
     for (const [id, record] of terminals) if (!state.sessions.some(session => session.id === id && isOpenConsole(session))) { record.output.dispose(); record.term.dispose(); record.node.remove(); terminals.delete(id); }

@@ -48,4 +48,5 @@ release/
 verification/
 !/docs/verification/
 /docs/verification/*
+!/docs/verification/ux-coverage.md
 !/docs/verification/console-chooser/

@@ -20,7 +20,7 @@ class PreviewListPage extends StatelessWidget {
             final panel = panels[index];
             return ListTile(
               title: Text('${panel['name'] ?? 'Preview'}'),
-              subtitle: Text('${panel['url'] ?? ''}\n${panel['phoneAllowed'] == true ? 'Allowed on the PC' : 'Not allowed on the PC'} · ${panel['state'] ?? 'unknown'}'),
+              subtitle: Text('${panel['url'] ?? ''}\n${panel['phoneAllowed'] == true ? 'Allowed on the PC' : 'Not allowed on the PC'}, ${panel['state'] ?? 'unknown'}'),
               isThreeLine: true,
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => PreviewStatusPage(client: client, id: '${panel['id']}'),

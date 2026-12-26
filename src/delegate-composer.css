@@ -10,8 +10,7 @@
   border: 1px solid color-mix(in srgb, var(--frame-a, #89b4ff) 28%, transparent);
   transition: border-color .15s ease-out, box-shadow .15s ease-out; }
 .delegate-composer textarea::placeholder { color: color-mix(in srgb, var(--theme-text, #f0f0fb) 45%, transparent); }
-.delegate-composer textarea:focus-visible { outline: none; border-color: var(--frame-a, #89b4ff);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--frame-a, #89b4ff) 25%, transparent); }
+.delegate-composer textarea:focus-visible { border-color: var(--frame-a, #89b4ff) }
 .delegate-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .delegate-footer [role="status"] { flex: 1 1 auto; min-width: 0; font-size: 12px; color: color-mix(in srgb, var(--theme-text, #f0f0fb) 70%, transparent); }
 .delegate-footer [role="status"]:empty { display: none; }

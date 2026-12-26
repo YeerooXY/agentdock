@@ -37,7 +37,7 @@ function admissionReason(item, active, { limit = 5, reservations = new Set(), ow
   const projectModels = item.projectId ? models.filter(turn => turn.projectId === item.projectId) : models.filter(turn => !turn.projectId);
   if (projectModels.length >= limit) return `Waiting for a free slot (${projectModels.length} of ${limit} in use)`;
   if (item.local && item.automatic !== false && owners.snapshot().some(record => record.local && reservations.has(record.quotaGroupId))) return 'Reserved for owner';
-  if (item.local && models.some(turn => turn.local)) return 'Waiting for Strata';
+  if (item.local && models.some(turn => turn.local)) return 'Waiting for the local model';
   if (!item.quotaGroupId) return null;
   const reason = ownerCapacity({ quotaGroupId: item.quotaGroupId, capacity: item.capacity ?? Number.MAX_SAFE_INTEGER, active: models, reservations, automatic: item.automatic !== false });
   return reason === 'Waiting for capacity' ? `Waiting for ${item.accountLabel || item.accountId || item.quotaGroupId || 'account'}` : reason;

@@ -125,7 +125,7 @@ let app;
   assert.equal(await approveButton.isEnabled(), true);
   await page.keyboard.press('Enter');
   // Real approval is validated in main: smoke mode has no signed-in providers.
-  await page.waitForFunction(() => document.querySelector('#task-detail-title')?.textContent === 'Split fixture' && !document.querySelector('[data-task-action=approvePlan]').disabled);
+  await page.waitForFunction(() => document.querySelector('#task-detail-title')?.textContent === 'Split fixture' && !document.querySelector('[data-task-action=approvePlan]').hasAttribute('data-busy'));
   assert.equal((await call('state')).tasks.find(task => task.id === splitId).state, 'plan-ready');
   await page.getByRole('link', { name: 'View diff for First module', exact: true }).focus(); await page.keyboard.press('Enter');
   assert.equal(await page.getByLabel('Diff for First module', { exact: true }).evaluate(node => node === document.activeElement), true);

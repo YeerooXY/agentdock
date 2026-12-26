@@ -8,10 +8,13 @@ const defaults = {
   small: [{ accountId: 'codex:default', model: 'gpt-6.1-terra' }, { accountId: 'opencode:default', model: 'opencode-go/gpt-6-luna' }],
   medium: [{ accountId: 'codex:default', model: 'gpt-6.1-terra' }, { accountId: 'opencode:default', model: 'opencode-go/kimi-k3.1-pro' }],
   large: [{ accountId: 'codex:default', model: 'gpt-6.1-sol' }],
-  defaultReviewer: null, claudeReviewsOnly: false, discoverAccounts: true, preferFree: true, accountFunding: {},
+  defaultReviewer: null, claudeReviewsOnly: false, discoverAccounts: true, preferFree: true, localTasks: 'small', accountFunding: {},
   excludedModels: ['opencode-go/qwen3.8-max', 'opencode-go/glm-5.3', 'opencode-go/minimax-m3', 'opencode/glm-5.3-flash-free', 'opencode/mimo-v2.6-flash-free']
 };
 const ROUTING_SCHEMA_VERSION = 2;
+// Task sizes a ready local model takes before cloud accounts.
+const LOCAL_TASKS = { none: [], small: ['small'], medium: ['small', 'medium'] };
+const localTakes = (rules, size) => (LOCAL_TASKS[rules.localTasks] || LOCAL_TASKS.small).includes(size);
 const modelPattern = /^[\w.:/-]{1,120}$/;
 const accountPattern = /^(?:[a-z0-9-]{1,40}:[\w.-]{1,80}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 function modelFamily(model) {
@@ -34,7 +37,7 @@ const poolFromLevel = { L1: 'small', L2: 'medium', L3: 'large' };
 function looseAssignment(item) {
   if (!item || typeof item !== 'object' || Array.isArray(item) || typeof item.accountId !== 'string' || typeof item.model !== 'string') return null;
   if (!accountPattern.test(item.accountId) || !modelPattern.test(item.model) || item.model.startsWith('-')) return null;
-  if (item.accountId.startsWith('opencode:') && !/^opencode-go\/[\w.-]+$|^opencode\/[\w.-]+-free$/.test(item.model)) return null;
+  if (item.accountId.startsWith('opencode:') && !validOpenCodeTaskModel(item.accountId, item.model)) return null;
   return { accountId: item.accountId, model: item.model };
 }
 function migrateRouting(value) {
@@ -79,7 +82,7 @@ function migrateRouting(value) {
   const excludedModels = Array.isArray(source.excludedModels) ? source.excludedModels.filter(model => typeof model === 'string' && modelPattern.test(model) && !model.startsWith('-')).slice(0, 100) : [...defaults.excludedModels];
   const claudeReviewsOnly = typeof source.claudeReviewsOnly === 'boolean' ? source.claudeReviewsOnly : defaults.claudeReviewsOnly;
   return validateRouting({
-    ...pools, schemaVersion: ROUTING_SCHEMA_VERSION, levels, defaultReviewer, preferFree: source.preferFree !== false, accountFunding: source.accountFunding || {},
+    ...pools, schemaVersion: ROUTING_SCHEMA_VERSION, levels, defaultReviewer, preferFree: source.preferFree !== false, localTasks: Object.hasOwn(LOCAL_TASKS, source.localTasks) ? source.localTasks : defaults.localTasks, accountFunding: source.accountFunding || {},
     discoverAccounts: typeof source.discoverAccounts === 'boolean' ? source.discoverAccounts : ['small', 'medium', 'large'].every(size => JSON.stringify(pools[size]) === JSON.stringify(defaults[size])),
     claudeReviewsOnly, excludedModels, needsSetup,
     // Retain the legacy role policy until ladder roles explicitly enable building.
@@ -116,9 +119,10 @@ function validateRouting(value) {
   const needsSetup = Array.isArray(value.needsSetup) ? value.needsSetup.filter(item => item && typeof item === 'object').slice(0, 100).map(item => ({ level: String(item.level || '').slice(0, 16), accountId: String(item.accountId || '').slice(0, 120), model: String(item.model || '').slice(0, 120), reason: String(item.reason || 'Needs setup.').slice(0, 200) })) : [];
   if (value.discoverAccounts !== undefined && typeof value.discoverAccounts !== 'boolean') throw new Error('Choose whether to discover available accounts.');
   if (value.preferFree !== undefined && typeof value.preferFree !== 'boolean') throw new Error('Choose whether to prefer free allowances.');
+  if (value.localTasks !== undefined && !Object.hasOwn(LOCAL_TASKS, value.localTasks)) throw new Error('Choose which tasks the local model takes.');
   const funding = value.accountFunding || {};
   if (typeof funding !== 'object' || Array.isArray(funding) || Object.keys(funding).length > 100 || Object.entries(funding).some(([id, kind]) => !/^[\w:.-]{1,120}$/.test(id) || ['__proto__', 'constructor', 'prototype'].includes(id) || !FUNDING.includes(kind))) throw new Error('Enter a valid funding type for each account.');
-  return { ...result, schemaVersion: ROUTING_SCHEMA_VERSION, levels, roles, needsSetup, preferFree: value.preferFree !== false, accountFunding: { ...funding }, discoverAccounts: value.discoverAccounts ?? ['small', 'medium', 'large'].every(size => JSON.stringify(result[size]) === JSON.stringify(defaults[size])), defaultReviewer: value.defaultReviewer === null ? null : assignment(value.defaultReviewer), claudeReviewsOnly: value.claudeReviewsOnly, excludedModels: [...new Set(value.excludedModels)] };
+  return { ...result, schemaVersion: ROUTING_SCHEMA_VERSION, levels, roles, needsSetup, preferFree: value.preferFree !== false, localTasks: value.localTasks ?? defaults.localTasks, accountFunding: { ...funding }, discoverAccounts: value.discoverAccounts ?? ['small', 'medium', 'large'].every(size => JSON.stringify(result[size]) === JSON.stringify(defaults[size])), defaultReviewer: value.defaultReviewer === null ? null : assignment(value.defaultReviewer), claudeReviewsOnly: value.claudeReviewsOnly, excludedModels: [...new Set(value.excludedModels)] };
 }
 function accountAllowance(id, limits = [], now = Date.now()) {
     const readings = limits.filter(item => item.accountId === id && Number.isFinite(item.observedAt) && item.observedAt <= now);
@@ -164,7 +168,7 @@ function routingPool(size, candidates, rules, now = Date.now()) {
       else if (selected.source !== 'account default') pool[i] = { ...entry, model: selected.model };
     }
   }
-  if (size === 'small') for (const candidate of candidates) {
+  if (localTakes(rules, size)) for (const candidate of candidates) {
     if (candidate.local && candidate.readiness === 'ready' && candidate.available === true && builderAllowed(candidate, rules) && validOpenCodeTaskModel(candidate.id, candidate.model)) {
       const prior = pool.findIndex(entry => entry.accountId === candidate.id);
       if (prior >= 0) pool.splice(prior, 1);
@@ -191,7 +195,7 @@ function suggestAssignment({ size, candidates = [], limits = [], rules = default
     const undiscovered = candidates.filter(c => c.installed !== false && c.signedIn !== false && c.available !== false && !room(c.id).blocked &&
       (role === 'builder' ? builderAllowed(c, rules) : c.roles?.reviewer !== false) &&
       selectModel(c, { size, role, now, excluded: rules.excludedModels }).blocked).map(c => c.label || c.id).slice(0, 5);
-    return `No automatic ${role} suggestion. ${undiscovered.length ? `Fresh suitable model discovery is needed for ${undiscovered.join(', ')}. Refresh usage or assign a capable model explicitly.` : 'Check task size, model eligibility, account quota and configured role restrictions; explicit assignments remain available.'}`;
+    return `${role === 'builder' ? 'No account fits this task.' : 'No account fits the review.'} ${undiscovered.length ? `Paddock does not know yet which models ${undiscovered.join(', ')} can use. Refresh Usage, or choose an account and model yourself.` : 'Each one is at its limit, excluded or not set up for this size. Choose one yourself, or change Settings → Agents, Delegated tasks.'}`;
   };
   for (const entry of routingPool(size, candidates, rules, now)) {
     if (entry.blocked) continue;
@@ -215,7 +219,7 @@ function suggestAssignment({ size, candidates = [], limits = [], rules = default
   const measured = ranked.filter(item => item.usage.controlling && !newerElsewhere(item));
   const bestUsed = measured.length ? Math.min(...measured.map(item => item.usage.controlling.usedPercent)) : null;
   const balanced = measured.filter(item => item.usage.controlling.usedPercent <= bestUsed + 10);
-  const local = available.find(item => item.candidate.local && item.candidate.readiness === 'ready' && size === 'small');
+  const local = available.find(item => item.candidate.local && item.candidate.readiness === 'ready' && localTakes(rules, size));
   const next = (measured.length ? balanced : ranked).reduce((choice, item) => {
     if (!choice) return item;
     const assigned = (assignmentCounts[item.accountId] || 0) - (assignmentCounts[choice.accountId] || 0);
@@ -235,13 +239,16 @@ function suggestAssignment({ size, candidates = [], limits = [], rules = default
   let implementer = null, reviewer = null;
   if (best) {
     implementer = { accountId: best.accountId, model: best.model };
-    const w = best.usage.controlling, usage = w ? `${w.label || 'Limiting window'} ${Math.round(100 - w.usedPercent)}% left (checked ${Math.floor((now - w.observedAt) / 60000)} min ago)` : `usage ${best.usage.status}`;
-    const newer = ranked.some(item => item !== best && compareModelVersions(best.model, item.model) > 0);
-    reasons.push(`${size[0].toUpperCase() + size.slice(1)} task. ${best.candidate.label}: ${best.model || 'account default model'}; ${newer ? 'newer discovered model version among accounts with comparable allowance' : 'eligible account selected by allowance and assigned work'}; ${usage}.`);
-    if (best === local) reasons[0] = `${size[0].toUpperCase() + size.slice(1)} task. ${best.candidate.label}: running local model; bounded implementation first. Verify output once; no automatic cloud retry.`;
-    else if (shareFree) reasons[0] += ' Local work already assigned; sharing an independent portion with a free account.';
-    else if (preferFree && best.funding === 'free') reasons[0] += ' Free allocation preferred.';
-    else if (balanced.length > 1 && Object.keys(assignmentCounts).length) reasons[0] += ' Work spread across accounts within 10 points of the best measured usage.';
+    const w = best.usage.controlling, minutes = w && Math.floor((now - w.observedAt) / 60000);
+    const usage = w ? `${w.label || 'Its limit'}: ${Math.round(100 - w.usedPercent)}% left, read ${minutes ? `${minutes} min ago` : 'just now'}.` : best.usage.status === 'stale' ? 'Its last reading is old.' : 'What it has left is unknown.';
+    const newer = ranked.some(item => item !== best && compareModelVersions(best.model, item.model) > 0), kind = `${size[0].toUpperCase() + size.slice(1)} task.`;
+    if (best === local) reasons.push(`${kind} ${best.candidate.label}, the model on this PC. Check its result once; Paddock does not repeat the task on a cloud account by itself.`);
+    else {
+      reasons.push(`${kind} ${best.candidate.label}, ${best.model || 'its default model'}${newer ? ', the newest one among accounts with a similar allowance' : ''}. ${usage}`);
+      if (shareFree) reasons[0] += ' The model on this PC has a part already, so a free account takes this one.';
+      else if (preferFree && best.funding === 'free') reasons[0] += ' Free allowances go first.';
+      else if (balanced.length > 1 && Object.keys(assignmentCounts).length) reasons[0] += ' The parts are spread over accounts with a similar allowance.';
+    }
   } else warnings.push(missingSuggestion('builder'));
   const reviewBase = selectedImplementer ? candidates.find(c => c.id === selectedImplementer) : best?.candidate;
   let pool = candidates.filter(c => c.id !== reviewBase?.id && c.installed !== false && c.signedIn !== false && c.available !== false && c.roles?.reviewer !== false && !(c.provider === 'claude' && rules.roles?.claude?.reviewer === false) && !room(c.id).blocked && accountFunding(c, room(c.id), rules) !== 'metered');
@@ -260,15 +267,15 @@ function suggestAssignment({ size, candidates = [], limits = [], rules = default
   if (sufficient && !preferredFits) {
     reviewer = { accountId: sufficient.candidate.id, model: sufficient.selected.model };
     if (sufficient.selected.warning) warnings.push(sufficient.selected.warning);
-    reasons.push(`${sufficient.candidate.label}: smallest sufficient discovered review tier; model tiers are capability hints.`);
-    if (preferred) warnings.push(`The configured default reviewer does not meet current task eligibility. Suggested ${sufficient.candidate.label || sufficient.candidate.id} (${sufficient.selected.model}) instead. Explicit task assignments are preserved.`);
+    reasons.push(`${sufficient.candidate.label} reviews it with ${sufficient.selected.model}, the lightest model that is strong enough.`);
+    if (preferred) warnings.push(`The reviewer you set does not fit this task, so ${sufficient.candidate.label || sufficient.candidate.id} (${sufficient.selected.model}) reviews it.`);
   }
   else if (match && !rules.excludedModels.includes(preferred.model)) {
     const model = accountModels(match, now).find(item => item.id === preferred.model);
     const tier = model?.tier ?? modelTier(preferred.model);
     if (size === 'small' || (model?.funding !== 'free' && (tier === null || tier >= 2))) {
-      reviewer = { ...preferred }; reasons.push(`${match.label}: default reviewer.`);
-    } else warnings.push(`The configured default reviewer ${match.label || match.id} (${preferred.model}) is below this task model requirement.${sufficient ? ` ${sufficient.candidate.label || sufficient.candidate.id} (${sufficient.selected.model}) meets the discovered model tier; assign it explicitly or change the default reviewer.` : ' Assign a suitable reviewer explicitly.'}`);
+      reviewer = { ...preferred }; reasons.push(`${match.label} reviews it, as set in Settings.`);
+    } else warnings.push(`The reviewer you set, ${match.label || match.id} (${preferred.model}), is too light for this task.${sufficient ? ` ${sufficient.candidate.label || sufficient.candidate.id} (${sufficient.selected.model}) fits; choose it or change the setting.` : ' Choose another one.'}`);
   }
   if (!reviewer && (!match || rules.excludedModels.includes(preferred.model))) warnings.push(missingSuggestion('reviewer'));
   return { implementer, reviewer, reasons, warnings };

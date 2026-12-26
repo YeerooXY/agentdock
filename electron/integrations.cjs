@@ -149,7 +149,7 @@ class ToolIntegrations {
         try { await this.probeMiroFish(backendUrl); } catch { throw new Error('Could not verify MiroFish Backend. Start your local MiroFish service, check its URL and try again.'); }
         details = { command: this.runtime.node, args: [this.runtime.mirofish, backendUrl], cwd: this.root, backendUrl, envKeys: {} };
       } else if (id === 'rea') {
-        if (!this.runtime.node || !fs.existsSync(this.runtime.npm || '')) throw new Error('Dock’s Node/npm runtime is missing. Reinstall Paddock.');
+        if (!this.runtime.node || !fs.existsSync(this.runtime.npm || '')) throw new Error('Paddock’s Node/npm runtime is missing. Reinstall Paddock.');
         if (!this.reaReady()) {
           const folder = this.reaFolder(); fs.mkdirSync(folder, { recursive: true });
           const userConfig = path.join(folder, 'npmrc'), globalConfig = path.join(folder, 'global-npmrc');

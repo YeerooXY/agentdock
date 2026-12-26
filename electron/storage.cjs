@@ -1,5 +1,6 @@
 'use strict';
 const { secureStore } = require('./platform.cjs');
+const { moveFile, moveFileAsync } = require('./move-file.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -12,7 +13,7 @@ function readJson(file, fallback, { recoverCorrupt = false, onRecovery = () => {
     // stay strict, and access errors must never be mistaken for corrupt JSON.
     if (recoverCorrupt && error instanceof SyntaxError) {
       const backup = `${file}.${crypto.randomUUID()}.corrupt`;
-      try { fs.renameSync(file, backup); }
+      try { moveFile(file, backup); }
       catch { throw new Error(`Cannot preserve damaged ${path.basename(file)}. The file was not changed.`); }
       onRecovery(backup);
       return fallback;
@@ -26,7 +27,7 @@ async function readJsonAsync(file, fallback, { recoverCorrupt = false, onRecover
     if (error.code === 'ENOENT') return fallback;
     if (recoverCorrupt && error instanceof SyntaxError) {
       const backup = `${file}.${crypto.randomUUID()}.corrupt`;
-      try { await fs.promises.rename(file, backup); }
+      try { await moveFileAsync(file, backup); }
       catch { throw new Error(`Cannot preserve damaged ${path.basename(file)}. The file was not changed.`); }
       onRecovery(backup);
       return fallback;
@@ -41,7 +42,7 @@ function atomicJson(file, data) {
     const fd = fs.openSync(temp, 'wx', 0o600);
     try { fs.writeFileSync(fd, JSON.stringify(data, null, 2)); fs.fsyncSync(fd); }
     finally { fs.closeSync(fd); }
-    fs.renameSync(temp, file);
+    moveFile(temp, file);
   }
   finally { try { fs.unlinkSync(temp); } catch {} }
 }
@@ -52,7 +53,7 @@ async function atomicJsonAsync(file, data) {
     const handle = await fs.promises.open(temp, 'wx', 0o600);
     try { await handle.writeFile(JSON.stringify(data, null, 2)); await handle.sync(); }
     finally { await handle.close(); }
-    await fs.promises.rename(temp, file);
+    await moveFileAsync(temp, file);
   } finally { await fs.promises.unlink(temp).catch(error => { if (error.code !== 'ENOENT') throw error; }); }
 }
 class Vault {

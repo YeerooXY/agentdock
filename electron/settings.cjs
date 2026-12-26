@@ -7,8 +7,9 @@ const { defaults: routingDefaults, migrateRouting, validateRouting } = require('
 function initialSettings(saved, folder, capabilities) {
   // Normalize saved routing before validation so older settings retain their
   // account/model choices instead of falling back to defaults as a whole.
+  // A new PC starts without fixed accounts: Paddock finds its own and picks models they offer.
   let routing;
-  try { routing = migrateRouting(saved.routing); } catch { routing = validateRouting(routingDefaults); }
+  try { routing = migrateRouting(Object.keys(saved).length ? saved.routing : { ...routingDefaults, small: [], medium: [], large: [] }); } catch { routing = validateRouting(routingDefaults); }
   let knowledgeMode, knowledgeWorker, skillAuto, dispatcher;
   try { dispatcher = normalizeDispatcher(saved.dispatcher); } catch { dispatcher = null; }
   try { knowledgeMode = normalizeKnowledgeMode(saved.knowledgeMode); } catch { knowledgeMode = 'off'; }
@@ -18,6 +19,8 @@ function initialSettings(saved, folder, capabilities) {
     autoResolveTasks: true, autoApproveSmallPlans: false, notifications: true, restoreConsoles: true, confirmConsoleEnd: true, keepAwakeWhileWorking: true, suggestProjects: true, delegationPanels: true,
     agentPermissions: 'default', codexScrollback: true, sidebarCollapsed: false, trimStyle: 'classic', trimWidth: 1, lighting: 'static', lightingSpeed: 'normal', starDensity: 2, ambientMotion: true, launchEffect: true, cursorBlink: false,
     slotNames: {}, slotTrims: {}, rates: {}, grid: { columns: 3, rows: 3 },
+    // Pixels. Workspaces from before this setting keep the size their consoles had.
+    consoleTextSize: Object.keys(saved).length ? 21 : 13,
     consoleDefaults: { provider: capabilities.codex ? 'codex' : capabilities.claude ? 'claude' : 'shell', cwd: folder, name: '', command: '' }
   };
   return {

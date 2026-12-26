@@ -69,7 +69,7 @@ const STATE_MESSAGES = new Set(['hello', 'subscribe', 'ack', 'resync', 'pong']);
 // Phone fields that are not slices yet. v2 phones get them in `extras` frames.
 const EXTRA_FIELDS = ['connection', 'previews', 'projects', 'imageJobs', 'imageJobsRunning', 'capabilities', 'alerts'];
 class MobileCompanion extends EventEmitter {
-  constructor(root, safeStorage, { sessions, results, alerts, prompts, getUsage, getUsageTurns, refreshUsage, getDefaults, getModels, getSettings, toolsStatus = false, getKey, codePanel, networkScript, program, network, worktrees, endMobileSession, concepts, redactImageText, skillSources = null, testMode = false, isTailnet = isTailscale, stateSync = null, getTasks = null, knowledge = null } = {}) {
+  constructor(root, safeStorage, { sessions, results, alerts, prompts, getUsage, getUsageTurns, refreshUsage, getDefaults, getModels, getSettings, toolsStatus = false, codePanel, networkScript, program, network, worktrees, endMobileSession, concepts, redactImageText, skillSources = null, testMode = false, isTailnet = isTailscale, stateSync = null, getTasks = null, knowledge = null } = {}) {
     super(); this.file = path.join(root, 'mobile.json'); this.crypto = safeStorage;
     this.getTasks = getTasks; this.knowledge = knowledge;
     this.prompts = prompts; this.worktrees = worktrees; this.endMobileSession = endMobileSession; this.concepts = concepts; this.redactImageText = redactImageText; this.skillSources = skillSources;
@@ -94,7 +94,7 @@ class MobileCompanion extends EventEmitter {
     // stay paired and keep this PC's identity.
     if (this.config.host && !this.tailnet(this.config.host) || this.config.mode && this.config.mode !== 'tailscale') {
       const router = this.config.mode === 'internet', keep = this.tailnet(this.config.host);
-      Object.assign(this.config, { mode: 'tailscale', publicHost: '', externalPort: 47831, routerMode: 'manual', duckKeyId: '' });
+      this.config.mode = 'tailscale';
       if (!keep) {
         const configured = !!this.config.host;
         Object.assign(this.config, { enabled: false, host: '' });
@@ -103,7 +103,7 @@ class MobileCompanion extends EventEmitter {
       atomicJson(this.file, this.config);
     }
     this.notice = this.config.notice || '';
-    this.network = network || new MobileNetwork({ getKey, script: networkScript, program, testMode, changed: () => this.emit('changed') });
+    this.network = network || new MobileNetwork({ script: networkScript, program, testMode, changed: () => this.emit('changed') });
     this.attempts = new Map(); this.attemptPeriod = Date.now(); this.attemptTotal = 0;
     this.private = { devices: [] }; this.clients = new Set(); this.streams = new Map(); this.liveAlerts = []; this.counters = { sent: 0, received: 0 }; this.error = ''; this.pairing = null; this.pendingPairing = null;
     if (this.config.encrypted) { try { this.private = JSON.parse(safeStorage.decryptString(Buffer.from(this.config.encrypted, 'base64'))); } catch { this.error = 'Mobile credentials could not be unlocked. Set up this PC again.'; this.config.enabled = false; } }
@@ -151,7 +151,7 @@ class MobileCompanion extends EventEmitter {
     if (!this.available()) throw new Error(encryptionUnavailable());
     this.config.encrypted = this.crypto.encryptString(JSON.stringify(this.private)).toString('base64'); atomicJson(this.file, this.config); this.emit('changed');
   }
-  snapshot() { const p = this.pendingPairing; return { notice: this.notice || '', name: this.name, enabled: !!this.server, host: this.config.host, port: this.config.port, mode: 'tailscale', publicHost: this.config.publicHost || '', externalPort: this.config.externalPort || 47831, routerMode: this.config.routerMode || 'manual', duckKeyId: this.config.duckKeyId || '', network: this.network.snapshot(), interfaces: interfaces(), error: this.error, devices: this.private.devices.map(({ id, name, at, directAlerts, lastInternetAt }) => ({ id, name, at, lastInternetAt, alerts: !!directAlerts, connected: [...this.clients].some(x => x.device.id === id) })), pairingExpires: this.pairing?.expires || 0, pendingPairing: p && p.expires > Date.now() && ['pending', 'approved'].includes(p.state) ? { id: p.id, name: p.name, code: p.code, expires: p.expires, state: p.state } : null, bytes: this.counters }; }
+  snapshot() { const p = this.pendingPairing; return { notice: this.notice || '', name: this.name, enabled: !!this.server, host: this.config.host, port: this.config.port, mode: 'tailscale', network: this.network.snapshot(), interfaces: interfaces(), error: this.error, devices: this.private.devices.map(({ id, name, at, directAlerts, lastInternetAt }) => ({ id, name, at, lastInternetAt, alerts: !!directAlerts, connected: [...this.clients].some(x => x.device.id === id) })), pairingExpires: this.pairing?.expires || 0, pendingPairing: p && p.expires > Date.now() && ['pending', 'approved'].includes(p.state) ? { id: p.id, name: p.name, code: p.code, expires: p.expires, state: p.state } : null, bytes: this.counters }; }
   async configure({ enabled, host, name, port = 47831, ...remote }) {
     if (this.network.firewallMutation) throw new Error('Wait for the current firewall change to finish before changing the connection.');
     if (!enabled) { await this.stop(); this.config.enabled = false; this.persist(); return; }
@@ -160,7 +160,7 @@ class MobileCompanion extends EventEmitter {
     const options = connectionOptions(remote);
     if (!listInterfaces().some(x => x.address === host) || !this.tailnet(host)) throw new Error('Choose this PC’s Tailscale address (100.x). Install Tailscale and sign in if none is listed.');
     if (name !== undefined) options.name = deviceName(name);
-    const changed = host !== this.config.host || port !== this.config.port || ['mode', 'publicHost', 'externalPort'].some(key => options[key] !== this.config[key]);
+    const changed = host !== this.config.host || port !== this.config.port || options.mode !== this.config.mode;
     if (changed) { for (const device of this.private.devices) delete device.lastInternetAt; }
     this.notice = ''; delete this.config.notice;
     await this.stop(); Object.assign(this.config, { enabled: true, host, port }, options); this.persist(); await this.start();
@@ -309,7 +309,7 @@ class MobileCompanion extends EventEmitter {
     const localUrl = `https://${this.config.host}:${this.config.port}`;
     const connection = { url: localUrl };
     connection.name = this.name;
-    return { connection, previews: (this.sessions.codePanels?.() || []).filter(p => p.kind === 'web').map(({ id, name, url, state, phoneAllowed }) => ({ id, name, url, state, phoneAllowed: phoneAllowed === true })), projects: (typeof this.sessions.projects?.list === 'function' ? this.sessions.projects.list() || [] : []).filter(x => x.status !== 'archived').map(({ id, name, color }) => ({ id, name, ...(color ? { color } : {}), ...(this.knowledge ? { knowledgeMode: this.knowledge.enabled(id) ? this.knowledge.automatic(id) ? 'automatic' : 'read' : 'off', knowledgeVersion: this.knowledge.upkeep?.epoch || 0 } : {}) })), imageJobs: this.concepts ? imageJobs(this.concepts, this.redactImageText) : [], imageJobsRunning: !!this.concepts?.items.some(x => ['submitting', 'waiting', 'downloading'].includes(x.state)), capabilities: [...(this.concepts ? ['image.jobs'] : []), ...(this.toolsStatus ? ['tools.status'] : []), ...(typeof this.getUsageTurns === 'function' ? ['usage.turns'] : []), ...(mobileProjects.available(this.sessions.projects) ? ['projects.read', ...(this.knowledge ? ['projects.workspace'] : [])] : []), 'code.read', 'console.agents', ...(this.worktrees && this.endMobileSession ? ['console.worktree'] : []), 'console.files', 'console.chat', 'console.question', ...(this.skillSources ? ['console.skills'] : []), 'console.close', 'console.projects', 'console.models', ...(typeof this.sessions.switchSettings === 'function' ? ['console.settings'] : []), 'console.ssh', 'console.manage', 'console.switch', 'console.setup', 'alerts.direct', 'console.attachments', ...(this.prompts ? ['prompts', 'prompts.edit'] : []), ...(this.sessions.workerBridge ? ['worker.submit', 'worker.stop'] : []), ...(this.stateV2() ? ['state.v2'] : []), ...(typeof this.getTasks === 'function' ? ['tasks.actions', 'tasks.plan'] : [])], alerts: this.liveAlerts };
+    return { connection, previews: (this.sessions.codePanels?.() || []).filter(p => p.kind === 'web').map(({ id, name, url, state, phoneAllowed }) => ({ id, name, url, state, phoneAllowed: phoneAllowed === true })), projects: (typeof this.sessions.projects?.list === 'function' ? this.sessions.projects.list() || [] : []).filter(x => x.status !== 'archived').map(({ id, name, color }) => ({ id, name, ...(color ? { color } : {}), ...(this.knowledge ? { knowledgeMode: this.knowledge.enabled(id) ? this.knowledge.automatic(id) ? 'automatic' : 'read' : 'off', knowledgeVersion: this.knowledge.upkeep?.epoch || 0 } : {}) })), imageJobs: this.concepts ? imageJobs(this.concepts, this.redactImageText) : [], imageJobsRunning: !!this.concepts?.items.some(x => ['submitting', 'waiting', 'downloading'].includes(x.state)), capabilities: [...(this.concepts ? ['image.jobs'] : []), ...(this.toolsStatus ? ['tools.status'] : []), ...(typeof this.getUsageTurns === 'function' ? ['usage.turns'] : []), ...(mobileProjects.available(this.sessions.projects) ? ['projects.read', ...(this.knowledge ? ['projects.workspace'] : [])] : []), 'code.read', 'console.agents', ...(this.worktrees && this.endMobileSession ? ['console.worktree'] : []), 'console.files', 'console.chat', 'console.question', ...(this.skillSources ? ['console.skills'] : []), 'console.close', 'console.projects', 'console.models', ...(typeof this.sessions.switchSettings === 'function' ? ['console.settings'] : []), 'console.ssh', 'console.manage', 'console.switch', 'console.setup', 'alerts.direct', 'console.attachments', ...(this.prompts ? ['prompts', 'prompts.edit'] : []), ...(this.sessions.workerBridge ? ['worker.submit', 'worker.stop'] : []), ...(this.stateV2() ? ['state.v2'] : []), ...(typeof this.getTasks === 'function' ? ['tasks.actions', 'tasks.plan', 'tasks.stop'] : [])], alerts: this.liveAlerts };
   }
   scheduleState() {
     if (!this.server || this.stateTimer) return;

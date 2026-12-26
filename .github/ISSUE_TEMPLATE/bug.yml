@@ -1,0 +1,38 @@
+name: Something does not work
+description: Report a bug in the PC or Android app
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect and what did you see? A picture helps.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: On the PC and on the phone, under Settings, General.
+      placeholder: 0.6.0-preview.67
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Where?
+      multiple: true
+      options: [Windows, macOS, Linux, Android]
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Agent
+      description: Which agent and version, if one is involved.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The last lines of logs/main.log in Paddock's data folder. Remove anything private, such as project names.
+      render: text

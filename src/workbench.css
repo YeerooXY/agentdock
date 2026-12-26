@@ -2,26 +2,18 @@
 .sidebar nav { overflow-y:auto; min-height:0; flex:1; align-content:start }
 .sidebar-bottom { flex-shrink:0 }
 .console-grip:active { cursor:grabbing }
-.console-grip:focus-visible { outline:2px solid #b69bff; border-radius:4px }
 .session-card.console-dragging { opacity:.5 }
 .session-card.console-drop-target { outline:2px solid #a992ff; outline-offset:-3px; box-shadow:inset 0 0 55px #9965ff28 }
 .wb-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin:16px 0 }
 .wb-toolbar input[type=search] { flex:1; min-width:180px }
 .wb-toolbar select { width:auto; max-width:230px }
 .wb-toolbar.small { font-size:12px; color:#a7a3b8 }
-.wb-empty { padding:52px 20px; text-align:center; color:#aaa6bd; border:1px dashed #282437; border-radius:14px }
-.result-image { display:grid; place-items:center; width:100%; height:154px; border:0; background:radial-gradient(ellipse at 30% 0,#151024,#030305 75%); overflow:hidden }
-.result-image img { width:100%; height:100%; object-fit:contain }
-.result-image { grid-template-rows:minmax(0,1fr); grid-template-columns:minmax(0,1fr) }
-.result-image > * { grid-area:1/1; min-width:0; min-height:0 }
-.result-image img[hidden] { display:none }
 .result-image-pager { display:flex; align-items:center; justify-content:center; gap:16px; padding:16px 0; font-size:13px; color:#ded7ee }
 .result-image-pager button { min-height:44px }
 .result-filmstrip { display:flex; gap:10px; overflow-x:auto; padding:4px 2px 12px }
 .result-filmstrip button { flex:0 0 108px; padding:6px; border:1px solid #75688c; border-radius:8px; color:#e0d9ef; background:#100d18; text-align:center }
 .result-filmstrip button[aria-current=true] { border:2px solid #d6b9ff; background:linear-gradient(120deg,#182d49,#321d35) }
 .result-filmstrip img { display:block; width:100%; height:64px; object-fit:contain }.result-filmstrip span { display:block; padding-top:6px; font-size:11px }
-.result-filmstrip button:focus-visible { outline:2px solid #b9d3ff; outline-offset:2px }
 .wb-dialog.image-gallery[open] { display:flex; flex-direction:column; height:min(900px,94dvh); max-height:94dvh; overflow:hidden }
 .image-gallery .wb-dialog-top,.image-gallery h2,.image-gallery .result-detail-meta,.image-gallery #image-navigation,.image-gallery > .wb-toolbar { flex-shrink:0 }
 .image-gallery h2 { margin:6px 0; max-height:56px; overflow:auto }
@@ -35,9 +27,8 @@
 .image-gallery > .wb-toolbar { margin:6px 0 0 }
 @media(max-width:650px) {.wb-dialog.image-gallery { padding:14px }.image-gallery .result-filmstrip img { height:32px }.image-gallery .result-detail-meta { max-height:none } }
 @media(max-width:650px) { .result-image-pager { gap:8px }.result-image-pager button { font-size:12px; padding:8px }.result-full-image { max-height:46vh } }
-.result-detail-meta,.code-git-context { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:12px 0 20px; color:#bcb5cd; font-size:12px }
+.result-detail-meta { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:12px 0 20px; color:#bcb5cd; font-size:12px }
 @media(max-width:650px) {.wb-dialog { padding:16px }.result-detail-meta { align-items:flex-start } }
-.result-file { font-family:monospace; color:#ac9cda; font-size:30px; letter-spacing:3px }
 .wb-dialog { width:min(1100px,94vw); max-height:90vh; padding:24px; background:#050409; border:1px solid #504068; border-radius:16px; color:#eeeaf5; overflow:auto }
 .wb-dialog::backdrop { background:#000b; backdrop-filter:blur(5px) }
 .wb-dialog-top { display:flex; justify-content:flex-end; position:sticky; top:0; z-index:2 }
@@ -67,6 +58,4 @@
 .image-gallery .result-filmstrip { left:calc(2vw + 12px); right:calc(2vw + 12px); max-width:none; overflow-x:auto }
 .image-gallery .image-details-content h2 { max-height:none; margin:0 }.image-gallery .image-details-content .result-detail-meta { max-height:none }
 .image-gallery .image-error { text-align:center }
-.image-gallery :is(button,summary,.image-stage):focus-visible { outline:2px solid #b9d3ff; outline-offset:-2px }
 @media(max-width:650px) { .wb-dialog.image-gallery[open] { padding:12px }.image-gallery .result-image-pager { gap:4px }.image-gallery .result-image-pager button { padding:8px 6px; font-size:12px }.image-gallery .wb-dialog-top [role=status] { font-size:12px } }
-.code-change > summary { min-height: 44px; padding: 12px; overflow-wrap: anywhere; }

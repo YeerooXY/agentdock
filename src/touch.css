@@ -1,0 +1,10 @@
+/* When a finger is the main way to point, controls on pages, dialogs, menus and in Settings are
+   44 px tall. Console headers keep their own compact sizes. The rules are !important because small
+   buttons set their height in many places. */
+@media (pointer:coarse) {
+  :is(#content,dialog,.titlebar,.sidebar) :is(button,select,summary,input:not([type=checkbox],[type=radio])):not(.session-card *,.matrix-cell,.console-resize),
+  .session-card [popover] button { min-height:44px!important }
+  :is(#content,dialog,.titlebar) :is(button,.brand,.project-more>summary):not(.session-card *,.matrix-cell,.console-resize) { min-width:44px }
+  :is(#content,dialog) label:has(>:is([type=checkbox],[type=radio])) { min-height:44px }
+  :is(#content,dialog) summary { align-content:center }
+}

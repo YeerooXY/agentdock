@@ -57,11 +57,11 @@ let app;
   await page.locator('[data-project-knowledge-mode]').selectOption('inherit');
   await page.locator('[data-project-knowledge-read]').first().waitFor(); await focused();
   await openPage(page, 'project-settings');
-  const automatic = page.locator('[data-setting=knowledgeAutomatic]'), knowledgeMode = async () => (await call('state')).settings.knowledgeMode;
-  for (const [key, expected] of [['Space', 'automatic'], ['Space', 'read']]) {
-    await automatic.focus(); await page.keyboard.press(key);
+  const choice = page.locator('[data-setting=knowledgeMode]'), knowledgeMode = async () => (await call('state')).settings.knowledgeMode;
+  for (const expected of ['automatic', 'off', 'read']) {
+    await choice.focus(); await choice.selectOption(expected);
     await waitUntil(page, async value => (await window.dock.call('state')).value.settings.knowledgeMode === value, expected);
-    assert.equal(await automatic.isChecked(), expected === 'automatic'); await focused();
+    assert.equal(await choice.inputValue(), expected); await focused();
   }
   assert.equal((await call('state')).settings.knowledgeWorker, null, 'Paddock chooses the documentation worker');
   await page.reload(); await page.waitForSelector('.session-grid');

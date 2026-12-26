@@ -39,7 +39,7 @@ async function request(base, route, { method = 'GET', body, fetcher = fetch, tim
   const url = new URL(route, mirofishEndpoint(base));
   const response = await fetcher(url, { method, body: body instanceof FormData ? body : body === undefined ? undefined : JSON.stringify(body),
     headers: body && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}, redirect: 'error', signal: AbortSignal.timeout(timeout) });
-  if (!response.ok) throw Error(`MiroFish returned HTTP ${response.status}. Check its backend and task status before retrying.`);
+  if (!response.ok) throw Error('MiroFish could not answer. Check that it is running and look at the task there before trying again.');
   const reader = response.body.getReader(); const chunks = []; let size = 0;
   try { while (true) { const { done, value } = await reader.read(); if (done) break; size += value.length; if (size > 4 * 1024 * 1024) throw Error('MiroFish response exceeds 4 MiB. Read a smaller result in its interface.'); chunks.push(value); } } finally { await reader.cancel(); }
   let data; try { data = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw Error('The endpoint did not return MiroFish JSON. Check the backend URL.'); }

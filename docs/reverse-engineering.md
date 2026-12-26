@@ -1,6 +1,6 @@
 # Reverse Engineer Anything
 
-Open **Tools → Reverse Engineer Anything → Set up REA**. Paddock installs the pinned
+Open **Settings → Tools & skills → Reverse Engineer Anything → Set up REA**. Paddock installs the pinned
 `rea-agents` 6.7.0 package locally and connects its stdio MCP server through the
 shared bridge. No REA service key is needed. Your agent retains its own model
 subscription or API billing. REA and its dependencies retain their installed
@@ -27,5 +27,5 @@ Paddock retains its two-minute MCP timeout; scope long investigations accordingl
 
 Local analysis results can reach the agent's model provider. Browser evidence
 cannot reveal a website's private server implementation or database. Findings
-should preserve evidence and unknowns and can be saved in Results. Decompiled
+should preserve evidence and unknowns and can be saved as a file. Decompiled
 output is not guaranteed to be original source.

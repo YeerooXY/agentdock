@@ -15,9 +15,7 @@ test('knowledge settings default safely and survive explicit setting changes', a
   const commands = desktopSettingsCommands({ getSettings: () => settings, persistSettings: next => { settings = next; writes++; }, publish() {}, workspace: { setEnabled() {} }, stateV2Enabled: () => false });
   // Validation rejects unsupported maintenance before any settings write.
   await assert.rejects(commands.settings({ knowledgeMode: 'always-on' }), /Unknown/); assert.equal(writes, 0);
-  await commands.settings({ knowledgeAutomatic: true });
-  assert.equal(settings.knowledgeMode, 'automatic'); assert.equal(settings.knowledgeWorker, null);
-  await commands.settings({ knowledgeAutomatic: false }); assert.equal(settings.knowledgeMode, 'read');
+  for (const mode of ['automatic', 'read', 'off']) { await commands.settings({ knowledgeMode: mode }); assert.equal(settings.knowledgeMode, mode); }
 });
 test('project overrides persist independently and project edits preserve them', t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-knowledge-settings-'));

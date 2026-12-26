@@ -21,6 +21,8 @@ const profiles = [['pc', chromium, { viewport: { width: 1440, height: 1000 } }],
       const context = await browser.newContext(options), state = structuredClone(base), errors = [], calls = [];
       state.mode = 'dashboard'; state.platform = ['mac', 'iphone'].includes(name) ? 'darwin' : 'win32';
       Object.assign(state.settings, { setupComplete: true, sidebarCollapsed: false, delegationEnabled: true, delegationProviders: ['claude','codex','kiro','antigravity','copilot','grok'], routing: migrateRouting(defaults) });
+      state.settings.routing.accountFunding = { 'grok:default': 'unknown' };
+      state.accounts = [['copilot', 'GitHub Copilot'], ['grok', 'Grok Build']].map(([provider, label]) => ({ id: `${provider}:default`, provider, label, models: [] }));
       state.ledger = []; state.delegations = []; state.usageChecks = [];
       let page;
       await context.exposeFunction('fixtureCall', (method, payload) => {
@@ -35,7 +37,7 @@ await context.addInitScript(() => { window.dock = { call: (m,p) => window.fixtur
       const form = page.locator('#routing-form'); await form.waitFor();
       assert.equal(await form.locator('[name=discoverAccounts]').isChecked(), true);
       assert.equal(await form.locator('[name=preferFree]').isChecked(), true);
-      await form.locator('[name=accountFunding]').fill('copilot:default free\ngrok:default unknown');
+      await form.locator('[name=payment][data-account-id="copilot:default"]').selectOption('free');
       await form.locator('[type=submit]').click();
       const saved = calls.find(x => x.routing)?.routing;
       assert.deepEqual(saved?.accountFunding, { 'copilot:default': 'free', 'grok:default': 'unknown' });

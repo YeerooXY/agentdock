@@ -53,7 +53,11 @@ function desktopToolCommands(h) {
     'tools.remove': async payload => { await hub.removeConnection(payload); publish(); return NO_VALUE; },
     'tools.test': async payload => { try { return await hub.test(payload); } finally { publish(); } },
     'tools.catalog': async payload => { try { return await hub.list(payload); } finally { publish(); } },
-    'profiles.save': async payload => { hub.saveProfile(payload); publish(); return NO_VALUE; },
+    'profiles.save': async payload => { hub.saveProfile(payload); publish(); if (payload?.id === 'strata' && !testMode) void h.localModels.refresh(); return NO_VALUE; },
+    // Local models: a search reads the lists of servers on this PC.
+    'models.local.find': async payload => testMode ? { checkedAt: Date.now(), servers: [] } : h.localModels.find(payload),
+    'models.local.use': async payload => { await h.localModels.use(payload); publish(); return NO_VALUE; },
+    'models.local.load': async () => { await h.localModels.load(); return NO_VALUE; },
     'profiles.remove': async payload => { hub.removeProfile(payload); publish(); return NO_VALUE; },
     'rates.save': async payload => {
       if (!hub.config.profiles.some(x => x.id === payload?.provider)) throw new Error('Choose an API connection.');

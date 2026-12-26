@@ -71,7 +71,9 @@ function inspectContent() {
   // Touch targets: 44 px on coarse pointers, 24 px (WCAG 2.5.8) otherwise. Inline links in running text are exempt.
   const minimum = matchMedia('(pointer: coarse)').matches ? 44 : 24;
   const targets = all.filter(el => el.matches('button,a[href],[role=button],input:not([type=hidden]),select,summary,[onclick]') && !(el.matches('a') && el.closest('p,li') && !el.matches('.btn,[class*=button]')));
-  report('small-targets', targets.filter(el => { const r = el.getBoundingClientRect(); return r.width < minimum - 0.5 || r.height < minimum - 0.5; }).map(el => { const r = el.getBoundingClientRect(); return `${name(el)} ${Math.round(r.width)}x${Math.round(r.height)}px`; }),
+  // A check box is pressed through its label as well.
+  const target = el => (el.matches('[type=checkbox],[type=radio]') && el.labels?.[0] || el).getBoundingClientRect();
+  report('small-targets', targets.map(el => [el, target(el)]).filter(([, r]) => r.width < minimum - 0.5 || r.height < minimum - 0.5).map(([el, r]) => `${name(el)} ${Math.round(r.width)}x${Math.round(r.height)}px`),
     `Tap or click targets are smaller than ${minimum} x ${minimum} px. Enlarge the control or its padding.`, minimum);
   return { findings };
 }

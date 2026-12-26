@@ -1,3 +1,4 @@
+import { setBusy } from '../ui/busy.js';
 export function newSessionDialog(session, trigger, { call, opened }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'console-chooser';
@@ -14,9 +15,9 @@ export function newSessionDialog(session, trigger, { call, opened }) {
   });
   form.onsubmit = async event => {
     event.preventDefault();
-    const submit = form.querySelector('[type="submit"]'); submit.disabled = true;
+    const submit = form.querySelector('[type="submit"]'); setBusy(submit);
     try { next = await call('session.fresh', { id: session.id, launchId: session.launchId, handoff: form.elements.handoff.value }); dialog.close(); }
-    catch (error) { form.querySelector('.form-error').textContent = error.message; submit.disabled = false; submit.focus(); }
+    catch (error) { form.querySelector('.form-error').textContent = error.message; setBusy(submit, false); }
   };
   document.body.append(dialog); dialog.showModal(); form.elements.handoff.focus();
 }

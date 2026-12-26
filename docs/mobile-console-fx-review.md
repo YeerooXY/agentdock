@@ -37,7 +37,7 @@ Reading-view colors update immediately even when no new output arrives.
 
 Preferences use the existing secure-storage library, under `consoleAppearance.v1`.
 Invalid fields recover to defaults; a failed save keeps the saved selection and
-shows a retryable error. [Privacy documentation](android-setup.md#data-use-and-privacy)
+shows a retryable error. [Privacy documentation](android-setup.md#your-data)
 now includes this local preference. No terminal input or PC RPC is sent by these controls.
 
 Motion stops when the app is backgrounded, its route is covered, TickerMode is

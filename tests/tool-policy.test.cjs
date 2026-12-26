@@ -87,7 +87,7 @@ test('agents read which tools they have, which are allowed and at what limits', 
   await hub.saveConnection({ id: 'old', name: 'Old', type: 'stdio', command: 'node', args: [], enabled: false });
   const text = hub.fullSummary();
   assert.match(text, /## Tool permissions/);
-  assert.match(text, /- meshy: allowed · max model meshy-6 \(requests without ai_model use it\) · budget 50 credits a day/);
+  assert.match(text, /- meshy: allowed; max model meshy-6 \(requests without ai_model use it\); budget 50 credits a day/);
   assert.match(text, /- stripe: ask first: the user confirms each call/);
   assert.match(text, /Turned off by the user: old\./);
   assert.match(text, /Not added yet; the user can add these in Tools: Playwright, Chrome DevTools, Context7, Notion, GitHub\./);

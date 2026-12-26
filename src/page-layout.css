@@ -22,13 +22,6 @@
 #content:is([data-view=projects],[data-view=results],[data-view=usage]) .section-label { gap:16px }
 
 /* Results keep the existing console/turn groups, with a viewer alongside. */
-#content[data-view=results] .result-filters:has(#result-console[hidden]) { grid-template-columns:minmax(0,1fr) }
-#content[data-view=results] .result-filters :is(input,select) { width:100%; max-width:none; min-width:0; margin:0; height:40px }
-.result-inline-preview :is(.result-detail-meta,.wb-toolbar,.result-image-pager) { flex-wrap:wrap; gap:8px }
-.result-inline-preview :is(h2,h3,pre) { min-width:0; overflow-wrap:anywhere }
-@media(min-width:1200px) {
-  #content[data-view=results] .results-workspace:has(>.result-side-panel:not([hidden])) { grid-template-columns:minmax(0,1.4fr) minmax(300px,1fr) }
-}
 @media(max-width:600px) {
   #content:is([data-view=projects],[data-view=tasks],[data-view=results],[data-view=usage]) { padding:20px 16px }
 }
@@ -36,8 +29,7 @@
 /* Settings: one darker panel with sections divided by lines, not separate cards. */
 .settings-overlay .settings-rail { background:transparent; border:0; padding:0 }
 .settings-overlay .settings-stage { background:#0c0d14; border:1px solid var(--line); border-radius:10px; padding:8px 20px 24px 32px }
-.settings-overlay .settings-content .settings-layout,
-.settings-overlay .settings-content :is(.settings-general-columns,.settings-console-grid,.tools-layout,.vault-layout) { display:block }
+.settings-overlay .settings-content .settings-layout, .settings-overlay .settings-content :is(.settings-general-columns,.settings-console-grid,.tools-layout) { display:block }
 .settings-overlay .settings-content .surface { background:none; border:0; border-radius:0; box-shadow:none; padding:24px 0; border-bottom:1px solid var(--line) }
 .settings-overlay .settings-content .surface:last-child,
 .settings-overlay .settings-content .settings-column:last-child>.surface:last-child { border-bottom:0 }

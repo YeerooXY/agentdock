@@ -113,7 +113,7 @@ free attempt. Cached input is part of input, not an additional token total.
 Coordinating chat inference is recorded separately in `lead-usage.json`, through
 its stated checkpoint, with the combined counters in `usage-summary.json`.
 Post-checkpoint work remains excluded; there is no savings claim.
-StudentAnti's funding and quota remain unknown/stale in Paddock's data;
+Antigravity-2's funding and quota remain unknown/stale in Paddock's data;
 there was no paid fallback.
 
 ## Documentation obligations

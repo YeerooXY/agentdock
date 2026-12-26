@@ -57,22 +57,12 @@ body[data-accent=rgb] { --accent-blue:var(--rgb-blue); --accent-pink:var(--rgb-p
 .console-color-options { display:grid; grid-template-columns:1fr 1fr; gap:8px }
 .console-color-options label { display:flex; flex-direction:row; align-items:center; gap:8px; min-height:44px; padding:9px; margin:0; border:1px solid #4b455c; border-radius:7px; color:#e0dbea; font-size:12px }
 .console-color-options label:has(:checked) { border-color:var(--frame-a); background:#202031 }
-.console-color-options label:focus-within { outline:2px solid #e2d3ff; outline-offset:2px }
 .console-color-options input { margin:0; width:14px; height:14px; accent-color:var(--frame-a) }
 .console-color-options .frame-swatch { flex:none; width:12px; height:12px }
 #console-color-dialog .form-error:empty { margin:0 }
 #console-color-dialog .dialog-footer { margin-top:20px }
 
 /* Dense sky: only twelve of the forty-eight stars animate in each panel. */
-.panel-stars { position:absolute; inset:38px 0 0; z-index:-1; overflow:hidden; pointer-events:none; opacity:1; visibility:visible; transition:opacity 200ms ease,visibility 0s }
-.panel-stars i { position:absolute; width:var(--star); height:var(--star); border-radius:50%; background:var(--frame-a); box-shadow:0 0 3px var(--frame-a); opacity:var(--star-opacity) }
-.panel-stars i:nth-child(even) { background:var(--frame-b); box-shadow:0 0 3px var(--frame-b) }
-.panel-stars i.twinkle { animation-name:star-twinkle; animation-timing-function:ease-in-out; animation-iteration-count:infinite }
-.panel-stars i.spark { border-radius:0; box-shadow:none; background:linear-gradient(135deg,var(--frame-a),var(--frame-b)); clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%) }
-body[data-stars=off] .panel-stars { opacity:0; visibility:hidden; transition:opacity 200ms ease,visibility 0s 200ms }
-body[data-stars=off] .panel-stars i { animation-play-state:paused }
-.session-card.empty:has(.panel-stars)::before,.session-card.empty:has(.panel-stars)::after { display:none }
-@keyframes star-twinkle { 0%,100% { opacity:.12; transform:scale(.55) } 45%,55% { opacity:.8; transform:scale(1) } }
 
 /* Animate native checkboxes without replacing their keyboard behavior. */
 .toggle-row input[type=checkbox],.toggle-row input[type=checkbox]:checked { --toggle-travel:13px; background:#282c3c; isolation:isolate; transition:border-color 180ms ease }
@@ -81,7 +71,6 @@ body[data-stars=off] .panel-stars i { animation-play-state:paused }
 .toggle-row input[type=checkbox]:checked::after { opacity:1 }
 .toggle-row input[type=checkbox]::before,.toggle-row input[type=checkbox]:checked::before,.settings-content .toggle-row input[type=checkbox]:checked::before { left:3px; transform:translateX(0); transition:transform 180ms ease,background-color 180ms ease }
 .toggle-row input[type=checkbox]:checked::before,.settings-content .toggle-row input[type=checkbox]:checked::before { transform:translateX(var(--toggle-travel)) }
-.toggle-row input[type=checkbox]:focus-visible { outline:2px solid var(--accent-blue); outline-offset:3px }
 .console-exit { position:fixed; z-index:20; pointer-events:none; transform-origin:center; border-radius:12px }
 .console-exit * { pointer-events:none!important; animation:none!important }
 @media (pointer:coarse) {
@@ -90,7 +79,6 @@ body[data-stars=off] .panel-stars i { animation-play-state:paused }
 }
 @media (prefers-reduced-motion:reduce) {
   body { animation:none!important }
-  .panel-stars i { animation:none!important }
-  .panel-stars,.toggle-row input[type=checkbox],.toggle-row input[type=checkbox]::before,.toggle-row input[type=checkbox]::after { transition:none!important }
+  .toggle-row input[type=checkbox], .toggle-row input[type=checkbox]::before, .toggle-row input[type=checkbox]::after { transition:none!important }
   .console-exit { display:none }
 }

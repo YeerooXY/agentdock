@@ -17,4 +17,4 @@ function Get-NetFirewallInterfaceFilter { [CmdletBinding()] param([Parameter(Val
 function Start-Process { throw 'Unexpected elevation' }
 function Remove-NetFirewallRule { throw 'Unexpected rule removal' }
 function New-NetFirewallRule { throw 'Unexpected rule creation' }
-& (Join-Path $PSScriptRoot '../../electron/mobile-network.ps1') -Action $Action -LocalAddress '100.64.0.5' -Port 47831 -ExternalPort 47831 -Owner '00000000-0000-4000-8000-000000000000' -Program $Program -Mode tailscale
+& (Join-Path $PSScriptRoot '../../electron/mobile-network.ps1') -Action $Action -LocalAddress '100.64.0.5' -Port 47831 -Owner '00000000-0000-4000-8000-000000000000' -Program $Program

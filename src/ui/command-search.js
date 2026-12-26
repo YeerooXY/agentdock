@@ -2,8 +2,18 @@ import { escapeHtml as escape } from '../html-escape.js';
 import { icon } from './icons.js';
 import { pictureMarkup } from '../project-picture.js';
 import { projectDot } from '../project-colors.js';
+import { settingsSections } from '../settings-ui.js';
 
-const PAGES = [['consoles', 'Consoles', 'terminal'], ['projects', 'Projects', 'folders'], ['usage', 'Usage', 'chart'], ['settings', 'Settings', 'settings']];
+const PAGES = [['consoles', 'Consoles', 'terminal'], ['projects', 'Projects', 'folders'], ['tasks', 'Tasks', 'clipboard'], ['usage', 'Usage', 'chart'], ['settings', 'Settings', 'settings']]
+  .map(([id, label, glyph]) => ({ kind: 'page', id, label, icon: glyph, detail: '' }));
+// Listed only for a typed search, so the empty search stays short. The words
+// find a section by what is in it.
+const SETTINGS_WORDS = {
+  'general-settings': 'notifications startup shortcuts updates quit', appearance: 'theme colour color lighting stars', 'console-settings': 'grid defaults permissions text size',
+  'agent-settings': 'accounts subscriptions sign in install update delegated tasks routing reviews plans free paid models', 'project-settings': 'tasks knowledge', devices: 'phone mobile ssh remote computer',
+  tools: 'mcp skills integrations keys', 'api-settings': 'local models ollama lm studio llama strata api keys', instructions: 'guides rules', previews: 'images generator'
+};
+const SETTINGS_PAGES = settingsSections.map(([id, label]) => ({ kind: 'page', id, label, icon: 'settings', detail: 'Settings', search: SETTINGS_WORDS[id] }));
 const searchLabel = 'Search projects, consoles and pages';
 
 export function installCommandSearch({ getState, providerName, openConsole, openPage, openProject, toast }) {
@@ -32,7 +42,7 @@ export function installCommandSearch({ getState, providerName, openConsole, open
       .sort((a, b) => (a.slot || 99) - (b.slot || 99))
       .map(session => ({ kind: 'console', id: session.id, icon: 'terminal', label: session.name || `Console ${session.slot}`,
         detail: [session.slot ? `Slot ${session.slot}` : '', providerName(session.provider), projects.get(session.projectId) || ''].filter(Boolean).join(', ') }));
-    return [...consoles, ...(input.value.trim() ? projectEntries : []), ...PAGES.map(([id, label, glyph]) => ({ kind: 'page', id, icon: glyph, detail: 'Page' }))];
+    return [...consoles, ...(input.value.trim() ? projectEntries : []), ...PAGES, ...(input.value.trim() ? SETTINGS_PAGES : [])];
   }
 
   function render(announce = false) {
@@ -42,7 +52,7 @@ export function installCommandSearch({ getState, providerName, openConsole, open
     const empty = projectsOnly && !words.length ? 'No open projects. Add a project in Projects.' : 'No matches. Try another search.';
     list.innerHTML = results.length ? results.map((item, index) => `<li id="command-search-${index}" role="option" aria-selected="${index === 0}" data-index="${index}">${item.kind === 'project'
       ? `<span class="project-picture" aria-hidden="true">${pictureMarkup(item.picture, icon('folder'))}</span>` : icon(item.icon)}
-      ${item.kind === 'project' ? projectDot(item) : ''}<span class="command-search-result"><strong title="${escape(item.label)}">${escape(item.label)}</strong><small title="${escape(item.detail)}">${escape(item.detail)}</small></span></li>`).join('')
+      ${item.kind === 'project' ? projectDot(item) : ''}<span class="command-search-result"><strong title="${escape(item.label)}">${escape(item.label)}</strong>${item.detail ? `<small title="${escape(item.detail)}">${escape(item.detail)}</small>` : ''}</span></li>`).join('')
       : `<li class="command-search-empty" role="presentation">${empty}</li>`;
     input.setAttribute('aria-activedescendant', results.length ? 'command-search-0' : '');
     openButton.setAttribute('aria-disabled', String(!results.length));

@@ -81,7 +81,7 @@ the repository and exercised without adjacent dependencies or a Paddock
 process. It was also used to capture and inspect actual Paddock source.
 All seven installed skill locations match the generated helper.
 
-StudentAnti supplied the bounded parser implementation. Opus performed a
+Antigravity-2 supplied the bounded parser implementation. Opus performed a
 focused review; a short Sonnet evidence check recovered the validation boundary
 after Paddock truncated the leading review finding. Reviews returned amendments,
 not final approval. The lead corrected and tested return/newline semantics,
@@ -90,7 +90,7 @@ missing evidence and empty-map verification flags. The initial review's full
 leading text was unavailable, so independent final signoff is not claimed.
 
 Usage, cached input, worker durations, review limitations, installation receipts
-and verification logs are under `.build/deterministic-docs/`. StudentAnti's
+and verification logs are under `.build/deterministic-docs/`. Antigravity-2's
 exact effective model and monetary cost were not reported. Coordinator usage
 is recorded as a pre-final lower bound; no overall savings claim is made.
 

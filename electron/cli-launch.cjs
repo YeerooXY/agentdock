@@ -2,6 +2,7 @@
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { byId } = require('./cli-catalog.cjs');
 const { atomicJson, readJson } = require('./storage.cjs');
+const { moveFile } = require('./move-file.cjs');
 const { STRATA_MODEL, strataConfig } = require('./local-models.cjs');
 const bridgeVariables = ['PADDOCK_BRIDGE_URL', 'PADDOCK_BRIDGE_TOKEN', 'PADDOCK_INSTRUCTIONS'];
 function bridgeConfig(runtime, syntax = 'shell') {
@@ -55,7 +56,7 @@ function saveManagedMcp(file, server) {
   if (before === after) return { file, changed: false };
   fs.mkdirSync(path.dirname(file), { recursive: true });
   if (exists && !fs.existsSync(file + '.paddock-backup') && !fs.existsSync(file + '.agent-dock-backup')) fs.copyFileSync(file, file + '.paddock-backup', fs.constants.COPYFILE_EXCL);
-  const temp = file + '.paddock-tmp'; fs.writeFileSync(temp, after, { mode: 0o600 }); fs.renameSync(temp, file);
+  const temp = file + '.paddock-tmp'; fs.writeFileSync(temp, after, { mode: 0o600 }); moveFile(temp, file);
   return { file, changed: true };
 }
 function prepareCli(id, { directory, runtime, summary, summaryPath, home = os.homedir(), configDir = null, model, permissions, profiles = [] }) {

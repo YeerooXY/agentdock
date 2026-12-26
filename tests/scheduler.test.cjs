@@ -136,7 +136,7 @@ test('checks and Strata have independent single lanes shared across accounts', a
   const queuedLocal = scheduler.acquire(request('local-b', { local: true }));
   const checks = await scheduler.acquire(request('checks-a', { kind: 'checks' }));
   const queuedChecks = scheduler.acquire(request('checks-b', { kind: 'docker' }));
-  assert.deepEqual(scheduler.pending.map(item => item.reason), ['Waiting for Strata', 'Waiting for checks']);
+  assert.deepEqual(scheduler.pending.map(item => item.reason), ['Waiting for the local model', 'Waiting for checks']);
   local(); (await queuedLocal)(); checks(); (await queuedChecks)();
 });
 

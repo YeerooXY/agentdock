@@ -26,24 +26,38 @@ await context.addInitScript(() => { window.dock = { call: (m, p) => window.fixtu
   await page.goto(`http://127.0.0.1:${server.address().port}`); await page.locator('.session-grid .xterm').first().waitFor();
   await page.waitForFunction(() => document.querySelector('.session-grid .xterm-rows')?.textContent.includes('Readable'));
   const size = slot => page.locator(`.session-grid > [data-slot="${slot}"] .xterm-rows`).evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  // A narrow console keeps its text size buttons in the More tools menu.
+  const press = async (step, times) => {
+    const card = page.locator('.session-grid > [data-slot="1"]'), direct = card.locator(`[data-text-size="${step}"]`), inMenu = !await direct.isVisible();
+    if (inMenu) await card.locator('.console-more-tools > button').click();
+    const button = inMenu ? card.locator('[data-header-tool]').filter({ hasText: step < 0 ? 'Smaller text' : 'Larger text' }) : direct;
+    for (let i = 0; i < times; i++) await button.click({ force: true });
+    if (inMenu) await page.keyboard.press('Escape');
+  };
   const before = await size(1), other = await size(2);
-  assert.equal(before, 21, 'new compact consoles start at the largest size');
+  assert.equal(before, 21, 'consoles from before the setting keep the largest size');
   assert.equal(await page.locator('.session-grid > [data-slot="1"] [data-text-size="1"]').isDisabled(), true);
-  for (let i = 0; i < 3; i++) await page.locator('.session-grid > [data-slot="1"] [data-text-size="-1"]').click();
+  await press(-1, 3);
   await page.waitForTimeout(200);
   assert.equal(await size(1), before - 3); assert.equal(await size(2), other, 'other consoles keep their size');
   await page.screenshot({ path: path.join(out, 'text-size-larger.png') });
   await page.reload(); await page.locator('.session-grid .xterm').first().waitFor(); await page.waitForTimeout(200);
   assert.equal(await size(1), before - 3, 'size survives reload');
-  for (let i = 0; i < 20; i++) await page.locator('.session-grid > [data-slot="1"] [data-text-size="-1"]').click({ force: true });
+  await press(-1, 20);
   assert.equal(await size(1), before - 14); assert.equal(await page.locator('.session-grid > [data-slot="1"] [data-text-size="-1"]').isDisabled(), true);
-  for (let i = 0; i < 4; i++) await page.locator('.session-grid > [data-slot="1"] [data-text-size="1"]').click();
+  await press(1, 4);
   await page.reload(); await page.locator('.session-grid .xterm').first().waitFor();
   assert.equal(await size(1), 11, 'a saved zero step survives the largest default');
   await page.evaluate(() => window.fixtureSelect({ id: 'fx-0', textSize: 'largest' }));
   await page.waitForTimeout(200);
   assert.equal(await size(1), 21, 'study launch selects the largest size');
   await page.screenshot({ path: path.join(out, 'largest-console-text.png') });
+  // The size in Settings reaches consoles without their own size, at once.
+  const follow = async value => { state.settings.consoleTextSize = value; await page.evaluate(next => window.fixtureState(next), state); await page.waitForTimeout(200); };
+  await follow(13);
+  assert.equal(await size(2), 13, 'an untouched console follows the setting'); assert.equal(await size(1), 21, 'a resized console keeps its own size');
+  await follow(21);
+  assert.equal(await size(2), 21);
   const header = await page.locator('.session-grid > [data-slot="1"] .console-panel-header').evaluate(el => el.scrollWidth <= el.clientWidth + 1);
   assert.ok(header, 'header fits'); assert.deepEqual(errors, []);
   console.log('PASS per-console text size buttons, limits, persistence, header fit');

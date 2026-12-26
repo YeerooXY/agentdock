@@ -25,7 +25,7 @@ Evidence stays under `artifacts/mobile-views`, `artifacts/mobile-device`, and `a
 
 | Item | Status and evidence |
 | --- | --- |
-| 1. Privacy information | Checked: [setup/privacy guide](android-setup.md#data-use-and-privacy) describes local retention, paired-phone access, Google/Tailscale processing, optional FCM, QR metrics, and deletion. Linked from desktop setup and Android pairing/Usage. Live SDK network verification remains pending. |
+| 1. Privacy information | Checked: [setup/privacy guide](android-setup.md#your-data) describes local retention, paired-phone access, Google/Tailscale processing, optional FCM, QR metrics, and deletion. Linked from desktop setup and Android pairing/Usage. Live SDK network verification remains pending. |
 | 2. Terms | Not applicable to these local screens as a hosted service: no operator account, service subscription or hosted terminal relay is provided. Provider terms are linked. Owner-approved product licensing/store terms need review before a store launch; none were invented here. |
 | 3. Refunds | Not applicable: these screens have no sale, checkout or refund promise. Provider purchases remain external. |
 | 4. Cookies/storage | Checked: no browser tracking cookies added. PC safeStorage, Android secure storage, public Firebase preferences and local Results are documented. |

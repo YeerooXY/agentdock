@@ -85,7 +85,7 @@ function piEvent(state, event) {
   if (event.type === 'worker_failure' && typeof event.reason === 'string' && event.reason.trim()) {
     state.error = true;
     state.failureReason = /model is unavailable/i.test(event.reason)
-      ? 'Pi does not offer the selected model. Refresh accounts in Settings > Agents or choose another route.'
+      ? 'Pi does not offer the selected model. Refresh Usage or choose another model.'
       : `Pi could not run: ${event.reason.trim()}`;
   }
   if (event.type === 'worker_effort' && ['off','minimal','low','medium','high','xhigh','max'].includes(event.effective)) state.effortEffective = { value: event.effective, source: 'Pi SDK' };

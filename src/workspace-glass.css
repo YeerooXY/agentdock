@@ -2,11 +2,10 @@
 .workspace:has(#content:is([data-view=projects],[data-view=tasks],[data-view=results],[data-view=usage]):not([hidden])) { background:radial-gradient(ellipse at 8% 16%,color-mix(in srgb,var(--accent-blue) 18%,transparent),transparent 42%),radial-gradient(ellipse at 85% 80%,color-mix(in srgb,var(--accent-pink) 14%,transparent),transparent 48%) }
 #content:is([data-view=projects],[data-view=tasks],[data-view=results],[data-view=usage]) { color:#f1f4ff }
 #content:is([data-view=projects],[data-view=tasks],[data-view=results],[data-view=usage]) .page-heading h1::after { display:none }
-.project-card,.task-list button,.task-detail,.quota-card.large,.usage-analytics { --glass-glow:var(--accent-pink); border:1px solid color-mix(in srgb,var(--accent-blue) 50%,#ffffff55)!important; background:radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--accent-blue) 25%,transparent),transparent 53%),radial-gradient(ellipse at 100% 100%,color-mix(in srgb,var(--glass-glow) 28%,transparent),transparent 70%),linear-gradient(145deg,color-mix(in srgb,var(--accent-blue) 25%,#12151e99),color-mix(in srgb,var(--accent-blue) 12%,#0b0e1699) 48%,color-mix(in srgb,var(--accent-pink) 20%,#12121d99))!important; box-shadow:inset 0 1px 1px #fff6,inset 1px 0 1px #d6e8ff2e,inset 0 -1px 0 #b0caff4d,0 7px 24px #03081766,0 0 22px color-mix(in srgb,var(--glass-glow) 18%,transparent)!important; backdrop-filter:blur(20px) saturate(155%); border-radius:14px!important }
-.project-card:nth-child(3n + 2),.result-folder:nth-child(3n + 2) { --glass-glow:var(--accent-blue) }
-.project-card:nth-child(3n),.result-folder:nth-child(3n) { --glass-glow:var(--accent-pink) }
+.project-card, .task-list button, .task-detail { --glass-glow:var(--accent-pink); border:1px solid color-mix(in srgb,var(--accent-blue) 50%,#ffffff55)!important; background:radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--accent-blue) 25%,transparent),transparent 53%),radial-gradient(ellipse at 100% 100%,color-mix(in srgb,var(--glass-glow) 28%,transparent),transparent 70%),linear-gradient(145deg,color-mix(in srgb,var(--accent-blue) 25%,#12151e99),color-mix(in srgb,var(--accent-blue) 12%,#0b0e1699) 48%,color-mix(in srgb,var(--accent-pink) 20%,#12121d99))!important; box-shadow:inset 0 1px 1px #fff6,inset 1px 0 1px #d6e8ff2e,inset 0 -1px 0 #b0caff4d,0 7px 24px #03081766,0 0 22px color-mix(in srgb,var(--glass-glow) 18%,transparent)!important; backdrop-filter:blur(20px) saturate(155%); border-radius:14px!important }
+.project-card:nth-child(3n + 2) { --glass-glow:var(--accent-blue) }
+.project-card:nth-child(3n) { --glass-glow:var(--accent-pink) }
 .project-card:hover { border-color:#d3e3ffbf!important; box-shadow:inset 0 1px 1px #fffb,0 8px 26px #03081766,0 0 26px color-mix(in srgb,var(--glass-glow) 28%,transparent)!important }
-#content :is(.project-card,.task-list,.result-card,.result-folder) :focus-visible { outline:2px solid #d5dfff; outline-offset:3px }
 .project-card { padding:20px; min-width:0; position:relative }
 .project-card-heading { align-items:center; gap:12px; margin-bottom:14px }
 .project-card-icon { display:grid; place-items:center; width:42px; height:42px; border-radius:10px; color:color-mix(in srgb,var(--accent-pink) 70%,white); background:linear-gradient(145deg,color-mix(in srgb,var(--accent-blue) 32%,transparent),color-mix(in srgb,var(--accent-pink) 35%,transparent)); border:1px solid #cad9ff75; box-shadow:inset 0 1px 1px #fff6,0 0 20px color-mix(in srgb,var(--accent-pink) 25%,transparent) }
@@ -18,25 +17,20 @@
 
 .project-tags { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:17px; min-height:24px }
 .project-tags>span { font-size:11px; color:#e7ecfc; border:1px solid #a4c5f72b; background:#bad7ff17; border-radius:7px; padding:4px 7px; max-width:100%; overflow-wrap:anywhere }
-.project-activity { display:flex; flex-wrap:wrap; gap:5px 12px; border-top:1px solid #c5d8fc38; padding-top:12px; font-size:11px; color:#d5e1f3; line-height:1.5 }
+.project-activity { display:flex; flex-wrap:wrap; align-items:center; gap:0 12px; border-top:1px solid #c5d8fc38; padding-top:9px; font-size:11px; color:#d5e1f3; line-height:24px }
 .project-activity time { flex-basis:100% }
-.project-attention { color:#ffd9a0 }
-.project-latest-result { display:flex; align-items:center; gap:7px; padding:7px 0!important; margin-top:4px; text-align:left; width:100%; min-width:0; color:#e6e7ff!important; font-size:11px!important }
-.project-latest-result svg { width:15px; height:15px; flex:none }.project-latest-result span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.project-card .project-progress { display:flex; justify-content:space-between; gap:8px; margin:14px 0 10px; padding-top:12px; border-top:1px solid #c5d8fc38; font-size:12px; color:#ecf1ff }
-.project-card .project-milestone-list { display:grid; gap:9px; margin:0 0 20px }
-.project-card .project-milestone-list label { display:flex; align-items:start; gap:9px; margin:0; color:#e3eaf9; font-size:12px; line-height:1.5 }
+.project-attention { min-height:24px; padding:0; color:#ffd9a0; font:inherit; text-align:left; cursor:pointer }
+.project-attention:hover { text-decoration:underline; text-underline-offset:3px }
+.tasks-button-detail { padding-left:8px; border-left:1px solid #ffffff24; color:#c7d4ec; font-weight:500 }
+.tasks-button-detail[data-attention] { color:#ffd9a0 }
 .project-card input[type=checkbox] { flex:none; width:15px; height:15px; margin-top:2px; accent-color:var(--accent-pink) }
 .project-card-footer { margin-top:auto; padding:0; border:0 }
-.project-notes-date { display:block; font-size:10px; color:#c4d2eb; margin-bottom:9px }
 .project-card-footer .project-actions { display:grid; grid-template-columns:1fr 36px; gap:8px; align-items:start }
 .project-card-footer .project-actions>button,.project-more>summary { display:flex; align-items:center; justify-content:center; min-height:38px; padding:8px 10px; background:linear-gradient(145deg,#c9e4ff26,#9ebcff18); border:1px solid #c1d7ff7a; box-shadow:inset 0 1px 1px #fff3,0 2px 9px #1e327455; border-radius:8px; color:#eef3ff; font-size:12px; cursor:pointer }
 .project-more>summary { list-style:none; letter-spacing:1px; padding:8px 5px }.project-more>summary::-webkit-details-marker { display:none }
 .project-more[open] { grid-column:1/-1 }.project-more[open]>summary { width:36px; margin-left:auto; margin-top:-46px }
 .project-more-content { margin-top:12px; padding-top:12px; border-top:1px solid #b7cfff42 }
 .project-more-content>.secondary { margin:0 8px 8px 0 }
-
-.project-more-content .project-decisions { font-size:12px }.project-more-content .project-decisions h3 { font-size:13px }
 .project-filters { grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr)); gap:16px }
 .project-filters input,.project-filters select { background:#17233b77; border-color:#9bb5f250 }
 .task-page { max-width:none }.task-layout { grid-template-columns:minmax(260px,.8fr) minmax(0,1.8fr); gap:24px }
@@ -48,25 +42,23 @@
 .task-tabs { display:flex; gap:6px; margin-bottom:22px }.task-tabs button { border:1px solid #b4c7ff45; border-radius:9px; background:#5c6c9c21; color:#d5dff5; min-height:38px; padding:8px 16px }.task-tabs button[aria-pressed=true] { color:#fff; background:linear-gradient(130deg,color-mix(in srgb,var(--accent-blue) 21%,transparent),color-mix(in srgb,var(--accent-pink) 30%,transparent)); border-color:#c4caff9c }
 .task-status { border-radius:7px; background:#19274055 }.task-status[data-status=needs-you],.task-status[data-status=stale] { color:#ffdda9; background:#ae7c3029 }
 .task-empty { padding:24px; border:1px solid #b1c6ff40; border-radius:12px; color:#dce5fb }
-.task-step { border-color:#b3c7f43d }.task-step p,.task-detail .field-hint { color:#c7d4ec }.result-file { background:linear-gradient(145deg,#bfdcff20,#a78cff18); color:#dfd1ff; text-shadow:0 0 18px #be93ffb3 }
+.task-step { border-color:#b3c7f43d }.task-step p,.task-detail .field-hint { color:#c7d4ec }
 @media(max-width:850px) { .task-layout { grid-template-columns:minmax(0,1fr) }.task-list { grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr)) } }
 @media(max-width:600px) {
   .project-filters { grid-template-columns:repeat(2,minmax(0,1fr)) }.project-filters>label:first-child { grid-column:1/-1 }
   .project-card { padding:20px }.task-detail { padding:18px }
 }
 @media(prefers-reduced-transparency:reduce) { .project-card,.task-list button,.task-detail { background:color-mix(in srgb,var(--accent-blue) 15%,#151820)!important; backdrop-filter:none } }
-
-#content[data-view=projects] .project-progress { flex-direction:row; justify-content:space-between }
-#content[data-view=projects] .project-card-footer { border:0; padding:0 }
+#content[data-view=projects] .project-card-footer { border:0; padding:14px 0 0 }
 #content[data-view=projects] .project-card { display:flex; flex-direction:column }
-#content[data-view=projects] .project-card-footer .project-actions { display:grid; grid-template-columns:minmax(0,1fr) 36px }
 #content[data-view=projects] .project-card-footer .project-actions>button { width:100% }
 #content[data-view=projects] .project-more { min-width:0 }
-.task-list .task-status { justify-self:start; width:auto }
+.task-list .task-status { justify-self:start; align-self:center; width:auto }
 #content:is([data-view=projects],[data-view=tasks],[data-view=results],[data-view=usage])>.page-background-layer::after { background:radial-gradient(ellipse at 12% 30%,color-mix(in srgb,var(--accent-blue) 23%,transparent),transparent 50%),radial-gradient(ellipse at 95% 80%,color-mix(in srgb,var(--accent-pink) 25%,transparent),transparent 55%),color-mix(in srgb,var(--accent-blue) 5%,#080a10d9) }
-#content[data-view=projects] #project-cards .project-card-footer .project-actions { grid-template-columns:minmax(0,1fr) 36px; padding:0; border:0 }
+#content[data-view=projects] #project-cards .project-card-footer .project-actions { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 38px; padding:0; border:0 }
+#content[data-view=projects] #project-cards .project-more[open] { grid-column:1/-1 }
+.page-back { margin-bottom:6px }.page-back .subtle { margin-left:-9px }
 /* Projects and Usage share the terminal sky without the page-wide veil. */
 #content:is([data-view=projects],[data-view=usage])>.page-background-layer::after { display:none }
 body[data-stars=on] #content:is([data-view=projects],[data-view=usage])>.page-background-layer>.panel-sky { opacity:.75 }
 body[data-textures=off] #content:is([data-view=projects],[data-view=usage])>.page-background-layer>.page-backdrop { background:var(--theme-pattern),var(--theme-surface) }
-#content[data-view=results] .results-grid:has(.result-folders),#content[data-view=results] .results-grid:has(.result-search-results) { grid-template-columns:minmax(0,1fr) }

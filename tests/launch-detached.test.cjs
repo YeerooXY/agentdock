@@ -14,7 +14,7 @@ test('app keeps running after its PowerShell launcher is closed', { skip: proces
     let count = 0;
     setInterval(() => {
       fs.writeFileSync('heartbeat.tmp', JSON.stringify({ pid: process.pid, count: ++count }));
-      fs.renameSync('heartbeat.tmp', 'heartbeat.json');
+      try { fs.renameSync('heartbeat.tmp', 'heartbeat.json'); } catch {} // the test is reading the file
     }, 50);
     setTimeout(() => process.exit(), 10000);
   `);
@@ -38,10 +38,11 @@ test('app keeps running after its PowerShell launcher is closed', { skip: proces
   const exited = once(parent, 'exit');
   parent.kill();
   await exited;
-  const before = JSON.parse(fs.readFileSync(heartbeat)).count;
-  await pause(250);
+  const beats = () => JSON.parse(fs.readFileSync(heartbeat)).count, before = beats();
+  // A busy computer can hold the app back for a moment.
+  for (let i = 0; i < 100 && beats() <= before; i++) await pause(50);
   process.kill(appPid, 0);
-  assert.ok(JSON.parse(fs.readFileSync(heartbeat)).count > before);
+  assert.ok(beats() > before);
 });
 
 test('failed detached launch returns an error without reporting an app PID', () => {

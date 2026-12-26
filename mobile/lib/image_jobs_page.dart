@@ -133,7 +133,7 @@ class _ImageJobsPageState extends State<ImageJobsPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${job['provider'] ?? 'Unknown'}${job['model'] == null ? '' : ' · ${job['model']}'}',
+                        '${job['provider'] ?? 'Unknown'}${job['model'] == null ? '' : ', ${job['model']}'}',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       if ((job['promptSummary'] as String? ?? '').isNotEmpty)

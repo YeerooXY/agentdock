@@ -1,6 +1,6 @@
 # Agent setup
 
-Reviewed 25 October 2026. This is a maintained catalog of prominent vendor CLIs and independent clients with documented Windows installation paths, not a market-share ranking or an exhaustive list of agents. Install choices are optional. Existing installations are detected; account sign-in remains in each provider's CLI.
+Checked 25 October 2026. Paddock can install these agents from their official sources and finds the ones you already have. Signing in happens in each agent. Any other program can run through **Custom command**.
 
 | Agent | Installer used by Paddock | Account/setup guide | Shared context and tools |
 | --- | --- | --- | --- |
@@ -17,9 +17,8 @@ Reviewed 25 October 2026. This is a maintained catalog of prominent vendor CLIs 
 | Cline | `cline` | [CLI overview](https://docs.cline.bot/usage/cli-overview) | Managed MCP entry; CLI inherits the session environment |
 | Factory Droid | `droid` | [Droid CLI quickstart](https://docs.factory.com/droid-cli/quickstart) | Appended instructions and managed MCP entry |
 | Pi | `@earendil-works/pi-coding-agent`, with install scripts disabled | [Quickstart](https://pi.dev/docs/latest/quickstart) | Appended instructions and managed MCP entry |
-| Gemini CLI | `@google/gemini-cli` | [Installation](https://geminicli.com/docs/get-started/installation/) | Managed MCP entry in `~/.gemini/settings.json`; Windows 11 24H2 or newer |
 
-Google's current Gemini CLI guidance directs free/personal users toward Antigravity. Paddock retains both choices. Qwen OAuth ended on 15 April 2026; use `/auth` to choose a currently supported provider. Z.AI is a model provider: choose OpenCode and connect the appropriate Z.AI account/provider inside it. See [Z.AI's OpenCode guide](https://docs.z.ai/devpack/tool/opencode). The Tools presets for Grok and Z.AI use their standard Chat Completions endpoints; a Coding Plan subscription is not a general-purpose API credit balance. [Z.AI supported tools](https://docs.z.ai/devpack/tool/others).
+Gemini CLI is no longer offered; Google points personal accounts to Antigravity. Qwen OAuth ended on 15 April 2026; use `/auth` to choose a currently supported provider. Z.AI is a model provider: choose OpenCode and connect the appropriate Z.AI account/provider inside it. See [Z.AI's OpenCode guide](https://docs.z.ai/devpack/tool/opencode). The Tools presets for Grok and Z.AI use their standard Chat Completions endpoints; a Coding Plan subscription is not a general-purpose API credit balance. [Z.AI supported tools](https://docs.z.ai/devpack/tool/others).
 
 Other clients remain available through Custom command. Aider, Goose and Mistral Vibe were also checked: [Aider](https://aider.chat/docs/install.html) and [Vibe](https://docs.mistral.ai/getting-started/quickstarts/vibe-code/install-cli) use Python/uv installation paths; [Goose](https://block.github.io/goose/) distributes its own desktop/CLI binaries. They are not checkbox installers in this release. Custom commands can receive `{instructions}` and `{mcp_config}` where supported. This distinction avoids claiming uniform MCP support for clients with different tool systems.
 
@@ -31,7 +30,7 @@ The wizard saves the project folder and default provider. Its launch checkbox op
 
 New managed consoles get a shared-tool bridge. Where a CLI has a session configuration option, Paddock uses it. Other clients receive only a `paddock` entry in their user MCP configuration, preserving other entries and keeping an original backup ending in `.paddock-backup`. A conflicting server name or invalid JSON stops automatic setup instead of overwriting it. Global entries reference session environment variables; no vault key is written into them. The bridge is available while its Paddock console is alive. Provider policies and project instructions still apply.
 
-MCP initialization includes instructions to fetch `dock_context`. Supported clients also receive the shared instruction file through their context/config options. Completion for the additional clients uses `dock/notify`; it depends on the agent making that call. Codex and Claude retain their native completion/usage hooks. Only Codex and Claude resume exact saved chat IDs. Other clients reopen their folder and selected model in a fresh session; their own session picker may reopen prior chats. Account quota widgets remain Codex/Claude only; unknown provider limits are not fabricated.
+MCP initialization includes instructions to fetch `dock_context`. Supported clients also receive the shared instruction file through their context/config options. Completion for the additional clients uses `dock/notify`; it depends on the agent making that call. Codex and Claude retain their native completion/usage hooks. Codex, Claude Code and Antigravity continue their saved chat. Other clients reopen their folder and selected model in a fresh session; their own session picker may reopen prior chats. Account quota widgets remain Codex/Claude only; unknown provider limits are not fabricated.
 
 ## Agent-assisted configuration
 

@@ -11,6 +11,7 @@ const { cachedAntigravityConversation } = require('./antigravity-session.cjs');
 const { prepareCodexSession } = require('./codex-session.cjs');
 const { defaultId } = require('./account-profiles.cjs');
 const { psQuote, realRoot } = require('./platform.cjs');
+const { moveFile } = require('./move-file.cjs');
 const { cleanWorktree } = require('./worktrees.cjs');
 const { previewUrl } = require('./web-preview.cjs');
 const { ordinaryConsole } = require('./worker-sessions.cjs');
@@ -290,7 +291,7 @@ class Sessions extends EventEmitter {
       if (this.contexts.get(item.id) === summary) return;
       for (const name of names) {
         const file = path.join(this.root, 'sessions', item.id, name); temp = file + '.tmp';
-        fs.writeFileSync(temp, summary, { mode: 0o600 }); fs.renameSync(temp, file);
+        fs.writeFileSync(temp, summary, { mode: 0o600 }); moveFile(temp, file);
       }
       this.contexts.set(item.id, summary);
     } catch {

@@ -12,7 +12,7 @@ const { usageEnvironment } = require('./subscription-usage.cjs');
 const { collectChanges, reviewBrief, reviewerLaunch, parseReply, progressStream, progressLog, appendLog, killTree, redactText, REVIEWERS, git: runGit } = require('./delegation.cjs');
 const { defaults: routingDefaults, suggestAssignment, accountAllowance } = require('./task-routing.cjs');
 const { TASK_SCHEMA_VERSION, ATTEMPT_SCHEMA_VERSION, STEERING_SCHEMA_VERSION, attemptId, migrateTaskRecord } = require('./task-contracts.cjs');
-const { STRATA_MODEL, strataConfig, validOpenCodeTaskModel } = require('./local-models.cjs');
+const { STRATA_MODEL, localProblem, strataConfig, validOpenCodeTaskModel } = require('./local-models.cjs');
 const { checkLaunch, checkOutcome } = require('./worker-checks.cjs');
 const { taskPermissions, permissionRoute, sandboxedCheck, validationEnvironment } = require('./task-permissions.cjs');
 const { prepareScratch, importChanges, shareFiles } = require('./task-files.cjs');
@@ -264,12 +264,12 @@ class TaskLoop extends EventEmitter {
   }
   assignment(raw, role, candidates = this.candidates()) {
     const account = candidates.find(choice => TASK_PROVIDERS.includes(choice.provider) && choice.id === raw?.accountId && choice.installed !== false && choice.signedIn !== false && choice.available !== false);
-    if (!account) throw new Error(`Choose an available ${role} account. Strata requires a saved local API; cloud agents require sign-in.`);
+    if (!account) throw new Error(localProblem(candidates.find(choice => choice.id === raw?.accountId)) || `Choose an available ${role} account. A local model needs its server running; cloud agents need sign-in.`);
     const allowance = accountAllowance(account.id, this.getLimits(), this.now());
     if (allowance.blocked) throw new QuotaError(`Quota is exhausted for ${account.label || account.id}. Choose another account or refresh usage after it resets.`);
     const model = input(raw.model || account.model || '', 120, 'a model');
     if (model && (!/^[\w.:/-]{1,120}$/.test(model) || model.startsWith('-'))) throw new Error('Use a model name with letters, numbers, dots, colons, slashes, underscores or dashes.');
-    if (account.provider === 'opencode' && !validOpenCodeTaskModel(account.id, model)) throw new Error('Choose a model supported by this OpenCode account. Strata uses strata/local.');
+    if (account.provider === 'opencode' && !validOpenCodeTaskModel(account.id, model)) throw new Error('Choose a model supported by this OpenCode account. The local model is strata/local.');
     if (model === STRATA_MODEL) strataConfig(this.getProfiles());
     // Native Claude/Codex support a general effort control. Other providers need model-specific variant evidence.
     const discovered = account.models?.find(item => item.id === model);

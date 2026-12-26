@@ -4,9 +4,10 @@ const fs = require('node:fs'), path = require('node:path'), vm = require('node:v
 function fixture(call) {
   const errors = [];
   const source = fs.readFileSync(path.join(__dirname, '../src/worker-composer.js'), 'utf8')
-    .replace("import './worker-composer.css';", '').replace('export function workerComposer', 'function workerComposer');
+    .replace(/^import .*$/gm, '').replace('export function workerComposer', 'function workerComposer');
   const factory = vm.runInNewContext(source + '\nworkerComposer;', {
     crypto: { randomUUID: require('node:crypto').randomUUID },
+    setBusy(button, on = true) { button.busy = on; },
     document: { createElement() {
       const fields = { textarea: { value: '', listeners: {}, addEventListener(name, fn) { this.listeners[name] = fn; } },
         button: {}, '[role="status"]': {} };

@@ -57,13 +57,14 @@ function desktopSystemCommands(h) {
     },
     'docs': async payload => {
       const urls = { codex: 'https://learn.chatgpt.com/docs/codex/cli', claude: 'https://code.claude.com/docs/en/overview', openai: 'https://developers.openai.com/api/docs/pricing', anthropic: 'https://platform.claude.com/docs/en/about-claude/pricing' };
-      Object.assign(urls, { tailscale: 'https://tailscale.com/download', duckdns: 'https://www.duckdns.org/', 'mobile-guide': 'https://github.com/YeerooXY/agentdock/blob/main/docs/android-setup.md', 'android-download': 'https://github.com/YeerooXY/agentdock/releases' });
+      Object.assign(urls, { tailscale: 'https://tailscale.com/download', 'mobile-guide': 'https://github.com/YeerooXY/agentdock/blob/main/docs/android-setup.md', 'android-download': 'https://github.com/YeerooXY/agentdock/releases' });
       for (const item of integrationDefinitions) urls[item.id] = item.docs;
       for (const item of creativeTools) urls[item.id] = item.docs;
       for (const item of recommendedTools) urls[item.id] = item.docs;
       for (const item of cliCatalog) urls[item.id] = item.docs;
       urls.zai = 'https://docs.z.ai/devpack/tool/opencode';
       urls.strata = 'https://github.com/Niko1221/Strata/blob/main/docs/INSTALL.md';
+      Object.assign(urls, { ollama: 'https://ollama.com/download', lmstudio: 'https://lmstudio.ai/download' });
       Object.assign(urls, { 'key-notion': 'https://www.notion.so/profile/integrations', 'key-stripe': 'https://dashboard.stripe.com/apikeys', 'key-github': 'https://github.com/settings/personal-access-tokens/new' });
       if (!urls[payload]) throw new Error('Unknown documentation link.'); await shell.openExternal(urls[payload]); return NO_VALUE;
     }

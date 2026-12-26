@@ -8,20 +8,20 @@ All 14 catalogue entries were detected by the updated Paddock installer module. 
 
 | CLI | Version | Executable | Distribution and official source |
 | --- | --- | --- | --- |
-| Codex | 0.163.0 | `C:\Users\7yeer\AppData\Roaming\npm\node_modules\@openai\codex\node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc\bin\codex.exe` | Existing install; left unchanged. [Codex CLI](https://learn.chatgpt.com/docs/codex/cli) |
-| Claude Code | 2.1.310 | `C:\Users\7yeer\.local\bin\claude.exe` | Existing install; left unchanged. [Claude setup](https://code.claude.com/docs/en/setup) |
-| Google Antigravity | 1.4.7 | `C:\Users\7yeer\AppData\Local\agy\bin\agy.exe` | Official PowerShell installer, [CLI install](https://antigravity.google/docs/cli/install/) |
-| GitHub Copilot | 1.0.103 | `C:\Users\7yeer\AppData\Roaming\Paddock\agents\copilot\node_modules\.bin\copilot.cmd` | `@github/copilot`; [CLI quickstart](https://docs.github.com/en/copilot/get-started/cli-quickstart) |
-| OpenCode V1 | 1.19.4 | `C:\Users\7yeer\AppData\Roaming\Paddock\agents\opencode\node_modules\.bin\opencode.cmd` | `opencode-ai`; [V1 documentation](https://opencode.ai/docs/) |
-| Cursor | 2026.10.22-27dcf5f | `C:\Users\7yeer\AppData\Local\cursor-agent\cursor-agent.cmd` | Official Windows installer; [CLI installation](https://cursor.com/docs/cli/installation) and [Windows installer](https://cursor.com/install?win32=true) |
-| Grok Build | 1.0.70 (f50904eaee6c) | `C:\Users\7yeer\.grok\bin\grok.exe` | Official native PowerShell installer; [xAI CLI overview](https://docs.x.ai/build/overview) |
-| Kiro | 2.34.0 | `C:\Users\7yeer\AppData\Local\Kiro-Cli\kiro-cli.exe` | Existing per-user install; left unchanged. [CLI setup](https://kiro.dev/docs/cli/setup/) |
-| Qwen Code | 0.26.1 | `C:\Users\7yeer\AppData\Roaming\Paddock\agents\qwen\node_modules\.bin\qwen.cmd` | `@qwen-code/qwen-code`; [official quickstart](https://qwenlm.github.io/qwen-code-docs/en/users/quickstart/) |
-| Kimi Code | 2.3.1 | `C:\Users\7yeer\.kimi-code\bin\kimi.exe` | Official PowerShell installer; [maintained Kimi Code CLI guide](https://github.com/MoonshotAI/kimi-code/blob/main/docs/en/guides/getting-started.md) |
-| Cline | 3.0.73 | `C:\Users\7yeer\AppData\Roaming\Paddock\agents\cline\node_modules\.bin\cline.cmd` | `cline`; [CLI overview](https://docs.cline.bot/usage/cli-overview) |
-| Factory Droid | 0.249.0 | `C:\Users\7yeer\AppData\Roaming\Paddock\agents\droid\node_modules\.bin\droid.cmd` | `droid`; [Droid CLI quickstart](https://docs.factory.com/droid-cli/quickstart) |
-| Pi | 1.4.0 | `C:\Users\7yeer\AppData\Roaming\Paddock\agents\pi\node_modules\.bin\pi.cmd` | `@earendil-works/pi-coding-agent`, installed with lifecycle scripts disabled; [quickstart](https://pi.dev/docs/latest/quickstart) |
-| Gemini CLI | 0.65.0 | `C:\Users\7yeer\AppData\Roaming\Paddock\agents\gemini\node_modules\.bin\gemini.cmd` | `@google/gemini-cli`; [installation](https://geminicli.com/docs/get-started/installation/) |
+| Codex | 0.163.0 | `%USERPROFILE%\AppData\Roaming\npm\node_modules\@openai\codex\node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc\bin\codex.exe` | Existing install; left unchanged. [Codex CLI](https://learn.chatgpt.com/docs/codex/cli) |
+| Claude Code | 2.1.310 | `%USERPROFILE%\.local\bin\claude.exe` | Existing install; left unchanged. [Claude setup](https://code.claude.com/docs/en/setup) |
+| Google Antigravity | 1.4.7 | `%USERPROFILE%\AppData\Local\agy\bin\agy.exe` | Official PowerShell installer, [CLI install](https://antigravity.google/docs/cli/install/) |
+| GitHub Copilot | 1.0.103 | `%USERPROFILE%\AppData\Roaming\Paddock\agents\copilot\node_modules\.bin\copilot.cmd` | `@github/copilot`; [CLI quickstart](https://docs.github.com/en/copilot/get-started/cli-quickstart) |
+| OpenCode V1 | 1.19.4 | `%USERPROFILE%\AppData\Roaming\Paddock\agents\opencode\node_modules\.bin\opencode.cmd` | `opencode-ai`; [V1 documentation](https://opencode.ai/docs/) |
+| Cursor | 2026.10.22-27dcf5f | `%USERPROFILE%\AppData\Local\cursor-agent\cursor-agent.cmd` | Official Windows installer; [CLI installation](https://cursor.com/docs/cli/installation) and [Windows installer](https://cursor.com/install?win32=true) |
+| Grok Build | 1.0.70 (f50904eaee6c) | `%USERPROFILE%\.grok\bin\grok.exe` | Official native PowerShell installer; [xAI CLI overview](https://docs.x.ai/build/overview) |
+| Kiro | 2.34.0 | `%USERPROFILE%\AppData\Local\Kiro-Cli\kiro-cli.exe` | Existing per-user install; left unchanged. [CLI setup](https://kiro.dev/docs/cli/setup/) |
+| Qwen Code | 0.26.1 | `%USERPROFILE%\AppData\Roaming\Paddock\agents\qwen\node_modules\.bin\qwen.cmd` | `@qwen-code/qwen-code`; [official quickstart](https://qwenlm.github.io/qwen-code-docs/en/users/quickstart/) |
+| Kimi Code | 2.3.1 | `%USERPROFILE%\.kimi-code\bin\kimi.exe` | Official PowerShell installer; [maintained Kimi Code CLI guide](https://github.com/MoonshotAI/kimi-code/blob/main/docs/en/guides/getting-started.md) |
+| Cline | 3.0.73 | `%USERPROFILE%\AppData\Roaming\Paddock\agents\cline\node_modules\.bin\cline.cmd` | `cline`; [CLI overview](https://docs.cline.bot/usage/cli-overview) |
+| Factory Droid | 0.249.0 | `%USERPROFILE%\AppData\Roaming\Paddock\agents\droid\node_modules\.bin\droid.cmd` | `droid`; [Droid CLI quickstart](https://docs.factory.com/droid-cli/quickstart) |
+| Pi | 1.4.0 | `%USERPROFILE%\AppData\Roaming\Paddock\agents\pi\node_modules\.bin\pi.cmd` | `@earendil-works/pi-coding-agent`, installed with lifecycle scripts disabled; [quickstart](https://pi.dev/docs/latest/quickstart) |
+| Gemini CLI | 0.65.0 | `%USERPROFILE%\AppData\Roaming\Paddock\agents\gemini\node_modules\.bin\gemini.cmd` | `@google/gemini-cli`; [installation](https://geminicli.com/docs/get-started/installation/) |
 
 The npm CLIs are stored in their separate Paddock-owned `agents/<id>` directories. Native installers use vendor-selected locations. The managed-download inventory records Paddock installer workspaces and exact executable paths; it does not claim shared parent directories or the existing Codex, Claude Code or Kiro installations as downloads owned by Paddock. The previous Kiro workspace record was reconciled to the existing per-user executable without reinstalling Kiro.
 

@@ -1,6 +1,7 @@
 ﻿let renderProjectWorkspace, workspaceView;
 const loadWorkspace = () => workspaceView ||= import('./project-workspace.js').then(module => { renderProjectWorkspace = module.renderProjectWorkspace; });
 import { openExecutionReport } from '../ui/execution-report.js';
+import { setBusy } from '../ui/busy.js';
 
 export function projectWorkspaceController({ call, getState, getPage, renderPage, escape, icon, toast }) {
   let selected = '', knowledge = null, stamp = '', request = 0, policy = '', status = 'idle', errorText = '', knowledgeEpoch;
@@ -74,19 +75,20 @@ export function projectWorkspaceController({ call, getState, getPage, renderPage
     const button = event.target.closest('button'); if (!button) return;
     if (button.dataset.projectInspect) { show(button.dataset.projectInspect); return; }
     if (button.hasAttribute('data-project-back')) { const id = selected; selected = ''; observePolicy(); renderPage(); (document.querySelector(`[data-project-inspect="${CSS.escape(id)}"]`) || heading())?.focus(); return; }
-    if (!current() || !button.closest('[data-project-workspace]')) return;
+    if (!current() || !button.closest('[data-project-workspace]') || button.getAttribute('aria-disabled') === 'true') return;
     const key = focusKey(button), wasFocused = document.activeElement === button;
     try {
+      if (button.hasAttribute('data-project-knowledge-enable')) { await call('settings', { knowledgeMode: 'read' }); return; }
       if (button.hasAttribute('data-project-knowledge-retry')) { status = 'idle'; await loadKnowledge(); return; }
       if (button.hasAttribute('data-project-knowledge-more')) { await loadKnowledge(knowledge?.nextCursor); return; }
       if (button.dataset.projectInventory) {
-        button.disabled = true; const ticket = ++request, id = selected, version = policyKey();
+        button.setAttribute('aria-disabled', 'true'); const ticket = ++request, id = selected, version = policyKey();
         const value = await call('knowledge.inventory', { id });
         if (ticket !== request || policyKey() !== version) return;
         knowledge = value; status = 'ready'; errorText = ''; refresh();
       }
       if (button.dataset.projectInitialize) {
-        button.disabled = true; ++request; const id = selected, version = policyKey();
+        button.setAttribute('aria-disabled', 'true'); ++request; const id = selected, version = policyKey();
         await call('knowledge.initialize', { id });
         if (policyKey() !== version || selected !== id || getPage() !== 'projects') return;
         status = 'idle'; await loadKnowledge();
@@ -103,20 +105,20 @@ export function projectWorkspaceController({ call, getState, getPage, renderPage
       }
     } catch (error) { toast(error.message, true); }
     finally {
-      if (button.isConnected) button.disabled = false;
+      button.removeAttribute('aria-disabled');
       if (wasFocused && (document.activeElement === document.body || !button.isConnected) && !document.querySelector('dialog[open]')) restore(key);
     }
   });
   document.addEventListener('change', async event => {
     const select = event.target.closest('[data-project-knowledge-mode]'); if (!select || !current()) return;
-    const id = selected, previous = current().knowledgeMode || 'inherit', key = focusKey(select); select.disabled = true;
+    const id = selected, previous = current().knowledgeMode || 'inherit', key = focusKey(select); setBusy(select);
     try {
       await call('projects.knowledgeMode', { id, mode: select.value });
       observePolicy();
       if (getPage() === 'projects' && selected === id) refresh();
     } catch (error) { select.value = previous; toast(error.message, true); }
     finally {
-      if (select.isConnected) select.disabled = false;
+      setBusy(select, false);
       if (getPage() === 'projects' && selected === id && !document.querySelector('dialog[open]')) restore(key);
     }
   });

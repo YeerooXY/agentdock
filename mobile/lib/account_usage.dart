@@ -112,7 +112,7 @@ const _usageStatus = {
 };
 const _staleWhy = {
   'check-failed': 'The last check failed.', 'no-observation': 'No reading time.',
-  'reset-passed': 'A reset time has passed.', 'old': 'Older than five minutes.',
+  'reset-passed': 'A reset time has passed.', 'age': 'No recent check.',
 };
 
 /// The status chip text, or '' when current. Status comes from the PC.
@@ -122,6 +122,57 @@ String usageStatusLabel(Map<dynamic, dynamic> check) {
   if (status == 'current' || status == 'refreshing') return '';
   if (status == 'unsupported' && check['reason'] == 'no-source') return 'No quota source';
   return _usageStatus[status] ?? 'Not checked';
+}
+
+/// What an account has left, in the words of the PC's switch menu
+/// (src/account-allowance.js). `left` is null while it is unknown.
+({double? left, String text}) accountAllowance(
+  Object? usage,
+  Object? accountId,
+  DateTime now,
+) {
+  const unknown = (left: null, text: 'Limits not checked yet');
+  final account = (usage is List ? usage : const [])
+      .whereType<Map>()
+      .where((item) => item['id'] == accountId)
+      .firstOrNull;
+  if (account == null) return unknown;
+  final provider = '${account['provider'] ?? ''}';
+  final check = account['check'] is Map ? account['check'] as Map : const {};
+  // A limit of one model does not stop the whole Claude or Codex account.
+  final oneModel = RegExp(r'^model-|^seven_day_(?:opus|sonnet|oauth_apps)$');
+  final windows = (account['windows'] is List ? account['windows'] as List : const [])
+      .whereType<Map>()
+      .where(
+        (w) =>
+            !['codex', 'claude'].contains(provider) ||
+            w['modelGroup'] == null && !oneModel.hasMatch('${w['key'] ?? ''}'),
+      )
+      .toList();
+  if (windows.isEmpty) {
+    return check['status'] == 'sign-in'
+        ? (left: null, text: 'Sign in needed')
+        : unknown;
+  }
+  final group = provider == 'copilot'
+      ? [
+          windows.where((w) => w['key'] == 'chat').firstOrNull ??
+              windows.first,
+        ]
+      : windows.where((w) => w['modelGroup'] == windows.first['modelGroup']).toList();
+  final main = sortedUsageWindows(group).first;
+  if (main['unlimited'] == true) return (left: 100, text: 'No limit');
+  final used = usagePercent(main['usedPercent']);
+  if (used == null || check['staleReason'] == 'reset-passed') return unknown;
+  final reset = usageDate(main['resetsAt']);
+  final parts = [
+    '${used == 100 ? 'Used up' : '${(100 - used).round()}% left'}'
+        ' (${main['label'] is String && (main['label'] as String).isNotEmpty ? main['label'] : windowLabel(main['minutes'])})',
+    if (reset != null && reset.isAfter(now))
+      'resets in ${usageSpan(reset.difference(now))}',
+    if (check['stale'] == true) 'old reading',
+  ];
+  return (left: 100 - used, text: parts.join(', '));
 }
 
 /// Why a stale reading is shown; the PC's own message for an open other account.

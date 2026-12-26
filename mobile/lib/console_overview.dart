@@ -13,6 +13,19 @@ String consoleOverviewState(Map<String, dynamic> session) {
   return session['state'] as String? ?? 'unknown';
 }
 
+/// The state in words and its colour.
+(String, Color) consoleStateLabel(Map<String, dynamic>? session) =>
+    switch (session == null ? 'closed' : consoleOverviewState(session)) {
+      'working' || 'active' => ('Working', blue),
+      'ready' => ('Ready', const Color(0xff74c69a)),
+      'open' => ('Open', muted),
+      'idle' => ('Idle', muted),
+      'attention' => ('Needs you', const Color(0xffffcd75)),
+      'error' => ('Error', const Color(0xffff8a94)),
+      'ended' || 'closed' => ('Ended', muted),
+      _ => ('Unknown', muted),
+    };
+
 /// Read parsed cells from the tail, without serializing the whole scrollback.
 String consoleLastLine(Terminal terminal) {
   final lines = terminal.buffer.lines;
@@ -80,7 +93,9 @@ class _ConsoleOverviewState extends State<ConsoleOverview> {
               ? ConsoleFilter.needsYou
               : ConsoleFilter.all);
       final visible = sessions.where(filter.matches).toList();
-      return CustomScrollView(
+      // A tablet's console pane has its own button while nothing is open.
+      final tablet = MediaQuery.sizeOf(context).shortestSide >= 600;
+      final list = CustomScrollView(
         controller: _scroll,
         key: const PageStorageKey('all-consoles-scroll'),
         slivers: [
@@ -90,32 +105,22 @@ class _ConsoleOverviewState extends State<ConsoleOverview> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text('All consoles',
-                            style: Theme.of(context).textTheme.titleMedium),
-                      ),
-                      IconButton(
-                        tooltip: 'New console',
-                        onPressed: client.connected ? widget.onNewConsole : null,
-                        icon: const Icon(Icons.add),
-                      ),
-                    ],
-                  ),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    children: [
-                      for (final value in ConsoleFilter.values)
-                        FilterChip(
-                          key: ValueKey('console-filter-${value.name}'),
-                          label: Text('${value.label} ${sessions.where(value.matches).length}'),
-                          selected: filter == value,
-                          onSelected: (_) => setState(() => _filter = value),
-                        ),
-                    ],
-                  ),
+                  if (sessions.isNotEmpty)
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: [
+                        for (final value in ConsoleFilter.values)
+                          FilterChip(
+                            key: ValueKey('console-filter-${value.name}'),
+                            showCheckmark: false,
+                            labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                            label: Text('${value.label} ${sessions.where(value.matches).length}'),
+                            selected: filter == value,
+                            onSelected: (_) => setState(() => _filter = value),
+                          ),
+                      ],
+                    ),
                 ],
               ),
             ),
@@ -124,12 +129,33 @@ class _ConsoleOverviewState extends State<ConsoleOverview> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text(sessions.isEmpty ? 'No consoles' : 'No matching consoles',
-                    style: const TextStyle(color: muted)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(switch (filter) {
+                      _ when sessions.isEmpty => 'No console is open on this PC.',
+                      ConsoleFilter.needsYou => 'No console needs you.',
+                      ConsoleFilter.working => 'No console is working.',
+                      _ => 'No console is ready.',
+                    }, style: const TextStyle(color: muted)),
+                    const SizedBox(height: 12),
+                    if (sessions.isEmpty && !tablet)
+                      FilledButton(
+                        onPressed: client.connected ? widget.onNewConsole : null,
+                        child: const Text('New console'),
+                      ),
+                    if (sessions.isNotEmpty)
+                      OutlinedButton(
+                        onPressed: () => setState(() => _filter = ConsoleFilter.all),
+                        child: const Text('Show all consoles'),
+                      ),
+                  ],
+                ),
               ),
             ),
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            // Room for the button, so it never covers the last console.
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 84),
             sliver: SliverList.builder(
               itemCount: visible.length,
               itemBuilder: (context, index) {
@@ -140,20 +166,11 @@ class _ConsoleOverviewState extends State<ConsoleOverview> {
                     .where((p) => p['id'] == session['projectId'])
                     .firstOrNull;
                 final color = projectColor(project?['color']);
-                final (label, statusColor) = switch (consoleOverviewState(session)) {
-                  'working' || 'active' => ('Working', blue),
-                  'ready' => ('Ready', const Color(0xff74c69a)),
-                  'open' => ('Open', muted),
-                  'idle' => ('Idle', muted),
-                  'attention' => ('Needs you', const Color(0xffffcd75)),
-                  'error' => ('Error', const Color(0xffff8a94)),
-                  'ended' || 'closed' => ('Ended', muted),
-                  _ => ('Unknown', muted),
-                };
+                final (label, statusColor) = consoleStateLabel(session);
                 final details = [
                   session['modelName'] ?? session['model'],
                   session['accountLabel'],
-                ].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
+                ].whereType<String>().where((s) => s.isNotEmpty).join(', ');
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: DockFrame(
@@ -233,6 +250,22 @@ class _ConsoleOverviewState extends State<ConsoleOverview> {
               },
             ),
           ),
+        ],
+      );
+      return Stack(
+        children: [
+          Positioned.fill(child: list),
+          if (sessions.isNotEmpty)
+            Positioned(
+              right: 16,
+              bottom: 16,
+              child: FloatingActionButton(
+                heroTag: null,
+                tooltip: 'New console',
+                onPressed: client.connected ? widget.onNewConsole : null,
+                child: const Icon(Icons.add),
+              ),
+            ),
         ],
       );
     },

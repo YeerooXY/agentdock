@@ -30,6 +30,8 @@
 @import './routing-controls.css';
 @import './selection.css';
 @import './console-chooser.css';
+@import './focus.css';
+@import './touch.css';
 
 /* Project workspace uses the existing surfaces and controls. */
 .project-workspace { padding: clamp(16px, 3vw, 32px); }
@@ -40,6 +42,6 @@
 .project-workspace p, .project-workspace code { overflow-wrap:anywhere; white-space:pre-wrap; }
 .knowledge-entry { display:flex; justify-content:space-between; gap:16px; align-items:center; }
 .project-knowledge-control { max-width:360px; display:grid; gap:8px; margin-bottom:16px; }
-.project-workspace :focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
 
 .project-knowledge-actions { margin-bottom:12px; }
+.project-knowledge-content > .field-hint + .primary { margin-top:16px; }

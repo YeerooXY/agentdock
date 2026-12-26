@@ -12,8 +12,5 @@
 #ssh-form button { min-height: 40px; }
 #ssh-form .toggle-row { display: flex; gap: 12px; margin: 14px 0; }
 #ssh-form .toggle-row input { width: 33px; height: 20px; flex: 0 0 auto; }
-.ssh-host { padding: 16px 0; border-top: 1px solid #37304c; overflow-wrap: anywhere; }
-.ssh-host strong { color: #e6a6db; }
-.ssh-host .button-row { display: flex; flex-wrap: wrap; gap: 10px; }
 .ssh-code { display: block; padding: 12px; background: #030306; border: 1px solid #574879; border-radius: 8px; overflow-wrap: anywhere; white-space: normal; }
 @media (max-width: 520px) { #ssh-dialog .form-pair { grid-template-columns: 1fr; } #ssh-dialog { padding: 16px; } }

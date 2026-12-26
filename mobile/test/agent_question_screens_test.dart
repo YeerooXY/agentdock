@@ -118,6 +118,28 @@ void main() {
     });
   });
 
+  // A side question replaces the message box, so nothing separates its panel
+  // from the messages above it (reported on 25 December 2026).
+  test('a side question is not a choice', () {
+    const turn =
+        '  Do you want me to push this fix to GitHub?\n\n'
+        '✻ Churned for 9m 17s · done 9:33 PM · 2 shells\n  still running\n\n';
+    const asked = '/btw home alone 2 has 4k picture rate which';
+    for (final (name, text) in [
+      ('answering', '$turn❯ $asked\n\n  $asked …\n\n    ✻ Answering…\n\n  esc to close'),
+      ('answered', '$turn❯ $asked\n\n  $asked …\n\n    The first one.\n\n  esc to close'),
+      ('scrolling', '$turn❯ $asked\n\n  $asked …\n\n    The first one.\n\n  ↑/↓ to scroll · esc to close'),
+      ('older footer', '$turn❯ $asked\n\n  $asked\n\n    The first one.\n\n  Space, Enter, or Escape to dismiss'),
+      ('below an earlier message', '$turn❯ push it\n\n  $asked …\n\n    ✻ Answering…\n\n  esc to close'),
+      ('another command panel', '$turn❯ /usage\n\n  Current session\n  19% used\n\n  Esc to cancel'),
+    ]) {
+      expect(parseAgentDialog(text, 'claude'), isNull, reason: name);
+    }
+    // A list that closes with Esc still offers its rows.
+    const list = ' Background tasks\n\n ❯ Dev server\n   Tests\n\n ↑/↓ to select · Enter to view · Esc to close';
+    expect(parseAgentDialog(list, 'claude')!.options.map((o) => o.label), ['Dev server', 'Tests']);
+  });
+
   test('screens without a choice show none', () {
     for (final name in [
       'idle-60x24--prose',

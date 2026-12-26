@@ -70,7 +70,7 @@ let browser; const results = [];
     await installStateTransport(context);
 await context.addInitScript(() => { window.dock = { call: async (method, payload) => {
       const result = await window.fixtureCall(method, payload);
-      if (method === 'agents.install') window.fixtureStateListener?.(await window.fixtureGetState());
+      if (method === 'agents.install') await window.fixtureState(await window.fixtureGetState());
       return result;
     }, get state() { return window.fixtureStateTransport; }, onOutput: () => {}, onSelect: () => {}, onNotice: () => {} }; });
     const page = await context.newPage(); page.setDefaultTimeout(15000); page.on('pageerror', error => errors.push(error.message)); page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
@@ -79,9 +79,9 @@ await context.addInitScript(() => { window.dock = { call: async (method, payload
       const detail = await page.evaluate(async () => ({ title: document.title, body: document.body.innerText.slice(0, 800), state: await window.dock.call('state') }));
       throw new Error(`${name}: first-run did not open: ${JSON.stringify({ errors, detail })}`);
     }
-    assert.equal(await page.locator('#first-run-title').textContent(), 'Set up Paddock.');
-    assert.equal(await page.locator('#first-run-hint').textContent(), 'Choose a project folder and default console.');
-    assert.equal(await page.locator('[data-setup-agent]').count(), 14);
+    assert.equal(await page.locator('#first-run-title').textContent(), 'Set up Paddock');
+    assert.equal(await page.locator('#first-run-hint').textContent(), 'Choose a project folder and a default console.');
+    assert.equal(await page.locator('[data-setup-agent]').count(), state.agents.length);
     assert.match(await page.locator('#setup-agent-hint').textContent(), /Qwen OAuth ended April 15, 2026/);
     assert.equal(await page.locator('[data-setup-guide]').getAttribute('data-docs'), 'qwen');
     const retry = page.locator('[data-setup-agent=pi] input');

@@ -1,6 +1,6 @@
 # Screen previews
 
-Choose **Tools → Screen previews** on the PC. **Preview vague design requests** is on by default: when you ask an agent to “improve this screen”, its shared instructions ask it to inspect the screen and try a preview before making a substantial redesign. Review the image and tell the agent what to keep or change. A precise change request can proceed directly. This is agent guidance, not an automatic approval gate or a guarantee that every agent can generate images.
+Open **Settings → Previews** on the PC. **Preview vague design requests** is on by default: when you ask an agent to “improve this screen”, its shared instructions ask it to inspect the screen and try a preview before making a substantial redesign. Review the image and tell the agent what to keep or change. A precise change request can proceed directly. This is agent guidance, not an automatic approval gate or a guarantee that every agent can generate images.
 
 ## Choose a generator
 
@@ -9,10 +9,10 @@ Choose **Tools → Screen previews** on the PC. **Preview vague design requests*
 | Agent's own generator first | No new Paddock key | The agent uses its image tool and shows the generated image. Meshy is the fallback if the tool is unavailable or fails. |
 | OpenAI | Saved API key and image model | Direct Images edit request using the reference screenshot. Default model: `gpt-image-2.5-flare`. API billing is separate from CLI subscriptions. |
 | Gemini / Nano Banana | Saved Gemini API key and image model | Direct Interactions request with the screenshot; `store:false`. Default model: `gemini-nano-banana-2.1`. |
-| Meshy | Tools → Screen previews → Meshy CLI sign-in | Uses the existing image-to-image job flow and Meshy credits. Its CLI sign-in is separate from the Meshy MCP API key. |
+| Meshy | Settings → Previews → Meshy CLI sign-in | Uses the existing image-to-image job flow and Meshy credits. Its CLI sign-in is separate from the Meshy MCP API key. |
 | Compatible image API | Model, endpoint, optional saved key | Requires the OpenAI Images **JSON edit** request shape and a base64 image response. HTTPS is required, except loopback HTTP for local services. Multipart-only or URL-only APIs need an adapter. |
 
-Add credentials directly in **Keys**, then select their names here. The model field is editable because availability depends on the provider and account. Saving preferences makes no provider call. An agent can prepare an `image` setup request; **Apply settings** in Tools commits your choice.
+Save keys in **Settings → Models and keys**, then choose their names here. The model field is editable because availability depends on the provider and account. Saving preferences makes no provider call. An agent can prepare an `image` setup request; **Apply settings** in Tools commits your choice.
 
 Provider contracts checked on 18 October 2026: [OpenAI image edits](https://developers.openai.com/api/reference/resources/images/methods/edit), [Gemini image generation](https://ai.google.dev/gemini-api/docs/image-generation), [Interactions API](https://ai.google.dev/api/interactions-api). Provider access and image quality were not tested with paid calls.
 

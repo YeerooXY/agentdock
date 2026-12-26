@@ -47,20 +47,23 @@ class ConsoleTitle extends StatelessWidget {
                 ? 'disconnected'
                 : current?['state'] as String? ?? 'active',
           ),
-        const SizedBox(width: 5),
-        Icon(Icons.desktop_windows, size: 14, color: blue),
-        const SizedBox(width: 3),
-        ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: MediaQuery.sizeOf(context).width * .23,
+        // The PC's name matters only when there is another one to confuse it with.
+        if (c.devices.pcs.length > 1) ...[
+          const SizedBox(width: 5),
+          Icon(Icons.desktop_windows, size: 14, color: blue),
+          const SizedBox(width: 3),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width * .2,
+            ),
+            child: Text(
+              c.pcName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, color: blue),
+            ),
           ),
-          child: Text(
-            c.pcName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11, color: blue),
-          ),
-        ),
+        ],
       ],
     );
   }

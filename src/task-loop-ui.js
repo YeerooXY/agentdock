@@ -1,6 +1,8 @@
 
 import { openExecutionReport } from './ui/execution-report.js';
 import { messagePlanUI } from './message-plan-ui.js';
+import { icon } from './ui/icons.js';
+import { setBusy } from './ui/busy.js';
 
 export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toast }) {
   let choices = null, selected = '', detailStamp = '', listStamp = '', announcement = '', request = 0, bucket = '';
@@ -57,34 +59,35 @@ export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toa
     if (!job.split) return '';
     const editable = job.state === 'plan-ready', settings = planDraft(job);
     const accounts = choices?.implementers || [];
-    const accountOptions = current => options(accounts.some(account => account.id === current?.accountId) || !current?.accountId ? accounts : [...accounts, { id: current.accountId, label: current.accountId }], current?.accountId);
+    const assigned = accountId => [job.implementer, ...(job.subtasks || []).map(sub => sub.implementer)].find(item => item?.accountId === accountId)?.label || accountId;
+    const accountOptions = current => options(accounts.some(account => account.id === current?.accountId) || !current?.accountId ? accounts : [...accounts, { id: current.accountId, label: assigned(current.accountId) }], current?.accountId);
     const assignmentFields = (id, value, sub = '') => {
       const account = accounts.find(item => item.id === value?.accountId), efforts = account?.efforts || [];
       const effortOptions = ['', ...efforts.filter(item => item !== '')];
       if (value?.effort && !effortOptions.includes(value.effort)) effortOptions.push(value.effort);
-      return `<div class="task-form-pair"><div class="task-field"><label for="${id}-account">${sub ? 'Implementer for ' + e(sub) : 'Main implementer'}</label><select id="${id}-account" data-plan-field="accountId" data-sub="${e(sub)}"><option value="">Choose an agent</option>${accountOptions(value)}</select></div><div class="task-field"><label for="${id}-model">${sub ? 'Model for ' + e(sub) : 'Main implementer model'}</label><input id="${id}-model" data-plan-field="model" data-sub="${e(sub)}" maxlength="120" value="${e(value?.model || '')}" placeholder="CLI default; required for OpenCode"></div><div class="task-field"><label for="${id}-effort">Requested effort</label><select id="${id}-effort" data-plan-field="effort" data-sub="${e(sub)}">${effortOptions.map(item => `<option value="${e(item)}" ${item === (value?.effort || '') ? 'selected' : ''}>${e(item || 'Native default')}</option>`).join('')}</select></div></div>`;
+      return `<div class="task-form-pair"><div class="task-field"><label for="${id}-account">${sub ? 'Implementer for ' + e(sub) : 'Main implementer'}</label><select id="${id}-account" data-plan-field="accountId" data-sub="${e(sub)}"><option value="">Choose an agent</option>${accountOptions(value)}</select></div><div class="task-field"><label for="${id}-model">${sub ? 'Model for ' + e(sub) : 'Main implementer model'}</label><input id="${id}-model" data-plan-field="model" data-sub="${e(sub)}" maxlength="120" value="${e(value?.model || '')}" placeholder="Agent default. Required for OpenCode"></div><div class="task-field"><label for="${id}-effort">${sub ? 'Effort for ' + e(sub) : 'Main implementer effort'}</label><select id="${id}-effort" data-plan-field="effort" data-sub="${e(sub)}">${effortOptions.map(item => `<option value="${e(item)}" ${item === (value?.effort || '') ? 'selected' : ''}>${e(item || 'Agent default')}</option>`).join('')}</select></div></div>`;
     };
     return `<section class="task-plan" aria-labelledby="task-plan-title"><h3 id="task-plan-title">Plan</h3>
       <p>${job.planReview?.state === 'not-set' ? 'Plan not reviewed (No review).' : job.planReview?.verdict ? `Plan review: ${e(status(job.planReview.verdict))}.` : 'Plan review pending.'}</p>
       ${job.planReview?.reused && job.planReview.planRevision != null && job.planRevision != null ? `<p>Findings from revision ${e(job.planReview.planRevision)}; plan revised to ${e(job.planRevision)}, not re-reviewed.</p>` : ''}
       <details data-task-details="contracts"><summary>Contracts</summary><p class="task-criteria">${e(job.plan?.contracts || 'Available after planning.')}</p></details>
       ${(job.planRounds || []).some(round => round.review?.findings?.length || round.planner?.errors?.length || round.repair?.errors?.length) ? `<details data-task-details="plan-findings"><summary>Plan review findings and validation</summary>${job.planRounds.map(round => `<h4>Plan round ${round.number}</h4><ul>${[...(round.planner?.errors || []), ...(round.repair?.errors || []), ...(round.review?.reused ? [] : round.review?.findings || [])].map(finding => `<li>${e(finding)}</li>`).join('')}</ul>`).join('')}</details>` : ''}
-      <ol class="task-subtasks">${(job.subtasks || []).map(sub => `<li><div class="task-detail-heading"><h4>${e(sub.title)}</h4>${chip(sub.state)}</div><p class="task-criteria">${e(sub.criteria)}</p>
-        <p>Owns: <code>${e(sub.owns.join(', '))}</code></p><p>Dependencies: ${e(sub.dependsOn.join(', ') || 'None')}</p>
-        ${editable ? assignmentFields(`task-sub-${sub.subtaskId}`, settings.assignments[sub.subtaskId], sub.subtaskId) : `<p>Implementer: ${e(sub.implementer?.label || 'Not assigned')} / ${e(sub.implementer?.model || 'CLI default')}</p>`}
-        <p class="field-hint">${e(sub.assignmentReason || '')}</p><p>${sub.rounds.length} rounds. <span ${sub.runStartedAt ? `data-task-elapsed="${sub.runStartedAt - (sub.elapsedMs || 0)}"` : ''}>${e(elapsed(sub.runStartedAt ? Date.now() - sub.runStartedAt + (sub.elapsedMs || 0) : sub.elapsedMs || 0))}</span></p>
+      <ol class="task-subtasks">${(job.subtasks || []).map(sub => `<li><div class="task-detail-heading"><h4>${e(sub.title)}</h4>${editable ? '' : chip(sub.state)}</div><p class="task-criteria">${e(sub.criteria)}</p>
+        <p>Files: <code>${e(sub.owns.join(', '))}</code></p>${sub.dependsOn.length ? `<p>Starts after: ${e(sub.dependsOn.map(id => job.subtasks.find(item => item.subtaskId === id)?.title || id).join(', '))}</p>` : ''}
+        ${editable ? assignmentFields(`task-sub-${sub.subtaskId}`, settings.assignments[sub.subtaskId], sub.subtaskId) : `<p>Implementer: ${e(sub.implementer?.label || 'Not assigned')} / ${e(sub.implementer?.model || 'Agent default')}</p>`}
+        <p class="field-hint">${e(sub.assignmentReason || '')}</p>${sub.rounds.length || sub.runStartedAt ? `<p>${sub.rounds.length} ${sub.rounds.length === 1 ? 'round' : 'rounds'}. <span ${sub.runStartedAt ? `data-task-elapsed="${sub.runStartedAt - (sub.elapsedMs || 0)}"` : ''}>${e(elapsed(sub.runStartedAt ? Date.now() - sub.runStartedAt + (sub.elapsedMs || 0) : sub.elapsedMs || 0))}</span></p>` : ''}
         ${sub.error ? `<p class="form-error">${e(clean(sub.error))}</p>` : ''}${sub.unresolved?.length ? `<ul>${sub.unresolved.map(item => `<li>${e(clean(item))}</li>`).join('')}</ul>` : ''}
-        <a href="#task-sub-${e(sub.subtaskId)}-diff" data-task-action="subtask-diff" data-sub="${e(sub.subtaskId)}">View diff for ${e(sub.title)}</a>
-        <details id="task-sub-${e(sub.subtaskId)}-diff" data-task-details="sub-diff-${e(sub.subtaskId)}"><summary>Subtask diff</summary><pre tabindex="0" aria-label="Diff for ${e(sub.title)}">${e(sub.finalDiff || 'No subtask changes.')}</pre></details>
+        ${sub.finalDiff || sub.rounds.length ? `<a href="#task-sub-${e(sub.subtaskId)}-diff" data-task-action="subtask-diff" data-sub="${e(sub.subtaskId)}">View diff for ${e(sub.title)}</a>
+        <details id="task-sub-${e(sub.subtaskId)}-diff" data-task-details="sub-diff-${e(sub.subtaskId)}"><summary>Subtask diff</summary><pre tabindex="0" aria-label="Diff for ${e(sub.title)}">${e(sub.finalDiff || 'No subtask changes.')}</pre></details>` : ''}
         ${sub.rounds.length ? `<details data-task-details="sub-rounds-${e(sub.subtaskId)}"><summary>Rounds for ${e(sub.title)}</summary>${sub.rounds.map(round => `<h4>Round ${round.number}</h4>${step('Implement', round.implement, `${sub.subtaskId}-${round.number}`)}${step('Checks', round.check, `${sub.subtaskId}-${round.number}`)}${step('Review', round.review, `${sub.subtaskId}-${round.number}`)}`).join('')}</details>` : ''}</li>`).join('')}</ol>
-      ${editable ? `${assignmentFields('task-main', settings.implementer)}<div class="task-field"><label for="task-parallel-limit">Maximum running subtasks</label><input id="task-parallel-limit" data-plan-field="parallelLimit" type="number" min="1" max="4" value="${settings.parallelLimit}"></div><div class="task-actions"><button class="primary" type="button" data-task-action="approvePlan" data-id="${e(job.id)}">Approve plan</button></div>` : ''}
+      ${editable ? `${assignmentFields('task-main', settings.implementer)}<div class="task-field"><label for="task-parallel-limit">Maximum running subtasks</label><input id="task-parallel-limit" data-plan-field="parallelLimit" type="number" min="1" max="4" value="${settings.parallelLimit}"></div>` : ''}
     </section>`;
   }
   function step(name, value, round, showOutput = true) {
     if (!value) return `<section class="task-step"><h4>${name}</h4><span class="field-hint">Not run</span></section>`;
     const check = name === 'Checks', review = name === 'Review';
     return `<section class="task-step"><div class="task-step-heading"><h4>${name}</h4>${chip(value.state)}<span ${time(value)}>${e(elapsed(value.elapsedMs))}</span></div>
-      ${value.label ? `<p>${e(value.label)} / ${e(value.model || 'CLI default')}</p>${effort(value)}<p class="field-hint">${e(usage(value.usage))}</p>` : ''}
+      ${value.label ? `<p>${e(value.label)} / ${e(value.model || 'Agent default')}</p>${effort(value)}<p class="field-hint">${e(usage(value.usage))}</p>` : ''}
       ${value.summary ? `<p>${e(clean(value.summary))}</p>` : ''}
       ${value.changedFiles?.length ? `<p>Changed files: <code>${e(value.changedFiles.join(', '))}</code></p>` : ''}
       ${check && value.state !== 'not-set' ? `<p>${value.outcome && value.state === 'stale' ? `${e(status(value.outcome))} when run. ` : ''}Exit code: ${value.exitCode ?? 'not reported'}${value.timedOut ? '. Timed out' : ''}</p>${showOutput ? `<details data-task-details="check-${round}"><summary>Round ${round} check output</summary><pre tabindex="0" aria-label="Round ${round} check output">${e(value.output || 'No output reported.')}</pre></details>` : ''}` : ''}
@@ -93,20 +96,20 @@ export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toa
   }
   function effort(value) {
     const requested = value?.requestedEffort || value?.effort;
-    if (!requested) return value?.effortDispatch?.status === 'adapter-default' ? `<p class="field-hint">Effort: adapter default (${e(value.effortDispatch.value)}).</p>` : value?.effortDispatch?.status === 'native-default' ? '<p class="field-hint">Effort: native default.</p>' : '';
+    if (!requested) return value?.effortDispatch?.status === 'adapter-default' ? `<p class="field-hint">Effort: agent default (${e(value.effortDispatch.value)}).</p>` : value?.effortDispatch?.status === 'native-default' ? '<p class="field-hint">Effort: agent default.</p>' : '';
     const dispatch = value.effortDispatch;
     const sent = dispatch?.method === 'flag' ? `Sent with ${dispatch.flag}.` : ['config','sdk'].includes(dispatch?.method) ? `Sent with ${dispatch.key}.` : 'Awaiting dispatch.';
     const observed = value.effortEffective ? `${value.effortEffective.source} reports ${value.effortEffective.value}.` : 'Provider-effective effort is not reported.';
     return `<p class="field-hint">Requested effort: ${e(requested)}. ${e(sent)} ${e(observed)}</p>`;
   }
   function technical(job) {
-    return `<details data-task-details="criteria"><summary>Acceptance criteria and assignments</summary><p class="task-criteria">${e(job.criteria)}</p><p>Implementer: ${e(job.implementer.label)} / ${e(job.implementer.model || 'CLI default')}. ${e(job.why.implementer)}</p>${effort(job.implementer)}<p>Reviewer: ${e(job.reviewer?.label || 'No review')}${job.reviewer ? ` / ${e(job.reviewer.model || 'CLI default')}` : ''}. ${e(job.why.reviewer)}</p>${effort(job.reviewer)}<p>Checks: <code>${e(job.checks || 'Not set')}</code></p><p>Limits: ${job.maxRounds} rounds, ${job.timeLimitMinutes} minutes</p></details>
+    return `<details data-task-details="criteria"><summary>Acceptance criteria and assignments</summary><p class="task-criteria">${e(job.criteria)}</p><p>Implementer: ${e(job.implementer.label)} / ${e(job.implementer.model || 'Agent default')}. ${e(job.why.implementer)}</p>${effort(job.implementer)}<p>Reviewer: ${e(job.reviewer?.label || 'No review')}${job.reviewer ? ` / ${e(job.reviewer.model || 'Agent default')}` : ''}. ${e(job.why.reviewer)}</p>${effort(job.reviewer)}<p>Checks: <code>${e(job.checks || 'Not set')}</code></p><p>Limits: ${job.maxRounds} ${job.maxRounds === 1 ? 'round' : 'rounds'}${job.timeLimitMinutes ? `, ${job.timeLimitMinutes} minutes` : ''}</p></details>
       ${!finished(job) && job.unresolved.length ? `<section class="task-unresolved"><h3>Unresolved items</h3><ul>${job.unresolved.map(item => `<li>${e(clean(item))}</li>`).join('')}</ul></section>` : ''}
       ${plan(job)}
       ${job.state === 'queued' ? '' : `<ol class="task-rounds">${job.rounds.map(round => `<li><h3>Round ${round.number} <small ${time(round)}>${e(elapsed(round.elapsedMs))}</small></h3>${step('Implement', round.implement, round.number)}${step('Checks', round.check, round.number, !finished(job) || round !== job.rounds.at(-1) || !round.check?.output)}${step('Review', round.review, round.number)}</li>`).join('')}</ol>
       <section class="task-progress" ${running(job) || job.log.length ? '' : 'hidden'}><h3>Progress</h3><pre id="task-progress-log" tabindex="0" role="region" aria-label="Task progress">${e(job.log.join('\n'))}</pre></section>
       <section><h3>Diff stat</h3>${job.diffError ? `<p class="form-error">${e(job.diffError)}</p>` : ''}<pre tabindex="0">${e(job.diffStat || (running(job) ? 'Available when the round finishes.' : 'No task changes.'))}</pre></section>
-      <details data-task-details="diff"><summary>Final diff</summary><pre tabindex="0" aria-label="Task diff">${e(job.finalDiff || 'No task changes.')}</pre></details>`}`;
+      ${job.finalDiff ? `<details data-task-details="diff"><summary>Final diff</summary><pre tabindex="0" aria-label="Task diff">${e(job.finalDiff)}</pre></details>` : ''}`}`;
   }
   function result(job) {
     const outcome = outcomeFor(job), files = outcome?.changedFiles, checks = outcome?.checks;
@@ -121,11 +124,11 @@ export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toa
       <div class="task-result-grid"><section class="task-result-group"><h3>Changed files${files ? ` (${files.count})` : ''}</h3>${files ? files.top.length ? `<ul class="task-result-files">${files.top.map(file => `<li><code>${e(clean(file))}</code></li>`).join('')}</ul>${files.count > files.top.length ? `<p>Showing the first ${files.top.length} files.</p>` : ''}` : '<p>No files changed.</p>' : '<p>Not reported.</p>'}</section>
       <section class="task-result-group"><h3>Checks</h3><p>${checks ? `<span class="task-status" data-status="${checkState}">${e(checkLabels[checks.status] || status(checks.status))}</span>${outcomeText.includes(checks.summary) ? '' : ` ${e(clean(checks.summary))}`}` : 'Not reported.'}</p>${run?.output ? `<details data-task-details="check-output"><summary>Check output</summary><p><code>${e(run.command || job.checks)}</code></p><pre tabindex="0" aria-label="Check output">${e(run.output)}</pre></details>` : ''}</section></div>
       ${openItems.length ? `<section class="task-result-group task-result-open"><h3>Open items</h3><ul>${openItems.map(item => `<li>${e(item)}</li>`).join('')}</ul></section>` : ''}
-      <div class="task-actions task-result-actions">${job.state === 'needs-verification' && job.checks && !job.checkoutAdvancedBy ? `<button type="button" class="primary" data-task-action="verify" data-id="${e(job.id)}">Run checks</button>` : ''}${['passed', 'needs-you'].includes(job.state) ? `<button type="button" class="${withIssues ? 'secondary' : 'primary'}" data-task-action="accept" data-id="${e(job.id)}">${withIssues ? 'Accept with issues' : 'Accept'}</button>` : ''}${job.split && ['needs-you', 'interrupted', 'stopped'].includes(job.state) ? `<button type="button" data-task-action="resume" data-id="${e(job.id)}">Resume</button>` : ''}<button type="button" data-task-action="seen" data-id="${e(job.id)}" ${job.acknowledgedAt ? 'disabled' : ''}>Mark as seen</button><button type="button" data-task-action="close" data-id="${e(job.id)}">Close</button></div>
+      <div class="task-actions task-result-actions">${job.state === 'needs-verification' && job.checks && !job.checkoutAdvancedBy ? `<button type="button" class="primary" data-task-action="verify" data-id="${e(job.id)}">Run checks</button>` : ''}${['passed', 'needs-you'].includes(job.state) ? `<button type="button" class="${withIssues ? 'secondary' : 'primary'}" data-task-action="accept" data-id="${e(job.id)}">${withIssues ? 'Accept with issues' : 'Accept'}</button>` : ''}${job.split && ['needs-you', 'interrupted', 'stopped'].includes(job.state) ? `<button type="button" class="secondary" data-task-action="resume" data-id="${e(job.id)}">Resume</button>` : ''}<button type="button" class="secondary" data-task-action="seen" data-id="${e(job.id)}" ${job.acknowledgedAt ? 'disabled' : ''}>Mark as seen</button><button type="button" class="secondary" data-task-action="close" data-id="${e(job.id)}">Close</button></div>
       ${job.reportError ? `<p class="form-error">${e(clean(job.reportError))}</p>` : ''}${job.error ? `<p class="form-error">${e(clean(job.error))}</p>` : ''}
       <details class="task-result-details" data-task-details="result-details"><summary>Details</summary>
         ${job.repo !== job.workFolder ? `<p>Repository: <span class="task-folder">${e(job.repo)}</span></p>` : ''}<p class="task-folder">${e(job.workFolder)}</p><p>${job.workflow === 'worktree' ? 'Separate worktree' : 'Current branch'}${job.branch ? `, ${e(job.branch)}` : ''}</p><p class="field-hint">Revision: <code>${e(job.sourceRevision)}</code></p>
-        ${job.executionHistory ? `<div class="task-actions"><button type="button" data-task-action="report" data-id="${e(job.id)}">Open report</button></div>` : ''}${technical(job)}
+        ${job.executionHistory ? `<div class="task-actions"><button type="button" class="secondary" data-task-action="report" data-id="${e(job.id)}">Open report</button></div>` : ''}${technical(job)}
       </details>
     </article>`;
   }
@@ -138,7 +141,7 @@ export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toa
       ${job.repo !== job.workFolder ? `<p>Repository: <span class="task-folder">${e(job.repo)}</span></p>` : ''}
       <p class="task-folder">${e(job.workFolder)}</p><p>${job.workflow === 'worktree' ? 'Separate worktree' : 'Current branch'}${job.branch ? `, ${e(job.branch)}` : ''}</p>
       <p class="field-hint">Revision: <code>${e(job.sourceRevision)}</code></p>
-      <div class="task-actions">${running(job) || job.state === 'plan-ready' ? `<button type="button" data-task-action="stop" data-id="${e(job.id)}">Stop</button>` : ''}${job.executionHistory || job.resultId ? `<button type="button" data-task-action="report" data-id="${e(job.id)}">Open report</button>` : ''}</div>
+      <div class="task-actions">${job.state === 'plan-ready' ? `<button type="button" class="primary" data-task-action="approvePlan" data-id="${e(job.id)}">Approve plan</button>` : ''}${running(job) || job.state === 'plan-ready' ? `<button type="button" class="secondary" data-task-action="stop" data-id="${e(job.id)}">Stop</button>` : ''}${job.executionHistory || job.resultId ? `<button type="button" class="secondary" data-task-action="report" data-id="${e(job.id)}">Open report</button>` : ''}</div>
       ${job.reportError ? `<p class="form-error">${e(clean(job.reportError))}</p>` : ''}${job.error ? `<p class="form-error">${e(clean(job.error))}</p>` : ''}${technical(job)}
     </article>`;
   }
@@ -146,7 +149,7 @@ export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toa
     if (!bucket) bucket = jobs().length && jobs().every(historic) ? 'history' : 'active';
     if (!visibleJobs().some(job => job.id === selected)) selected = visibleJobs()[0]?.id || '';
     detailStamp = ''; listStamp = ''; announcement = '';
-    return `<div class="task-page"><header class="page-heading"><h1>Worker history</h1><div class="task-actions"><button type="button" data-task-action="refresh">Refresh</button></div></header>${messages.composer()}${tabs()}<p id="task-announcement" class="task-announcement" role="status" aria-live="polite" aria-atomic="true"></p><p class="task-empty field-hint" ${visibleJobs().length ? 'hidden' : ''}>${bucket === 'history' ? 'No finished tasks.' : 'No active tasks. Start a task from a console.'}</p><div class="task-layout" ${visibleJobs().length ? '' : 'hidden'}><nav aria-label="Repository tasks"><ul class="task-list">${list()}</ul></nav><div id="task-content">${detail(jobs().find(job => job.id === selected))}</div></div></div>`;
+    return `<div class="task-page"><header class="page-heading"><h1>Tasks</h1><div class="task-actions"><button type="button" class="secondary" data-task-action="refresh">${icon('refresh')}Refresh</button></div></header>${messages.composer()}${tabs()}<p id="task-announcement" class="task-announcement" role="status" aria-live="polite" aria-atomic="true"></p><p class="task-empty field-hint" ${visibleJobs().length ? 'hidden' : ''}>${bucket === 'history' ? 'No finished tasks.' : 'No active tasks. Start a task from a console.'}</p><div class="task-layout" ${visibleJobs().length ? '' : 'hidden'}><nav aria-label="Repository tasks"><ul class="task-list">${list()}</ul></nav><div id="task-content">${detail(jobs().find(job => job.id === selected))}</div></div></div>`;
   }
   async function loadChoices() {
     const version = ++request;
@@ -258,11 +261,7 @@ export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toa
     if (action === 'approveMessage') {
       if (messages.isApproving(id)) return;
       messages.setApproving(id, true);
-    } else if (['verify', 'report'].includes(action)) {
-      // A closing report returns focus here, so the button must stay focusable while it loads.
-      if (button.getAttribute('aria-disabled') === 'true') return;
-      button.setAttribute('aria-disabled', 'true');
-    } else button.disabled = true;
+    } else setBusy(button);
     try {
       if (action === 'refresh') { await call('tasks.list'); await loadChoices(); sync(); }
       if (['stop', 'accept', 'verify', 'resume', 'approvePlan', 'approveMessage'].includes(action)) {
@@ -290,8 +289,8 @@ export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toa
     } catch (failure) { toast(failure.message, true); }
     finally {
       if (action === 'approveMessage') messages.setApproving(id, false);
-      if (['verify', 'report'].includes(action)) button.removeAttribute('aria-disabled');
-      if (button.isConnected) { button.disabled = false; if (document.activeElement === document.body) button.focus({ preventScroll: true }); }
+      else setBusy(button, false);
+      if (button.isConnected && document.activeElement === document.body) button.focus({ preventScroll: true });
     }
   });
   // Select a job from outside the Tasks page; the caller navigates.

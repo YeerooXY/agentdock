@@ -41,7 +41,7 @@ test('tool status uses connection results, missing bindings and integration read
   assert.equal(value.tools.filter(x => x.name === 'Blender').length, 1);
   assert.equal(value.tools.find(x => x.name === 'Failing tool').error, 'Connection refused');
   assert.equal(value.tools.find(x => x.name === 'Off tool').enabled, false);
-  for (const tool of value.tools) assert.match(tool.action, /^On your PC: Open Settings → Tools/);
+  for (const tool of value.tools) assert.match(tool.action, /^On your PC: Open Settings → Tools & skills and /);
   assert.match(value.tools.find(x => x.name === 'Key tool').action, /paste the key/);
 });
 

@@ -6,6 +6,7 @@ import 'package:agent_dock_mobile/app/home_chrome.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:agent_dock_mobile/main.dart';
 import 'package:agent_dock_mobile/projects_page.dart';
+import 'package:agent_dock_mobile/tasks_page.dart';
 
 import 'widget_test.dart' show FakeDock;
 
@@ -168,11 +169,50 @@ void main() {
     ]);
   });
 
+  testWidgets('a project lists its open tasks and starts a console in it', (
+    tester,
+  ) async {
+    final client = ProjectsDock();
+    addTearDown(client.dispose);
+    client.state['tasks'] = [
+      for (final (id, state, project) in [
+        ('Waiting task', 'needs-you', 'phone'),
+        ('Running task', 'implementing', 'phone'),
+        ('Finished task', 'passed', 'phone'),
+        ('Other project task', 'needs-you', 'elsewhere'),
+      ])
+        {'id': id, 'title': id, 'state': state, 'projectId': project, 'startedAt': 1},
+    ];
+    final opened = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ProjectsPage(
+            client: client,
+            onConsoleSelected: () {},
+            onNewConsole: opened.add,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await openDetail(tester);
+    expect(find.text('Waiting task'), findsOneWidget);
+    expect(find.text('Running task'), findsOneWidget);
+    expect(find.text('Finished task'), findsNothing);
+    expect(find.text('Other project task'), findsNothing);
+    await tester.tap(find.text('New console'));
+    expect(opened, ['phone']);
+    await tester.tap(find.text('Waiting task'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TasksPage), findsOneWidget);
+  });
+
   testWidgets('empty list supports pull to refresh', (tester) async {
     final client = ProjectsDock()..empty = true;
     addTearDown(client.dispose);
     await showProjects(tester, client);
-    expect(find.text('No projects.'), findsOneWidget);
+    expect(find.textContaining('No projects yet.'), findsOneWidget);
     client.empty = false;
     await tester.drag(find.byType(ListView), const Offset(0, 350));
     await tester.pumpAndSettle();

@@ -5,12 +5,16 @@ const path = require('node:path');
 async function checkFirstRun({ app, page, invoke, dataDir, screenshot }) {
   await page.locator('#first-run[open]').waitFor();
   assert.equal((await invoke('state')).settings.setupComplete, false);
+  // Skipping leaves the app usable and offers the setup again at the next start.
   await page.keyboard.press('Escape');
-  assert.equal(await page.locator('#first-run').evaluate(el => el.open), true);
+  assert.equal(await page.locator('#first-run').evaluate(el => el.open), false);
   await page.reload();
   await page.locator('#first-run[open]').waitFor();
   const form = page.locator('#first-run-form');
   await form.locator('[name=provider]').selectOption('shell');
+  // A first run opens the chosen console unless the person says no; setup-smoke covers the opening.
+  assert.equal(await form.locator('[name=launchNow]').isChecked(), true);
+  await form.locator('[name=launchNow]').uncheck();
   const missing = path.join(dataDir, 'not-created');
   await form.locator('[name=cwd]').fill(missing);
   await form.locator('[type=submit]').click();

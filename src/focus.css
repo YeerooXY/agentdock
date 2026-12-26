@@ -1,0 +1,23 @@
+/* One focus look for the whole app: a soft accent glow, and small buttons grow slightly.
+   Loaded last. The rules are !important because buttons with their own shadow must
+   still show focus. The transparent outline appears in high-contrast mode, which drops shadows. */
+:root { --focus-glow:0 0 0 1px color-mix(in srgb,var(--accent-pink) 60%,transparent),0 0 14px 1px color-mix(in srgb,var(--accent-pink) 55%,transparent) }
+:is(button,a,summary,input,select,textarea,[role=button],[role=region],.matrix-cell):focus-visible:not(.xterm-helper-textarea) {
+  outline:2px solid transparent;
+  box-shadow:var(--focus-glow)!important;
+}
+:is(input:not([type=checkbox],[type=radio],[type=range]),select,textarea):focus-visible:not(.xterm-helper-textarea) { border-color:color-mix(in srgb,var(--accent-pink) 75%,#fff)!important }
+/* A hidden radio or checkbox passes its focus to the choice that is drawn for it. */
+.chooser-segments input:focus-visible + span,.console-color-options label:has(:focus-visible),.theme-choice:has(:focus-visible) { box-shadow:var(--focus-glow) }
+:is(a,summary):focus-visible { border-radius:var(--radius-sm) }
+:is(.primary,.secondary,.subtle,.icon-button):focus-visible { scale:1.03 }
+@media (prefers-reduced-motion:no-preference) {
+  :is(.primary,.secondary,.subtle,.icon-button) { transition:scale .12s ease-out,background-color .15s,color .15s }
+  :where(button,a,summary,input,select,textarea) { transition:background-color .15s,color .15s,box-shadow .15s }
+  /* Menus and dialogs without an opening of their own. */
+  :where([popover]:popover-open,dialog[open]) { animation:command-search-in .12s ease-out }
+}
+@media (prefers-reduced-motion:reduce) { :is(.primary,.secondary,.subtle,.icon-button):focus-visible { scale:none } }
+@media (forced-colors:active) { :focus-visible { outline-color:Highlight } }
+/* The empty slot's button fills its panel, so its glow is drawn inside. */
+.console-launch:focus-visible { box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent-pink) 60%,transparent),inset 0 0 26px color-mix(in srgb,var(--accent-pink) 40%,transparent)!important }

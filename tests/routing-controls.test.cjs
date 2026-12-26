@@ -44,7 +44,8 @@ test('tierOptions appends stored entries not in discovered list as notFound', as
   assert.equal(opts[0].notFound, undefined);
   assert.equal(opts[1].value, 'old:account old-model');
   assert.equal(opts[1].notFound, true);
-  assert.match(opts[1].label, /not found/);
+  assert.equal(opts[1].label, 'old:account, old-model (not available now)');
+  assert.equal(m.tierOptions(accounts, stored, () => 'Old account')[1].label, 'Old account, old-model (not available now)');
 });
 
 test('tierOptions does not duplicate discovered entries present in stored list', async () => {
@@ -91,4 +92,11 @@ test('normalizeEntries returns empty array for empty string or non-string/array'
   assert.deepEqual(m.normalizeEntries(''), []);
   assert.deepEqual(m.normalizeEntries(null), []);
   assert.deepEqual(m.normalizeEntries(undefined), []);
+});
+
+test('the local model joins the lists by its own name', async () => {
+  const [{ tierOptions }, { localAccount }] = await Promise.all([import('../src/pages/routing-controls.js'), import('../src/local-models-ui.js')]);
+  const state = { shared: { profiles: [{ id: 'strata', model: '../models/Qwen3-Q4.gguf' }] } };
+  assert.deepEqual(tierOptions(localAccount(state)), [{ value: 'opencode:strata strata/local', label: 'This PC, Qwen3-Q4' }]);
+  assert.deepEqual(localAccount({ shared: { profiles: [{ id: 'grok' }] } }), []);
 });

@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { readJson, atomicJson } = require('./storage.cjs');
+const { moveFile } = require('./move-file.cjs');
 
 function repositoryUrl(value) {
   let url; try { url = new URL(value); } catch { throw Error('Use a public GitHub repository URL.'); }
@@ -57,7 +58,7 @@ class ManagedDownloads {
       'Manual Git commands outside Paddock’s download helper cannot be tracked automatically.'
     ];
     fs.mkdirSync(this.root, { recursive: true }); const temporary = this.report + '.tmp';
-    fs.writeFileSync(temporary, '\ufeff' + sections.join('\r\n') + '\r\n', { mode: 0o600 }); fs.renameSync(temporary, this.report);
+    fs.writeFileSync(temporary, '\ufeff' + sections.join('\r\n') + '\r\n', { mode: 0o600 }); moveFile(temporary, this.report);
   }
   async download({ source, name }) {
     const repo = repositoryUrl(source); fs.mkdirSync(this.directory, { recursive: true });

@@ -28,7 +28,7 @@ All twenty items were reviewed for the affected Settings screen. This records th
 
 | Item | Status and reason |
 | --- | --- |
-| 1. Privacy | Checked: one local boolean preference; no new personal-data processing or transfer. Existing [privacy notes](android-setup.md#data-use-and-privacy) remain applicable. |
+| 1. Privacy | Checked: one local boolean preference; no new personal-data processing or transfer. Existing [privacy notes](android-setup.md#your-data) remain applicable. |
 | 2. Terms | Not applicable: no new service agreement or hosted feature. |
 | 3. Refunds | Not applicable: no purchase or refund flow. |
 | 4. Cookies/storage | Checked: the boolean uses existing local settings storage; no cookies or tracking. |

@@ -1,6 +1,6 @@
 # Optional creative tools and uninstall review
 
-**Tools → Free creative tools** offers seven independent ArtCraft applications:
+**Settings → Tools & skills → Free creative apps from ArtCraft** offers seven independent ArtCraft applications:
 PhotoCraft, VectorCraft, FilmCraft, LightCraft, PdfCraft, EffectCraft and DesignCraft.
 Their upstream projects document local MCP/CLI interfaces. The cards link to the
 official repositories and prepare disabled MCP connection forms. They download,

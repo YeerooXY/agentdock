@@ -30,7 +30,7 @@ These findings apply to the affected first-run, connection/router/pairing and Ke
 
 | Item | Status and reason |
 | --- | --- |
-| 1. Privacy | Checked: [data-use guide](android-setup.md#data-use-and-privacy) describes the optional ipify request, DNS updates, local settings, credential handling and device records. |
+| 1. Privacy | Checked: [data-use guide](android-setup.md#your-data) describes the optional ipify request, DNS updates, local settings, credential handling and device records. |
 | 2. Terms | Not applicable to a new hosted service: none is operated. External account providers retain their own terms. |
 | 3. Refunds | Not applicable: no purchase is offered in these screens. |
 | 4. Cookies/storage | Checked: chosen connection settings remain local; credentials use the existing encrypted vault. No browser cookie/tracking change. |

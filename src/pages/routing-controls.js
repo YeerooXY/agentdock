@@ -3,13 +3,13 @@
 
 // Build select options for a tier picker.
 // Returns [{value, label, notFound}] where value = "accountId model".
-// Stored entries absent from discovered models appear as notFound.
-export function tierOptions(accounts, storedEntries = []) {
+// Stored entries absent from discovered models appear as notFound; nameOf names their account.
+export function tierOptions(accounts, storedEntries = [], nameOf = id => id) {
   const discovered = [];
   for (const account of (accounts || [])) {
     for (const m of (account.models || [])) {
       if (m.available === true) {
-        const label = `${account.label || account.id} \u2013 ${m.id}`;
+        const label = `${account.label || account.id}, ${m.label || m.id}`;
         discovered.push({ value: `${account.id} ${m.id}`, label });
       }
     }
@@ -17,9 +17,8 @@ export function tierOptions(accounts, storedEntries = []) {
   const discoveredValues = new Set(discovered.map(d => d.value));
   const extra = (storedEntries || [])
     .filter(e => e && e.accountId && e.model)
-    .map(e => `${e.accountId} ${e.model}`)
-    .filter(v => !discoveredValues.has(v))
-    .map(v => ({ value: v, label: `${v} (not found)`, notFound: true }));
+    .map(e => ({ value: `${e.accountId} ${e.model}`, label: `${nameOf(e.accountId)}, ${e.model} (not available now)`, notFound: true }))
+    .filter((e, index, all) => !discoveredValues.has(e.value) && all.findIndex(other => other.value === e.value) === index);
   return discovered.concat(extra);
 }
 

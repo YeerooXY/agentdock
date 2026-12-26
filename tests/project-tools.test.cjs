@@ -18,7 +18,7 @@ test('agents create a project once, with a lowered knowledge mode', t => {
   assert.equal(again.created, false); assert.equal(again.project.id, first.project.id); assert.equal(f.projects.list().length, 1);
   assert.equal(createProject(f.projects, { name: 'Lab', folders: [f.folder], knowledgeMode: 'read' }).project.knowledgeMode, 'read');
   assert.equal(createProject(f.projects, { name: 'Lab', folders: [f.folder], knowledgeMode: 'automatic' }).project.knowledgeMode, 'read');
-  assert.match(createProject(f.projects, { name: 'Auto', folders: [f.root], knowledgeMode: 'automatic' }).note, /Automatic documentation/);
+  assert.match(createProject(f.projects, { name: 'Auto', folders: [f.root], knowledgeMode: 'automatic' }).note, /Project knowledge is Automatic/);
   assert.throws(() => createProject(f.projects, { name: 'Missing', folders: [path.join(f.root, 'missing')] }), /existing project folder/);
   assert.throws(() => createProject(f.projects, { name: 'Bad mode', folders: [path.join(f.root, 'lab', '..', 'lab2')], knowledgeMode: 'always' }));
 });

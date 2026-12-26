@@ -34,15 +34,18 @@ class LocalAssist {
     const maxOutput = args.maxOutput ?? 2048, reasoning = args.reasoning ?? 'none';
     if (!Number.isInteger(maxOutput) || maxOutput < 256 || maxOutput > 8192 || !['none', 'low', 'medium', 'high'].includes(reasoning)) throw Error('Use 256–8192 output tokens and a supported reasoning level.');
     const config = strataConfig(this.getProfiles());
-    const baseURL = config.provider.strata.options.baseURL;
+    const { options: { baseURL }, models: { local: { id: chosen = null, limit } } } = config.provider.strata;
+    // A server that runs out of context can cut the start of the text without saying so.
+    const needed = Math.ceil(args.prompt.length / 3) + maxOutput;
+    if (needed > limit.context) throw Error(`This text and its answer need about ${needed} tokens, and the local model has ${limit.context}. Shorten the text or lower maxOutput.`);
     const key = JSON.stringify([context.consoleKey || context.sessionId || '', context.turnId || '', args.requestId]);
-    const digest = createHash('sha256').update(JSON.stringify([baseURL, args.purpose, args.prompt, maxOutput, reasoning])).digest('hex');
+    const digest = createHash('sha256').update(JSON.stringify([baseURL, chosen, args.purpose, args.prompt, maxOutput, reasoning])).digest('hex');
     const previous = this.requests.get(key);
     if (previous) {
       if (previous.digest !== digest) throw Error('This requestId already has different input. Use a new ID for new work.');
       return previous.promise;
     }
-    const promise = this.admitted({ ...args, maxOutput, reasoning }, baseURL, context);
+    const promise = this.admitted({ ...args, maxOutput, reasoning, chosen }, baseURL, context);
     this.requests.set(key, { digest, promise });
     if (this.requests.size > 128) this.requests.delete(this.requests.keys().next().value);
     return promise;
@@ -64,7 +67,7 @@ class LocalAssist {
       const discovery = await this.fetcher(`${baseURL}/models`, { redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]) });
       if (!discovery.ok) throw Error('discovery');
       const models = await discovery.json();
-      const model = models.data?.[0]?.id;
+      const model = args.chosen ? models.data?.find(item => item?.id === args.chosen)?.id : models.data?.[0]?.id;
       if (typeof model !== 'string' || !model.trim() || model.length > 200) throw Error('model');
       entry.model = model;
       requested = true;
@@ -79,11 +82,13 @@ class LocalAssist {
       entry.usage = normalizeUsage('openai', data.usage && { input_tokens: data.usage.prompt_tokens, output_tokens: data.usage.completion_tokens, input_tokens_details: data.usage.prompt_tokens_details });
       const choice = data.choices?.[0];
       finishReason = typeof choice?.finish_reason === 'string' ? choice.finish_reason : null;
-      text = typeof choice?.message?.content === 'string' ? choice.message.content : '';
+      const answer = typeof choice?.message?.content === 'string' ? choice.message.content : '', thought = answer.indexOf('</think>');
+      // Some servers put the model's thinking in front of its answer.
+      text = thought < 0 ? answer : answer.slice(thought + 8).trimStart();
       entry.status = data.error ? 'failed' : finishReason === 'stop' && text.trim() && !choice.message.tool_calls?.length ? 'completed' : 'incomplete';
       if (entry.status !== 'completed') error = 'Local output is incomplete or invalid. Inspect it before use; no retry was made.';
     } catch {
-      error = requested ? 'Local request failed or was interrupted. Server work may continue; no retry or cloud fallback was made.' : 'Strata is unavailable or has no loaded model. Start the configured local server; no inference was requested.';
+      error = requested ? 'Local request failed or was interrupted. Server work may continue; no retry or cloud fallback was made.' : 'The local model is not available. Start its server or choose another model in Settings, Models and keys. No text was sent.';
       if (!requested) entry.status = 'unavailable';
     }
     entry.durationMs = Date.now() - entry.at;

@@ -29,6 +29,18 @@ test('bounded local request preserves Unicode, discovers the model and records o
   assert.equal(f.entries[0].local, true); assert.equal(f.entries[0].estimatedCost, null);
   assert.ok(!JSON.stringify(f.entries).includes('hétfő'));
 });
+test('the chosen model is used, its thinking is left out and a text that cannot fit is refused before sending', async () => {
+  const chosen = { ...profile, runtime: 'ollama', model: 'qwen3:8b', context: 8192 };
+  const f = fixture({ getProfiles: () => [chosen], fetcher: async url => ({ ok: true, json: async () => url.endsWith('/models') ? { data: [{ id: 'first:1b' }, { id: 'qwen3:8b' }] }
+    : { choices: [{ finish_reason: 'stop', message: { content: '<think>The hours are\nin the text.</think>\n\n08:00 to 16:00, a < b' } }] } }) });
+  const result = await f.assistant.run(args);
+  assert.equal(result.model, 'qwen3:8b'); assert.equal(result.text, '08:00 to 16:00, a < b');
+  const sent = f.calls.length;
+  await assert.rejects(f.assistant.run({ ...args, requestId: 'long', prompt: 'x'.repeat(24000) }), /local model has 8192/);
+  assert.equal(f.calls.length, sent);
+  const missing = fixture({ getProfiles: () => [{ ...chosen, model: 'removed:1b' }] });
+  assert.equal((await missing.assistant.run(args)).status, 'unavailable');
+});
 test('same request reuses its answer; changing input under that ID fails; another turn is separate', async () => {
   const f = fixture();
   const first = await f.assistant.run(args, { turnId: 'a' });
@@ -44,7 +56,7 @@ test('busy helper joins an identical request and queues a different request', as
   const first = f.assistant.run(args), same = f.assistant.run(args);
   let reason;
   const second = f.assistant.run({ ...args, requestId: 'two' }, { onQueued: value => { reason = value; } });
-  await Promise.resolve(); assert.equal(f.calls.length, 1); assert.equal(reason, 'Waiting for Strata');
+  await Promise.resolve(); assert.equal(f.calls.length, 1); assert.equal(reason, 'Waiting for the local model');
   release(); assert.deepEqual(await first, await same); await second; assert.equal(f.calls.length, 4);
 });
 test('offline local server makes no inference request, has unknown usage and never falls back', async () => {

@@ -14,14 +14,15 @@ test('fresh installs choose an available console; existing and unfinished setups
     const settings = initialSettings({}, folder, capabilities);
     assert.equal(settings.setupComplete, false); assert.equal(settings.consoleDefaults.provider, provider);
     assert.equal(settings.keepAwakeWhileWorking, true);
-    assert.equal(settings.autoSaveResults, undefined);
+    assert.equal(settings.autoSaveResults, undefined); assert.equal(settings.consoleTextSize, 13);
   }
   const existing = { consoleDefaults: { provider: 'custom', cwd: folder, command: 'my-agent' }, agentPermissions: 'unrestricted', slotNames: { 4: 'Trader' }, vimControls: true };
   const migrated = initialSettings(existing, 'unused', {});
   assert.equal(migrated.setupComplete, true); assert.equal(migrated.consoleDefaults.command, 'my-agent');
   assert.equal(migrated.consoleDefaults.cwd, folder); assert.equal(migrated.agentPermissions, 'unrestricted');
   assert.equal(migrated.vimControls, true); assert.equal(migrated.slotNames[4], 'Trader');
-  assert.equal(migrated.keepAwakeWhileWorking, true);
+  assert.equal(migrated.keepAwakeWhileWorking, true); assert.equal(migrated.consoleTextSize, 21, 'consoles keep the size they had');
+  assert.equal(initialSettings({ ...existing, consoleTextSize: 14 }, folder, {}).consoleTextSize, 14);
   assert.equal(migrated.autoSaveResults, undefined);
   assert.equal(initialSettings({ ...existing, autoSaveResults: false }, folder, {}).autoSaveResults, undefined);
   assert.equal(initialSettings({ ...existing, keepAwakeWhileWorking: false }, folder, {}).keepAwakeWhileWorking, false);

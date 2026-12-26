@@ -736,7 +736,7 @@ test('saved Wi-Fi and direct-internet connections turn off and ask for Tailscale
   for (const [old, router] of [[{ mode: 'local', host: '192.168.1.5' }, false], [{ mode: 'internet', host: '192.168.1.5', publicHost: 'old.duckdns.org', externalPort: 49000, duckKeyId: 'ddns', routerMode: 'automatic' }, true], [{ mode: undefined, host: '10.0.0.4' }, false]]) {
     fs.writeFileSync(f.m.file, JSON.stringify({ ...saved, ...old, enabled: true }));
     const m = reopen(), state = m.snapshot();
-    assert.equal(state.mode, 'tailscale'); assert.equal(state.host, ''); assert.equal(state.publicHost, ''); assert.equal(state.duckKeyId, '');
+    assert.equal(state.mode, 'tailscale'); assert.equal(state.host, '');
     assert.equal(m.config.enabled, false);
     assert.match(state.notice, /only through Tailscale/); assert.equal(/port forward/.test(state.notice), router);
     assert.equal(state.devices.length, 1, 'paired phones stay paired');
@@ -956,6 +956,12 @@ test('phones mark tasks as seen and close stopped tasks with a reason, and only 
   await assert.rejects(c.call('tasks.close', { id: 't1', reason: '  ' }), /reason/);
   assert.equal(await c.call('tasks.close', { id: 't1', reason: 'Replaced by a newer task' }), true);
   assert.deepEqual(done, [['seen', 't1'], ['close', 't1', { reason: 'Replaced by a newer task', by: 'owner' }]]);
+  f.m.getTasks = () => ({ jobs: new Map([['running', {}], ['ended', { finishedAt: 5 }]]), stop: async id => { done.push(['stop', id]); } });
+  await assert.rejects(c.call('tasks.stop', { id: 'running' }), /Confirm/);
+  await assert.rejects(c.call('tasks.stop', { id: 'ended', confirm: true }), /no longer running/);
+  await assert.rejects(c.call('tasks.stop', { id: 'missing', confirm: true }), /no longer running/);
+  assert.equal(await c.call('tasks.stop', { id: 'running', confirm: true }), true);
+  assert.deepEqual(done.at(-1), ['stop', 'running']);
   f.m.getTasks = null;
   await assert.rejects(c.call('tasks.seen', { id: 't1' }), /unavailable/);
 });

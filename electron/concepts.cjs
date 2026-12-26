@@ -138,7 +138,7 @@ class Concepts extends EventEmitter {
     const downloaded = await this.run(['download', '--task-json', taskFile, '--asset', asset.key, '--output-dir', output, ...flags], 120000);
     const file = downloaded.result?.downloads?.files?.find(x => x.status === 'written')?.path;
     if (!file || !inside(fs.realpathSync(dir), fs.realpathSync(file))) throw new Error('Meshy did not save an image inside the job folder.');
-    const saved = this.results.add({ file, title: 'Page concept · Meshy', kind: 'concept', source: 'Meshy', groupId: job.groupId || job.reviewId, reviewId: job.reviewId, summary: job.prompt }, { project: job.project, sessionId: job.sessionId, consoleKey: job.consoleKey, consoleName: job.consoleName, turnId: job.turnId, trusted: true });
+    const saved = this.results.add({ file, title: 'Page concept (Meshy)', kind: 'concept', source: 'Meshy', groupId: job.groupId || job.reviewId, reviewId: job.reviewId, summary: job.prompt }, { project: job.project, sessionId: job.sessionId, consoleKey: job.consoleKey, consoleName: job.consoleName, turnId: job.turnId, trusted: true });
     job.resultId = saved.id; job.state = 'complete'; job.finishedAt = Date.now(); this.save();
     this.alerts.send({ title: 'Page concept ready', resultId: saved.id, reviewId: job.reviewId, sessionId: job.sessionId });
     // Keep task/credit metadata; discard duplicate working files only within this proven job folder.
@@ -154,7 +154,7 @@ class Concepts extends EventEmitter {
     try {
       const result = await this.imageRequest({ config: job.config, reference, prompt: job.prompt, key, signal: this.abort.signal });
       job.usage = result.usage; this.save();
-      const saved = this.results.add({ buffer: result.buffer, ext: result.ext, title: 'Screen preview · ' + job.provider, kind: 'concept', source: job.provider, groupId: job.groupId, reviewId: job.reviewId, summary: 'Generated design proposal · ' + job.config.model }, { project: job.project, sessionId: job.sessionId, consoleKey: job.consoleKey, consoleName: job.consoleName, turnId: job.turnId, trusted: true });
+      const saved = this.results.add({ buffer: result.buffer, ext: result.ext, title: `Screen preview (${job.provider})`, kind: 'concept', source: job.provider, groupId: job.groupId, reviewId: job.reviewId, summary: `Generated design proposal, ${job.config.model}` }, { project: job.project, sessionId: job.sessionId, consoleKey: job.consoleKey, consoleName: job.consoleName, turnId: job.turnId, trusted: true });
       job.resultId = saved.id; job.state = 'complete'; job.finishedAt = Date.now(); this.save();
       this.alerts.send({ title: 'Screen preview ready', resultId: saved.id, reviewId: job.reviewId, sessionId: job.sessionId });
     } finally { clearTimeout(timeout); this.abort = null; }

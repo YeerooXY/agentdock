@@ -66,6 +66,36 @@ void main() {
     expect(result?['accountId'], 'work');
   });
 
+  testWidgets('opens in the given project and shows what each account has left', (
+    tester,
+  ) async {
+    final client = AccountsDock();
+    addTearDown(client.dispose);
+    client.state['usage'] = [
+      {
+        'id': 'work',
+        'provider': 'claude',
+        'check': {'status': 'current'},
+        'windows': [
+          {'label': 'Weekly', 'usedPercent': 20},
+        ],
+      },
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NewConsoleSheet(client: client, projectId: 'gone'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'an archived project is ignored');
+    await tester.tap(find.text('Main'));
+    await tester.pumpAndSettle();
+    expect(find.text('80% left (Weekly)'), findsOneWidget);
+    expect(find.text('Limits not checked yet'), findsOneWidget);
+  });
+
   testWidgets('an agent with one account shows no account choice', (
     tester,
   ) async {

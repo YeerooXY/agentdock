@@ -41,7 +41,7 @@ test('local model choice requires an opted-in loopback profile without credentia
     { url: 'http://localhost/other' }
   ]) {
     assert.deepEqual(strataModels([{ ...profile, ...change }]), []);
-    assert.throws(() => strataConfig([{ ...profile, ...change }]), /localhost with No key/);
+    assert.throws(() => strataConfig([{ ...profile, ...change }]), /run on this PC and need no key/);
   }
   for (const host of ['localhost:9090', '[::1]:8081']) {
     assert.equal(strataConfig([{ ...profile, url: `http://${host}/v1/chat/completions` }]).provider.strata.options.baseURL, `http://${host}/v1`);
@@ -68,5 +68,5 @@ test('selected Strata console routes both primary and small models locally and k
   assert.equal(config.provider.strata.options.apiKey, undefined);
   assert.deepEqual(config.mcp.paddock.command, [options.runtime.node, options.runtime.tools]);
   assert.deepEqual(config.instructions, [options.summaryPath]);
-  assert.throws(() => prepareCli('opencode', { ...options, model: STRATA_MODEL, profiles: [] }), /Save the Strata/);
+  assert.throws(() => prepareCli('opencode', { ...options, model: STRATA_MODEL, profiles: [] }), /Choose a local model/);
 });

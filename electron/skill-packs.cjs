@@ -4,6 +4,7 @@ const path = require('node:path');
 const os = require('node:os');
 const crypto = require('node:crypto');
 const { readJson, atomicJson, atomicJsonAsync } = require('./storage.cjs');
+const { moveFile } = require('./move-file.cjs');
 const { catalog, ensureCatalogPack, generateRootSkill } = require('./skill-catalog.cjs');
 const policy = require('./skill-policy.cjs');
 
@@ -327,13 +328,13 @@ class SkillPacks {
       return { target: target.id, state: 'skipped', reason: `${dest} changed during the update. It was left unchanged.` };
     }
     if (status.state !== 'outdated') {
-      try { fs.renameSync(stage, dest); } catch { fs.rmSync(stage, { recursive: true, force: true }); return failed(`Could not write ${dest}.`); }
+      try { moveFile(stage, dest); } catch { fs.rmSync(stage, { recursive: true, force: true }); return failed(`Could not write ${dest}.`); }
       return { target: target.id, state: 'installed' };
     }
-    try { fs.renameSync(dest, old); } catch { fs.rmSync(stage, { recursive: true, force: true }); return failed(`Could not replace ${dest}. It was left unchanged.`); }
-    try { fs.renameSync(stage, dest); } catch {
+    try { moveFile(dest, old); } catch { fs.rmSync(stage, { recursive: true, force: true }); return failed(`Could not replace ${dest}. It was left unchanged.`); }
+    try { moveFile(stage, dest); } catch {
       let restoreFailed = false;
-      try { fs.renameSync(old, dest); } catch { restoreFailed = true; }
+      try { moveFile(old, dest); } catch { restoreFailed = true; }
       const result = restoreFailed ? { ...failed(`Could not restore ${dest}. The previous copy is kept at ${old}.`), backup: old } : failed(`Could not update ${dest}. The previous copy was restored.`);
       try { fs.rmSync(stage, { recursive: true, force: true }); }
       catch { result.cleanup = { state: 'failed', reason: `Staging at ${stage} could not be removed.` }; }

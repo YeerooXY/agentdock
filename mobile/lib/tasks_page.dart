@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'dock_client.dart';
+import 'dock_style.dart';
 import 'state_models.dart';
 
 // Same rule as the desktop (src/project-activity.js): a task needs the owner
@@ -30,6 +31,14 @@ String taskStateLabel(String state) => switch (state) {
   _ => state.isEmpty ? 'Unknown' : state,
 };
 
+Color taskStateColor(Task task) => switch (task.state) {
+  'failed' => const Color(0xffff8a94),
+  _ when taskNeedsAttention(task) => const Color(0xffffcd75),
+  'passed' || 'accepted' => const Color(0xff74c69a),
+  _ when taskRunning(task) => blue,
+  _ => muted,
+};
+
 // "1h 5m", "12m" or "less than a minute", no leading zeros or zero units.
 String taskElapsed(Task task, DateTime now) {
   final start = task.startedAt;
@@ -41,14 +50,19 @@ String taskElapsed(Task task, DateTime now) {
   return h == 0 ? '${m}m' : (m == 0 ? '${h}h' : '${h}h ${m}m');
 }
 
-/// Tasks shown on the phone: not closed, newest first.
+/// Tasks shown on the phone: not closed. Those that need the owner come first,
+/// then the running ones, each newest first.
 List<Task> visibleTasks(Object? raw) {
   final list = (raw is List ? raw : const [])
       .whereType<Map>()
       .map((item) => Task.fromJson(Map<String, dynamic>.from(item)))
       .where((task) => task.dismissedAt == null && task.parentId == null)
       .toList();
-  list.sort((a, b) => (b.startedAt ?? 0).compareTo(a.startedAt ?? 0));
+  int rank(Task task) => taskNeedsAttention(task) ? 0 : (taskRunning(task) ? 1 : 2);
+  list.sort((a, b) {
+    final order = rank(a).compareTo(rank(b));
+    return order != 0 ? order : (b.startedAt ?? 0).compareTo(a.startedAt ?? 0);
+  });
   return list;
 }
 
@@ -77,6 +91,18 @@ class _TasksPageState extends State<TasksPage> {
     }
   }
 
+  Future<void> stop(Task task) async {
+    final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: const Text('Stop task?'),
+      content: Text('${task.title.isEmpty ? 'Untitled task' : task.title}\n\nIts worker stops now. The work done so far is kept.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep running')),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Stop task')),
+      ],
+    ));
+    if (confirmed == true && mounted) await run(task.id, 'tasks.stop', {'confirm': true});
+  }
+
   Future<void> close(Task task) async {
     final reason = await showDialog<String>(context: context, builder: (_) => _CloseTaskDialog(title: task.title));
     if (reason != null && reason.isNotEmpty && mounted) await run(task.id, 'tasks.close', {'reason': reason});
@@ -87,7 +113,8 @@ class _TasksPageState extends State<TasksPage> {
     appBar: AppBar(title: const Text('Tasks')),
     body: ListenableBuilder(listenable: widget.client, builder: (context, _) {
       final tasks = visibleTasks(widget.client.state['tasks']);
-      final actions = (widget.client.state['capabilities'] as List? ?? const []).contains('tasks.actions');
+      final actions = widget.client.supports('tasks.actions');
+      final stops = widget.client.supports('tasks.stop');
       final now = DateTime.now();
       final theme = Theme.of(context);
       return ListView(padding: const EdgeInsets.all(16), children: [
@@ -95,19 +122,18 @@ class _TasksPageState extends State<TasksPage> {
           padding: const EdgeInsets.only(bottom: 12),
           child: Text(error, style: TextStyle(color: theme.colorScheme.error)),
         ),
-        if (tasks.isEmpty) const Text('No delegated tasks.'),
+        if (tasks.isEmpty) const Text(
+          'No tasks yet. Ask an agent to hand work to another agent, or turn on Plan mode in a console\u2019s + menu.',
+          style: TextStyle(color: muted, height: 1.5),
+        ),
         for (final task in tasks) Card(child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: Text(task.title.isEmpty ? 'Untitled task' : task.title, style: theme.textTheme.titleMedium)),
-              const SizedBox(width: 8),
-              Chip(
-                label: Text(taskStateLabel(task.state)),
-                visualDensity: VisualDensity.compact,
-                backgroundColor: taskNeedsAttention(task) ? theme.colorScheme.errorContainer : null,
-              ),
-            ]),
+            Text(task.title.isEmpty ? 'Untitled task' : task.title, style: theme.textTheme.titleMedium),
+            Padding(
+              padding: const EdgeInsets.only(top: 2, bottom: 6),
+              child: Text(taskStateLabel(task.state), style: TextStyle(color: taskStateColor(task), fontWeight: FontWeight.w600)),
+            ),
             if (task.implementer?.label != null) Text('Worker: ${task.implementer!.label}'),
             if (task.reviewer?.label != null) Text('Reviewer: ${task.reviewer!.label}'),
             if (taskElapsed(task, now).isNotEmpty) Text('${taskRunning(task) ? 'Running for' : 'Took'} ${taskElapsed(task, now)}'),
@@ -116,6 +142,10 @@ class _TasksPageState extends State<TasksPage> {
               child: Text(task.error, maxLines: 3, overflow: TextOverflow.ellipsis),
             ),
             if (task.plan case final plan? when plan.items.isNotEmpty) _PlanItems(plan: plan, open: task.state == 'plan-ready'),
+            if (stops && taskRunning(task)) TextButton(
+              onPressed: busy.contains(task.id) || !widget.client.connected ? null : () => stop(task),
+              child: Text('Stop', semanticsLabel: 'Stop ${task.title}'),
+            ),
             if (actions && !taskRunning(task)) Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
               if (task.state == 'plan-ready' && task.plan != null) FilledButton(
                 key: ValueKey('approve-${task.id}'),
@@ -226,7 +256,7 @@ class _CloseTaskDialogState extends State<_CloseTaskDialog> {
         onChanged: (_) => setState(() {}),
         decoration: const InputDecoration(labelText: 'Reason', hintText: 'For example: replaced by a newer task'),
       ),
-      const Text('The task leaves this list. Its report stays in Results.'),
+      const Text('The task leaves this list. Its report stays on the PC.'),
     ]),
     actions: [
       TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),

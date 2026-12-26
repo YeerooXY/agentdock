@@ -9,6 +9,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { atomicJson, readJson } = require('./storage.cjs');
+const { moveFile } = require('./move-file.cjs');
 
 class SwitchBusyError extends Error {
   constructor(message) { super(message); this.code = 'switch-busy'; }
@@ -57,7 +58,7 @@ class CredentialSwitch {
     const file = this.slotPath(provider, accountId);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const sealed = this.safeStorage.encryptString(JSON.stringify({ user: credential.user, persist: credential.persist, blob: Buffer.from(credential.blob).toString('base64'), email: credentialEmail(credential.blob) }));
-    const temp = file + '.tmp'; fs.writeFileSync(temp, sealed, { mode: 0o600 }); fs.renameSync(temp, file);
+    const temp = file + '.tmp'; fs.writeFileSync(temp, sealed, { mode: 0o600 }); moveFile(temp, file);
   }
   accountIds(provider) {
     let names = [];

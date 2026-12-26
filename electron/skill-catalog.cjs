@@ -4,6 +4,7 @@ const path = require('node:path');
 const https = require('node:https');
 const crypto = require('node:crypto');
 const yauzl = require('yauzl');
+const { moveFile } = require('./move-file.cjs');
 
 const catalog = [
   {
@@ -139,7 +140,7 @@ function defaultFetchArchive(url) {
     try { u = new URL(url); } catch { return reject(new Error('Invalid archive URL')); }
     if (u.protocol !== 'https:' || u.origin !== 'https://codeload.github.com') return reject(new Error('Only https://codeload.github.com archive downloads are allowed'));
     const req = https.get(u, { timeout: 60000 }, res => {
-      if (res.statusCode !== 200) { res.resume(); return done(new Error(`Archive download failed: HTTP ${res.statusCode}`)); }
+      if (res.statusCode !== 200) { res.resume(); return done(new Error('The skill could not be downloaded. Check your connection and try again.')); }
       const len = Number(res.headers['content-length']);
       if (len && len > LIMITS.archiveBytes) { res.destroy(); return done(new Error('Archive exceeds maximum allowed size of 64MiB')); }
       const chunks = []; let total = 0;
@@ -279,7 +280,7 @@ async function ensureCatalogPack({ id, localRoot, fetchArchive, downloads }) {
     fs.writeFileSync(path.join(stage, 'SOURCE.json'), JSON.stringify(sourceData, null, 2) + '\n', 'utf8');
     assertNoLinkAncestors(dest);
     if (fs.existsSync(dest)) throw new Error('Destination appeared during download; existing files were preserved.');
-    fs.renameSync(stage, dest);
+    moveFile(stage, dest);
 
     downloads?.record?.({
       name: item.name || item.id, kind: 'project-tool', source: `https://github.com/${item.repo}`, directory: dest, state: 'installed'

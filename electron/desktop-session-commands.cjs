@@ -9,7 +9,6 @@ const { closeReviewPanel } = require('./review-panel.cjs');
 const { updatedSlotTrims, moveSlotTrims } = require('./console-appearance.cjs');
 const { endSession } = require('./session-end.cjs');
 const { validateConsoleDefaults } = require('./sessions.cjs');
-const { strataModels } = require('./local-models.cjs');
 const { consoleModels } = require('./adapters.cjs');
 const filePreview = require('./file-preview.cjs');
 const { NO_VALUE } = require('./command-result.cjs');
@@ -92,7 +91,7 @@ function desktopSessionCommands(h) {
       if (item) { sessions.rename(item.id, name); } else publish();
       return NO_VALUE;
     },
-    'session.models': async payload => payload === 'opencode' ? strataModels(h.hub.config.profiles) : consoleModels(payload),
+    'session.models': async payload => payload === 'opencode' ? h.localModels.models() : consoleModels(payload),
     'grid.configure': async payload => { sessions.setGrid(payload); return NO_VALUE; },
     'session.layout.preview': async payload => sessions.previewLayout({ id: payload?.id, slot: payload?.slot, width: payload?.width, height: payload?.height }),
     'session.move': async payload => layoutSession({ id: payload?.id, slot: payload?.slot }),

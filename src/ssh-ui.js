@@ -1,12 +1,13 @@
-export function sshUI({ call, escape, getState, toast, render }) {
+import { setBusy } from './ui/busy.js';
+export function sshUI({ call, escape, getState, toast, render, providerName }) {
   let probe = null, busy = false;
   function html() {
     return `<section class="surface"><div class="section-label"><h2>Linux hosts</h2><button type="button" class="primary" data-ssh="add">Add SSH host</button></div>
       <p class="field-hint">Connect from this PC. The paired phone uses the same connection. Install SSH and tmux on the Linux host.</p>
-      ${(getState().sshHosts || []).map(h => `<article class="ssh-host"><strong>${escape(h.name)}</strong><p>${escape(h.user)}@${escape(h.host)}:${h.port} · ${escape(h.folder)}</p>
-        <p class="field-hint">${h.checkedAt ? `Checked ${escape(new Date(h.checkedAt).toLocaleString())} · ${h.agents.map(escape).join(', ') || 'Linux shell'}` : 'Check SSH-key login and installed agents.'}</p>
-        <div class="button-row"><button data-ssh="check" data-id="${h.id}">Check connection</button><button data-ssh="edit" data-id="${h.id}">Edit</button><button data-ssh="remove" data-id="${h.id}">Remove</button></div></article>`).join('')}
-      <p class="field-hint">Remote sessions reconnect through tmux. VM tools, Results capture and completion tracking are separate from this PC.</p></section>`;
+      <div class="device-list">${(getState().sshHosts || []).map(h => `<article class="device-row" data-key="${h.id}"><div><strong>${escape(h.name)}</strong><p>${escape(h.user)}@${escape(h.host)}:${h.port}, folder ${escape(h.folder)}</p>
+        <p>${h.checkedAt ? `Checked ${escape(new Date(h.checkedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }))}. Found ${h.agents.map(id => escape(providerName(id))).join(', ') || 'a Linux shell'}.` : 'Not checked yet.'}</p></div>
+        <div class="button-row"><button type="button" class="secondary" data-ssh="check" data-id="${h.id}">Check connection</button><button type="button" class="subtle" data-ssh="edit" data-id="${h.id}">Edit</button><button type="button" class="subtle danger" data-ssh="remove" data-id="${h.id}">Remove</button></div></article>`).join('')}</div>
+      <p class="field-hint">Remote consoles reconnect through tmux. They have no shared tools, ready alerts or usage readings.</p></section>`;
   }
   function open(id = '') {
     const h = getState().sshHosts?.find(x => x.id === id) || {};
@@ -34,7 +35,7 @@ export function sshUI({ call, escape, getState, toast, render }) {
       event.preventDefault(); event.stopPropagation();
       if (busy) return;
       busy = true; const form = event.currentTarget, button = form.querySelector('[type=submit]');
-      button.disabled = true; form.querySelector('.form-error').textContent = '';
+      setBusy(button); form.querySelector('.form-error').textContent = '';
       try {
         const data = Object.fromEntries(new FormData(form)); if (!data.id) delete data.id;
         const signature = JSON.stringify(Object.fromEntries(new FormData(form)));
@@ -51,7 +52,7 @@ export function sshUI({ call, escape, getState, toast, render }) {
           <button type="button" class="primary" data-ssh="approve">Save trusted host</button>`;
         panel.scrollIntoView({ block: 'nearest' });
       } catch (error) { form.querySelector('.form-error').textContent = error.message; }
-      finally { busy = false; button.disabled = false; }
+      finally { busy = false; setBusy(button, false); }
     });
   }
   document.addEventListener('click', async event => {
@@ -60,7 +61,7 @@ export function sshUI({ call, escape, getState, toast, render }) {
     if (action === 'add' || action === 'edit') { open(id); return; }
     if (action === 'cancel') { document.querySelector('#ssh-dialog')?.close(); return; }
     if (busy) return;
-    busy = true; button.disabled = true;
+    busy = true; setBusy(button);
     try {
       if (action === 'key') {
         const file = await call('ssh.keyFile');
@@ -78,7 +79,7 @@ export function sshUI({ call, escape, getState, toast, render }) {
     } catch (error) {
       const field = document.querySelector('#ssh-dialog[open] .form-error');
       if (field) field.textContent = error.message; else toast(error.message);
-    } finally { busy = false; button.disabled = false; }
+    } finally { busy = false; setBusy(button, false); }
   });
   return { html };
 }

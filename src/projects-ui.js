@@ -1,20 +1,21 @@
 import { projectWorkspaceController } from './pages/project-workspace-controller.js';
 import { nextProjectColor, projectColor, projectDot, projectPalette } from './project-colors.js';
-import { projectActivity, attentionLabel } from './project-activity.js';
+import { projectActivity, attentionLabel, taskCounts } from './project-activity.js';
 import { pictureMarkup, readProjectPicture } from './project-picture.js';
 export function projectsUI({ call, getState, escape: e, icon, toast, renderPage, openNew, getPage = () => 'projects' }) {
   const workspace = projectWorkspaceController({ call, getState, getPage, renderPage, escape: e, icon, toast });
-  let query = '', category = '', status = 'open', opener, afterSave, picture, removePicture, colorChanged, saving = false;
+  let query = '', category = '', status = 'open', opener, afterSave, picture, nextPicture, colorChanged, saving = false;
   const dialog = document.createElement('dialog'); dialog.id = 'project-editor'; dialog.setAttribute('aria-labelledby', 'project-editor-title');
   dialog.innerHTML = `<form id="project-form"><div class="dialog-heading"><h2 id="project-editor-title">New project</h2><button type="button" class="icon-button" data-project-close aria-label="Close project">${icon('close')}</button></div>
     <div class="form-pair"><label>Name<input name="name" maxlength="64" required autocomplete="off"></label><label>Category<input name="category" maxlength="60" list="project-categories" placeholder="Game, app, research…"><datalist id="project-categories"></datalist></label></div>
-    <div class="project-color-controls"><div class="project-swatches" role="group" aria-label="Project color palette">${projectPalette.map(([name, color]) => `<button type="button" data-project-swatch="${color}" aria-label="${name}" aria-pressed="false" title="${name}">${projectDot({ color })}</button>`).join('')}</div>
-    <label class="project-color-field">Custom color<input type="color" name="color"></label></div>
-    <div class="project-picture-field"><span class="project-picture" aria-hidden="true" data-project-picture-preview></span>
-      <label>Project picture<input type="file" name="picture" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"></label>
-      <button type="button" class="subtle" data-project-picture-remove hidden>Remove picture</button></div>
+    <label>Folders<textarea name="folders" required rows="2" placeholder="One folder per line. Optional label: Game | C:\\Projects\\Game"></textarea></label><button type="button" class="secondary" data-project-folder>${icon('folder')}Add folder</button>
+    <div class="project-field" role="group" aria-labelledby="project-color-label"><span id="project-color-label" class="project-field-label">Color</span><div class="project-color-controls">
+      <div class="project-swatches">${projectPalette.map(([name, color]) => `<button type="button" data-project-swatch="${color}" aria-label="${name}" aria-pressed="false" title="${name}">${projectDot({ color })}</button>`).join('')}</div>
+      <label class="project-color-field">Custom<input type="color" name="color"></label></div></div>
+    <div class="project-field" role="group" aria-labelledby="project-picture-label"><span id="project-picture-label" class="project-field-label">Picture</span><div class="project-picture-field"><span class="project-picture" aria-hidden="true" data-project-picture-preview></span>
+      <button type="button" class="secondary" data-project-picture-choose>Choose picture</button><button type="button" class="subtle" data-project-picture-remove hidden>Remove picture</button>
+      <input type="file" data-project-picture-file accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" hidden></div></div>
     <p class="sr-only" role="status" data-project-picture-status></p>
-    <label>Project folders<textarea name="folders" required rows="2" placeholder="One folder per line. Optional label: Game | C:\\Projects\\Game"></textarea></label><button type="button" class="secondary" data-project-folder>${icon('folder')}Add folder</button>
     <label>Status<select name="status"><option value="planning">Planning</option><option value="active">Active</option><option value="paused">Paused</option><option value="complete">Complete</option><option value="archived">Archived</option></select></label>
     <p class="form-error" role="alert"></p><div class="project-dialog-actions"><button type="button" class="subtle danger" data-project-remove hidden>Delete project</button><button type="submit" class="primary">Save project</button></div></form>`;
   document.body.append(dialog);
@@ -28,21 +29,31 @@ export function projectsUI({ call, getState, escape: e, icon, toast, renderPage,
   for (const swatch of swatches) swatch.addEventListener('click', () => {
     colorInput.value = swatch.dataset.projectSwatch; colorChanged = true; syncSwatches();
   });
-  const pictureInput = form.elements.picture, picturePreview = form.querySelector('[data-project-picture-preview]');
-  const pictureRemove = form.querySelector('[data-project-picture-remove]'), pictureStatus = form.querySelector('[data-project-picture-status]');
-  function showPicture() {
-    picturePreview.innerHTML = pictureMarkup(removePicture ? '' : picture, icon('folder'));
-    pictureRemove.hidden = !picture || removePicture;
+  const picturePart = name => form.querySelector(`[data-project-picture-${name}]`);
+  const pictureFile = picturePart('file'), pictureChoose = picturePart('choose'), pictureStatus = picturePart('status');
+  // nextPicture: undefined keeps the saved picture, '' removes it, a data URL replaces it.
+  function showPicture(message = '') {
+    const shown = nextPicture ?? picture;
+    picturePart('preview').innerHTML = pictureMarkup(shown, icon('folder'));
+    picturePart('remove').hidden = !shown;
+    pictureStatus.textContent = message;
   }
-  pictureRemove.addEventListener('click', () => {
-    removePicture = true;
-    pictureInput.value = '';
-    pictureInput.focus();
-    showPicture();
-    pictureStatus.textContent = 'Picture will be removed when you save.';
+  pictureChoose.addEventListener('click', () => pictureFile.click());
+  picturePart('remove').addEventListener('click', () => {
+    nextPicture = picture ? '' : undefined;
+    pictureChoose.focus();
+    showPicture('Picture will be removed when you save.');
   });
-  pictureInput.addEventListener('change', () => {
-    pictureStatus.textContent = pictureInput.files.length ? 'New picture will be applied when you save.' : '';
+  pictureFile.addEventListener('change', async () => {
+    const file = pictureFile.files[0], { id } = form.dataset, error = form.querySelector('.form-error');
+    pictureFile.value = '';
+    if (!file) return;
+    error.textContent = '';
+    try {
+      const chosen = await readProjectPicture(file);
+      if (!dialog.open || form.dataset.id !== id) return;
+      nextPicture = chosen; showPicture('New picture will be applied when you save.');
+    } catch (problem) { error.textContent = problem.message; }
   });
   dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
   dialog.addEventListener('close', () => {
@@ -59,11 +70,11 @@ export function projectsUI({ call, getState, escape: e, icon, toast, renderPage,
         <header class="project-card-heading"><span class="project-card-icon" aria-hidden="true">${icon(p.category?.toLowerCase() === 'game' ? 'grid' : 'folder')}</span><span class="project-state" data-status="${e(p.status)}">${e(p.status)}</span></header>
         <h2>${projectDot(p)}${e(p.name)}</h2>
         <div class="project-tags">${[p.category, ...p.folders.map(f => f.label)].filter(Boolean).slice(0, 3).map(tag => `<span>${e(tag)}</span>`).join('')}</div>
-        <div class="project-activity"><span>${current.running} running</span>${current.consoles ? `<span>${current.consoles} console${current.consoles === 1 ? '' : 's'}</span>` : ''}${current.attention ? `<span class="project-attention">${attentionLabel(current.attention)}</span>` : ''}</div>
+        <div class="project-activity"><span>${current.running} running</span>${current.consoles ? `<span>${current.consoles} console${current.consoles === 1 ? '' : 's'}</span>` : ''}${current.attention ? `<button type="button" class="project-attention" data-page="tasks" aria-label="${attentionLabel(current.attention)}, open tasks">${attentionLabel(current.attention)}</button>` : ''}</div>
         <footer class="project-card-footer">
-          <div class="project-actions"><button class="secondary" data-project-inspect="${e(p.id)}">Knowledge</button>
+          <div class="project-actions"><button class="primary" data-project-open="${e(p.id)}" aria-label="Open console in ${e(p.name)}">Open console</button><button class="secondary" data-project-inspect="${e(p.id)}" aria-label="Knowledge for ${e(p.name)}">Knowledge</button>
           <details class="project-more"><summary aria-label="More actions for ${e(p.name)}">•••</summary><div class="project-more-content">
-            <button class="secondary" data-project-open="${e(p.id)}">${icon('terminal')}Open console</button><button class="subtle" data-project-edit="${e(p.id)}">Edit project</button>
+            <button class="subtle" data-project-edit="${e(p.id)}">Edit project</button>
             <div class="project-folder-links">${p.folders.map((f, index) => `<button class="subtle" data-project-folder-open="${e(p.id)}" data-folder-index="${index}" title="${e(f.path)}">${icon('folder')}<span>${e(f.label || f.path)}</span></button>`).join('')}</div>
           </div></details></div>
         </footer></article>`;
@@ -72,6 +83,8 @@ export function projectsUI({ call, getState, escape: e, icon, toast, renderPage,
 
   function refreshCards(force = false) {
     if (workspace.sync()) return;
+    const tasks = document.querySelector('[data-tasks-button]'), next = tasksButton();
+    if (tasks && tasks.dataset.shown !== next) { const template = document.createElement('template'); template.innerHTML = next; tasks.innerHTML = template.content.firstElementChild.innerHTML; tasks.dataset.shown = next; }
     const host = document.querySelector('#project-cards'); if (!host) return;
     if (!force && host.contains(document.activeElement) && document.activeElement.closest('form')) return;
     const fingerprint = JSON.stringify([projects(), [...projectActivity(getState())].map(([id, value]) => [id, value.running, value.consoles, value.attention]), query, category, status]);
@@ -94,16 +107,22 @@ export function projectsUI({ call, getState, escape: e, icon, toast, renderPage,
       } else card?.querySelector(focusSelector)?.focus({ preventScroll: true });
     }
   }
+  // Tasks belong to projects; the button says what is running and what waits.
+  function tasksButton() {
+    const { running, attention } = taskCounts(getState());
+    const detail = [running && `${running} running`, attention && attentionLabel(attention)].filter(Boolean).join(', ');
+    return `<button type="button" class="secondary" data-page="tasks" data-tasks-button>Tasks${detail ? `<span class="tasks-button-detail" ${attention ? 'data-attention' : ''}>${detail}</span>` : ''}</button>`;
+  }
   function render() {
     const detail = workspace.render(); if (detail) return detail;
     const categories = [...new Set(projects().map(x => x.category).filter(Boolean))].sort();
-    return `<div class="page-heading"><h1>Projects</h1><div class="project-actions"><button type="button" class="secondary" data-action="switch-project" aria-haspopup="dialog" aria-keyshortcuts="Control+Shift+K">Switch project</button><button type="button" class="secondary" data-page="tasks">Message plans</button><button class="primary" data-project-new>${icon('plus')}New project</button></div></div><div class="project-filters"><label>Find a project<input data-project-search value="${e(query)}" type="search" placeholder="Name or category"></label><label>Category<select data-project-category><option value="">All categories</option>${categories.map(x => `<option ${x === category ? 'selected' : ''}>${e(x)}</option>`).join('')}</select></label><label>Status<select data-project-status>${[['open','Open projects'],['planning','Planning'],['active','Active'],['paused','Paused'],['complete','Complete'],['archived','Archived'],['','All projects']].map(([v, label]) => `<option value="${v}" ${v === status ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div><div class="project-cards" id="project-cards">${cards()}</div>`;
+    return `<div class="page-heading"><h1>Projects</h1><div class="project-actions"><button type="button" class="secondary" data-action="switch-project" aria-haspopup="dialog" aria-keyshortcuts="Control+Shift+K">Switch project</button>${tasksButton()}<button class="primary" data-project-new>${icon('plus')}New project</button></div></div><div class="project-filters"><label>Find a project<input data-project-search value="${e(query)}" type="search" placeholder="Name or category"></label><label>Category<select data-project-category><option value="">All categories</option>${categories.map(x => `<option ${x === category ? 'selected' : ''}>${e(x)}</option>`).join('')}</select></label><label>Status<select data-project-status>${[['open','Open projects'],['planning','Planning'],['active','Active'],['paused','Paused'],['complete','Complete'],['archived','Archived'],['','All projects']].map(([v, label]) => `<option value="${v}" ${v === status ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div><div class="project-cards" id="project-cards">${cards()}</div>`;
   }
   function edit(id, callback, trigger = document.activeElement, seed = {}) {
     if (saving) return;
     const p = projects().find(x => x.id === id); opener = trigger; afterSave = callback;
     form.reset(); form.dataset.id = p?.id || '';
-    picture = p?.picture; removePicture = false; pictureStatus.textContent = ''; showPicture();
+    picture = p?.picture; nextPicture = undefined; showPicture();
     for (const key of ['name','category','status']) form.elements[key].value = p?.[key] || (key === 'status' ? 'active' : '');
     colorChanged = false;
     colorInput.value = p ? projectColor(p) : nextProjectColor(projects());
@@ -126,11 +145,7 @@ export function projectsUI({ call, getState, escape: e, icon, toast, renderPage,
     const { id } = form.dataset;
     try {
       const data = Object.fromEntries(new FormData(form));
-      delete data.picture;
       if (!colorChanged) delete data.color;
-      const file = pictureInput.files[0];
-      const nextPicture = file ? await readProjectPicture(file) : removePicture ? '' : undefined;
-      if (!dialog.open || form.dataset.id !== id) return;
       const folders = data.folders.split('\n').map(x => x.trim()).filter(Boolean).map(line => { const split = line.indexOf('|'); return split < 0 ? { path: line, label: '' } : { label: line.slice(0, split).trim(), path: line.slice(split + 1).trim() }; });
       const saved = await call('projects.save', { ...data, id: id || undefined, folders, picture: nextPicture });
       const callback = afterSave; dialog.close(); reveal(saved.id); toast('Project saved.'); callback?.(saved);

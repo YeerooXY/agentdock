@@ -76,10 +76,10 @@ function settingsSummary({ shared = {}, keys = [], integrations = [], setupReque
       name, enabled: connection?.enabled !== false && integration?.enabled !== false,
       status, error: clean(fields.tools[index].error),
       action: status === 'Key missing'
-        ? `On your PC: Open Settings → Tools and paste the key on the ${name} card.`
+        ? `On your PC: Open Settings → Tools & skills and paste the key on the ${name} card.`
         : status === 'Off'
-          ? `On your PC: Open Settings → Tools and enable ${name}.`
-          : `On your PC: Open Settings → Tools and ${status === 'Connected' ? 'review' : ['Failing', 'Not checked'].includes(status) ? 'test' : 'set up'} ${name}.`,
+          ? `On your PC: Open Settings → Tools & skills and turn on ${name}.`
+          : `On your PC: Open Settings → Tools & skills and ${status === 'Connected' ? 'review' : ['Failing', 'Not checked'].includes(status) ? 'test' : 'set up'} ${name}.`,
     };
   });
   summary.setupRequests = setupRequests.map((item, index) => {
@@ -90,8 +90,8 @@ function settingsSummary({ shared = {}, keys = [], integrations = [], setupReque
       name: !name || /\[(?:redacted|credential removed)\]/.test(name) || item.config?.name === item.config?.id ? kind : name,
       kind,
       action: item.kind === 'key'
-        ? 'On your PC: Open Settings → Tools and paste the key on the request card.'
-        : 'On your PC: Open Settings → Tools and review and apply the request.',
+        ? 'On your PC: Open Settings → Tools & skills and paste the key on the request card.'
+        : 'On your PC: Open Settings → Tools & skills, look at the request and apply it.',
     };
   });
   return summary;

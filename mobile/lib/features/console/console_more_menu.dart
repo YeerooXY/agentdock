@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../account_usage.dart';
 import '../../dock_client.dart';
 import '../../dock_style.dart';
 import 'command_target.dart';
@@ -121,7 +122,24 @@ class _ConsoleMoreMenuState extends State<ConsoleMoreMenu> {
     final worker = session['taskId'] != null;
     final readyTargets = (session['switchTargets'] as List? ?? [])
         .whereType<Map>()
-        .where((target) => target['ready'] == true);
+        .where((target) => target['ready'] == true)
+        .toList();
+    final usage = c.state['usage'], now = DateTime.now();
+    ({double? left, String text}) allowance(Object? id) =>
+        accountAllowance(usage, id, now);
+    // The account with the most left comes first; unknown ones come last.
+    readyTargets.sort(
+      (a, b) => (allowance(b['id']).left ?? -1).compareTo(
+        allowance(a['id']).left ?? -1,
+      ),
+    );
+    PopupMenuItem<String> current() => PopupMenuItem(
+      enabled: false,
+      child: _account(
+        'Account, ${session['accountLabel']}',
+        allowance(session['accountId']),
+      ),
+    );
     return [
       if (c.supports('code.read') &&
           session['remote'] == null &&
@@ -149,22 +167,24 @@ class _ConsoleMoreMenuState extends State<ConsoleMoreMenu> {
                   ['codex', 'claude'].contains(session['provider']))) &&
           session['draftSupported'] == true &&
           session['switching'] != true) ...[
+        if (session['accountLabel'] is String) current(),
         for (final target in readyTargets)
           PopupMenuItem(
             value: 'account-switch:${target['id']}',
-            child: Text('Switch to ${target['label']}'),
+            child: _account(
+              'Switch to ${target['label']}',
+              allowance(target['id']),
+            ),
           ),
+        // An account with known limits is signed in and needs no setup.
         for (final target in readyTargets)
-          PopupMenuItem(
-            value: 'account-setup:${target['id']}',
-            child: Text('Set up ${target['label']}'),
-          ),
-      ],
-      if (session['accountLabel'] is String)
-        PopupMenuItem(
-          enabled: false,
-          child: Text('Account, ${session['accountLabel']}'),
-        ),
+          if (allowance(target['id']).left == null)
+            PopupMenuItem(
+              value: 'account-setup:${target['id']}',
+              child: Text('Set up ${target['label']}'),
+            ),
+      ] else if (session['accountLabel'] is String)
+        current(),
       const PopupMenuItem(value: 'view', child: Text('View options')),
       PopupMenuItem(
         value: 'keyboard',
@@ -178,5 +198,23 @@ class _ConsoleMoreMenuState extends State<ConsoleMoreMenu> {
       ),
       const PopupMenuDivider(),
     ];
+  }
+
+  Widget _account(String title, ({double? left, String text}) allowance) {
+    final low = (allowance.left ?? 100) <= 10;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(title),
+          Text(
+            allowance.text,
+            style: TextStyle(fontSize: 12, color: low ? pink : muted),
+          ),
+        ],
+      ),
+    );
   }
 }

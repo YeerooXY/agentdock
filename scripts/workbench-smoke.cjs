@@ -42,10 +42,10 @@ async function eventually(check, message='Timed out') {const end=Date.now()+4500
   assert.equal(await folders.isVisible(), true);
   const refresh = page.locator('[data-skill-refresh]');
   await refresh.focus(); await page.keyboard.press('Enter');
-  await eventually(() => refresh.evaluate(el => document.activeElement === el && !el.disabled), 'Skill refresh lost keyboard focus');
+  await eventually(() => refresh.evaluate(el => document.activeElement === el && !el.hasAttribute('data-busy')), 'Skill refresh lost keyboard focus');
   assert.equal(await folders.isVisible(), true, 'Refreshing keeps the folder list');
   await page.keyboard.press('Space');
-  await eventually(() => refresh.evaluate(el => document.activeElement === el && !el.disabled), 'Repeated skill refresh lost keyboard focus');
+  await eventually(() => refresh.evaluate(el => document.activeElement === el && !el.hasAttribute('data-busy')), 'Repeated skill refresh lost keyboard focus');
   await page.keyboard.press('Tab'); assert.notEqual(await page.evaluate(() => document.activeElement.tagName), 'BODY');
   await page.keyboard.press('Shift+Tab'); assert.equal(await refresh.evaluate(el => document.activeElement === el), true);
   await page.locator('[data-skill-pack="project-documentation"] [data-skill-install]').click();

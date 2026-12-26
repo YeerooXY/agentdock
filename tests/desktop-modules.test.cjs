@@ -29,6 +29,28 @@ test('account menus follow the served switch capability rather than provider nam
   assert.doesNotMatch(accountSwitchMenu({ ...session, accountId: 'codex:default', accountLabel: 'Default Codex' }, 'panel', () => 'Codex'), /Default Codex/);
 });
 
+test('account menus show what each account has left, most first', async () => {
+  const { accountSwitchMenu } = await import('../src/console/account-menu.js');
+  const { accountAllowance } = await import('../src/account-allowance.js');
+  const now = Date.now(), check = (accountId, usedPercent, extra = {}) => ({ accountId, status: 'current', ...extra,
+    lastReadings: [{ windows: [{ key: 'five_hour', label: '5-hour', minutes: 300, usedPercent, resetsAt: now + 90 * 60000 }] }] });
+  const state = { limits: [], usageChecks: [check('codex:default', 96), check('spent', 100), check('fresh', 12), check('reset', 40, { stale: true, staleReason: 'reset-passed' }), { accountId: 'out', status: 'sign-in', lastReadings: [] }] };
+  assert.equal(accountAllowance(state, 'codex', 'fresh', now).text, '88% left (5-hour), resets in 1h 30m');
+  assert.equal(accountAllowance(state, 'codex', 'spent', now).text, 'Used up (5-hour), resets in 1h 30m');
+  assert.equal(accountAllowance(state, 'codex', 'out', now).text, 'Sign in needed');
+  // A window that has reset since the reading says nothing about now.
+  assert.deepEqual(accountAllowance(state, 'codex', 'reset', now), { left: null, low: false, text: 'Limits not checked yet' });
+  assert.equal(accountAllowance(state, 'codex', 'never', now).left, null);
+  const session = { id: 's', provider: 'codex', accountId: 'codex:default', switchMethod: 'resume', draftSupported: true,
+    switchTargets: ['spent', 'never', 'fresh'].map(id => ({ id, label: id, ready: true })) };
+  const menu = accountSwitchMenu(session, 'panel', () => 'Codex', state);
+  assert.deepEqual([...menu.matchAll(/Switch to (\w+)/g)].map(match => match[1]), ['fresh', 'spent', 'never']);
+  assert.match(menu, /console-account-left">4% left</, 'The header warns once the account is nearly used up');
+  const alone = { ...session, switchTargets: [] };
+  assert.match(accountSwitchMenu(alone, 'panel', () => 'Codex', state), />4% left</);
+  assert.equal(accountSwitchMenu({ ...alone, accountId: 'codex:default' }, 'panel', () => 'Codex', { ...state, usageChecks: [check('codex:default', 20)] }), '');
+});
+
 test('panels: open consoles, grid capacity and covered cells', async () => {
   const { isOpenConsole, isReady, gridSize, gridCapacity, allPanels, coveredSlots, openPanel } = await panelsModule;
   assert.deepEqual(gridSize(undefined), { columns: 3, rows: 3 });
@@ -95,4 +117,20 @@ test('saving settings preserves the desktop stream and reconnects only v2 phones
   await handlers.settings({ stateSyncV2: false }); assert.equal(closes, 1);
   await handlers.settings({ stateSyncV2: true }); assert.equal(closes, 1);
   await handlers.settings({ restoreConsoles: true }); assert.equal(settings.restoreConsoles, true);
+  await handlers.settings({ consoleTextSize: '14' }); assert.equal(settings.consoleTextSize, 14);
+  for (const size of [6, 22, 13.5, 'big']) await assert.rejects(async () => handlers.settings({ consoleTextSize: size }), /text size from the list/);
+  assert.equal(settings.consoleTextSize, 14);
+});
+
+test('checking for agent updates first finds agents installed in another terminal', async () => {
+  const order = [], installed = new Set(['claude']);
+  const agents = () => [...installed].map(id => ({ id, installed: true, update: { target: null } }));
+  const handlers = require('../electron/desktop-settings-commands.cjs').desktopSettingsCommands({
+    getSettings: () => ({}), persistSettings() {}, sessions: {}, getCapabilities: () => ({}), setCapabilities() {}, publish: () => order.push('publish'),
+    skillPacks: { list: () => order.push('skills') },
+    cliSetup: { refresh: () => { installed.add('kiro'); order.push('look'); }, snapshot: agents, updates: { check: async () => order.push('versions') } }
+  });
+  const list = await handlers['agents.checkUpdates']();
+  assert.deepEqual(list.map(agent => agent.id), ['claude', 'kiro'], 'the page receives the list of agents');
+  assert.ok(order.indexOf('look') < order.indexOf('versions'), 'a new agent gets its version checked too');
 });

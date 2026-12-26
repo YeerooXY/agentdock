@@ -1,3 +1,5 @@
+import { patchChildren } from './core/dom.js';
+import { setBusy } from './ui/busy.js';
 export function imageGenerationUI({ call, getState, escape: e, toast }) {
   const providers = [['agent', 'Agent’s own generator first'], ['openai', 'OpenAI'], ['gemini', 'Gemini / Nano Banana'], ['meshy', 'Meshy'], ['compatible', 'Compatible image API']];
   const presets = { openai: { model: 'gpt-image-2.5-flare', keyId: 'openai' }, gemini: { model: 'gemini-nano-banana-2.1', keyId: 'gemini' } };
@@ -32,25 +34,25 @@ export function imageGenerationUI({ call, getState, escape: e, toast }) {
   }
   function sync() {
     const node = document.querySelector('[data-image-connection]');
-    if (node) { const html = connection(); if (node.innerHTML !== html) node.innerHTML = html; }
+    if (node) patchChildren(node, connection());
   }
   document.addEventListener('click', async event => {
     const button = event.target.closest('[data-image-auth]'); if (!button) return;
-    button.disabled = true;
+    setBusy(button);
     try { await call('workbench.concept.' + button.dataset.imageAuth); sync(); }
     catch (error) { toast(error.message, true); }
-    finally { if (button.isConnected) button.disabled = false; }
+    finally { setBusy(button, false); }
   });
   document.addEventListener('change', event => { if (event.target.form?.id === 'image-generation-form' && event.target.name === 'provider') fields(true); });
   document.addEventListener('submit', async event => {
     if (event.target.id !== 'image-generation-form') return;
-    event.preventDefault(); const form = event.target, button = form.querySelector('[type=submit]'); button.disabled = true;
+    event.preventDefault(); const form = event.target, button = form.querySelector('[type=submit]'); setBusy(button);
     try {
       const { newKey, ...config } = Object.fromEntries(new FormData(form)); config.previewFirst = form.elements.previewFirst.checked;
       if (newKey?.trim()) { const id = config.provider === 'compatible' ? 'image-api' : config.provider; await call('vault.save', { provider: id, key: newKey.trim(), label: `${id} image key` }); config.keyId = id; form.elements.newKey.value = ''; }
       await call('images.settings', config); form.querySelector('.form-error').textContent = ''; toast('Preview settings saved.');
     } catch (error) { form.querySelector('.form-error').textContent = error.message; }
-    finally { button.disabled = false; }
+    finally { setBusy(button, false); }
   });
   return { render, mount: fields, sync };
 }

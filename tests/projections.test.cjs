@@ -32,7 +32,7 @@ function legacy() {
     vault: { available: true, entries: [{ id: 'openai', provider: 'openai', label: 'OpenAI', savedAt: 1 }] },
     ledger: [{ id: 'l1', cost: 0.1 }], summary: { total: 0.1 }, shared: { instructions: 'Hi', connections: [{ id: 'c', envKeys: { API: { key: 'openai', prefix: '' } } }] }, updates: { state: 'idle' },
     grid: { columns: 3, rows: 2 }, settings: { notifications: true, routing: {} }, storageError: null, workspaceError: null, shortcutAvailable: true, safeMode: false, startupNotices: [],
-    integrations: [{ id: 'meshy', ready: false }], toolCatalog: [], toolLimits: { c: { models: [], unit: 'calls' } }, defaultFolder: 'C:/Users/me', version: '0.6.0', screenshot: null,
+    integrations: [{ id: 'meshy', ready: false }], toolCatalog: [], toolLimits: { c: { models: [], unit: 'calls' } }, localModel: { readiness: 'ready', context: 65536 }, defaultFolder: 'C:/Users/me', version: '0.6.0', screenshot: null,
   };
 }
 function load(writers, store, raw) {

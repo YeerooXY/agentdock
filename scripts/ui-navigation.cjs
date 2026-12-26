@@ -21,7 +21,7 @@ async function openPage(page, target) {
   if (target === 'tasks') {
     await page.locator('.sidebar [data-page="projects"]').click();
     const back = page.locator('[data-project-back]'); if (await back.count()) await back.click();
-    await page.locator(`#content [data-page="${target}"]`).click();
+    await page.locator('[data-tasks-button]').click();
     return;
   }
   await page.locator(`nav [data-page="${target}"]`).click();

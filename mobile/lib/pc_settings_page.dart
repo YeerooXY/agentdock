@@ -78,6 +78,13 @@ class _PCSettingsPageState extends State<PCSettingsPage> {
     }
   }
 
+  static Color _statusColor(Object? status) => switch (status) {
+    'Connected' => const Color(0xff74c69a),
+    'Off' || 'Not checked' => muted,
+    'Failing' => const Color(0xffff8a94),
+    _ => const Color(0xffffcd75),
+  };
+
   @override
   Widget build(BuildContext context) {
     final key = {
@@ -173,9 +180,9 @@ class _PCSettingsPageState extends State<PCSettingsPage> {
                         style: TextStyle(fontSize: 18, color: blue),
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Chip(
-                      label: Text('${item['status'] ?? 'Needs setup'}'),
+                    Text(
+                      '${item['status'] ?? 'Needs setup'}',
+                      style: TextStyle(color: _statusColor(item['status'])),
                     ),
                     if ((item['error'] as String? ?? '').isNotEmpty) ...[
                       const SizedBox(height: 6),

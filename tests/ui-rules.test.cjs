@@ -27,8 +27,10 @@ const clean = `<!doctype html><style>
   button{border:0;padding:8px;transition:background .15s}button:focus-visible{outline:2px solid blue}
   dialog{border:0;transition:opacity .2s}
   .choice{display:flex;flex-direction:column;gap:4px}
+  .switch{display:flex;align-items:center;gap:20px;min-height:32px}.switch span{display:grid;gap:4px}.switch input{transition:opacity .15s}
 </style>
 <div class="card"><p>Shallow</p></div>
+<div><label class="switch"><span><b>Sounds</b></span><input type="checkbox"></label><label class="switch"><span><b>Alerts</b><small>When a task ends</small></span><input type="checkbox"></label></div>
 <div><label class="choice"><strong>Choose songs</strong><small>One song</small></label><label class="choice"><strong>Folder</strong><small>Subfolders</small></label></div>
 <button id="save">Save</button><dialog id="d">Hi</dialog>`;
 

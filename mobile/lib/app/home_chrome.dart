@@ -134,11 +134,7 @@ class HomeNavigationBar extends StatelessWidget {
     ];
     return NavigationBar(
       height: 64,
-      labelBehavior:
-          MediaQuery.textScalerOf(context).scale(14) > 22 ||
-              (projectAccess && MediaQuery.sizeOf(context).width < 380)
-          ? NavigationDestinationLabelBehavior.onlyShowSelected
-          : NavigationDestinationLabelBehavior.alwaysShow,
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       selectedIndex: destinations.contains(page)
           ? destinations.indexOf(page)
           : (projectAccess ? destinations.indexOf(HomePages.projects) : 0),

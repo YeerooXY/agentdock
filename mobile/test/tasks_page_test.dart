@@ -37,13 +37,13 @@ void main() {
     expect(taskElapsed(t(task('j', 'passed', finished: 1700000000000 + 20000)), now), 'less than a minute');
   });
 
-  testWidgets('lists tasks newest first with plain states and no Close on a running task', (tester) async {
+  testWidgets('lists tasks that need you first, with plain states and no Close on a running task', (tester) async {
     final client = dock([task('old', 'failed', started: 1), task('new', 'implementing', started: 3), task('mid', 'needs-you', started: 2)]);
     addTearDown(client.dispose);
     await tester.pumpWidget(MaterialApp(home: TasksPage(client: client)));
     await tester.pumpAndSettle();
     final titles = tester.widgetList<Text>(find.textContaining('Task ')).map((w) => w.data).toList();
-    expect(titles, ['Task new', 'Task mid', 'Task old']);
+    expect(titles, ['Task mid', 'Task old', 'Task new']);
     expect(find.text('Running'), findsOneWidget);
     expect(find.text('Needs you'), findsOneWidget);
     expect(find.text('Worker: Kiro'), findsNWidgets(3));
@@ -70,12 +70,43 @@ void main() {
     expect(client.payloads[client.calls.indexOf('tasks.close')], {'id': 't1', 'reason': 'Replaced by a newer task'});
   });
 
+  testWidgets('Stop asks first and only shows on running tasks the PC can stop', (tester) async {
+    final client = dock([task('run', 'implementing'), task('ended', 'passed')]);
+    addTearDown(client.dispose);
+    await tester.pumpWidget(MaterialApp(home: TasksPage(client: client)));
+    await tester.pumpAndSettle();
+    expect(find.text('Stop'), findsNothing, reason: 'an older PC cannot stop tasks from the phone');
+    client.state['capabilities'] = ['tasks.actions', 'tasks.stop'];
+    client.notifyListeners();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Stop'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keep running'));
+    await tester.pumpAndSettle();
+    expect(client.calls, isNot(contains('tasks.stop')));
+    await tester.tap(find.text('Stop'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Stop task'));
+    await tester.pumpAndSettle();
+    expect(client.payloads[client.calls.indexOf('tasks.stop')], {'id': 'run', 'confirm': true});
+  });
+
+  testWidgets('Tasks stay reachable on a PC with the project workspace', (tester) async {
+    final client = dock([task('a', 'plan-ready')])..state['capabilities'] = ['projects.read', 'projects.workspace', 'tasks.actions'];
+    addTearDown(client.dispose);
+    await tester.pumpWidget(DockApp(client: client));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Tasks: 1 need you'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TasksPage), findsOneWidget);
+  });
+
   testWidgets('empty state and no actions without the PC capability', (tester) async {
     final empty = dock([]);
     addTearDown(empty.dispose);
     await tester.pumpWidget(MaterialApp(home: TasksPage(client: empty)));
     await tester.pumpAndSettle();
-    expect(find.text('No delegated tasks.'), findsOneWidget);
+    expect(find.textContaining('No tasks yet.'), findsOneWidget);
     final old = dock([task('x', 'failed')])..state['capabilities'] = <String>[];
     addTearDown(old.dispose);
     await tester.pumpWidget(MaterialApp(home: TasksPage(client: old)));

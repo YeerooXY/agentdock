@@ -44,7 +44,7 @@ function base() {
     vault: { available: true, entries: [{ id: 'openai', provider: 'openai', label: 'OpenAI', savedAt: 1 }] },
     ledger: [{ id: 'l1', cost: 0.1 }], summary: { total: 0.1 }, shared: { instructions: 'Hi', connections: [] }, updates: { state: 'idle' },
     grid: { columns: 3, rows: 2 }, settings: { notifications: true, routing: {} }, storageError: null, workspaceError: null, shortcutAvailable: true, safeMode: false, startupNotices: [],
-    integrations: [], toolCatalog: [], toolLimits: {}, defaultFolder: 'C:/Users/me', version: '0.6.0', screenshot: null,
+    integrations: [], toolCatalog: [], toolLimits: {}, localModel: { readiness: 'unconfigured', context: null }, defaultFolder: 'C:/Users/me', version: '0.6.0', screenshot: null,
   };
 }
 // Recorded publishes after the initial one. Each returns the next services snapshot.

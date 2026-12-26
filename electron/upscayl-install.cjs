@@ -6,6 +6,7 @@ const crypto = require('node:crypto');
 const { pipeline } = require('node:stream/promises');
 const yauzl = require('yauzl');
 const { ManagedDownloads } = require('./managed-downloads.cjs');
+const { moveDownload } = require('./move-file.cjs');
 
 const VERSION = '2.15.0';
 const URL = `https://github.com/upscayl/upscayl/releases/download/v${VERSION}/upscayl-${VERSION}-win.zip`;
@@ -57,16 +58,16 @@ async function installUpscayl(root, { platform = process.platform, fetchImpl = f
     if (!fs.existsSync(archive) || await hashFile(archive) !== SHA256) {
       progress('Downloading Upscayl (290 MB)…');
       const response = await fetchImpl(URL, { signal: AbortSignal.timeout(300000) });
-      if (!response.ok) throw Error(`Upscayl download failed (HTTP ${response.status}).`);
+      if (!response.ok) throw Error('Upscayl could not be downloaded. Check your connection and try again.');
       const partial = archive + '.partial', handle = fs.openSync(partial, 'w'); let bytes = 0;
       try { for await (const chunk of response.body) { bytes += chunk.length; if (bytes > SIZE) throw Error('Upscayl download is larger than expected.'); fs.writeSync(handle, chunk); } } finally { fs.closeSync(handle); }
       if (bytes !== SIZE || await hashFile(partial) !== SHA256) throw Error('Upscayl download verification failed. Nothing was installed.');
-      fs.renameSync(partial, archive);
+      await moveDownload(partial, archive);
     }
     progress('Installing Upscayl…');
     staging = fs.mkdtempSync(path.join(directory, '.install-')); await extract(archive, staging);
     if (!installation(staging)) throw Error('The Upscayl archive is missing its application, engine or models.');
-    fs.renameSync(staging, destination); staging = null;
+    await moveDownload(staging, destination); staging = null;
     const installed = installation(destination); downloads.record({ ...record, executable: installed.executable }); return installed;
   } catch (error) { downloads.record({ ...record, state: 'incomplete' }); throw error; }
   finally {

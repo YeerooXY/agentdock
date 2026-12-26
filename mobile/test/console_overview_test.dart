@@ -469,7 +469,7 @@ void main() {
         find.byKey(const ValueKey('console-card-one')),
         -300,
       );
-      expect(find.text('Test model · Work account'), findsOneWidget);
+      expect(find.text('Test model, Work account'), findsOneWidget);
       expect(find.text('Last cached output'), findsOneWidget);
       expect(client.calls, isEmpty);
     },

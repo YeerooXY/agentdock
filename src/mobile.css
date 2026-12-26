@@ -14,7 +14,6 @@
 .mobile-step label { display:grid; gap:7px; margin:18px 0; }
 .mobile-step details { margin-top:16px; }
 .mobile-step summary { cursor:pointer; min-height:44px; padding:12px 0; color:#c8c4e6; }
-.mobile-step summary:focus-visible { outline:2px solid #bcb1ff; outline-offset:3px; border-radius:4px; }
 .mobile-steps { padding-left:22px; }
 .mobile-steps li { margin-bottom:14px; }
 .mobile-footer { margin-top:24px; }
@@ -49,16 +48,11 @@
 .mobile-name-row input { min-height:40px; }
 .mobile-step .field-hint + [data-mobile="refresh"] { margin-top:8px; }
 @media(max-width:600px) { .mobile-device{flex-wrap:wrap;gap:8px} .mobile-device > span{flex-basis:100%} }
-.code-change { padding:12px 0; border-bottom:1px solid #353046; }
-.code-change summary { cursor:pointer; overflow-wrap:anywhere; color:#c6b8ff; padding:8px 0; }
-.code-change summary span { color:#d0c8dc; font-size:12px; margin-left:12px; }
-.code-diff { font:12px/1.6 Consolas,monospace; white-space:pre; overflow-x:auto; padding:12px; background:#040507; }
-.diff-add { color:#b8ecc7; background:#133a29; }
-.diff-remove { color:#ffc0cf; background:#451c2e; }
-.diff-hunk { color:#b7cbff; }
 @media(max-width:600px) { .mobile-setup{padding:18px} .mobile-tabs button{font-size:12px;flex-basis:40%} .mobile-step{min-height:0} .mobile-fields{grid-template-columns:1fr;gap:0} }
 .mobile-link { margin:4px 0 18px; padding:14px 12px 10px; border:1px solid color-mix(in srgb,var(--accent-blue,#89b4ff) 24%,#2a2638); border-radius:14px; background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--accent-blue,#89b4ff) 10%,transparent),transparent 70%),#05060c; text-align:center; }
 .mobile-link svg { display:block; width:100%; max-width:400px; height:auto; margin:0 auto; overflow:visible; }
+.mobile-step>p+button { margin-top:14px }
+@media (max-height:640px) { .mobile-link { padding:8px 12px } .mobile-link svg { max-width:220px } }
 .mobile-link figcaption { margin-top:6px; color:#d6d4ea; font-size:14px; }
 .mobile-link .device-body { fill:#0b0d16; stroke:#4a4660; stroke-width:2; transition:stroke .5s }
 .mobile-link .device-screen { fill:#11131f; transition:fill .5s }

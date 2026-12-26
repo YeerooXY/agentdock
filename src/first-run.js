@@ -1,4 +1,4 @@
-import { agentInstallDisabled, agentOptionDisabled, pendingAgentIds } from './setup-agent-state.mjs';
+import { agentInstallDisabled, agentNeedsInstall, agentOptionDisabled, pendingAgentIds } from './setup-agent-state.mjs';
 
 export function firstRun({ call, escape, icon, pdMark = () => icon('dock'), getState }) {
   const dialog = document.createElement('dialog');
@@ -6,7 +6,12 @@ export function firstRun({ call, escape, icon, pdMark = () => icon('dock'), getS
   document.body.append(dialog);
   let opened = false, manual = false, busy = false;
   const selected = new Set(), agents = () => getState().agents || [];
-  dialog.addEventListener('cancel', event => { if (!manual || busy) event.preventDefault(); });
+  dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
+  // Closing the first run leaves the app usable; it is offered again at the next start.
+  function close() {
+    if (busy) return;
+    dialog.close(); if (!manual) document.querySelector('.session-card [data-action=new]')?.focus();
+  }
   function update() {
     if (!dialog.querySelector('form')) return;
     const form = dialog.querySelector('form'), select = form.elements.provider;
@@ -19,42 +24,40 @@ export function firstRun({ call, escape, icon, pdMark = () => icon('dock'), getS
       row.dataset.status = job?.state || (agent.installed ? 'installed' : 'available');
       status.textContent = job?.state === 'error' ? job.error : job?.state === 'installing' ? 'Installing…' : job?.state === 'queued' ? 'Waiting…' : agent.installed ? 'Installed' : !agent.installable ? agent.requirement : 'Not installed';
     }
-    if (select.selectedOptions[0]?.disabled) select.value = 'shell';
+    if (select.selectedOptions[0]?.disabled) select.value = agents().find(agent => !agentNeedsInstall(agent))?.id || 'shell';
     const provider = select.value, agent = agents().find(x => x.id === provider);
     dialog.querySelector('#setup-command').hidden = provider !== 'custom'; form.elements.command.required = provider === 'custom';
-    dialog.querySelector('#setup-agent-hint').textContent = agent?.auth || (provider === 'shell' ? 'PowerShell is ready to use.' : 'Use any other CLI with its launch command.');
+    dialog.querySelector('#setup-agent-hint').textContent = agent ? agent.auth || '' : provider === 'shell' ? 'PowerShell is ready to use.' : 'Use any other CLI with its launch command.';
     const guide = dialog.querySelector('[data-setup-guide]'); guide.hidden = !agent; guide.dataset.docs = agent?.id || '';
     const pending = pendingAgentIds(selected, agents()), submit = form.querySelector('[type=submit]');
-    submit.disabled = busy; submit.textContent = busy ? 'Setting up…' : pending.length ? `Install ${pending.length} & ${manual ? 'save' : 'open Paddock'}` : manual ? 'Save choices' : 'Open Paddock';
+    submit.setAttribute('aria-disabled', String(busy)); submit.textContent = busy ? 'Setting up…' : pending.length ? `Install ${pending.length} and ${manual ? 'save' : 'open Paddock'}` : manual ? 'Save choices' : 'Open Paddock';
     form.elements.provider.disabled = busy; form.elements.cwd.readOnly = busy; form.elements.launchNow.disabled = busy;
     for (const input of form.querySelectorAll('[data-install-skill]:not([data-installed])')) input.disabled = busy;
     form.elements.mobileSetup.disabled = busy;
-    dialog.querySelector('[data-setup-refresh]').disabled = busy; dialog.querySelector('[data-setup-close]').disabled = busy;
+    for (const name of ['refresh', 'close']) dialog.querySelector(`[data-setup-${name}]`).setAttribute('aria-disabled', String(busy));
   }
   function open(isManual = false) {
     if (dialog.open) return;
     manual = isManual; opened = true; selected.clear();
     const defaults = getState().settings.consoleDefaults;
     dialog.innerHTML = `<form id="first-run-form">
-      <button type="button" class="icon-button setup-close" data-setup-close aria-label="${manual ? 'Close setup' : 'Exit Paddock'}">${icon('close')}</button>
-      <div class="setup-star" aria-hidden="true">${pdMark()}</div>
-      <h1 id="first-run-title">${manual ? 'Set up your agents.' : 'Set up Paddock.'}</h1>
-      <p id="first-run-hint">Choose a project folder and default console.</p>
+      <header class="setup-heading"><div class="setup-star" aria-hidden="true">${pdMark()}</div>
+        <div><h1 id="first-run-title">${manual ? 'Set up your agents' : 'Set up Paddock'}</h1><p id="first-run-hint">Choose a project folder and a default console.</p></div>
+        <button type="button" class="icon-button" data-setup-close aria-label="${manual ? 'Close setup' : 'Skip setup'}" title="${manual ? 'Close' : 'Skip setup'}">${icon('close')}</button></header>
       <div class="setup-columns"><section aria-label="Workspace">
         <label>Project folder<div class="folder-input"><input name="cwd" required value="${escape(defaults.cwd)}" autofocus><button type="button" data-action="pick-folder" aria-label="Choose your first project folder">${icon('folder')}</button></div></label>
         <label>Default console<select name="provider">${agents().map(agent => `<option value="${agent.id}">${escape(agent.name)}</option>`).join('')}<option value="shell">PowerShell</option><option value="custom">Custom command</option></select></label>
         <label id="setup-command" hidden>Command<textarea name="command" rows="2" maxlength="4000" spellcheck="false" placeholder="The command to run">${escape(defaults.command)}</textarea></label>
         <p id="setup-agent-hint" class="field-hint"></p><button type="button" class="subtle" data-setup-guide data-docs="codex">Setup guide ↗</button>
-        <label class="setup-check"><input type="checkbox" name="launchNow"><span>Open this console when setup finishes</span></label>
+        <label class="setup-check"><input type="checkbox" name="launchNow" ${manual ? '' : 'checked'}><span>Open this console when setup finishes</span></label>
         <label class="setup-check"><input type="checkbox" name="mobileSetup"><span>Connect my Android phone next, through Tailscale</span></label>
-        <div class="setup-zai"><strong>Z.AI / GLM</strong><p>Choose OpenCode, then connect Z.AI in its console.</p><button type="button" class="subtle" data-docs="zai">Connection guide ↗</button></div>
       </section><section class="setup-agents" aria-label="Install agents">
         <div class="setup-agents-heading"><h2>Install agents <span class="optional">optional</span></h2><button type="button" class="subtle" data-setup-refresh>Check again</button></div>
-        <p class="field-hint">Tick the ones you want. Your own account or API billing applies.</p>
-        <div class="setup-agent-list">${agents().map(agent => `<div class="setup-agent" data-setup-agent="${agent.id}"><label><input type="checkbox" value="${agent.id}" data-install-agent><span><strong>${escape(agent.name)}</strong><small class="setup-install-status" role="status"></small></span></label><button type="button" class="subtle" data-docs="${agent.id}" aria-label="${escape(agent.name)} setup guide">↗</button></div>`).join('')}</div>
+        <p class="field-hint">Tick what to install. Each agent uses your own account.</p>
+        <div class="setup-agent-list">${[...agents()].sort((a, b) => agentNeedsInstall(a) - agentNeedsInstall(b)).map(agent => `<div class="setup-agent" data-setup-agent="${agent.id}"><label><span class="setup-installed" aria-hidden="true">${icon('check')}</span><input type="checkbox" value="${agent.id}" data-install-agent><span><strong>${escape(agent.name)}</strong><small class="setup-install-status" role="status"></small></span></label><button type="button" class="subtle" data-docs="${agent.id}" aria-label="${escape(agent.name)} setup guide">↗</button></div>`).join('')}</div>
         ${(getState().skills?.packs || []).length ? `<div class="setup-agents-heading setup-skills-heading"><h2>Skill packs <span class="optional">optional</span></h2></div>
         <p class="field-hint">Knowledge your agents load when a task matches. Remove it any time under Instructions.</p>
-        <div class="setup-agent-list">${getState().skills.packs.map(pack => `<div class="setup-agent" data-setup-skill="${escape(pack.id)}"><label><input type="checkbox" value="${escape(pack.id)}" data-install-skill ${pack.targets.some(t => t.state !== 'not-installed') ? 'checked disabled data-installed' : ''}><span><strong>${escape(pack.name)}</strong><small class="setup-install-status">${pack.targets.some(t => t.state !== 'not-installed') ? 'Installed' : pack.source === 'local' ? 'Local · this PC only' : 'Included with Paddock'}</small></span></label></div>`).join('')}</div>` : ''}
+        <div class="setup-agent-list">${getState().skills.packs.map(pack => `<div class="setup-agent" data-setup-skill="${escape(pack.id)}"><label><input type="checkbox" value="${escape(pack.id)}" data-install-skill ${pack.targets.some(t => t.state !== 'not-installed') ? 'checked disabled data-installed' : ''}><span><strong>${escape(pack.name)}</strong><small class="setup-install-status">${pack.targets.some(t => t.state !== 'not-installed') ? 'Installed' : pack.source === 'local' ? 'On this PC only' : 'Included with Paddock'}</small></span></label></div>`).join('')}</div>` : ''}
         <p class="setup-tools-note">Paddock connects shared tools and instructions. Existing MCP settings are kept, with a backup when changed.</p>
       </section></div>
       <p class="form-error" role="alert"></p>
@@ -73,12 +76,13 @@ export function firstRun({ call, escape, icon, pdMark = () => icon('dock'), getS
   });
   dialog.addEventListener('click', async event => {
     const button = event.target.closest('button'); if (!button) return;
-    if (button.hasAttribute('data-setup-close')) { if (manual) dialog.close(); else await call('quit'); return; }
+    if (button.hasAttribute('data-setup-close')) { close(); return; }
     if (!button.hasAttribute('data-setup-refresh')) return;
-    button.disabled = true;
+    if (button.getAttribute('aria-disabled') === 'true') return;
+    button.setAttribute('aria-disabled', 'true'); button.textContent = 'Checking…';
     try { await call('agents.refresh'); update(); }
     catch (error) { dialog.querySelector('.form-error').textContent = error.message; }
-    finally { button.disabled = false; }
+    finally { button.setAttribute('aria-disabled', 'false'); button.textContent = 'Check again'; }
   });
   dialog.addEventListener('submit', async event => {
     event.preventDefault(); event.stopPropagation(); if (busy) return;

@@ -66,7 +66,7 @@ void main() {
       expect(find.text('Error: Network timeout warning'), findsOneWidget);
       expect(find.text('Remote Setup Guide'), findsOneWidget);
       expect(find.text('Draft Migration Notes'), findsOneWidget);
-      expect(find.text('Unverified'), findsNWidgets(2));
+      expect(find.text('Written by agents and not verified.'), findsOneWidget);
       expect(find.text('Load more'), findsOneWidget);
 
       await tester.tap(find.text('Remote Setup Guide'));

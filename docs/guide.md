@@ -1,0 +1,139 @@
+# User guide
+
+This guide covers Paddock on the PC and points to the page for each larger topic. It was checked against version 0.6 on 25 December 2026.
+
+- [Set up](#set-up)
+- [Consoles](#consoles)
+- [Accounts and usage](#accounts-and-usage)
+- [Projects](#projects)
+- [Tasks](#tasks)
+- [Local models](#local-models)
+- [Phone](#phone)
+- [Tools, skills and instructions](#tools-skills-and-instructions)
+- [Updates](#updates)
+- [Your data](#your-data)
+- [When something goes wrong](#when-something-goes-wrong)
+
+## Set up
+
+The first start opens a setup window. It lists the agents that are already on the PC and offers to install others from their official sources. Pick the agent or shell that **+** opens, and the folder it starts in. Skip the window with **×** or Escape; **Settings → Agents** offers the same later.
+
+Each agent signs in by itself. Open its console and follow its login. Paddock has no account of its own. The [agent setup page](agent-setup.md) covers every agent.
+
+Closing the window keeps the consoles running in the system tray. **Quit Paddock** in the tray menu or in **Settings → General** ends them.
+
+## Consoles
+
+| To do this | Do that |
+| --- | --- |
+| Open a console with your defaults | Click **+** in an empty place, or press Ctrl Shift N |
+| Choose the agent, account, model, project or folder | Right-click **+**, or hold it |
+| Rename | Click the name in the header |
+| Move or swap | Drag the agent's icon. With the keyboard, focus it and press Alt and a number |
+| Resize | Drag an edge |
+| Fill the window | The expand button, and again to return |
+| Change the text size | **A−** and **A+** in the header. **Settings → Appearance** sets it for all others |
+| Start fresh in the same place | **New session** in the header. You can write a handoff for the new chat |
+| Find anything | Ctrl K |
+
+A narrow console keeps the buttons that do not fit under **More tools**.
+
+The dot and the border show the state: working, ready for you, or needs you. The red mark on the agent's icon stays until you look at the console. **Settings → General** turns the Windows notification on and off, and lists every shortcut.
+
+**Settings → Consoles** holds the defaults and the grid size, from 2 × 2 to 8 × 8. **Permissions** has two choices. **Agent defaults** leaves the agent's own prompts on. **Unrestricted** starts it without them, so it can change any file you can.
+
+After a restart Paddock opens your consoles again. Claude Code, Codex and Antigravity continue their chat; other agents and shells start new. **Settings → General → Restore previous consoles** turns this off.
+
+Consoles can also run on a Linux computer over SSH. See [Linux hosts](ssh-hosts.md).
+
+## Accounts and usage
+
+**Usage** shows what is left of each limit and when it returns. A limit belongs to the whole account, so it includes work outside Paddock. An old reading says when it was taken, and a missing one stays unknown.
+
+| Readings | Agents |
+| --- | --- |
+| Yes | Antigravity, Claude Code, Codex, Copilot, Cursor, Kimi Code, Kiro, OpenCode, Pi |
+| Not offered by the agent | Cline, Factory Droid, Grok Build, Qwen Code |
+
+**Settings → Agents** adds more accounts for Antigravity, Claude Code, Codex, Grok Build and Pi. Each gets its own sign-in folder on this PC.
+
+The account name in a console header shows when its allowance runs low. Click it to see your other accounts with what each has left. Claude Code and Codex can continue the same chat there. Paddock starts the chat on the new account first and closes the old one once the new one works. A message you were typing moves along. Paddock never switches by itself.
+
+Your provider's terms apply to every account. OpenAI and Anthropic forbid getting around usage limits. [Account switching](account-switching.md) has the sources.
+
+## Projects
+
+A project groups consoles, tasks and folders under a name, a colour and a picture. Link a console with the folder button in its header, or choose the project when you open it. The project page shows its open consoles, its tasks and its knowledge. Deleting a project leaves its files and consoles alone.
+
+**Project knowledge** is a map of the code that agents can look up instead of reading everything again. It has three choices: off, on demand, and automatic, which keeps it current with a local, free or included model. It is off until you turn it on. See [project knowledge](project-knowledge.md).
+
+## Tasks
+
+An agent can hand a piece of work to another agent and go on. Ask it to, or press **Plan mode** in a console header, write what you want and approve the plan. The task gets a goal, a command that checks the result and, if you want, a second agent that reviews it.
+
+- **Which account.** Paddock takes a connected account that fits the size of the task and has the most left. **Settings → Agents → Delegated tasks** can fix accounts and models for small, medium and large tasks, leave models out and say how an account is paid. An account that is paid per use gets a task only when you choose it.
+- **Where.** A task works on the current branch, one at a time, or in its own Git worktree, several at once.
+- **Follow it.** **Projects → Tasks** lists what runs, waits, needs you or is done. Open a task for its progress, checks, review and changes. **Stop** ends it.
+- **Finish.** A task counts as done once its checks pass and any review approves it. Changes in a separate worktree wait until you accept them. **Settings → Projects** can turn the automatic part off and set how many tasks run together.
+
+## Local models
+
+A model on your PC can run OpenCode consoles, small tasks and short text jobs. Press **Use** beside a model in **Settings → Models and keys**. [Local models](local-models.md) explains the setup and the 64K context that agents need.
+
+## Phone
+
+The Android app shows your consoles, projects, tasks and allowances, and tells you when an agent needs you. It reaches the PC only through [Tailscale](https://tailscale.com/download), at home or away, with no open router port. Pairing uses a QR code and a six-digit check on both screens.
+
+A paired phone can type into your consoles. **Settings → Devices** removes a phone at once.
+
+[Set up the phone](android-setup.md) and [phone controls](mobile-controls.md).
+
+## Tools, skills and instructions
+
+**Settings → Tools & skills** connects MCP servers and APIs once for every agent. A tool is either allowed or asks you each time. [Tool downloads](tool-downloads.md) lists what Paddock can install. Separate pages cover [MiroFish](mirofish.md), [Reverse Engineer Anything](reverse-engineering.md) and [Upscayl](upscayl.md).
+
+Skills are instructions for a kind of work, such as interface design. Paddock can install them for all your agents and never overwrites a file you changed.
+
+**Settings → Instructions** is text every agent reads. **Settings → Previews** picks the image generator for design ideas; see [screen previews](screen-previews.md).
+
+**Settings → Models and keys** stores API keys, encrypted by your system. Paddock adds a key to a request itself, so agents never see it. Requests with your own API keys cost money at their provider.
+
+## Updates
+
+Paddock looks for a new version once a day and shows a number on **Settings**. **Settings → General → Updates** downloads it, compares its checksum with the one on GitHub and installs it when you say so. Preview versions offer newer previews; a stable version offers only stable ones.
+
+Agents have their own setting under **Settings → Agents**: tell me, update by itself when no console uses it, or stay on one version.
+
+On the phone, open **Settings → General → Updates**.
+
+## Your data
+
+Everything is on your PC, in `%APPDATA%\Paddock` on Windows, `~/Library/Application Support/Paddock` on macOS and `~/.config/Paddock` on Linux. Uninstalling leaves this folder in place.
+
+| File or folder | Holds |
+| --- | --- |
+| `settings.json` | Your settings |
+| `workspace.json` | The consoles to open again: agent, folder, chat ID, place |
+| `projects.json` | Projects |
+| `vault.json` | API keys, encrypted by Windows, the macOS Keychain or the Linux keyring |
+| `shared.json`, `shared/` | Tools, models and instructions for all agents |
+| `agent-accounts/` | The sign-in folder of every extra account, written by the agents |
+| `agents/`, `integrations/`, `skill-packs/`, `updates/` | Things Paddock downloaded for you |
+| `limits.json`, `message-usage.json`, `ledger.json` | Readings, token counts and costs. No prompts and no answers |
+| `mobile.json` | The phone connection and the paired phones, encrypted |
+| `sessions/`, `tasks/`, `results/`, `screenshots/` | Files of consoles and tasks, pictures and reports |
+| `logs/` | Errors, with keys and your user folder removed |
+
+The chats themselves stay where each agent keeps them, for example `~/.claude` or `~/.codex`.
+
+## When something goes wrong
+
+| Problem | Try |
+| --- | --- |
+| An agent you installed is missing | **Settings → Agents → Check for updates** looks for it again. It must start by its name in a new terminal |
+| A console did not open again | **Try reopening** in the console. The message says what failed |
+| No usage reading | Open the agent and sign in again, then press **Refresh** on **Usage** |
+| The phone does not connect | Both devices need Tailscale turned on and signed in to the same account. Then check **Settings → Devices → Connect a phone → Firewall** |
+| Paddock closes while starting | After two failed starts it opens in safe mode, without your consoles. Restart from the message at the top when it is fixed |
+
+Still stuck? [Open an issue](https://github.com/YeerooXY/agentdock/issues) with the version from **Settings → General** and the last lines of `logs/main.log`. Read them first: keys are removed, project names may not be.

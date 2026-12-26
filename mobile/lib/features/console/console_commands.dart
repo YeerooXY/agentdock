@@ -36,6 +36,7 @@ class ConsoleCommands {
   /// connection. [onCreated] receives the new console's ID.
   Future<void> create(
     BuildContext context, {
+    String? projectId,
     required Future<void> Function(String id, bool chooseModel) onCreated,
   }) async {
     final pc = client.activePC, generation = client.generation;
@@ -48,7 +49,7 @@ class ConsoleCommands {
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
-      builder: (_) => NewConsoleSheet(client: client),
+      builder: (_) => NewConsoleSheet(client: client, projectId: projectId),
     );
     if (value == null || !context.mounted || !sameConnection()) return;
     await run(() async {

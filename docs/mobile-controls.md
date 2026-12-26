@@ -57,13 +57,11 @@ For a prompt asking for a typed answer, enter it in **Reply text**, then tap **T
 
 Each action sends one input to the original console. Controls stop after switching PCs/consoles, reconnecting or changing sessions. A failed delivery is not replayed. The ordinary chat draft remains separate. This works through the shared terminal transport for Claude, Codex and other harnesses; it does not depend on recognizing a specific permission dialog or receiving a status hook.
 
-The Commands button and local slash-command suggestions remain removed. Ordinary messages and manually typed commands still work.
-
 ## Usage, devices and notifications
 
 Usage shows remaining allowance separately for each account window, with provider icons/colors, reset times and refresh. Missing values remain Unknown and stale readings stay marked. A reset time alone never refills the meter. Claude supplies subscription usage through its status-line callback, normally after a response; signing in alone does not produce usage percentages. API amounts remain estimated spending.
 
-**Usage** shows account allowances and API estimates. **Settings → Devices** manages computers and phone names. **Settings → General → Stay connected** enables direct background alerts without Firebase and uses an ongoing Android notification. Power saving can delay delivery. Firebase remains an optional alternative. **Settings → Appearance** controls text size. The API, Keys, Tools and Instructions categories show the selected PC's configuration; edit those settings on the PC. Key values and connection bindings stay on the PC. [Android setup](android-setup.md).
+**Usage** shows account allowances and API estimates. **Settings → Devices** manages computers and phone names. **Settings → General → Stay connected** turns on alerts and shows a permanent Android notification. Power saving can delay them. **Settings → Appearance** controls text size. The API, Keys, Tools and Instructions categories show the selected PC's configuration; edit those settings on the PC. Key values and connection bindings stay on the PC. [Android setup](android-setup.md).
 
 ## Verification
 

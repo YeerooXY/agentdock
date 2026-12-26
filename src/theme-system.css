@@ -41,12 +41,11 @@ body[data-lighting=spectrum] :is(#sidebar,#content,.settings-overlay,#consoles-p
 .primary:hover { background:linear-gradient(115deg,var(--accent-blue),var(--accent-pink)); filter:brightness(1.12) }
 .subtle:hover { background:color-mix(in srgb,var(--accent-blue) 10%,#121522); color:color-mix(in srgb,var(--accent-blue) 50%,#ffffff) }
 .subtle { color:color-mix(in srgb,var(--accent-blue) 40%,#d2d6e4) }
-.settings-layout .surface,.tool-card,.response-panel,.surface {
+.settings-layout .surface, .tool-card, .surface {
   background:radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--accent-blue) 5%,transparent),transparent 55%),radial-gradient(ellipse at 100% 0,color-mix(in srgb,var(--accent-pink) 5%,transparent),transparent 60%),#090a11;
   border-color:color-mix(in srgb,var(--accent-blue) 16%,#2a2838);
 }
 .toggle-row input:checked { border-color:color-mix(in srgb,var(--accent-blue) 60%,#ffffff) }
-:is(button,input,textarea,select,summary,a):focus-visible { outline-color:var(--accent-pink) }
 ::selection { background:color-mix(in srgb,var(--accent-blue) 45%,#141826) }
 
 /* Lighting, like keyboard RGB. One wave spans the whole window: each frame
@@ -108,7 +107,6 @@ body[data-trim=void] .sidebar,body[data-trim=void] .titlebar { background:#01010
 body[data-trim=void] .surface { background:#05050a }
 
 /* Ambient sky canvas. The old DOM stars are retired. */
-.panel-stars { display:none!important }
 .panel-sky { position:absolute; inset:44px 8px 10px; z-index:-1; width:calc(100% - 16px); height:calc(100% - 54px); pointer-events:none; border-radius:0 0 8px 8px; transition:opacity 200ms ease }
 .console-theme-preview>.panel-sky { inset:38px 4px 4px; width:calc(100% - 8px); height:calc(100% - 42px) }
 .session-card:not(.empty)>.panel-sky { opacity:.75 }
@@ -139,9 +137,8 @@ body[data-settings-open] #content>.page-background-layer { display:none }
 .settings-rail .settings-navigation button.selected { color:#fff; background:linear-gradient(100deg,color-mix(in srgb,var(--frame-a) 26%,transparent),color-mix(in srgb,var(--frame-b) 18%,transparent)); box-shadow:inset 3px 0 var(--frame-b),0 0 14px color-mix(in srgb,var(--frame-b) 16%,transparent) }
 .settings-content { min-width:0; padding:0; font-size:15px }
 .settings-content .surface { background:var(--surface); backdrop-filter:none; -webkit-backdrop-filter:none }
-.settings-close { flex:none; display:flex; align-items:center; color:#aeb2c4 }
-.settings-close button { display:grid; place-items:center; width:42px; height:42px; border-radius:50%; border:2px solid color-mix(in srgb,var(--frame-a) 50%,#5b5f73); color:#eef0f6; background:#0a0b12 }
-.settings-close button:hover { border-color:var(--frame-b); background:color-mix(in srgb,var(--frame-b) 18%,#0a0b12) }
+.settings-close { flex:none }
+.settings-close .icon-button { width:44px; height:44px; color:#d5daea }
 .settings-close svg { width:18px; height:18px }
 .settings-content .page-heading { margin:0 }
 .settings-content .page-heading h2,.settings-content .page-heading .eyebrow:empty,.settings-content .page-heading p:empty { display:none }
@@ -149,7 +146,7 @@ body[data-settings-open] #content>.page-background-layer { display:none }
 .settings-title { font-size:30px; margin:0; letter-spacing:-.8px }
 /* One setting per row, larger type. */
 .settings-content .settings-layout { display:grid; grid-template-columns:minmax(0,1fr); gap:16px }
-.settings-content .settings-general-columns,.settings-content .settings-console-grid,.settings-content .tools-layout,.settings-content .vault-layout { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
+.settings-content .settings-general-columns, .settings-content .settings-console-grid, .settings-content .tools-layout { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
 .settings-content .settings-general-columns>.settings-column { display:contents }
 .settings-content .settings-general-columns>.settings-column:first-child>.surface:first-child { grid-column:1/-1 }
 .settings-content .settings-column,.settings-content .form-pair { gap:16px }
@@ -169,7 +166,7 @@ body[data-settings-open] #content>.page-background-layer { display:none }
 .settings-content .section-label { display:flex; align-items:center; justify-content:space-between; gap:16px }
 @media (max-width:900px) {
   .settings-columns { grid-template-columns:180px minmax(0,1fr) }
-  .settings-content .settings-general-columns,.settings-content .settings-console-grid,.settings-content .tools-layout,.settings-content .vault-layout,.settings-content .form-pair { grid-template-columns:minmax(0,1fr) }
+  .settings-content .settings-general-columns, .settings-content .settings-console-grid, .settings-content .tools-layout, .settings-content .form-pair { grid-template-columns:minmax(0,1fr) }
 }
 @media (max-width:650px) {
   .settings-columns { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) }
@@ -189,7 +186,6 @@ body[data-settings-open] #content>.page-background-layer { display:none }
 .theme-choice { position:relative; display:grid!important; grid-template-rows:auto auto; gap:8px; margin:0!important; padding:8px; border:1px solid #33354a; border-radius:10px; background:#0a0b12; cursor:pointer; transition:border-color 150ms ease,transform 150ms ease }
 .theme-choice:hover { border-color:color-mix(in srgb,var(--frame-a) 60%,#33354a); transform:translateY(-1px) }
 .theme-choice:has(:checked) { border-color:var(--frame-a); box-shadow:0 0 0 1px var(--frame-a),0 0 18px color-mix(in srgb,var(--frame-b) 30%,transparent) }
-.theme-choice:has(:focus-visible) { outline:2px solid var(--accent-pink); outline-offset:2px }
 .theme-choice input { position:absolute; opacity:0; pointer-events:none }
 .theme-chip { height:48px; border-radius:7px; border:1px solid color-mix(in srgb,var(--frame-a) 60%,transparent); background:var(--theme-pattern),linear-gradient(135deg,color-mix(in srgb,var(--frame-a) 22%,var(--theme-surface)),var(--theme-surface) 55%,color-mix(in srgb,var(--frame-b) 26%,var(--theme-surface))) }
 [data-frame=gamer]>.theme-chip { border-image:conic-gradient(#ff577f,#ffcd56,#45ed98,#00e5ff,#b778ff,#ff577f) 1 }
@@ -203,7 +199,7 @@ body:not([data-lighting=static]) .console-skin::after { inset:calc(var(--trim-wi
 /* A− / A+ per console. Kept compact so small consoles keep their title. */
 .text-size-buttons { display:inline-flex; flex:none; gap:1px }
 .text-size-buttons .text-size { display:grid; place-items:center; grid-auto-flow:column; width:26px; height:28px; padding:0; font-size:12px; font-weight:650; color:color-mix(in srgb,var(--frame-a,var(--accent-blue)) 70%,#fff); border-radius:6px }
-.text-size-buttons .text-size small { font-size:10px; margin-left:1px }
+.text-size-buttons .text-size small { font-size:11px; margin-left:1px }
 .text-size-buttons .text-size:hover:not(:disabled) { background:#ffffff14 }
 @media (pointer:coarse) { .text-size-buttons .text-size { width:32px; height:40px } }
 /* Header groups: console tools (project, text size, theme) recede until the header
@@ -231,14 +227,24 @@ body:not([data-lighting=static]) .console-skin::after { inset:calc(var(--trim-wi
 .console-panel-header :is(.panel-status,.status,.console-account-label,.text-size-buttons){display:inline-flex;align-items:center;min-height:28px}
 .console-panel-header :is(.icon-button,.console-grip,.console-account-toggle){display:inline-flex;align-items:center;justify-content:center;min-height:28px;padding-block:0;vertical-align:middle}
 .console-panel-header .console-grip .notification-icon{display:inline-flex;align-items:center}
-@container console (max-width:340px) {
-  .console-panel-header .panel-status,.console-panel-header .slot { display:none }
-}
-@container console (max-width:270px) {
-  .console-panel-header .console-project,.console-panel-header [data-console-project] { display:none }
-  .console-panel-header .icon-button { width:24px }
-  .text-size-buttons .text-size { width:22px }
-}
+/* The name and the Expand and End buttons always fit. A narrower header gives up, in this order:
+   text size, the status word (its dot stays), the slot and theme, skills, all tools, plan mode,
+   the project dot and the account. More tools lists the hidden buttons; under 250px only
+   Expand is left, which shows them all. */
+.console-more-tools { display:none }
+.console-more-tools [role=menuitem] { display:grid; grid-template-columns:20px 1fr; align-items:center; gap:10px }
+.console-more-tools [role=menuitem] > span { display:flex; align-items:baseline; justify-content:center }
+.console-more-tools [role=menuitem] svg { width:15px; height:15px }
+.console-more-tools [aria-disabled=true] { cursor:default }
+@container console (max-width:640px) { .console-more-tools { display:block } .console-tools .text-size-buttons { display:none } }
+@container console (max-width:580px) { .console-panel-header .status { font-size:0; gap:0 } .console-panel-header .status .dot { width:7px; height:7px } }
+@container console (max-width:540px) { .console-panel-header :is(.slot,.console-color-button) { display:none } .console-panel-header :is(.console-account-control,.console-account-label) { max-width:84px } }
+@container console (max-width:480px) { .console-tools [data-action=console-skills] { display:none } }
+@container console (max-width:440px) { .console-tools { display:none } }
+@container console (max-width:360px) { .console-panel-header :is(.delegate-toggle,.worktree-badge) { display:none } }
+@container console (max-width:300px) { .console-panel-header .console-project-color { display:none } }
+@container console (max-width:290px) { .console-panel-header :is(.console-account-control,.console-account-label) { display:none } }
+@container console (max-width:250px) { .console-more-tools { display:none } }
 
 /* "Pa" tile: the mark carries its own dark plate and themed edge. */
 .brand-mark { background:none!important; border:0!important; box-shadow:none!important; filter:drop-shadow(0 0 8px color-mix(in srgb,var(--accent-pink) 28%,transparent)); width:38px; height:38px; padding:0 }
@@ -273,16 +279,13 @@ body:not([data-textures=off]) .theme-chip { background:linear-gradient(color-mix
 .key-entry { margin-top:12px }
 .key-entry label { display:grid; gap:6px }
 .key-entry .field-hint { margin-top:6px }
-.integration-fields .key-entry { margin-top:0 }
+:is(.integration-fields,.zone-config) .key-entry { margin-top:0 }
 .integration-fields label { display:grid; gap:6px; line-height:1.4 }
 .integration-fields input,.integration-fields .folder-input { margin:0 }
 .key-saved { color:#86dfac }
-.inline-link { padding:0 4px!important; min-height:0!important }
+.inline-link { padding:0 4px!important; min-height:24px!important }
 .saved-key-list { margin-top:20px }
 .settings-content .integration-grid { grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr))!important }
-.settings-content .integration-heading { min-width:0 }
-.settings-content .integration-heading h3 { min-width:0; overflow-wrap:anywhere; word-break:normal; hyphens:none }
-.settings-content .integration-heading .subtle { max-width:100%; white-space:normal; overflow-wrap:anywhere }
 
 /* Redline, in the spirit of a black-and-red weapon skin: the console stays
    pure black for reading; red lives only on the trim, the corner slashes
@@ -340,16 +343,9 @@ body[data-settings-open] #content>.page-background-layer { inset:0 }
 body[data-textures=off] #content>.page-background-layer>.page-backdrop { background:var(--window-black,#07080c) }
 #content>.page-background-layer>.panel-sky { position:absolute; inset:0; z-index:1; width:100%; height:100%; border-radius:0; opacity:.7 }
 body[data-stars=off] #content>.page-background-layer>.panel-sky { opacity:0 }
-@container console (max-width:300px) { .console-tools .text-size-buttons { display:none } }
-/* The account switch keeps a readable width. The status word (the console icon shows it too)
-   gives way first, then text size, so the console name stays visible. */
-.console-panel-header .console-account-control { flex:0 1 auto; min-width:52px }
+/* The account switch keeps a readable width. */
+.console-panel-header .console-account-control { flex:0 1 auto; min-width:58px }
 .console-panel-header .console-account-toggle { display:block; line-height:26px }
-@container console (max-width:520px) { .console-panel-header:has(.console-account-control) .panel-status { display:none } }
-@container console (max-width:440px) { .console-panel-header:has(.console-account-control) .text-size-buttons { display:none } }
 
 /* Pause decorative motion while the window is not focused. Status dots and progress keep running. */
-body[data-window-idle=true],
-body[data-window-idle=true] :is(.theme-wave,.theme-halo,.theme-trace,.sidebar-edge,.panel-stars,.panel-stars i),
-body[data-window-idle=true] :is(.theme-wave,.theme-halo,.sidebar-edge,.console-skin)::before,
-body[data-window-idle=true] :is(.theme-wave,.theme-halo,.sidebar-edge,.console-skin)::after { animation-play-state:paused !important }
+body[data-window-idle=true], body[data-window-idle=true] :is(.theme-wave,.theme-halo,.theme-trace,.sidebar-edge), body[data-window-idle=true] :is(.theme-wave,.theme-halo,.sidebar-edge,.console-skin)::before, body[data-window-idle=true] :is(.theme-wave,.theme-halo,.sidebar-edge,.console-skin)::after { animation-play-state:paused !important }

@@ -41,7 +41,6 @@
 .task-step { border-left: 2px solid var(--line); padding: 8px 0 8px 14px; margin: 12px 0; }
 .task-step-heading > span:last-child { color: var(--muted); font-size: 12px; }
 .task-unresolved { border-left: 2px solid #ffd2ad; padding-left: 14px; }
-.task-page :is(button, input, select, textarea, summary, pre, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .task-result-outcome { font-size: 15px !important; font-weight: 600; }
 .task-result-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
 .task-result-group { border-top: 1px solid var(--line); min-width: 0; }

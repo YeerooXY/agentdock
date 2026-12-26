@@ -84,7 +84,7 @@ class ToolPolicy {
       const used = known[id]?.credits ? this.creditSpent(id) : today.calls;
       parts.push(`budget ${policy.dailyBudget} ${budgetUnit(id)} a day, about ${used} used today`);
     }
-    return parts.join(' · ');
+    return parts.join('; ');
   }
 }
 module.exports = { ToolPolicy, validatePolicy, known, budgetUnit };

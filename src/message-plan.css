@@ -26,7 +26,7 @@
 .message-plan-items > li { padding: 12px 0; }
 .message-plan-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
 .message-plan-row h3 { margin: 0; font-size: 15px; }
-.message-plan-tag { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 12px; color: #c7d4ec; background: #ffffff12; }
+.message-plan-tag { flex: none; padding: 2px 8px; border-radius: 5px; font-size: 12px; color: #c7d4ec; background: #ffffff12; }
 .message-plan-tag[data-size=large] { color: #ffd9a8; background: #ff9f4a24; }
 .task-detail .message-plan-route { margin: 4px 0; color: #e4ebfa; }
 .message-plan-route span { margin-left: 10px; color: #a5b2cc; }
@@ -34,6 +34,5 @@
 .message-plan details { margin-top: 6px; font-size: 13px; }
 .message-plan summary { cursor: pointer; color: #a5b2cc; width: fit-content; border-radius: 4px; transition: color 150ms ease; }
 .message-plan summary:hover { color: #f0f0fb; }
-.message-plan summary:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 2px; }
 .message-plan-rules { margin-top: 14px; padding-top: 12px; border-top: 1px solid #ffffff14; }
 @media (prefers-reduced-motion: reduce) { .message-plan summary { transition: none; } }

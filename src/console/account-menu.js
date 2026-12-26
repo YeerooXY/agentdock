@@ -1,22 +1,35 @@
 // Account switch menus in console headers: popover markup, placement and
-// keyboard handling. Switching itself goes through the app's click actions.
+// keyboard handling, which more-tools.js shares. Switching itself goes through the app's click actions.
 import { escapeHtml as escape } from '../html-escape.js';
+import { accountAllowance, byAllowance } from '../account-allowance.js';
+import { setBusy } from '../ui/busy.js';
 
-export function accountSwitchMenu(session, hostKey, providerName) {
+/** `state` adds what each account has left; without it the menu only names accounts. */
+export function accountSwitchMenu(session, hostKey, providerName, state = null) {
   if (session.taskId) return '';
   if (session.switchMethod !== 'resume' || session.purpose === 'login') return '';
+  const current = state ? accountAllowance(state, session.provider, session.accountId) : { low: false, text: '' };
   const targets = (session.switchTargets || []).filter(target => target.ready);
+  if (state) targets.sort(byAllowance(state, session.provider));
   // The default account needs no label; a switch menu names it by provider only.
   const isDefault = !session.accountId || /:default$/.test(session.accountId);
   const label = isDefault ? providerName(session.provider) : session.accountLabel || providerName(session.provider);
-  if (session.purpose === 'setup') return `<span class="console-account-label" title="Account: ${escape(label)}">${escape(label)}</span>`;
-  if (!targets.length) return isDefault ? '' : `<span class="console-account-label" title="${escape(label)}">${escape(label)}</span>`;
+  // The header shows the allowance only once it is nearly gone.
+  const left = current.low ? `<span class="console-account-left">${current.left === 0 ? 'Used up' : `${Math.round(current.left)}% left`}</span>` : '';
+  const title = escape([`Account: ${label}`, current.text].filter(Boolean).join('\n'));
+  if (session.purpose === 'setup' || !targets.length) return isDefault && !left && session.purpose !== 'setup' ? '' : `<span class="console-account-label" title="${title}">${left || escape(label)}</span>`;
   const available = session.draftSupported === true && !session.switching;
   const menuId = `account-menu-${session.id}-${hostKey}`;
   const unavailable = session.draftSupportReason || 'The CLI composer could not be verified for switching.';
-  return `<div class="console-account-control"><button class="console-account-toggle" type="button" data-account-menu-toggle aria-haspopup="menu" aria-expanded="false" aria-controls="${menuId}" title="Account: ${escape(label)}">${escape(label)}</button><div id="${menuId}" class="account-menu-items" popover="auto" role="menu" aria-label="Switch account">${targets.map(target => `<button role="menuitem" data-action="account-switch" data-id="${session.id}" data-launch-id="${escape(session.launchId || '')}" data-target-account-id="${escape(target.id)}" ${available ? '' : 'disabled'}>${escape(`Switch to ${target.label}`)}</button><button role="menuitem" data-action="account-setup" data-id="${session.id}" data-launch-id="${escape(session.launchId || '')}" data-target-account-id="${escape(target.id)}">${escape(`Set up ${target.label}`)}</button>`).join('')}${available ? '' : `<small>${escape(unavailable)}</small>`}</div></div>`;
+  const item = (action, target, text, detail, disabled) => `<button role="menuitem" data-action="${action}" data-id="${session.id}" data-launch-id="${escape(session.launchId || '')}" data-target-account-id="${escape(target.id)}" data-label="${escape(target.label)}" ${disabled ? 'disabled' : ''}><span>${escape(text)}</span>${detail ? `<small>${escape(detail)}</small>` : ''}</button>`;
+  return `<div class="console-account-control"><button class="console-account-toggle" type="button" data-account-menu-toggle aria-haspopup="menu" aria-expanded="false" aria-controls="${menuId}" title="${title}" aria-label="${title.replace('\n', ', ')}">${left || escape(label)}</button><div id="${menuId}" class="account-menu-items" popover="auto" role="menu" aria-label="Switch account">${
+    current.text ? `<p class="account-menu-current"><span>${escape(label)}</span><small>${escape(current.text)}</small></p>` : ''}${
+    targets.map(target => item('account-switch', target, `Switch to ${target.label}`, state ? accountAllowance(state, session.provider, target.id).text : '', !available)).join('')}${
+    available ? '' : `<p class="account-menu-note">${escape(unavailable)}</p>`}<div class="account-menu-more" role="group" aria-label="Set up an account">${
+    targets.map(target => item('account-setup', target, `Set up ${target.label}`, '', false)).join('')}</div></div></div>`;
 }
-// Replaces the header control only when its markup changes, so an open menu survives updates.
+// Replaces the header control only when its markup changes. While the menu is open,
+// new readings update its texts in place, so the menu and its focus stay.
 function replaceSwitchControl(host, selector, html, after) {
   const current = host.querySelector(selector), template = document.createElement('template');
   template.innerHTML = html; const next = template.content.firstElementChild;
@@ -29,11 +42,21 @@ function replaceSwitchControl(host, selector, html, after) {
       copy.querySelector('.account-menu-items')?.removeAttribute('style');
       return copy.outerHTML;
     };
-    if (stableMarkup(current) !== stableMarkup(next)) current.replaceWith(next);
+    if (stableMarkup(current) === stableMarkup(next)) return;
+    const key = button => [button.dataset.action, button.dataset.targetAccountId, button.dataset.launchId, button.disabled].join(' ');
+    const items = node => new Map([...node.querySelectorAll('[role="menuitem"]')].map(button => [key(button), button]));
+    const shown = items(current), wanted = items(next);
+    if (current.querySelector('.account-menu-items:popover-open') && shown.size === wanted.size && [...wanted.keys()].every(name => shown.has(name))) {
+      for (const [name, button] of wanted) shown.get(name).innerHTML = button.innerHTML;
+      return;
+    }
+    const focused = current.contains(document.activeElement);
+    current.replaceWith(next);
+    if (focused) next.querySelector('[data-account-menu-toggle]')?.focus({ preventScroll: true });
   }
 }
-export function syncConsoleSwitchUi(host, session, providerName) {
-  replaceSwitchControl(host, '.console-account-control,.console-account-label', accountSwitchMenu(session, 'panel', providerName), host.querySelector('.panel-status'));
+export function syncConsoleSwitchUi(host, session, providerName, state) {
+  replaceSwitchControl(host, '.console-account-control,.console-account-label', accountSwitchMenu(session, 'panel', providerName, state), host.querySelector('.panel-status'));
 }
 
 // Installs the menu listeners and returns the menu item click actions.
@@ -52,7 +75,7 @@ export function installAccountMenus({ call, toast }) {
   function repositionAccountPopovers() {
     for (const menu of document.querySelectorAll('.account-menu-items[popover]:popover-open')) {
       const toggle = menu.parentElement?.querySelector('[data-account-menu-toggle]');
-      if (toggle?.isConnected) placeAccountPopover(toggle, menu); else menu.hidePopover();
+      if (toggle?.getClientRects().length) placeAccountPopover(toggle, menu); else menu.hidePopover();
     }
   }
   const accountMenuPointerGestures = new Map();
@@ -135,8 +158,9 @@ export function installAccountMenus({ call, toast }) {
   }, true);
   return {
     async 'account-switch'(button) {
-      const label = button.textContent.trim().replace(/^Switch to\s+/, ''); button.disabled = true;
-      await call('session.switch', { id: button.dataset.id, launchId: button.dataset.launchId, targetAccountId: button.dataset.targetAccountId });
+      const label = button.dataset.label; setBusy(button);
+      try { await call('session.switch', { id: button.dataset.id, launchId: button.dataset.launchId, targetAccountId: button.dataset.targetAccountId }); }
+      finally { setBusy(button, false); }
       toast(`Switched to ${label}.`);
     },
     async 'account-setup'(button) {

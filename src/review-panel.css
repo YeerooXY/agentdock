@@ -13,4 +13,3 @@
 .review-actions{display:flex;gap:8px;flex-wrap:wrap;padding:8px 10px;flex-shrink:0}
 .review-actions:has(>button:not([hidden])){border-top:1px solid var(--line)}
 .review-actions button{min-height:32px;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;font-size:12px}
-.review-panel :focus-visible{outline:2px solid var(--accent);outline-offset:-2px}

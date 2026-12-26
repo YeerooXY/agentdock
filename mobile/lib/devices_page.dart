@@ -157,7 +157,7 @@ class _DevicesPageState extends State<DevicesPage> {
                   ),
                   title: Text(SavedDevices.label(pc)),
                   subtitle: Text(
-                    '${active ? (c.connected ? 'Connected' : 'Selected · ${c.status}') : 'Saved'}\n$host',
+                    '${active ? (c.connected ? 'Connected' : 'Selected. ${c.status}') : 'Saved'}\n$host',
                   ),
                   isThreeLine: true,
                   onTap: busy || active

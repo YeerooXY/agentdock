@@ -26,7 +26,7 @@ notes and explicit assumptions make more useful seeds than an unsupported idea.
    its LLM endpoint and Zep key in that service. Upstream uses Zep Cloud and is not
    fully offline. The model endpoint accepts the OpenAI SDK format; local model
    compatibility and quality require separate verification.
-2. Open **Tools → MiroFish** in Paddock. Enter the backend origin, normally
+2. Open **Settings → Tools & skills → MiroFish** in Paddock. Enter the backend origin, normally
    `http://127.0.0.1:5001`, and choose **Connect MiroFish**. The adapter currently
    accepts loopback HTTP only, without credentials, paths or query strings. The
    frontend's port 3000 is not the backend endpoint.

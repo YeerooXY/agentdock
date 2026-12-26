@@ -23,7 +23,7 @@ observation times. The new reader needs the updated main process to be loaded.
 Evidence is under `.build/antigravity-usage-20261107/`.
 
 Claude2 was removed through Paddock's existing account-removal dialog. Its profile
-no longer exists; StudentAnti remains. The extra Codex profile was already gone.
+no longer exists; Antigravity-2 remains. The extra Codex profile was already gone.
 Old usage data recreated its card independently in the backend and renderer.
 Both fallback paths now preserve default accounts while refusing to recreate
 unknown named profiles. The renderer also ignores obsolete shown/hidden overrides

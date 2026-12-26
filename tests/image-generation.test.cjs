@@ -54,7 +54,7 @@ test('Gemini image route uses stateless interactions and accepts only final imag
 
 test('API failures do not retry or leak provider errors; URL-only and nonimage responses are rejected', async () => {
   const args = { config: imageSettings({ provider: 'openai', keyId: 'key' }), reference: png, prompt: 'Preview', key: 'SECRET_TEST_KEY' }; let calls = 0;
-  await assert.rejects(generateImage({ ...args, fetcher: async () => { calls++; return new Response('SECRET_TEST_KEY and provider detail', { status: 401 }); } }), error => /401/.test(error.message) && !/SECRET_TEST_KEY/.test(error.message));
+  await assert.rejects(generateImage({ ...args, fetcher: async () => { calls++; return new Response('SECRET_TEST_KEY and provider detail', { status: 401 }); } }), error => /refused the key/.test(error.message) && !/401|SECRET_TEST_KEY|provider detail/.test(error.message));
   assert.equal(calls, 1);
   await assert.rejects(generateImage({ ...args, fetcher: async () => { throw Error('SECRET_TEST_KEY'); } }), error => /not retry/.test(error.message) && !/SECRET_TEST_KEY/.test(error.message));
   await assert.rejects(generateImage({ ...args, fetcher: async () => reply({ data: [{ url: 'http://localhost/private' }] }) }), /URL-only/);

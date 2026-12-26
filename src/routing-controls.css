@@ -1,8 +1,21 @@
-/* Routing tier pickers and excluded-model checklist in Settings > Agents. */
-.routing-tier-list { border: 0; padding: 0; margin: 12px 0 0; }
-.routing-tier-list legend { font-size: 13px; font-weight: 500; color: #c5cde6; padding: 0; margin-bottom: 6px; }
-.routing-tier-entries { display: grid; gap: 6px; margin-bottom: 6px; }
-.routing-tier-row { display: flex; gap: 8px; align-items: center; }
-.routing-tier-row select { flex: 1; min-width: 0; }
-.routing-excluded-list { border: 0; padding: 0; margin: 12px 0 0; }
-.routing-excluded-list legend { font-size: 13px; font-weight: 500; color: #c5cde6; padding: 0; margin-bottom: 4px; }
+/* Settings > Agents, Delegated tasks. */
+#routing-form { display: grid; gap: 14px; margin-top: 14px; }
+#routing-form > * { min-width: 0; }
+#routing-form :is(fieldset, h3, p) { margin: 0; }
+#routing-form fieldset { padding: 0; border: 0; }
+#routing-form legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: #c9cee0; }
+#routing-form > button { justify-self: start; }
+.routing-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 16px; }
+.routing-pair label { display: grid; gap: 6px; margin: 0; min-width: 0; }
+#routing-form select { width: 100%; min-width: 0; margin: 0; }
+.routing-size { display: grid; gap: 8px; }
+.routing-size > button { justify-self: start; }
+.routing-row { display: flex; align-items: center; gap: 8px; }
+.routing-row select { flex: 1; }
+.routing-row button { flex: none; }
+#routing-form .routing-payments { margin-top: 10px; }
+#routing-form .routing-payments .setting-row { padding: 6px 0; }
+#routing-form .routing-payments select { flex: none; width: min(260px, 55%); }
+#routing-form .routing-models { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 0 16px; margin-top: 10px; }
+.routing-models label { display: flex; align-items: center; gap: 10px; min-height: 32px; margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+#routing-form .routing-models input { flex: none; width: 16px; height: 16px; margin: 0; }

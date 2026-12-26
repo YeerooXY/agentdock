@@ -132,8 +132,8 @@ class MessageDispatcher {
     if (args.checks !== undefined && (typeof args.checks !== 'string' || args.checks.length > 4000 || args.checks.includes('\0'))) throw Error('Enter a checks command of up to 4,000 characters.');
     if (args.accountId !== undefined && args.accountId !== null && (typeof args.accountId !== 'string' || !/^[\w:.-]{1,100}$/.test(args.accountId))) throw Error('Unknown console account.');
     let step = this.dispatcher(args.accountId, images.length > 0);
-    if (!step) throw Error(images.length ? 'No eligible Codex dispatcher for attached images. Check Settings > Agents and account allowance.' :
-      'No eligible Small dispatcher route. Check Settings > Agents and account allowance.');
+    if (!step) throw Error(images.length ? 'Only Codex can plan a message with pictures, and no Codex account is free. Send it without the pictures, or look at Usage.' :
+      'No account is free to plan this. Look at Usage, or choose who writes the plans in Settings → Agents.');
     const job = { id: randomUUID(), kind: 'owner-message', title: args.text.replace(/\s+/g, ' ').trim().slice(0, 100), criteria: redactText(args.text), repo: args.repo, workFolder: args.repo,
       projectId: args.projectId || null, images: [...new Set(images)], workflow: 'current', state: 'planning', startedAt: loop.now(), rounds: [{ number: 1, startedAt: loop.now(), implement: step }], log: [], unresolved: [], maxRounds: 1, checks: args.checks || '', timeLimitMinutes: 5,
       implementer: step, reviewer: null, executionMode, parallelLimit: 6, why: { implementer: 'Dispatcher', reviewer: 'Item routing' }, dispatchTasks: [], automaticResolution: false };
@@ -158,7 +158,7 @@ class MessageDispatcher {
     });
     loop.pending.set(job.id, running);
     onStarted?.(job.id);
-    const timer = setTimeout(() => loop.cancel(job, 'failed', 'Dispatcher exceeded five minutes.').catch(() => {}), 300000); timer.unref?.();
+    const timer = setTimeout(() => loop.cancel(job, 'failed', 'Planning took longer than five minutes. Send a shorter message.').catch(() => {}), 300000); timer.unref?.();
     try {
       const reply = await running;
       if (job.state !== 'planning') return loop.view(job);

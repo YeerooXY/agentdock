@@ -1,0 +1,196 @@
+'use strict';
+// Uses the first run, the project dialog, project knowledge, the plan form, the settings search, the
+// More tools menu of a narrow console, the phone setup, the tool form and the accounts for delegated
+// tasks headlessly, with keyboard and mouse. Build the renderer first.
+// Usage: node scripts/release-flow-check.cjs [--profiles=pc,mac,android,iphone]
+const assert = require('node:assert/strict'), path = require('node:path');
+const { openWorkspace, serve, PROFILES } = require('./busy-workspace-check.cjs');
+const { moveOn } = require('./fixtures/busy-state.cjs');
+const root = path.resolve(__dirname, '..');
+const chosen = process.argv.find(value => value.startsWith('--profiles='))?.slice(11).split(',') || ['pc', 'mac', 'android', 'iphone'];
+
+const focusOf = page => page.evaluate(() => {
+  const element = document.activeElement;
+  return element === document.body ? 'body' : element.id || element.getAttribute('aria-label') || element.textContent.trim().slice(0, 40) || element.name;
+});
+
+async function firstRun(page, calls) {
+  const dialog = page.locator('#first-run'), submit = dialog.locator('[type=submit]');
+  await dialog.waitFor();
+  assert.equal(await dialog.locator('[data-setup-agent=codex] [data-install-agent]').isVisible(), false, 'an installed agent has no checkbox');
+  assert.equal(await dialog.locator('[data-setup-agent=cursor] [data-install-agent]').isVisible(), true);
+  const inside = await submit.evaluate(button => button.getBoundingClientRect().bottom <= innerHeight);
+  assert.ok(inside, 'the main button is on screen without scrolling');
+  await page.keyboard.press('Escape');
+  assert.equal(await dialog.isVisible(), false, 'Escape skips the setup');
+  assert.notEqual(await focusOf(page), 'body', 'skipping leaves focus on a control');
+  assert.equal(calls.some(([method]) => method === 'quit' || method === 'setup.complete'), false, 'skipping neither quits nor completes');
+}
+
+async function projectDialog(page, calls) {
+  await page.locator('.sidebar [data-page=projects]').click();
+  await page.locator('.page-heading [data-project-new]').focus(); await page.keyboard.press('Enter');
+  const dialog = page.locator('#project-editor');
+  assert.equal(await dialog.locator('[name=name]').evaluate(field => field === document.activeElement), true, 'the name has focus');
+  await dialog.locator('[name=name]').fill('Lighthouse');
+  await dialog.locator('[data-project-picture-file]').setInputFiles(path.join(root, 'assets/icon.png'));
+  await dialog.locator('[data-project-picture-preview] img').waitFor();
+  await dialog.locator('[data-project-picture-remove]').focus(); await page.keyboard.press('Enter');
+  assert.equal(await focusOf(page), 'Choose picture', 'removing the picture moves focus to Choose picture');
+  await dialog.locator('[data-project-picture-file]').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('x') });
+  await page.waitForFunction(() => document.querySelector('#project-editor .form-error').textContent.includes('PNG'));
+  await dialog.locator('[data-project-picture-file]').setInputFiles(path.join(root, 'assets/icon.png'));
+  await dialog.locator('[data-project-picture-preview] img').waitFor();
+  await dialog.locator('[type=submit]').click();
+  await page.waitForFunction(() => !document.querySelector('#project-editor').open);
+  const saved = calls.find(([method]) => method === 'projects.save')[1];
+  assert.equal(saved.name, 'Lighthouse'); assert.match(saved.picture, /^data:image\/png/);
+}
+
+async function knowledge(page, calls) {
+  await page.locator('.sidebar [data-page=projects]').click();
+  await page.locator('[data-project-inspect]').first().click();
+  await page.locator('[data-project-knowledge-enable]').focus(); await page.keyboard.press('Enter');
+  assert.deepEqual(calls.find(([method]) => method === 'settings')[1], { knowledgeMode: 'read' });
+  await page.evaluate(() => window.fixturePublish());
+  await page.locator('[data-project-initialize]').waitFor();
+  assert.notEqual(await focusOf(page), 'body', 'turning knowledge on keeps focus on a control');
+  await page.locator('[data-project-back]').click();
+  await page.locator('.project-cards').waitFor();
+  assert.notEqual(await focusOf(page), 'body', 'going back keeps focus on a control');
+}
+
+async function planForm(page) {
+  await page.locator('.sidebar [data-page=projects]').click(); await page.locator('[data-tasks-button]').click();
+  await page.locator('[data-message-composer] > summary').focus(); await page.keyboard.press('Enter');
+  await page.locator('[data-message-more] > summary').focus(); await page.keyboard.press('Space');
+  await page.locator('#message-plan-checks').fill('npm test');
+  await page.evaluate(() => window.fixturePublish()); await page.waitForTimeout(150);
+  assert.equal(await page.locator('#message-plan-checks').inputValue(), 'npm test', 'an update keeps the draft');
+  assert.equal(await page.locator('#message-plan-checks').isVisible(), true, 'an update keeps the section open');
+}
+
+async function search(page) {
+  for (const [words, label] of [['ollama', 'Models and keys'], ['phone', 'Devices'], ['updates', 'General']]) {
+    await page.locator('[data-action=open-search]').first().click();
+    await page.locator('#command-search input').fill(words);
+    assert.ok((await page.locator('#command-search [role=option]').allInnerTexts()).some(text => text.includes(label)), `"${words}" finds ${label}`);
+    await page.keyboard.press('Escape');
+    if (await page.locator('#command-search').isVisible()) await page.keyboard.press('Escape');
+  }
+}
+
+async function moreTools(page) {
+  const card = page.locator('[data-console-id="session-1"]'), toggle = card.locator('.console-more-tools > button'), items = card.locator('[data-header-tool]');
+  const hidden = await card.evaluate(element => [...element.querySelectorAll('.console-tools button, [data-delegate-toggle]')].filter(tool => !tool.getClientRects().length).map(tool => tool.title));
+  await toggle.focus(); await page.keyboard.press('Enter');
+  assert.deepEqual(await items.evaluateAll(list => list.map(item => item.lastChild.textContent)), hidden, 'the menu lists exactly the hidden tools');
+  const size = () => card.locator('.xterm-rows').evaluate(rows => parseFloat(getComputedStyle(rows).fontSize)), before = await size();
+  while (await focusOf(page) !== 'Smaller text' && !(await page.evaluate(() => document.activeElement.textContent.includes('Smaller text')))) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter'); await page.keyboard.press('Space');
+  await page.waitForFunction(value => parseFloat(getComputedStyle(document.querySelector('[data-console-id="session-1"] .xterm-rows')).fontSize) === value, before - 2);
+  assert.ok(await page.evaluate(() => document.activeElement.textContent.includes('Smaller text')), 'the text size button keeps focus');
+  await page.keyboard.press('Escape');
+  assert.equal(await items.first().isVisible(), false, 'Escape closes the menu');
+  assert.match(await focusOf(page), /^More tools/, 'Escape returns to the menu button');
+  // The mouse, as in Safari: a click gives a button no focus there.
+  for (const [title, dialog] of [['Console theme', '#console-color-dialog'], ['Skills and tools', 'dialog[open]'], ['New session', 'dialog[open]'], ['project', '#console-project-picker']]) {
+    const name = hidden.find(value => value.toLowerCase().includes(title.toLowerCase())); if (!name) continue;
+    await toggle.click(); await items.filter({ hasText: name }).click();
+    await page.locator(dialog).first().waitFor();
+    await page.keyboard.press('Escape'); await page.locator(dialog).first().waitFor({ state: 'hidden' });
+    assert.match(await focusOf(page), /^More tools/, `closing ${name} returns to the menu button`);
+  }
+  await toggle.click(); await page.mouse.click(5, 300);
+  assert.equal(await items.first().isVisible(), false, 'a click elsewhere closes the menu');
+}
+
+// Every step of the phone setup draws its page again; the keyboard must not lose its place.
+async function phoneSetup(page, calls, state) {
+  await page.locator('.sidebar [data-page=settings]').click(); await page.locator('[data-page=devices]').first().click();
+  await page.locator('[data-mobile=open]').focus(); await page.keyboard.press('Enter');
+  const dialog = page.locator('dialog.mobile-setup'), press = async action => { await dialog.locator(`[data-mobile=${action}]`).focus(); await page.keyboard.press('Enter'); await page.waitForFunction(() => !document.querySelector('dialog.mobile-setup').hasAttribute('aria-busy')); };
+  await press('rename-pc'); assert.equal(await focusOf(page), 'Save name', 'saving the name stays on its button');
+  await press('enable'); assert.match(await focusOf(page), /Firewall/, 'enabling moves to the firewall step');
+  await dialog.locator('[data-step="2"]').focus(); await page.keyboard.press('Enter');
+  await press('pair'); assert.equal(await focusOf(page), 'New code', 'the code button keeps its place');
+  await dialog.locator('[data-step="0"]').focus(); await page.keyboard.press('Enter');
+  await press('disable'); assert.equal(await focusOf(page), 'Connect your phone', 'turning off returns to the step’s heading');
+  assert.deepEqual(calls.filter(([method]) => method === 'mobile.configure').map(([, value]) => value.enabled), [true, false]);
+  await page.keyboard.press('Escape'); assert.equal(await dialog.isVisible(), false);
+  assert.notEqual(await focusOf(page), 'body', 'closing returns to the page');
+  Object.assign(state.mobile, { enabled: true, devices: [{ id: 'pixel', name: 'Pixel', connected: true, lastSeen: Date.now() }] });
+  await page.evaluate(() => window.fixturePublish());
+  await page.locator('[data-mobile=open]').focus(); await page.keyboard.press('Enter');
+  assert.equal(await dialog.locator('h2').first().textContent(), 'Pair your phone', 'another phone starts at pairing');
+  await page.keyboard.press('Escape');
+}
+
+// The Tools page is drawn again while someone types: the form, a pasted key and the focus stay.
+async function toolForm(page, calls, state) {
+  const open = category => page.locator(`.settings-navigation [data-page="${category}"]`).click();
+  await page.locator('.sidebar [data-page=settings]').click(); await open('tools');
+  const form = page.locator('#tool-form'), title = page.locator('#tool-form-title'), field = name => form.locator(`[name=${name}]`);
+  await page.locator('[data-edit-tool="house-rules"]').click(); await field('name').fill('House rules 2'); await field('type').selectOption('http');
+  const key = page.locator('[data-catalog] [name=newKey]').first(); await key.fill('typed-key');
+  moveOn(state, 1); state.shared.connections[1].enabled = false; await page.evaluate(() => window.fixturePublish());
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-catalog-status]')].some(node => node.textContent === 'Downloading'));
+  assert.equal(await title.textContent(), 'Edit tool'); assert.equal(await field('name').inputValue(), 'House rules 2');
+  assert.notEqual(await field('id').getAttribute('readonly'), null, 'the ID stays locked');
+  assert.ok(await form.locator('[data-tool-http]').first().isVisible(), 'the HTTP fields stay visible');
+  assert.equal(await key.inputValue(), 'typed-key'); assert.ok(await key.evaluate(node => document.activeElement === node), 'the key field keeps focus');
+  await field('type').selectOption('stdio'); await form.locator('[type=submit]').focus(); await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('#tool-form-title').textContent === 'Connect another tool');
+  assert.equal(await field('name').inputValue(), '', 'saving empties the form'); assert.ok(calls.some(([method]) => method === 'tools.save'));
+  assert.ok(await form.locator('[type=submit]').evaluate(node => document.activeElement === node), 'Save keeps focus');
+  await page.locator('[data-edit-tool="house-rules"]').click(); await open('devices'); await open('tools');
+  assert.equal(await title.textContent(), 'Connect another tool', 'coming back starts with an empty form'); assert.equal(await field('id').getAttribute('readonly'), null);
+  await open('api-settings');
+  const api = page.locator('#profile-form'); for (const [name, value] of [['id', 'demo'], ['name', 'Demo'], ['url', 'https://example.com/v1'], ['newKey', 'secret-key']]) await api.locator(`[name=${name}]`).fill(value);
+  await api.locator('[type=submit]').click(); await page.waitForFunction(() => !document.querySelector('#profile-form [name=newKey]').value, null, { timeout: 3000 });
+}
+
+async function taskAccounts(page, calls, state) {
+  await page.locator('.sidebar [data-page=settings]').click(); await page.locator('.settings-navigation [data-page="agent-settings"]').click();
+  const form = page.locator('#routing-form'), small = form.locator('[data-size=small]'), choices = small.locator('select');
+  const add = small.locator('[data-task-account-add]'), saved = await choices.count();
+  await add.focus(); await page.keyboard.press('Enter');
+  assert.equal(await choices.count(), saved + 1); assert.ok(await choices.last().evaluate(node => node === document.activeElement), 'the new choice has focus');
+  await choices.last().selectOption('claude-work claude-sonnet-5-6');
+  await form.locator('[name=payment][data-account-id="kiro:default"]').selectOption('metered');
+  await form.locator('[name=excludedModel][value="gemini-4-pro"]').check();
+  moveOn(state, 1); await page.evaluate(() => window.fixturePublish()); await page.waitForTimeout(150);
+  assert.equal(await choices.count(), saved + 1, 'news keeps the new row'); assert.equal(await choices.last().inputValue(), 'claude-work claude-sonnet-5-6');
+  assert.equal(await form.locator('[name=payment][data-account-id="kiro:default"]').inputValue(), 'metered', 'news keeps a changed choice');
+  await small.locator('[data-task-account-remove]').first().focus(); await page.keyboard.press('Enter');
+  assert.equal(await choices.count(), saved); assert.ok(await choices.first().evaluate(node => node === document.activeElement), 'the next choice takes the focus');
+  await form.locator('[type=submit]').focus(); await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('Task settings saved.'));
+  const { routing } = calls.findLast(([method, payload]) => method === 'settings' && payload.routing)[1];
+  assert.deepEqual(routing.small.at(-1), { accountId: 'claude-work', model: 'claude-sonnet-5-6' }); assert.equal(routing.small.length, saved);
+  assert.deepEqual(routing.accountFunding, { 'kiro:default': 'metered' });
+  assert.ok(routing.excludedModels.includes('gemini-4-pro')); assert.ok(routing.excludedModels.some(id => id.startsWith('opencode')), 'models that are not listed now stay excluded');
+  assert.ok(await form.locator('[type=submit]').evaluate(node => node === document.activeElement), 'Save keeps focus');
+}
+
+(async () => {
+  const server = await serve(), url = `http://127.0.0.1:${server.address().port}/`;
+  const flows = { firstRun: [firstRun, state => { state.settings.setupComplete = false; }], projectDialog: [projectDialog], knowledge: [knowledge], planForm: [planForm], search: [search], moreTools: [moreTools], toolForm: [toolForm], taskAccounts: [taskAccounts],
+    phoneSetup: [phoneSetup, state => { state.mobile = { name: 'Studio PC', enabled: false, host: '', port: 47831, mode: 'tailscale', network: { firewall: 'allowed' }, devices: [], interfaces: [{ name: 'Tailscale', address: '100.64.0.5', tailscale: true }] }; }] };
+  let failed = 0;
+  try {
+    await Promise.all(chosen.map(async profile => {
+      const [engine, options] = PROFILES[profile], browser = await engine.launch();
+      try {
+        for (const [name, [flow, change]] of Object.entries(flows)) {
+          const errors = [], { context, page, calls, state } = await openWorkspace(browser, options, url, errors, change);
+          page.setDefaultTimeout(5000);
+          try { await flow(page, calls, state); assert.deepEqual(errors, [], 'no page errors'); console.log(`PASS ${profile} ${name}`); }
+          catch (error) { failed++; console.log(`FAIL ${profile} ${name}: ${error.message.split('\n').slice(0, 3).join(' ')}`); }
+          await context.close();
+        }
+      } finally { await browser.close(); }
+    }));
+  } finally { server.close(); }
+  if (failed) process.exitCode = 1;
+})().catch(error => { console.error(error); process.exitCode = 1; });

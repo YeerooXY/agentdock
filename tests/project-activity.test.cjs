@@ -32,6 +32,6 @@ test('attention ignores tasks closed with Paddock and tasks replaced by a newer 
   assert.equal(projectActivity(state).get('p').attention, 1, 'only the waiting plan still matters');
   state.tasks.push({ repo: '/work/p', state: 'failed', startedAt: 60 });
   assert.equal(projectActivity(state).get('p').attention, 2, 'the newest failure counts');
-  assert.equal(attentionLabel(1), '1 needs attention');
-  assert.equal(attentionLabel(12), '12 need attention');
+  assert.equal(attentionLabel(1), '1 needs you');
+  assert.equal(attentionLabel(12), '12 need you');
 });

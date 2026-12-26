@@ -10,12 +10,6 @@ function isPublic(ip) {
   const [a, b, c] = ip.split('.').map(Number);
   return a !== 0 && a < 224 && !(a === 169 && b === 254) && !(a === 192 && b === 0 && (c === 0 || c === 2)) && !(a === 198 && (b === 18 || b === 19 || b === 51 && c === 100)) && !(a === 203 && b === 0 && c === 113);
 }
-function publicHost(value) {
-  const host = typeof value === 'string' ? value.trim().toLowerCase() : '';
-  if (isPublic(host)) return host;
-  if (host.length > 253 || !host.includes('.') || /^[\d.]+$/.test(host) || /\.(local|localhost|lan|internal|home|invalid|test)$/.test(host) || !host.split('.').every(x => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(x))) throw new Error('Enter a public IPv4 address or hostname, without https:// or a port.');
-  return host;
-}
 // Tailscale gives every device on a tailnet a stable 100.64.0.0/10 address.
 function isTailscale(ip) {
   if (net.isIP(ip) !== 4) return false;
@@ -30,11 +24,6 @@ function connectionOptions(input = {}) {
   if (mode === 'internet') throw new Error('Direct internet was replaced by Tailscale. Use this PC’s Tailscale address.');
   if (mode === 'local') throw new Error('Same Wi-Fi connections were removed. Use this PC’s Tailscale address.');
   if (mode !== 'tailscale') throw new Error('Phones connect through Tailscale.');
-  return { mode, publicHost: '', externalPort: 47831, routerMode: 'manual', duckKeyId: '' };
+  return { mode };
 }
-function networkRelation(wan, observed) {
-  if (wan && !isPublic(wan)) return 'upstream';
-  if (isPublic(wan) && isPublic(observed)) return wan === observed ? 'direct' : 'upstream';
-  return 'unknown';
-}
-module.exports = { isPrivate, isPublic, isTailscale, publicHost, connectionOptions, networkRelation };
+module.exports = { isPrivate, isPublic, isTailscale, connectionOptions };

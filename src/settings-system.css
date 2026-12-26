@@ -13,7 +13,10 @@
   font-size: var(--set-title); font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--text, #eef0fa); margin: 0 0 6px;
 }
 .settings-overlay .settings-content .section-label { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 6px; }
-.settings-overlay .settings-content .section-label h2 { margin: 0; }
+.settings-overlay .settings-content .section-label :is(h2, h3) { margin: 0; }
+/* inside a section: a quiet label for a group, a bright name for one thing */
+.settings-overlay .settings-content h3 { font-size: 13px; font-weight: 600; line-height: 1.4; color: #c9cee0; }
+.settings-overlay .settings-content :is(.skill-pack h4, .setup-request h3) { font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--text, #eef0fa); }
 .settings-overlay .settings-content .section-label > span,
 .settings-overlay .settings-content .section-label .button-row > span { color: var(--muted); font-size: var(--set-hint); white-space: nowrap; }
 .settings-overlay .settings-content .section-label .button-row { display: flex; align-items: center; justify-content: flex-end; flex-wrap: nowrap; gap: 12px; margin: 0 0 0 auto; }
@@ -22,15 +25,14 @@
 .settings-overlay .settings-content .field-hint { font-size: var(--set-hint); line-height: 1.5; color: #9aa3bd; max-width: 72ch; }
 
 /* rows */
-.settings-overlay .settings-content :is(.toggle-row, .setting-row, .connection-row, .shortcut-row) {
+.settings-overlay .settings-content :is(.toggle-row, .setting-row, .shortcut-row) {
   display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 0; padding: var(--set-row) 0; border-bottom: 1px solid var(--line); font-size: var(--set-label);
 }
 .settings-overlay .settings-content :is(.toggle-row, .setting-row) > span:first-child { min-width: 0; }
 .settings-overlay .settings-content :is(.toggle-row, .setting-row) strong { display: block; font-size: var(--set-label); font-weight: 550; }
 .settings-overlay .settings-content :is(.toggle-row, .setting-row) small { display: block; margin-top: 4px; font-size: var(--set-hint); line-height: 1.45; color: #8f98b4; max-width: 64ch; }
-.settings-overlay .settings-content :is(.toggle-row, .setting-row, .connection-row, .shortcut-row):last-child { border-bottom: 0; }
+.settings-overlay .settings-content :is(.toggle-row, .setting-row, .shortcut-row):last-child { border-bottom: 0; }
 .settings-overlay .settings-content .toggle-row select { width: auto; min-width: 96px; }
-.settings-overlay .settings-content .connection-row button, .settings-overlay .settings-content .connection-row > span:nth-child(2) { font-size: var(--set-hint); }
 
 /* checkbox rows become switches on the right, like every other on/off setting */
 .settings-overlay .settings-content label.check-row.toggle-row { flex-direction: row-reverse; justify-content: space-between; cursor: pointer; }
@@ -80,7 +82,6 @@
   margin: 0; font-size: 11.5px !important; line-height: 1.45; color: #8c96b2;
 }
 .settings-overlay .settings-content .zone-config { min-width: 0; display: grid; gap: 10px; align-items: center; }
-.settings-overlay .settings-content .zone-config .free-note { font-size: 12px; color: #7e88a4; }
 .settings-overlay .settings-content .zone-config .tool-policy {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)) auto; gap: 10px; align-items: end;
   margin: 0; padding: 0; border: 0;
@@ -96,19 +97,50 @@
 .settings-overlay .settings-content .zone-config .tool-policy button { grid-column: auto; align-self: end; }
 .settings-overlay .settings-content .zone-config .folder-input button { top: 0; height: 40px !important; min-height: 40px !important; padding: 0; }
 .settings-overlay .settings-content .zone-config .key-entry .field-hint { margin: 4px 0 0; font-size: 11px !important; line-height: 1.4; }
-.settings-overlay .settings-content .zone-config .key-entry .inline-link { height: auto !important; min-height: 0 !important; padding: 0 4px; font-size: 11px !important; }
+.settings-overlay .settings-content .zone-config .key-entry .inline-link { height: auto !important; padding: 0 4px; font-size: 11px !important; }
 .settings-overlay .settings-content .zone-actions {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin: 0 !important; min-height: 40px;
 }
+/* fields have a label above them, so the buttons start one label lower and stand beside the first field */
+.settings-overlay .settings-content .tool-panel:has(.zone-config > *) { align-items: start; }
+.settings-overlay .settings-content .tool-panel:has(.zone-config > *) .zone-actions { padding-top: 22px; }
 .settings-overlay .settings-content .tool-brand-notices { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--line); }
-.settings-overlay .settings-content .tool-brand-notices summary { cursor: pointer; font-size: 12px !important; color: #8c96b2; user-select: none; }
+.settings-overlay .settings-content .tool-brand-notices summary { padding: 4px 0; cursor: pointer; font-size: 12px !important; color: #8c96b2; user-select: none; }
 .settings-overlay .settings-content .tool-brand-notices p { margin: 8px 0 0; font-size: 11.5px !important; line-height: 1.5; color: #8c96b2; max-width: 80ch; }
 
 @media (max-width: 960px) {
   .settings-overlay .settings-content :is(.tool-panel, .integration-card, .tool-card),
   .settings-overlay .settings-content .integrations[aria-label="Built-in tools"] .integration-card { grid-template-columns: 1fr; }
-  .settings-overlay .settings-content .zone-actions { justify-content: flex-start; }
+  .settings-overlay .settings-content .tool-panel .zone-actions { justify-content: flex-start; padding-top: 0; }
 }
+
+/* short windows: every category fits without scrolling */
+@media (max-height: 640px) and (min-width: 641px) {
+  .settings-overlay .settings-rail .settings-navigation { gap: 1px; }
+  .settings-overlay .settings-rail .settings-navigation button { min-height: 32px; padding-block: 5px; }
+}
+.settings-overlay .settings-content .local-model-row button { flex: none; white-space: nowrap; }
+
+/* what an agent proposes and waits for */
+.settings-overlay .settings-content .setup-requests { padding-top: 24px; margin-bottom: 28px; }
+.settings-overlay .settings-content .setup-requests .setup-request { margin-top: 12px; padding: 20px 22px; border: 1px solid rgba(137, 180, 255, 0.38); border-radius: 10px; background: #090c16; }
+.settings-overlay .settings-content .setup-request h3 { margin: 0 0 4px; }
+
+.settings-overlay .settings-content .instructions-form > label { margin-top: 0; font-size: var(--set-title); font-weight: 650; color: var(--text, #eef0fa); }
+.settings-overlay .settings-content .summary-preview :is(pre, .file-path) { margin: 12px 0; }
+
+/* reviewers stand side by side, so they are no divided rows */
+.settings-overlay .settings-content .delegation-reviewers .toggle-row { padding: 6px 0; border-bottom: 0; }
+.settings-overlay .settings-content .image-auth { margin-top: 28px; }
+
+/* Linux hosts and phones: name and state on the left, buttons on the right */
+.settings-overlay .settings-content .device-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 16px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.settings-overlay .settings-content .device-row > div:first-child { flex: 1 1 300px; min-width: 0; }
+.settings-overlay .settings-content .device-row strong { font-weight: 600; }
+.settings-overlay .settings-content .device-row p { margin: 4px 0 0; color: #9aa3bd; max-width: 72ch; }
+.settings-overlay .settings-content .device-row .button-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.settings-overlay .settings-content :is(.device-list:not(:empty), .saved-keys) { margin-top: 12px; border-top: 1px solid var(--line); }
+.settings-overlay .settings-content .model-connections { padding-top: 24px; }
 
 /* long read-only text that used to sit behind an arrow: shown, in a short scrolling box */
 .settings-overlay .settings-content [data-flat-section] pre { max-height: 220px; overflow: auto; margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: rgba(0, 0, 0, .25); font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; }
@@ -151,9 +183,7 @@
   border-color: #89b4ff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
 }
 .settings-overlay .settings-content .matrix-cell.cursor,
-.settings-overlay .settings-content .matrix-cell:focus-visible {
-  outline: 2px solid #f19cda; outline-offset: 2px; position: relative; z-index: 1;
-}
+.settings-overlay .settings-content .matrix-cell:focus-visible { position: relative; z-index: 1 }
 .settings-overlay .settings-content .matrix-footer {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   padding: 10px 14px; border-radius: 8px; background: #0c0f1a; border: 1px solid #1d2233;
@@ -172,16 +202,7 @@
   background: #080a12; border: 1px solid #202538; border-radius: 10px; padding: 16px 18px;
   display: flex; flex-direction: column; gap: 10px;
 }
-.settings-overlay .settings-content .dir-col-head {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding-bottom: 8px; border-bottom: 1px solid #161a28;
-}
 .settings-overlay .settings-content .dir-col-title { margin: 0; font-size: 14px; font-weight: 650; color: #eef1fb; }
-.settings-overlay .settings-content .count-tag {
-  font-family: var(--font-mono, Consolas, monospace); font-size: 11px; padding: 2px 8px; border-radius: 99px;
-  background: rgba(131, 229, 173, 0.12); border: 1px solid rgba(131, 229, 173, 0.35); color: #83e5ad;
-}
-.settings-overlay .settings-content .count-tag.muted { background: #111523; border-color: #252b40; color: #8f98b4; }
 .settings-overlay .settings-content .agent-row {
   display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; align-items: center;
   padding: 9px 10px; border-radius: 8px; background: #0b0e18; border: 1px solid #1a1f30;
@@ -214,7 +235,32 @@
 /* Room on the right for the select arrow. */
 .settings-overlay .settings-content .agent-update-mode { padding: 0 30px 0 10px; min-width: 96px; }
 .settings-overlay .settings-content .agent-lock-version { padding: 0 8px; width: 12ch; font-family: var(--font-mono, Consolas, monospace); }
-.settings-overlay .settings-content .agent-row .btn-row[aria-disabled="true"] { opacity: 0.6; cursor: progress; }
 @media (max-width: 900px) {
   .settings-overlay .settings-content .directory-split { grid-template-columns: 1fr; }
 }
+
+/* Local models: the chosen one first, then the servers that answered. */
+.settings-overlay .settings-content .local-ai { display: grid; gap: 14px; }
+.settings-overlay .settings-content .local-ai > .section-label { margin: 0; }
+.settings-overlay .settings-content .local-ai .section-label .secondary { display: inline-flex; align-items: center; gap: 8px; }
+.settings-overlay .settings-content .local-ai p { margin: 0; }
+.local-model-current { display: grid; gap: 14px; padding: 16px 18px; border: 1px solid color-mix(in srgb, var(--accent-blue) 34%, transparent); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--accent-blue) 7%, transparent); }
+.local-model-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.local-model-title > div, .local-model-row > span:first-child { min-width: 0; }
+.local-model-title strong { display: block; font-size: 17px; overflow-wrap: anywhere; }
+.local-model-title small, .local-model-row small { display: block; margin-top: 3px; color: var(--muted); font-size: 14px; }
+.local-model-title .tool-status-pill { flex: none; }
+.local-model-controls { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; }
+.local-model-controls label { flex: 0 1 300px; margin: 0; }
+.local-model-need { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 10px 16px; }
+.local-server h3 { margin: 4px 0 2px; }
+.local-server ul { margin: 0; padding: 0; list-style: none; }
+.local-model-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.local-model-row:first-child { border-top: 0; }
+.local-model-row strong { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.local-models-empty { display: grid; gap: 10px; }
+.local-address { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.local-address label { flex: 1 1 260px; margin: 0; }
+.settings-overlay .settings-content :is(.local-address, .setup-request) :is(input, button) { height: 44px; min-height: 44px; }
+.local-address .form-error { flex-basis: 100%; }
+.local-address .form-error:empty { display: none; }

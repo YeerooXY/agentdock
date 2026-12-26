@@ -35,7 +35,7 @@ Scope: Projects and its new/edit dialogs; the native terminal interaction. Exist
 
 | Item | Status and reason |
 | --- | --- |
-| 1. Privacy information | Checked: [project storage and sharing](projects-and-updates.md) and [phone privacy](android-setup.md#data-use-and-privacy) describe local records and agent/paired-phone access. No new data destination. |
+| 1. Privacy information | Checked: [project storage and sharing](projects-and-updates.md) and [phone privacy](android-setup.md#your-data) describe local records and agent/paired-phone access. No new data destination. |
 | 2. Terms | Not applicable to these controls: no hosted service or contract acceptance introduced. |
 | 3. Refunds | Not applicable: no sales or checkout. |
 | 4. Cookies/storage | Checked: project JSON and phone pairing storage remain as documented; no browser cookie added. |

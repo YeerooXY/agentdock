@@ -1,4 +1,7 @@
-const known = window => !window.unlimited && typeof window.usedPercent === 'number' && Number.isFinite(window.usedPercent) && window.usedPercent >= 0 && window.usedPercent <= 100;
+export function remainingPercent(used) {
+  return typeof used === 'number' && Number.isFinite(used) && used >= 0 && used <= 100 ? 100 - used : null;
+}
+const known = window => !window.unlimited && remainingPercent(window.usedPercent) !== null;
 const tightest = windows => windows.filter(known).reduce((selected, window) => !selected || window.usedPercent > selected.usedPercent ? window : selected, null);
 
 export function quotaState(provider, windows = []) {

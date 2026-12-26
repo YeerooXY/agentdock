@@ -1,26 +1,27 @@
 export function messagePlanUI({ call, escape: e, getChoices, selectJob, toast }) {
   const draft = { text: '', images: '', repo: '', checks: '' };
-  let busy = false;
+  let busy = false, more = false;
   const limits = new Map(), approving = new Set();
-  const assignment = value => value ? `${value.accountId} / ${value.model || 'CLI default'}` : 'Not available';
+  const assignment = value => value ? `${value.accountId} / ${value.model || 'Agent default'}` : 'Not available';
   const repoOptions = () => `<option value="">Choose a folder</option>${(getChoices()?.repos || []).map(repo => `<option value="${e(repo.path)}" ${draft.repo === repo.path ? 'selected' : ''}>${e(repo.label || repo.path)}</option>`).join('')}`;
   function composer() {
     return `<details class="surface" data-message-composer><summary>Plan a message</summary><form id="message-plan-form">
       <div class="task-field"><label for="message-plan-repo">Folder</label><select id="message-plan-repo" data-message-field="repo" required>${repoOptions()}</select></div>
       <div class="task-field"><label for="message-plan-text">Message</label><textarea id="message-plan-text" data-message-field="text" maxlength="16000" rows="4" required>${e(draft.text)}</textarea></div>
-      <div class="task-field"><label for="message-plan-images">Image paths</label><textarea id="message-plan-images" data-message-field="images" rows="2" placeholder="One absolute PNG, JPEG or WebP path per line">${e(draft.images)}</textarea></div>
-      <div class="task-field"><label for="message-plan-checks">Checks command</label><input id="message-plan-checks" data-message-field="checks" maxlength="4000" value="${e(draft.checks)}"></div>
-      <p class="field-hint">Uses the dispatcher in Settings &gt; Agents. Work starts after you approve the plan.</p>
+      <details data-message-more ${more || draft.images || draft.checks ? 'open' : ''}><summary>Images and checks</summary>
+        <div class="task-field"><label for="message-plan-images">Pictures to include</label><textarea id="message-plan-images" data-message-field="images" rows="2" placeholder="One PNG, JPEG or WebP file path per line">${e(draft.images)}</textarea></div>
+        <div class="task-field"><label for="message-plan-checks">Command that checks the result</label><input id="message-plan-checks" data-message-field="checks" maxlength="4000" placeholder="npm test" value="${e(draft.checks)}"></div></details>
+      <p class="field-hint">The planner is chosen in Settings, Agents. Work starts after you approve the plan.</p>
       <button id="message-plan-submit" type="submit" class="primary" aria-disabled="${busy}">${busy ? 'Planning…' : 'Create plan'}</button><p class="form-error" role="alert"></p>
     </form></details>`;
   }
   // Model name only; the account ID stays in the details.
-  const model = value => value ? (value.model || 'CLI default').split('/').pop() : 'Not available';
+  const model = value => value ? (value.model || 'Agent default').split('/').pop() : 'Not available';
   function plan(job) {
     const ready = job.state === 'plan-ready', items = job.plan?.subtasks || [], parallel = job.executionMode === 'parallel';
     const lanes = items.filter(sub => sub.kind !== 'question'), execution = job.dispatchTasks?.find(entry => entry.itemId === 'lanes');
     const count = `${lanes.length} ${lanes.length === 1 ? 'task' : 'tasks'}`;
-    const actions = `<div class="task-actions">${ready ? `<button type="button" class="primary" data-task-action="approveMessage" data-id="${e(job.id)}" aria-disabled="${approving.has(job.id)}">${approving.has(job.id) ? 'Approving…' : 'Approve plan'}</button>` : ''}${['planning', 'building', 'plan-ready'].includes(job.state) ? `<button type="button" data-task-action="stop" data-id="${e(job.id)}">Stop</button>` : `<button type="button" data-task-action="close" data-id="${e(job.id)}">Close</button>`}</div>`;
+    const actions = `<div class="task-actions">${ready ? `<button type="button" class="primary" data-task-action="approveMessage" data-id="${e(job.id)}" aria-disabled="${approving.has(job.id)}">${approving.has(job.id) ? 'Approving…' : 'Approve plan'}</button>` : ''}${['planning', 'building', 'plan-ready'].includes(job.state) ? `<button type="button" class="secondary" data-task-action="stop" data-id="${e(job.id)}">Stop</button>` : `<button type="button" class="secondary" data-task-action="close" data-id="${e(job.id)}">Close</button>`}</div>`;
     return `<article class="surface task-detail message-plan" aria-labelledby="task-detail-title"><header class="message-plan-head"><div class="task-detail-heading"><h2 id="task-detail-title" tabindex="-1">Message plan</h2><span class="task-status">${e(({ 'plan-ready': 'Plan ready', 'needs-you': 'Needs you' })[job.state] || job.state)}</span></div>${actions}</header>
       <blockquote class="message-plan-request">${e(job.criteria)}</blockquote>
       <p class="message-plan-summary">${job.plan ? `${count}, ${parallel ? 'in parallel lanes' : 'run in order on the current branch'}. ` : ''}Planned by ${e(model(job.implementer))}.</p>
@@ -50,6 +51,7 @@ export function messagePlanUI({ call, escape: e, getChoices, selectJob, toast })
     const field = event.target.dataset?.messageField;
     if (field && Object.hasOwn(draft, field)) draft[field] = event.target.value;
   });
+  document.addEventListener('toggle', event => { if (event.target.dataset?.messageMore !== undefined) more = event.target.open; }, true);
   document.addEventListener('submit', async event => {
     const form = event.target;
     if (form.id !== 'message-plan-form') return;

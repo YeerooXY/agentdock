@@ -1,5 +1,6 @@
 'use strict';
 const { validateKeyId } = require('./storage.cjs');
+const { httpProblem } = require('./http-problem.cjs');
 const presets = {
   openai: { url: 'https://api.openai.com/v1/images/edits', model: 'gpt-image-2.5-flare' },
   gemini: { url: 'https://generativelanguage.googleapis.com/v1beta/interactions', model: 'gemini-nano-banana-2.1' }
@@ -45,7 +46,7 @@ async function generateImage({ config, reference, prompt, key, signal, fetcher =
   try {
     response = await fetcher(config.url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(key ? gemini ? { 'x-goog-api-key': key } : { Authorization: 'Bearer ' + key } : {}) }, body: JSON.stringify(body), redirect: 'error', signal });
   } catch { throw Error('Image request interrupted. Check provider billing before trying a new request; Paddock will not retry automatically.'); }
-  if (!response.ok) { await response.body?.cancel().catch(() => {}); throw Error(`Image API returned HTTP ${response.status}. Check the model, key and account; Paddock has not retried.`); }
+  if (!response.ok) { await response.body?.cancel().catch(() => {}); throw Error(`${httpProblem('The image service', response.status)} The request was not repeated.`); }
   const chunks = []; let bytes = 0, value;
   try {
     for await (const chunk of response.body) { bytes += chunk.length; if (bytes > 30 * 1024 * 1024) throw Error('size'); chunks.push(chunk); }

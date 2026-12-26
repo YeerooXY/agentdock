@@ -55,7 +55,7 @@ This table covers desktop Settings (all categories), Results/list/details, Andro
 
 | Item | Status | Page evidence or reason |
 | --- | --- | --- |
-| 1. Privacy policy | Checked for changed data; release review remains | The linked [setup/privacy guide](android-setup.md#data-use-and-privacy) now describes PC configuration names/instructions on the paired phone. It documents storage, recipients, retention and deletion. Distribution-specific owner/jurisdiction details remain for the owner; [EU transparency guidance](https://commission.europa.eu/law/law-topic/data-protection/information-individuals_en) was consulted. |
+| 1. Privacy policy | Checked for changed data; release review remains | The linked [setup/privacy guide](android-setup.md#your-data) now describes PC configuration names/instructions on the paired phone. It documents storage, recipients, retention and deletion. Distribution-specific owner/jurisdiction details remain for the owner; [EU transparency guidance](https://commission.europa.eu/law/law-topic/data-protection/information-individuals_en) was consulted. |
 | 2. Terms | Not applicable to new flows | No hosted account, purchase or service contract was added. Existing user-selected provider terms still apply. Distribution/license work is recorded in item 19. |
 | 3. Refunds | Not applicable | Settings, Results and console controls sell nothing. |
 | 4. Cookies/storage | Checked | No browser tracking storage was added. PC settings/Results stay local; pairing and drafts use existing secure storage. Pending choices are in memory. The guide describes existing retention. |

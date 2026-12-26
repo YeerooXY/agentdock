@@ -1,114 +1,60 @@
-# Paddock on Android
+# Paddock on your phone
 
-Leave Paddock running on your PC, then use your phone to work in the same consoles. The Android app shows one terminal at a time. You can switch consoles, start one with your saved defaults, view image previews and check usage.
+The Android app opens the consoles that run on your PC. You can read and answer them, start new ones, see projects, tasks and allowances, and get an alert when an agent needs you. The agents keep running on the PC. There is no iPhone app yet.
 
-This is an Android preview. iPhone support comes later. The owner verified a physical phone sending commands over mobile data on 18 October 2026. The new matching-code approval flow is tested separately.
+## Set up
 
-## Install and pair
+1. Install Paddock on the PC and the app on the phone from the [releases page](https://github.com/YeerooXY/agentdock/releases). Use the same version on both. Most phones take the **arm64** file; Android 7 is the minimum.
+2. Install [Tailscale](https://tailscale.com/download) on both and sign in to the **same account**. Turn it on.
+3. On the PC, open **Settings → Devices → Connect a phone**. Choose the Tailscale address, which starts with 100, and press **Enable connection**.
+4. On **Firewall**, press **Allow Paddock in Windows Firewall** if the page asks for it. Windows then asks for administrator approval.
+5. On **Pair phone**, show the QR code and scan it with the app. You can also paste the code. It works once, for five minutes.
+6. Compare the six digits on both screens. If they match, allow the phone on the PC.
 
-1. Use the current [Windows and Android downloads](../README.md#downloads) on both devices for new pairing. Existing pairing is preserved during an upgrade. Most phones use the **arm64** APK. Android 7 or later is required. The APK uses a development signing key; a future store build may require uninstalling this preview first.
-2. Install [Tailscale](https://tailscale.com/download) on the PC and on the phone, sign in to the **same account** on both, and turn it on. Paddock connects only through Tailscale; see [why](#why-tailscale-only).
-3. On the PC, open **Settings → Devices → Connect a phone**. First-time setup also offers **Connect my Android phone next**.
-4. Select the PC's Tailscale address (100.x) and press **Enable connection**. If no address is listed, sign in to Tailscale on the PC and press **Refresh addresses**.
-5. On **Firewall**, choose **Allow Paddock in Windows Firewall** if needed. Windows asks for administrator approval for a rule scoped to Paddock's executable, TCP port, Tailscale address and adapter. Open **Pair phone → Show QR code**. In Android, choose **Scan QR code**, or paste the code. The code expires after five minutes and works once. Scanning only requests access. Compare the six-digit code on both screens, then choose **Codes match — Allow** on the PC. Deny a request you did not start. Requests expire after two minutes; Cancel on the phone or closing PC setup withdraws an unclaimed request.
-6. Keep the PC awake with Paddock running. Closing Paddock to its tray preserves the connection and consoles; choosing Quit stops them.
+Keep the PC awake with Paddock running. **Settings → General → Keep PC awake while agents work** does that during work; for longer waits, change the PC's own sleep setting. Closing the window is fine, quitting ends the connection.
 
-Current source builds keep the PC awake while an agent is marked Thinking or a Paddock API request runs. You can switch this off in **Settings → Desktop**. The screen can still turn off, and normal sleep resumes when work finishes. For phone access while every console is idle, the PC still needs to remain awake. This setting was added after the 0.6 preview 1 installer.
+The phone stays paired through restarts and updates. It must be paired again when you remove it, clear the app's data or set Paddock up from scratch.
 
-Paddock listens only on the PC's Tailscale address and accepts only Tailscale peers (100.64.0.0/10). Its firewall rule allows only Tailscale devices. Paddock never opens a router port.
+**A paired phone can type into your consoles, with the same rights they have.** Pair only your own. **Remove** beside its name in **Settings → Devices** ends its access at once.
 
-A paired phone can type commands using the console's existing permissions. This is access to your PC, so pair only devices you control. **Remove** beside a phone immediately revokes its token. **Turn off** stops mobile access without ending local consoles.
+## Several PCs and phones
 
-### How long does pairing last?
+- **Add a PC:** on the phone, **Settings → Devices → Add computer**, then scan that PC's code. Switch between them in the same place. Each one keeps working while you look at another.
+- **Rename:** the PC's name is on the first page of **Connect a phone**. The pencil beside **This phone** changes the phone's name.
+- **Forget a PC:** its menu on the phone. Also remove the phone on that PC.
 
-The saved pairing token has no automatic expiry and survives normal restarts and compatible updates. The PC must stay awake, Paddock's connection must be enabled, and the PC's Tailscale address must remain reachable. Router, address or port changes can require updating the connection and pairing again. Clearing app data, removing the phone or replacing the PC's certificate also requires pairing again. The current PC certificate lasts five years; certificate expiry eventually needs renewal and re-pairing. The short QR/request expiry applies only while adding a phone.
+## Alerts
 
-## Multiple computers and phones
+After pairing, the app asks whether to turn alerts on. Later, use **Settings → General → Stay connected**. The app then keeps one connection to the selected PC and shows a permanent notification with **Stop alerts**. Alerts come straight from your PC, without a cloud service.
 
-- **Name this PC:** Windows → Settings → Devices → Connect a phone → Connection → This PC's name → Save name. Saving only a name keeps the connection open.
-- **Name this phone:** Android → Devices → the pencil beside This phone. You can also enter the name before pairing. Offline PCs learn a changed phone name the next time you connect.
-- **Add a PC:** Android → Devices → Add computer, then scan that PC's QR and approve its matching code. Existing computers stay saved. Each PC can approve up to nine phones.
-- **Switch:** tap the saved computer in Devices. Paddock shows its name above the console, opens its connection and restores your last selected console during that app session. The other PC keeps working. Switching clears the old terminal display and command draft so they cannot be sent to a different computer.
-- **Rename only on this phone:** open the computer's three-dot menu. This is a local label; the PC name and other phones? labels stay as configured.
-- **Forget one computer:** its three-dot menu → Forget computer. Other saved PCs are kept. For revocation, remove the phone on the forgotten PC too; an offline PC may still send alerts until you remove it there.
+Android can delay them to save battery. If alerts arrive late, exclude Paddock from battery saving in Android's settings.
 
-Existing single-PC pairings migrate automatically into encrypted device storage. Names and addresses are labels and routes; the saved certificate fingerprint still identifies the server. Renaming does not replace its certificate or token. Give a cloned VM a fresh Paddock profile rather than copying an existing PC's pairing credentials.
+## Why Tailscale
 
-A Windows VM running Paddock can be added once its network address is reachable. A Linux SSH connector and an integrated desktop remote-host selector are not included. New consoles on Android use the selected PC's configured defaults.
+Tailscale is an encrypted private network between your own devices. The PC answers only there, so nobody on a shared Wi-Fi can reach it and your router needs no open port. It works at home and away. The phone also checks the PC's certificate, which it learned while pairing.
 
-## Updates
+An older setup over Wi-Fi or a router port turns itself off and says so in the phone setup. Choose the Tailscale address there; your phone stays paired. Remove the old forwarding rule from your router.
 
-Android preview 6 puts account usage first, with separate pink-blue bars for each reported limit, reset times and pull-to-refresh. Unknown and stale readings remain labeled. API estimates stay separate from subscription limits. The console's Send button and borders also follow the pink-blue theme.
+## Update
 
-The scrolling fix from preview 5 is included. Tap **Command or message** to write a prompt, or the keyboard button beside the terminal controls for direct input. Touching the terminal closes the keyboard without deleting your draft. The mobile UI update works with Windows preview 4 or later;
+On the phone, open **Settings → General → Updates**. The app compares the download with the checksum in the release and then opens Android's installer. Do not uninstall the old version first, or you have to pair again.
 
-On the phone, tap **Updates** on the connection screen, **App updates** above your consoles, or **Settings → General → Updates**. From preview 12, **App updates** is under the **⋮** menu. These controls work without a paired or reachable PC. **Check for updates** contacts GitHub directly; **Download update** opens the matching APK in your browser. **All downloads** also works if the version check fails. Open the APK to install it over the existing app. Android may ask you to allow installs from your browser. Upgrades signed with the same key preserve pairing; do not uninstall or clear app data first. Reopen Paddock to reconnect. Updating only Android leaves PC consoles running.
+## Your data
 
-Android preview 13 adds **Wrap text**, text selection and copying, saved drafts per console, colored agent labels, and a console dropdown on the chat name. These work with older PC hosts. Choosing an agent for a new console, browsing filenames and closing a console require **Windows preview 13**. Console links and model/command shortcuts remain available. See [mobile terminal controls](mobile-controls.md).
+- Terminal text, project names, tasks and allowances travel directly between the PC and the phone. API keys never leave the PC.
+- The phone keeps its pairing and unsent messages in Android's encrypted storage.
+- A picture you attach loses its location data, is sent to the PC and stays in the project's `.agentdock/mobile-attachments` folder until you delete it.
+- **Check for updates** asks GitHub.
+- The QR scanner is Google's ML Kit. It reads the code on the phone and [reports usage data to Google](https://developers.google.com/ml-kit/terms). Paste the code instead to avoid it.
+- Tailscale has its own account and terms. Its free plan is for personal use.
 
-Preview 14 changes subscription meters to **percent left**, with provider colors and locally bundled icons where reviewed brand assets are available. A 62% bar means 62% remains. Unknown and stale values stay explicit; API cost still means estimated spending. This Android display change works with older PC hosts. Install Windows preview 14 separately when you want the same display in desktop Usage and the HUD. [Provider asset notes](provider-brand-assets.md).
+## If it does not connect
 
-### CI builds are not releases
+| What you see | Try |
+| --- | --- |
+| No address on the PC | Sign in to Tailscale on the PC, then **Refresh addresses** |
+| The phone finds no PC | Turn Tailscale on, on both devices, with the same account. Wake the PC and open Paddock |
+| Still nothing | **Firewall** in the phone setup, then **Check again**. Update the rule if it asks for it |
+| The PC's address changed | On the phone, open **Connection settings**, enter `https://<address>:47831` and save |
 
-Every push runs the **Android** job in GitHub Actions: `flutter analyze`, `flutter test` and a debug APK build. The APKs are kept as the `android-debug-apks` artifact for 7 days, for checking only. CI signs them with its own throwaway debug key, so they cannot install over a published Paddock release, and the phone's update check never offers them. Published releases are built and signed separately and appear on the GitHub Releases page.
-
-On the PC, use **Settings → Updates** to check, download and install a newer Windows build. The PC verifies the download's size and SHA-256 before offering installation. Update both devices when a release asks for matching versions. Checks are manual and contact GitHub; no terminal content or keys are sent. Preview builds offer newer previews as well as stable releases.
-
-## Why Tailscale only
-
-Updated 27 October 2026: phones connect only through Tailscale. Same Wi-Fi was removed; direct internet through the router and Duck DNS was removed on 24 October 2026. On a shared, café or office Wi-Fi, other devices could reach a Wi-Fi listener; Tailscale accepts only devices signed in to your account. It connects over an encrypted WireGuard network, at home or away, with no port forwarding, public address or dynamic DNS to maintain. [Tailscale](https://tailscale.com/download) has a free personal plan; check its current terms.
-
-On **Firewall**, Paddock checks its existing Windows rule. **Already configured** means you can continue; no new approval is needed. If the rule is missing, choose **Allow Paddock in Windows Firewall**. If the connection or executable changed, choose **Update firewall rule**. The rule covers only Paddock's port on the Tailscale address, from Tailscale devices.
-
-The phone still checks the PC certificate pinned during pairing, so Tailscale adds a second encrypted layer. Keep the PC awake with Paddock running. Tailscale keeps the same 100.x address for a device, so the pairing keeps working when your home IP changes.
-
-### Firewall setup after a restart
-
-Current source builds check the saved Windows firewall rule when the connection starts and when you open phone setup. **Check again** is read-only and never requests administrator approval. Continuing setup with an unchanged connection keeps the paired phone connected. A matching rule is not recreated, even if setup is requested again.
-
-**Already configured** confirms that Paddock's rule matches the current executable, TCP port, network address, adapter and peer scope. It does not prove that the phone is online or that other firewall policies permit the connection. If Windows cannot read the rule, Paddock shows an unknown status instead of claiming success or that permission is missing. If your phone already connects through a manually configured rule, you can continue without creating another rule. Rule removal remains an explicit action under **Manage firewall rule**.
-
-### Moving from Same Wi-Fi or direct internet
-
-When an older setup used **Same Wi-Fi** or **Direct internet**, Paddock turns the phone connection off on start and shows a note in Phone setup. Paired phones stay paired. Set up Tailscale, choose the PC's Tailscale address and press **Enable connection**. Then, on the phone, open **Connection**, enter `https://<PC's 100.x address>:47831` and press **Save & reconnect**, or pair again. After a direct-internet setup, remove the old port-forwarding rule from your router.
-
-## Completion alerts
-
-Alerts come straight from your PC. After pairing, the app asks whether to turn them on. To change it later, use **Settings → Notifications → Stay connected**. Allow Android notifications when asked. Paddock keeps one authenticated connection to the selected PC, receives status changes, and pauses terminal output while backgrounded. An ongoing notification shows the connection and offers **Stop alerts**. No cloud account or server is needed.
-
-The PC and its route must remain available. Android power saving, force-stop, a reboot or network loss can delay or stop delivery; reopen Paddock to resume. For long waits, review Android's battery setting for Paddock. This uses extra battery and data. It watches the selected PC; other saved computers remain paired.
-
-Alerts show the console name and whether it is ready or needs you. Tapping one opens Paddock; open the ready console from the switcher. Windows notification clicks open the related console, result, or review directly.
-
-Updated 25 October 2026: Firebase alerts were removed. On first start, the PC erases any imported Firebase key and phone registrations, and the phone clears its saved Firebase settings. You can delete the Firebase project you created for Paddock.
-
-## Who pays?
-
-The phone talks to **your PC** over your own connection. Paddock operates no relay and collects no cloud fee. Tailscale may route an encrypted connection through its relay when a direct path is unavailable; this is part of your Tailscale service, not an Paddock server. Its Personal plan is for personal, non-commercial use; check the plan appropriate to your use. [Tailscale pricing](https://tailscale.com/pricing), [connection types](https://tailscale.com/docs/reference/connection-types).
-
-Mobile carrier data and your chosen AI subscriptions/API calls remain your costs.
-
-### How reliable are alerts?
-
-A foreground service keeps the selected PC connection available with an ongoing notification. Android Doze and vendor battery restrictions can still delay delivery; it is not a guarantee of instant alerts. [Android background restrictions](https://developer.android.com/training/monitoring-device-state/doze-standby).
-
-Preview 15 PC hosts provide event IDs so reconnects avoid duplicate alerts and can deliver recent unread events. Older PC hosts use console-state transitions, which can miss a completion while disconnected. UnifiedPush/ntfy is not integrated.
-
-## Data use and privacy
-
-- Only the selected terminal streams. Updates are compressed and batched, and reconnects request missing output or a bounded screen snapshot. Commands are never resent automatically after a disconnect.
-- Switching away from Console stops terminal streaming. Backgrounding closes the connection unless Stay connected is enabled. Direct mode receives status only with a 60-second WebSocket keepalive; it does not poll or stream terminal text.
-- Results downloads its list first. A picture or report loads when you open it; larger images need another tap. Markdown previews do not load remote images. Web links open in your browser only when tapped.
-- **Data saver** is on by default. Usage shows compressed application bytes for the current app session, not TLS, VPN, or carrier overhead. It is not a billing meter.
-- **Check for updates** contacts GitHub for public release metadata. **Download update** sends your browser to GitHub's APK download. These requests expose ordinary connection information, such as your IP address, to GitHub; they send no pairing credentials, projects, terminal text or model keys. Update downloads are not included in the private-connection byte counter.
-- The connection uses HTTPS/WSS with the PC certificate pinned during pairing. PC device tokens and the certificate key are encrypted with Windows safeStorage. The phone stores its pairing credential through Android Keystore-backed secure storage. There is no plaintext fallback for PC secrets.
-- Phone console style and motion preferences are stored locally through the same secure-storage library. They are not sent to the PC or a third party. Change them in **Settings → Appearance**; clearing the Android app's storage removes them.
-- Paddock contacts no address-check or DNS service. Tailscale is optional; when you use it, Tailscale coordinates the connection under its own account and privacy terms, while console traffic stays end-to-end encrypted between your devices. Chosen connection settings are stored locally. Removing a phone deletes its device record. **Remove firewall rule** removes Paddock's Windows rule with administrator approval. Turning off mobile stops its listener. A narrow firewall rule may remain until explicitly removed; no service listens while mobile is off.
-- Tailscale has its own account and network data practices.
-- QR scanning uses Google ML Kit locally. Google states that scan images/results stay on the device, while the SDK sends performance and usage metrics and may request updates. Paste a code instead if you prefer not to use scanning. [ML Kit privacy information](https://developers.google.com/ml-kit/terms).
-- Code, terminal output, selected Results, account usage, configuration names and shared instructions go directly from your PC to its paired phone. Key values, endpoint URLs and connection bindings stay on the PC. Terminal buffers and opened previews stay in app memory; reconnect credentials persist until forgotten. The phone app does not upload these to Paddock hosting.
-- Image attachments use the Android system picker. Android 14+ screenshot detection only offers the picker; it does not read screenshots automatically. Chosen images are resized, re-encoded without EXIF/location metadata and sent over the paired TLS connection into the selected local project's `.agentdock/mobile-attachments` folder. Uploads are capped at 4 MiB; each project keeps at most 128 copies/64 MiB. Remove old copies from that folder on the PC. They are not automatically deleted or sent to an AI.
-- Unsent message drafts stay in OS-backed encrypted storage on the phone, separately for each PC and console. Sending or clearing a draft removes it; forgetting a PC removes its drafts. Up to 128 recent drafts are retained, with a combined target of 1 MiB of text. Drafts are sent only when you press Send. **Copy** puts selected terminal text on Android's clipboard. The optional file picker reads names inside the selected console's working folder, not file contents.
-- **Devices → computer menu → Forget computer** clears that computer's saved pairing. Other computers remain saved. Also **Remove** the phone on the PC, especially if it was offline when forgotten. Clearing app data/uninstalling removes the phone's local data.
-
-The author does not hold your private connection or project data. There is no author-hosted account to delete. Manage Tailscale and Google accounts with those providers. For app problems, use the [repository's issue page](https://github.com/YeerooXY/agentdock/issues); do not post pairing codes, keys, or private reports.
+[Phone controls](mobile-controls.md) explains the console screen.

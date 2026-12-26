@@ -684,6 +684,58 @@ void main() {
     },
   );
 
+  testWidgets('the switch menu lists the account with the most left first', (
+    tester,
+  ) async {
+    final c = FakeDock();
+    c.pairing = {'name': 'Test PC', 'pin': 'pc-cert'};
+    c.state['sessions'] = [
+      {
+        'id': 'one',
+        'name': 'Trader',
+        'provider': 'codex',
+        'slot': 1,
+        'state': 'ready',
+        'consoleKey': 'stable-console',
+        'launchId': 'launch-a',
+        'accountId': 'codex:alpha',
+        'accountLabel': 'Alpha',
+        'draftSupported': true,
+        'switchTargets': [
+          {'id': 'codex:beta', 'label': 'Beta', 'ready': true},
+          {'id': 'codex:gamma', 'label': 'Gamma', 'ready': true},
+        ],
+      },
+    ];
+    c.state['usage'] = [
+      for (final (id, used) in [
+        ('codex:alpha', 96),
+        ('codex:beta', 70),
+        ('codex:gamma', 5),
+      ])
+        {
+          'id': id,
+          'provider': 'codex',
+          'check': {'status': 'current'},
+          'windows': [
+            {'label': 'Weekly', 'usedPercent': used},
+          ],
+        },
+    ];
+    c.screens['one'] = c.makeScreen('one')..terminal.write('Ready');
+    addTearDown(c.dispose);
+    await tester.pumpWidget(DockApp(client: c));
+    await tester.tap(find.byTooltip('More options'));
+    await tester.pumpAndSettle();
+    expect(find.text('4% left (Weekly)'), findsOneWidget);
+    expect(find.text('95% left (Weekly)'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Switch to Gamma')).dy,
+      lessThan(tester.getTopLeft(find.text('Switch to Beta')).dy),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('account switch rejects a menu target after its launch changes', (
     tester,
   ) async {

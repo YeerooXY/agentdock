@@ -1,0 +1,352 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:agent_dock_mobile/main.dart';
+
+import 'widget_test.dart' show FakeDock;
+
+/// Every main screen with a full and an empty PC, on a small phone, with large
+/// text and on its side. Nothing may overflow.
+///
+/// flutter test test/phone_screens_test.dart --dart-define=CAPTURE_PHONE=true
+/// also writes screenshots to artifacts/phone/.
+const capture = bool.fromEnvironment('CAPTURE_PHONE');
+
+const _hour = 3600000, _day = 24 * _hour;
+
+Map<String, dynamic> _window(String label, int minutes, num used, int resets) => {
+  'label': label,
+  'minutes': minutes,
+  'usedPercent': used,
+  'resetsAt': DateTime.now().millisecondsSinceEpoch + resets,
+};
+
+const _accounts = [
+  ('claude:default', 'claude', 'Claude Code'),
+  ('claude-work', 'claude', 'Work'),
+  ('claude-side', 'claude', 'Side projects'),
+  ('codex:default', 'codex', 'Codex'),
+  ('kiro:default', 'kiro', 'Kiro'),
+];
+
+/// A PC with projects, tasks, several accounts and consoles in every state.
+class BusyDock extends FakeDock {
+  BusyDock() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final windows = {
+      'claude:default': [_window('5-hour', 300, 96, _hour), _window('Weekly', 10080, 71, 2 * _day)],
+      'claude-work': [_window('5-hour', 300, 12, 4 * _hour), _window('Weekly', 10080, 38, 5 * _day)],
+      'claude-side': [_window('5-hour', 300, 100, _hour ~/ 2), _window('Weekly', 10080, 64, 3 * _day)],
+      'codex:default': [_window('5-hour', 300, 38, 2 * _hour), _window('Weekly', 10080, 22, 4 * _day)],
+    };
+    usage = {
+      'accounts': [
+        for (final (id, provider, label) in _accounts)
+          {
+            'id': id,
+            'provider': provider,
+            'label': label,
+            'usageCheck': windows[id] == null
+                ? {'status': 'sign-in', 'checkedAt': now - 60000, 'message': 'Sign in through this CLI, then refresh.'}
+                : {'status': 'current', 'checkedAt': now - 90000},
+          },
+      ],
+      'limits': [
+        for (final (id, provider, _) in _accounts)
+          if (windows[id] != null)
+            {'id': id, 'accountId': id, 'provider': provider, 'observedAt': now - 90000, 'windows': windows[id]},
+      ],
+    };
+    Map<String, dynamic> console(int slot, String provider, String? account, String status, String name, String project) => {
+      'id': 'session-$slot',
+      'consoleKey': 'key-$slot',
+      'launchId': 'launch-$slot',
+      'slot': slot,
+      'name': name,
+      'provider': provider,
+      'state': status,
+      'alive': true,
+      'projectId': project,
+      'accountId': account,
+      'accountLabel': _accounts.where((a) => a.$1 == account).firstOrNull?.$3,
+      'modelName': provider == 'claude' ? 'Opus 5.6' : null,
+      'draftSupported': true,
+      'switchMethod': account == null ? 'none' : 'resume',
+      'switchTargets': [
+        for (final (id, kind, label) in _accounts)
+          if (account != null && kind == provider && id != account) {'id': id, 'label': label, 'ready': true},
+      ],
+    };
+    Map<String, dynamic> task(String id, String title, String status, Map<String, dynamic> extra) => {
+      'id': id,
+      'title': title,
+      'state': status,
+      'projectId': 'shop',
+      'startedAt': now - 9 * 60000,
+      'implementer': {'accountId': 'codex:default', 'provider': 'codex', 'label': 'Codex', 'model': 'gpt-6.2-sol'},
+      'reviewer': {'accountId': 'claude-work', 'provider': 'claude', 'label': 'Work', 'model': 'sonnet'},
+      'error': '',
+      ...extra,
+    };
+    pairing = {'name': 'Desktop upstairs', 'pin': 'pc-cert'};
+    selected = 'session-1';
+    state = {
+      'capabilities': [
+        'projects.read', 'projects.workspace', 'console.agents', 'console.manage', 'console.files', 'console.chat',
+        'console.models', 'console.settings', 'console.attachments', 'console.skills', 'code.read', 'tools.status',
+        'tasks.actions', 'tasks.plan', 'tasks.stop', 'prompts', 'image.jobs',
+      ],
+      'sessions': [
+        console(1, 'claude', 'claude:default', 'active', 'Checkout page', 'shop'),
+        console(2, 'claude', 'claude-work', 'ready', 'Level editor', 'game'),
+        console(3, 'codex', 'codex:default', 'attention', 'Tests', 'shop'),
+        console(4, 'claude', 'claude-side', 'open', 'Notes for the lecture on the third of January', 'notes'),
+        console(5, 'shell', null, 'open', 'Shell', 'shop'),
+      ],
+      'projects': projects,
+      'usage': [
+        for (final (id, provider, label) in _accounts)
+          {
+            'id': id,
+            'provider': provider,
+            'label': label,
+            'check': {'status': windows[id] == null ? 'sign-in' : 'current'},
+            'windows': windows[id] ?? [],
+          },
+      ],
+      'tasks': [
+        task('cart', 'Rebuild the cart summary', 'implementing', {}),
+        task('tax', 'Add tax rates for three countries', 'needs-you', {'error': 'Choose the rate to use for shipping.', 'finishedAt': now - 60000}),
+        task('plan', 'Prepare the shop for the holidays', 'plan-ready', {
+          'plan': {
+            'items': [
+              {'id': 'a', 'kind': 'code', 'title': 'Add a banner', 'size': 'small', 'criteria': 'The banner shows on every page.', 'worker': {'label': 'Codex', 'model': 'gpt-6.2-sol'}},
+              {'id': 'b', 'kind': 'question', 'title': 'Which discount applies?', 'criteria': 'Name the amount.'},
+            ],
+          },
+        }),
+        task('footer', 'Fix the footer links', 'passed', {'finishedAt': now - 5 * 60000}),
+      ],
+    };
+    for (final session in sessions) {
+      final id = session['id'] as String;
+      screens[id] = makeScreen(id)
+        ..terminal.write(
+          'The cart summary now updates when a quantity changes.\r\n\r\nChanged files:\r\n- src/cart.js\r\n- src/cart.css\r\n\r\nAll 42 tests pass. The page also works at 360 px.\r\n',
+        );
+    }
+  }
+
+  static const projects = [
+    {'id': 'shop', 'name': 'Corner shop', 'color': '#8bd6b0', 'status': 'active'},
+    {'id': 'game', 'name': 'Harbour game', 'color': '#f1c27a', 'status': 'active'},
+    {'id': 'notes', 'name': 'Lecture notes with a deliberately long project name', 'color': '#b79bf0', 'status': 'planning'},
+  ];
+  late final Map<String, dynamic> usage;
+
+  @override
+  Future<dynamic> request(String method, [Map<String, dynamic> payload = const {}]) async => switch (method) {
+    'usage' => usage,
+    'projects.list' => projects,
+    'projects.detail' => {
+      ...projects.firstWhere((p) => p['id'] == payload['id']),
+      'workspace': true,
+      'consoles': [
+        {'id': 'session-1', 'name': 'Checkout page'},
+        {'id': 'session-3', 'name': 'Tests'},
+      ],
+      'knowledge': {'mode': 'read'},
+    },
+    'projects.knowledge' => {
+      'mode': 'read',
+      'revision': 1,
+      'items': [
+        {'id': 'cart', 'title': 'How the cart keeps its totals'},
+        {'id': 'tax', 'title': 'Tax rates'},
+      ],
+    },
+    'console.agents' => {
+      'defaultProvider': 'claude',
+      'defaultFolder': r'C:\Projects\corner-shop',
+      'projects': [
+        for (final p in projects) {...p, 'folders': [{'label': '', 'path': r'C:\Projects\corner-shop'}]},
+      ],
+      'agents': [
+        {
+          'id': 'claude',
+          'name': 'Claude Code',
+          'installed': true,
+          'accounts': [
+            for (final (id, kind, label) in _accounts)
+              if (kind == 'claude') {'id': id, 'label': label},
+          ],
+        },
+        {'id': 'codex', 'name': 'Codex', 'installed': true},
+      ],
+    },
+    'settings.summary' => {
+      'apis': [{'id': 'zai', 'name': 'Z.AI / GLM', 'protocol': 'chat'}],
+      'keys': [{'name': 'Saved keys: 3'}],
+      'tools': [
+        {'name': 'Blender', 'status': 'Connected', 'action': 'On your PC: Open Settings \u2192 Tools & skills and review Blender.'},
+        {'name': 'Unity', 'status': 'Needs setup', 'action': 'On your PC: Open Settings \u2192 Tools & skills and set up Unity.'},
+      ],
+      'setupRequests': [
+        {'agent': 'Checkout page', 'name': 'Stripe test key', 'kind': 'Key', 'action': 'Add it in Paddock on your PC.'},
+      ],
+      'instructions': 'Keep replies short. Run the tests before you finish.',
+    },
+    _ => super.request(method, payload),
+  };
+}
+
+/// A PC that was just paired: nothing is open yet.
+class EmptyDock extends FakeDock {
+  EmptyDock() {
+    pairing = {'name': 'Desktop'};
+    selected = '';
+    screens.clear();
+    state = {
+      'capabilities': ['projects.read', 'projects.workspace', 'console.agents', 'tasks.actions', 'tools.status'],
+      'sessions': [],
+      'projects': [],
+      'tasks': [],
+      'usage': [],
+    };
+  }
+  @override
+  Future<dynamic> request(String method, [Map<String, dynamic> payload = const {}]) async => switch (method) {
+    'usage' => {'accounts': [], 'limits': []},
+    'projects.list' => [],
+    _ => super.request(method, payload),
+  };
+}
+
+void main() {
+  setUpAll(() async {
+    if (!capture) return;
+    for (final font in [('Roboto', 'roboto-regular.ttf'), ('monospace', 'roboto-regular.ttf'), ('MaterialIcons', 'materialicons-regular.otf')]) {
+      final bytes = File('../.build/mobile-tools/flutter/bin/cache/artifacts/material_fonts/${font.$2}');
+      final data = (bytes.existsSync() ? bytes : File('../../../.build/mobile-tools/flutter/bin/cache/artifacts/material_fonts/${font.$2}')).readAsBytesSync();
+      await (FontLoader(font.$1)..addFont(Future.value(ByteData.sublistView(data)))).load();
+    }
+  });
+
+  for (final (profile, size, scale) in [
+    ('phone', const Size(360, 740), 1.0),
+    ('large-text', const Size(360, 740), 1.4),
+    ('side', const Size(780, 360), 1.0),
+  ]) {
+    testWidgets('every screen fits: $profile', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final boundary = GlobalKey();
+      final overflows = <String>[];
+      var screen = '';
+      final report = FlutterError.onError;
+      FlutterError.onError = (details) => overflows.add('$screen: ${details.exceptionAsString().split('\n').first}');
+      addTearDown(() => FlutterError.onError = report);
+      Future<void> shot(String name) async {
+        screen = name;
+        await tester.pumpAndSettle();
+        if (!capture) return;
+        await tester.runAsync(() async {
+          final image = await (boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage(pixelRatio: 2);
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          File('../artifacts/phone/$profile-$name.png')
+            ..parent.createSync(recursive: true)
+            ..writeAsBytesSync(bytes!.buffer.asUint8List());
+          image.dispose();
+        });
+      }
+
+      Future<void> open(FakeDock client) async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(RepaintBoundary(key: boundary, child: DockApp(client: client)));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> page(IconData icon) async {
+        await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.byIcon(icon)));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> dismiss() async {
+        await tester.tapAt(const Offset(4, 4));
+        await tester.pumpAndSettle();
+      }
+
+      final busy = BusyDock();
+      addTearDown(busy.dispose);
+      await open(busy);
+      await shot('console');
+      await tester.tap(find.byTooltip('Switch console'));
+      await shot('switcher');
+      await tester.tap(find.text('All consoles').last);
+      await shot('all-consoles');
+      await tester.tap(find.byKey(const ValueKey('console-card-session-3')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Switch console'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Checkout page').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('More options'));
+      await shot('more');
+      await dismiss();
+      await tester.tap(find.byTooltip('Switch console'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('New console').last);
+      await tester.tap(find.text('New console').last);
+      await shot('new-console');
+      await dismiss();
+      await page(Icons.folder_outlined);
+      await shot('projects');
+      await tester.tap(find.text('Corner shop'));
+      await shot('project');
+      await tester.tap(find.byTooltip('Tasks: 2 need you'));
+      await shot('tasks');
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await page(Icons.bar_chart_rounded);
+      await shot('usage');
+      await page(Icons.settings_outlined);
+      await shot('settings');
+      for (final category in ['Appearance', 'Devices', 'API', 'Keys', 'Tools', 'Instructions']) {
+        await tester.tap(find.widgetWithText(ChoiceChip, category));
+        await shot('settings-${category.toLowerCase()}');
+      }
+      busy.connected = false;
+      busy.status = 'PC is offline. Trying again.';
+      busy.notifyListeners();
+      await page(Icons.terminal);
+      await shot('offline');
+
+      final empty = EmptyDock();
+      addTearDown(empty.dispose);
+      await open(empty);
+      await shot('empty-console');
+      await tester.tap(find.byTooltip('Tasks'));
+      await shot('empty-tasks');
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await page(Icons.folder_outlined);
+      await shot('empty-projects');
+      await page(Icons.bar_chart_rounded);
+      await shot('empty-usage');
+
+      final unpaired = FakeDock(paired: false);
+      addTearDown(unpaired.dispose);
+      await open(unpaired);
+      await shot('pair');
+      FlutterError.onError = report;
+      expect(overflows, isEmpty);
+    });
+  }
+}

@@ -54,7 +54,7 @@ void main() {
     'Failing',
     'Off',
   ]) {
-    testWidgets('Tools shows the $status chip and PC action', (tester) async {
+    testWidgets('Tools shows the $status state and PC action', (tester) async {
       final c = SettingsDock();
       addTearDown(c.dispose);
       await showTools(tester, c, {
@@ -64,14 +64,14 @@ void main() {
             'enabled': status != 'Off',
             'status': status,
             'error': status == 'Failing' ? 'Connection refused' : '',
-            'action': 'On your PC: Open Settings → Tools and review Meshy.',
+            'action': 'On your PC: Open Settings → Tools & skills and review Meshy.',
           },
         ],
       });
-      expect(find.widgetWithText(Chip, status), findsOneWidget);
+      expect(find.text(status), findsOneWidget);
       expect(find.text('Meshy'), findsOneWidget);
       expect(
-        find.text('On your PC: Open Settings → Tools and review Meshy.'),
+        find.text('On your PC: Open Settings → Tools & skills and review Meshy.'),
         findsOneWidget,
       );
       expect(
@@ -97,7 +97,7 @@ void main() {
             'agent': 'Agent Ada',
             'name': 'Meshy key',
             'kind': 'Key entry',
-            'action': 'On your PC: Open Settings → Tools and paste the key on the request card.',
+            'action': 'On your PC: Open Settings → Tools & skills and paste the key on the request card.',
           },
         ],
         'tools': [
@@ -105,7 +105,7 @@ void main() {
             'name': 'Meshy',
             'status': 'Key missing',
             'action':
-                'On your PC: Open Settings → Tools and paste the Meshy key.',
+                'On your PC: Open Settings → Tools & skills and paste the Meshy key.',
           },
         ],
       });
@@ -113,7 +113,7 @@ void main() {
       expect(find.text('Key entry'), findsOneWidget);
       expect(
         find.text(
-          'On your PC: Open Settings → Tools and paste the key on the request card.',
+          'On your PC: Open Settings → Tools & skills and paste the key on the request card.',
         ),
         findsOneWidget,
       );
@@ -230,7 +230,7 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(find.text('Updated tool'), findsOneWidget);
-    expect(find.widgetWithText(Chip, 'Connected'), findsOneWidget);
+    expect(find.text('Connected'), findsOneWidget);
   });
 
   testWidgets('new hosts direct key inspection to the PC', (tester) async {
@@ -272,7 +272,7 @@ void main() {
           'agent': 'Agent with a long console name',
           'name': 'Requested image generator',
           'kind': 'Image generator',
-          'action': 'On your PC: Open Settings → Tools and review and apply the request.',
+          'action': 'On your PC: Open Settings → Tools & skills, look at the request and apply it.',
         },
       ],
       'tools': [
@@ -289,7 +289,7 @@ void main() {
             'status': status,
             'error': error,
             'action':
-                'On your PC: Open Settings → Tools and review the connection.',
+                'On your PC: Open Settings → Tools & skills and review the connection.',
           },
       ],
     }, textScale: 2);
@@ -303,7 +303,7 @@ void main() {
       'Off',
     ]) {
       await tester.scrollUntilVisible(
-        find.widgetWithText(Chip, status),
+        find.text(status),
         250,
         scrollable: find.byType(Scrollable),
       );

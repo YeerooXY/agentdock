@@ -13,7 +13,10 @@
 // windows or accounts, and never inferred from token counts.
 const { usageSource } = require('./providers/index.cjs');
 
-const STALE_AFTER_MS = 5 * 60_000;
+// Checks run every CHECK_EVERY_MS while Paddock has focus and every BACKGROUND_CHECK_MS
+// otherwise. A reading is stale once a background check should have replaced it.
+const CHECK_EVERY_MS = 2 * 60_000, BACKGROUND_CHECK_MS = 10 * 60_000;
+const STALE_AFTER_MS = BACKGROUND_CHECK_MS + 2 * CHECK_EVERY_MS;
 const STATUSES = ['current', 'refreshing', 'stale', 'sign-in', 'not-installed', 'timeout', 'unavailable', 'unsupported', 'no-quota', 'not-isolated', 'limited', 'inactive'];
 // A failed check keeps its cached reading visible, marked stale.
 const FAILURES = new Set(['sign-in', 'not-installed', 'timeout', 'unavailable', 'unsupported', 'limited', 'inactive']);
@@ -72,4 +75,4 @@ function checkView(state, now) {
   return view;
 }
 
-module.exports = { STALE_AFTER_MS, STATUSES, FAILURES, normalizeReading, normalizeWindow, staleReason, checkView };
+module.exports = { CHECK_EVERY_MS, BACKGROUND_CHECK_MS, STALE_AFTER_MS, STATUSES, FAILURES, normalizeReading, normalizeWindow, staleReason, checkView };

@@ -146,22 +146,15 @@ class _SettingsPageState extends State<SettingsPage> {
             .whereType<Map>()
             .where((x) => x['visible'] != false);
     final usagePanels = <Widget>[
-      LayoutBuilder(
-        builder: (context, constraints) {
-          final heading = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Account usage',
-                style: TextStyle(fontSize: 23, color: pink),
-              ),
-              Text(
-                'Shared across your consoles',
-                style: TextStyle(color: muted, fontSize: 12),
-              ),
-            ],
-          );
-          final refresh = IconButton(
+      Row(
+        children: [
+          const Expanded(
+            child: Text(
+              'Each account shares its limits across all your consoles.',
+              style: TextStyle(color: muted, fontSize: 12),
+            ),
+          ),
+          IconButton(
             tooltip: 'Refresh usage',
             onPressed: loading || !c.connected ? null : loadUsage,
             icon: loading
@@ -174,23 +167,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   )
                 : Icon(Icons.refresh, color: blue),
-          );
-          if (constraints.maxWidth < 360) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                heading,
-                Align(alignment: Alignment.centerRight, child: refresh),
-              ],
-            );
-          }
-          return Row(
-            children: [
-              Expanded(child: heading),
-              refresh,
-            ],
-          );
-        },
+          ),
+        ],
       ),
       if (usageError.isNotEmpty)
         Padding(
@@ -277,7 +255,7 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
       if (usage != null)
         Padding(
-          padding: const EdgeInsets.only(top: 14),
+          padding: const EdgeInsets.only(top: 4),
           child: panel(
             const Text(
               "Use subscriptions within provider terms. Switching accounts must respect each provider's rate limits and restrictions.",
@@ -378,7 +356,7 @@ class _SettingsPageState extends State<SettingsPage> {
           children: [
             Text('Text size', style: TextStyle(fontSize: 18, color: blue)),
             Text(
-              '${(textScale * 100).round()}% · applies to menus and controls',
+              '${(textScale * 100).round()}% for menus and controls',
               style: const TextStyle(color: muted, fontSize: 12),
             ),
             Slider(
@@ -423,7 +401,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
             const SizedBox(height: 12),
             const Text(
-              'Your terminals and Results stay on the PC. Removing a phone in PC setup revokes its access.',
+              'Your consoles stay on the PC. To end this phone’s access, remove it on the PC under Settings, Devices.',
               style: TextStyle(color: muted, fontSize: 12, height: 1.5),
             ),
           ],
@@ -471,7 +449,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget categoryNavigation() => Padding(
     padding: const EdgeInsets.all(12),
-    child: Wrap(
+    child: SizedBox(width: double.infinity, child: Wrap(
       spacing: 8,
       runSpacing: 4,
       children:
@@ -486,12 +464,13 @@ class _SettingsPageState extends State<SettingsPage> {
               ]
               .map(
                 (name) => ChoiceChip(
+                  showCheckmark: false,
                   label: Text(name),
                   selected: category == name,
                   onSelected: (_) => setState(() => category = name),
                 ),
               )
               .toList(),
-    ),
+    )),
   );
 }

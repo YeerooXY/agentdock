@@ -93,7 +93,7 @@ export function filePreviewDialog({ call, toast, icon }) {
     catch (error) { toast(error.message, true); return; }
     current = file;
     dialog.querySelector('#file-preview-title').textContent = file.name;
-    dialog.querySelector('.file-preview-path').textContent = `${file.path}${file.kind === 'folder' ? '' : ' · ' + size(file.size)}`;
+    dialog.querySelector('.file-preview-path').textContent = `${file.path}${file.kind === 'folder' ? '' : `, ${size(file.size)}`}`;
     body.replaceChildren(); body.className = 'file-preview-body ' + file.kind;
     if (file.kind === 'image') { const img = document.createElement('img'); img.src = file.data; img.alt = `Preview of ${file.name}`; body.append(img); }
     else if (file.kind === 'markdown') body.innerHTML = `<div class="markdown">${(await import('./markdown.js')).renderMarkdown(file.text)}</div>`;

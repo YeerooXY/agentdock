@@ -5,7 +5,7 @@ const { SubscriptionUsage, UsageError, usageHelp } = require('../electron/subscr
 const { buildUsageReaders } = require('../electron/usage-readers.cjs');
 const { usageProviders } = require('../electron/providers/index.cjs');
 const capabilities = require('../electron/provider-account-capabilities.cjs');
-const { STALE_AFTER_MS, normalizeReading } = require('../electron/usage-reading.cjs');
+const { STALE_AFTER_MS, BACKGROUND_CHECK_MS, CHECK_EVERY_MS, normalizeReading } = require('../electron/usage-reading.cjs');
 
 const MIN = 60_000;
 const row = (provider, id, at, windows = [{ key: 'five_hour', label: '5-hour', minutes: 300, usedPercent: 34, resetsAt: at + 60 * MIN }]) => [{ id, accountId: id, provider, observedAt: at, windows }];
@@ -61,14 +61,18 @@ test('a failed check without a cached reading keeps its own status', async () =>
   const [check] = usage.snapshot(); assert.equal(check.status, 'timeout'); assert.equal(check.stale, false); assert.equal(check.lastReading, null);
 });
 
+test('a reading stays current until a background check should have replaced it', () => {
+  assert.ok(STALE_AFTER_MS > BACKGROUND_CHECK_MS + CHECK_EVERY_MS, 'Checks that run on time never leave a stale reading');
+});
+
 test('saved readings seed as stale with their age and are replaced by the first check', async () => {
-  const at = 5_000_000;
-  const usage = new SubscriptionUsage({ now: () => at + 10 * MIN, cooldownMs: 0, readers: { claude: async a => row('claude', a.id, at + 10 * MIN) } });
+  const at = 5_000_000, later = at + STALE_AFTER_MS + MIN;
+  const usage = new SubscriptionUsage({ now: () => later, cooldownMs: 0, readers: { claude: async a => row('claude', a.id, later) } });
   usage.seed([...row('claude', 'claude:default', at), { provider: 'claude', observedAt: NaN }, { accountId: 'x', provider: 'claude' }]);
   let [check] = usage.snapshot();
   assert.equal(usage.snapshot().length, 1); assert.equal(check.status, 'stale'); assert.equal(check.staleReason, 'age'); assert.equal(check.observedAt, at);
   await usage.refresh([{ id: 'claude:default', provider: 'claude' }]);
-  [check] = usage.snapshot(); assert.equal(check.status, 'current'); assert.equal(check.observedAt, at + 10 * MIN);
+  [check] = usage.snapshot(); assert.equal(check.status, 'current'); assert.equal(check.observedAt, later);
 });
 
 test('providers without a quota or a source are explicit, and Strata is Local', async () => {

@@ -19,27 +19,31 @@ state readers; they do not import the bootstrap or expose mutable globals.
 | Terminal geometry | `src/console/terminal-fit.js` | Fit decisions and scroll anchors |
 | Slot geometry | `src/console/panels.js` | Open-panel selection, capacity and occupied cells |
 | Console chooser | `src/console/chooser.js` | Hold gesture, launch form and one-time launch choices |
-| HUD | `src/console/hud.js` | Compact console presentation |
 | Slot names | `src/console/slot-names.js` | Inline name editing |
 | Account menus | `src/console/account-menu.js` | Menu rendering and account-switch interactions |
-| Usage | `src/pages/usage-page.js` | Usage presentation, period/metric selection and add-panel state |
-| Agent settings | `src/pages/accounts-settings.js` | Account drafts, renaming, routing and review settings |
+| More tools | `src/console/more-tools.js` | Menu of the header buttons a narrow console hides |
+| Account allowance | `src/account-allowance.js` | What an account has left, worded the same in every menu and list |
+| Usage | `src/pages/usage-page.js` | Usage presentation and add-panel state |
+| Agent settings | `src/pages/accounts-settings.js` | Account drafts, renaming and review settings |
+| Delegated tasks | `src/pages/delegated-tasks.js` | Which account and model a task gets, rows not saved yet, how accounts are paid |
+| Model choices | `src/pages/routing-controls.js` | Choice lists built from what the accounts offer |
 | Tools | `src/pages/tools-page.js` | Tools, APIs and Instructions pages |
+| Local models | `src/local-models-ui.js` | Servers on this PC, their models and the task size they may take |
 | General settings | `src/pages/settings-page.js` | General, Appearance and Consoles settings |
 | Window shell | `src/ui/shell.js` | Initial frame and navigation markup |
-| Shared UI helpers | `src/ui/` | Icons, formatting, provider display names, lighting, theme sync, notices and form handling |
+| Project activity | `src/project-activity.js` | Running consoles and tasks, and what waits for the user, per project |
+| Shared UI helpers | `src/ui/` | Icons, formatting, provider display names, lighting, theme sync, notices, busy buttons and form handling |
+| Focus and touch sizes | `src/focus.css`, `src/touch.css` | One focus look and 44 px controls for touch, loaded last |
 
 Existing feature controllers such as `projects-ui.js`, `workbench-ui.js`,
 `task-loop-ui.js` and `console-projects.js` remain independent modules composed
-by the bootstrap. Projects provides a unified workspace with Overview, Work,
-Outputs and Knowledge views, replacing standalone Tasks and Results sidebar
-navigation. `src/pages/project-workspace-controller.js` manages tab state,
-knowledge epoch invalidation, policy synchronization, focus preservation and
-asynchronous record loading. `src/pages/project-workspace.js` is a pure render
-module for workspace tabs, task cards, project outputs and knowledge sections.
-`src/projects-ui.js` and `src/project-plan-ui.js` own the project catalog,
-card interactions and plan section editing. The structural extraction does not
-change underlying feature workflows.
+by the bootstrap. The sidebar has no Tasks or Results button: a badge on
+Projects counts what waits for the user, and Projects opens Tasks.
+`src/projects-ui.js` owns the project catalog, its cards and the project
+dialog. A project's own page shows its knowledge.
+`src/pages/project-workspace-controller.js` manages knowledge epoch
+invalidation, policy synchronization, focus preservation and asynchronous
+record loading; `src/pages/project-workspace.js` only renders.
 
 Page changes can replace the page container. Updates within the same page
 patch existing nodes through `src/core/dom.js`. Console updates preserve xterm
@@ -87,13 +91,14 @@ disposal. An action prepared for one PC, connection or launch must be
 revalidated before dispatch. Code returning from another page reloads the
 selected console's saved draft.
 
-The Results list links to Image Jobs, and Image Jobs links to Result Detail.
-Result Detail does not depend on either list page. `features/projects/project_workspace.dart`
-and `projects_page.dart` own the mobile Projects workspace (Overview, Work, Outputs,
-Knowledge) when connected to a host advertising the `projects.workspace` capability.
-`app/home_chrome.dart` dynamically removes Results from main navigation destinations
-when connected to a workspace-capable host, while preserving legacy navigation for
-older PC hosts. Shared widgets and formatting live under `core/`.
+A chip in the app bar opens Image Jobs while a job runs, and Image Jobs links to
+Result Detail. Result Detail does not depend on the list page. `projects_page.dart` lists the
+projects with their consoles and open tasks; `features/projects/project_workspace.dart`
+adds a project's knowledge when the PC advertises `projects.workspace`. Tasks opens
+from the app bar whenever the PC offers `tasks.actions` or has tasks.
+`app/home_chrome.dart` draws the bottom bar: Console, Projects, Usage and Settings.
+`account_usage.dart` words what an account has left the same
+way as the PC. Shared widgets and formatting live under `core/`.
 
 ## Backend
 
@@ -109,6 +114,15 @@ the distinction between a reply with no value and a returned `undefined`.
 funding and the verified free-model route selection. The bootstrap supplies
 live readers and credential-switch operations. Replacing usage readings or
 worker candidates does not leave the service with an old captured array.
+
+`local-runtimes.cjs` finds Ollama, LM Studio, llama.cpp and Strata servers on this
+PC and lists their models. `local-models.cjs` turns the chosen one into the local
+account that tasks and consoles use; `docs/local-models.md` describes the setup.
+`usage-reading.cjs` decides whether a stored allowance is still current.
+
+`move-file.cjs` replaces a file or folder and waits when Windows still holds it.
+Saves, downloads and skill updates use it. `http-problem.cjs` words what a refused
+web request means, without the status code.
 
 `electron/mobile.cjs` owns pairing, authenticated WebSocket connections, state
 delivery and phone request guards. `mobile-commands.cjs` composes console,
@@ -242,9 +256,7 @@ painters remain distinct because their APIs and rendering mechanisms differ.
 
 Feature controller factories contain nested handlers sharing one feature's
 state. Their enclosing line counts do not measure a single sequential function.
-Projects now houses Work and Outputs views in place of separate navigation
-buttons, while legacy Results and standalone Tasks controllers remain
-reachable for secondary and unassigned views. The task engine coordinates
+The task engine coordinates
 durable attempts, checks, resolution and recovery; its ownership matcher,
 system resolution candidate helper and checkout utility are independent
 dependencies. The final review must assess these boundaries and actual call

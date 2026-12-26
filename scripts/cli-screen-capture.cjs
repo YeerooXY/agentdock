@@ -1,10 +1,10 @@
 // Drives `codex` /model flow in a pty; prints the rendered screen at each step. No model request is sent.
-const root = 'C:/Users/7yeer/Projects/agent-dock/node_modules/';
+const project = require('node:path').resolve(__dirname, '..'), root = project + '/node_modules/';
 const pty = require(root + 'node-pty');
 const { Terminal } = require(root + '@xterm/headless');
 const term = new Terminal({ cols: 60, rows: 24, allowProposedApi: true });
 const p = pty.spawn(process.env.COMSPEC || 'cmd.exe', ['/c', (process.env.CLI || 'codex') + (process.env.ARGS ? ' ' + process.env.ARGS : '')], {
-  name: 'xterm-256color', cols: 60, rows: 24, cwd: process.argv[2] || 'C:/Users/7yeer/Projects/agent-dock', env: process.env,
+  name: 'xterm-256color', cols: 60, rows: 24, cwd: process.argv[2] || project, env: process.env,
 });
 p.onData((d) => { term.write(d); if (d.includes('\x1b[6n')) p.write('\x1b[1;1R'); });
 const screen = () => {

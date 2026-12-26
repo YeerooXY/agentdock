@@ -46,6 +46,19 @@ final _notDialog = RegExp(
   r'interrupt|\besc(ape)?\s+(esc|again|twice|to (clear|edit))\b',
   caseSensitive: false,
 );
+
+/// Panels to read, such as the answer to "/btw": Esc closes them and no key
+/// chooses anything. The message box is gone while one is open, so the rows
+/// marked above it are messages that were sent.
+final _readOnly = RegExp(r'\b(dismiss|scroll)\b', caseSensitive: false);
+final _closes = RegExp(r'\bclose\b', caseSensitive: false);
+final _chooses = RegExp(
+  r'\b(enter|select|choose|confirm|navigate)\b',
+  caseSensitive: false,
+);
+
+/// "/btw what is this": a command that was sent, never an option.
+final _command = RegExp(r'^/[a-z][\w:-]*(\s|$)', caseSensitive: false);
 final _answerReview = RegExp(r'^review your answers$', caseSensitive: false);
 
 int _indent(String line) => line.length - line.trimLeft().length;
@@ -129,7 +142,11 @@ AgentDialog? parseAgentScreen(
     start--;
   }
   final text = lines.sublist(start, last + 1).map((l) => l.trim()).join(' ');
-  if (_notDialog.hasMatch(text)) return null;
+  if (_notDialog.hasMatch(text) ||
+      _readOnly.hasMatch(text) ||
+      (_closes.hasMatch(text) && !_chooses.hasMatch(text))) {
+    return null;
+  }
   if (_esc.hasMatch(lines[last]) ||
       (start < last && _wrapsEsc.hasMatch(lines[last - 1]))) {
     return (start: start, text: text);
@@ -203,6 +220,7 @@ class _OptionBlock {
       return null;
     }
     final body = unmarked(lines[selected]);
+    if (_command.hasMatch(body)) return null;
     final numbered = selected == submitRow
         ? submitNumbered
         : _numbered.hasMatch(body.replaceFirst(RegExp(r'^✔\s*'), ''));

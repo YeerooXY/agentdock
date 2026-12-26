@@ -1,4 +1,5 @@
 import { imageGeometry } from './image-viewer-geometry.js';
+import { setBusy } from './ui/busy.js';
 
 export function workbenchUI({ call, getState, escape: e, toast, openNoticeConsole, navigate }) {
   const api = (method, value) => call('workbench.' + method, value);
@@ -96,7 +97,7 @@ export function workbenchUI({ call, getState, escape: e, toast, openNoticeConsol
   }
   document.addEventListener('click', async event => {
     const target = event.target.closest('[data-wb]'); if (!target) return;
-    const action = target.dataset.wb, id = target.dataset.id; target.disabled = true;
+    const action = target.dataset.wb, id = target.dataset.id; setBusy(target);
     try {
       if (action === 'close') { detail = null; ++modalVersion; dialog.close(); }
       if (action === 'preview') await preview(id);
@@ -107,7 +108,7 @@ export function workbenchUI({ call, getState, escape: e, toast, openNoticeConsol
       if (action === 'concept-resume') { await api('concept.resume',id); toast('Resuming the saved Meshy task.'); }
       if (action === 'concept-delete') await api('concept.delete',id);
     } catch (error) { toast(error.message,true); }
-    finally { if (target.isConnected) target.disabled = false; }
+    finally { setBusy(target, false); }
   });
   dialog.addEventListener('close',()=>{
     detail=null; ++modalVersion;

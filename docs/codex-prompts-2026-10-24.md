@@ -1,6 +1,6 @@
 # Prompts for Codex, 24 October 2026
 
-Run these in order, one Codex chat per prompt. Each one is self-contained. Context for all of them: Paddock lives in `C:\Users\7yeer\Projects\agent-dock`, on branch `main`, with uncommitted work. Don't reset, stash or commit. Read `AGENTS.md` first. After every prompt, run `npm run build`, `npm test` and `npm run test:desktop`. If you touch `mobile/`, also run `flutter analyze` and `flutter test`; the Flutter SDK is in `.build/mobile-tools/flutter`. Tests must make no paid model calls.
+Run these in order, one Codex chat per prompt. Each one is self-contained. Context for all of them: Paddock lives in `the repository folder`, on branch `main`, with uncommitted work. Don't reset, stash or commit. Read `AGENTS.md` first. After every prompt, run `npm run build`, `npm test` and `npm run test:desktop`. If you touch `mobile/`, also run `flutter analyze` and `flutter test`; the Flutter SDK is in `.build/mobile-tools/flutter`. Tests must make no paid model calls.
 
 ---
 
