@@ -76,6 +76,6 @@ npm run dist:linux  # Linux, on Linux
 npm run dist:mac    # macOS, on a Mac
 ```
 
-Each command first runs `npm run prepare:runtime`, which downloads about 1.5 GB the first time. Every installer is built on its own system.
+Each command first runs `npm run prepare:runtime`, which downloads about 1.5 GB the first time. Every installer is built on its own system. GitHub does it for all three: `gh workflow run ci.yml --ref main -f tests=false` builds them and, on Windows, installs, starts and removes Paddock.
 
 `node scripts/build-android-release.cjs <path of flutter>` builds the three Android files. Release APKs need the release signing key, so only the owner can build them. `node scripts/checksum.cjs` then writes `SHA256SUMS.txt` for all files in `release/`.
