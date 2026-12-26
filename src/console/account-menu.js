@@ -18,9 +18,9 @@ export function accountSwitchMenu(session, hostKey, providerName, state = null) 
   const left = current.low ? `<span class="console-account-left">${current.left === 0 ? 'Used up' : `${Math.round(current.left)}% left`}</span>` : '';
   const title = escape([`Account: ${label}`, current.text].filter(Boolean).join('\n'));
   if (session.purpose === 'setup' || !targets.length) return isDefault && !left && session.purpose !== 'setup' ? '' : `<span class="console-account-label" title="${title}">${left || escape(label)}</span>`;
-  const available = session.draftSupported === true && !session.switching;
+  const available = session.draftSupported === true && !session.switching && !session.switchBlock;
   const menuId = `account-menu-${session.id}-${hostKey}`;
-  const unavailable = session.draftSupportReason || 'The CLI composer could not be verified for switching.';
+  const unavailable = session.switchBlock || (session.switching ? `${session.switchTitle || 'Switching'}.` : session.draftSupportReason || 'The CLI composer could not be verified for switching.');
   const item = (action, target, text, detail, disabled) => `<button role="menuitem" data-action="${action}" data-id="${session.id}" data-launch-id="${escape(session.launchId || '')}" data-target-account-id="${escape(target.id)}" data-label="${escape(target.label)}" ${disabled ? 'disabled' : ''}><span>${escape(text)}</span>${detail ? `<small>${escape(detail)}</small>` : ''}</button>`;
   return `<div class="console-account-control"><button class="console-account-toggle" type="button" data-account-menu-toggle aria-haspopup="menu" aria-expanded="false" aria-controls="${menuId}" title="${title}" aria-label="${title.replace('\n', ', ')}">${left || escape(label)}</button><div id="${menuId}" class="account-menu-items" popover="auto" role="menu" aria-label="Switch account">${
     current.text ? `<p class="account-menu-current"><span>${escape(label)}</span><small>${escape(current.text)}</small></p>` : ''}${
@@ -53,6 +53,19 @@ function replaceSwitchControl(host, selector, html, after) {
     const focused = current.contains(document.activeElement);
     current.replaceWith(next);
     if (focused) next.querySelector('[data-account-menu-toggle]')?.focus({ preventScroll: true });
+  }
+}
+// Covers the terminal during a switch: the draft check types into it.
+export function syncSwitchCover(body, session) {
+  let cover = body.querySelector('.console-cover');
+  if (!session.switching) { cover?.remove(); return; }
+  if (!cover) {
+    body.insertAdjacentHTML('beforeend', '<div class="console-cover" role="status"><span class="spinner" aria-hidden="true"></span><strong></strong><span data-step></span></div>');
+    cover = body.lastElementChild;
+  }
+  for (const [selector, text] of [['strong', session.switchTitle], ['[data-step]', session.switchStep]]) {
+    const node = cover.querySelector(selector);
+    if (node.textContent !== (text || '')) node.textContent = text || '';
   }
 }
 export function syncConsoleSwitchUi(host, session, providerName, state) {

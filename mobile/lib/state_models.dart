@@ -39,7 +39,11 @@ class Session {
       purpose,
       taskId,
       sliceId,
-      steeringState;
+      steeringState,
+      // What the PC says about a running or blocked account or model change.
+      switchTitle,
+      switchStep,
+      switchBlock;
   final Map<String, dynamic>? remote, consoleCapabilities, switchOffer;
   final String? worktreeBranch, worktreePath;
   final List<SwitchTarget> switchTargets;
@@ -71,6 +75,9 @@ class Session {
     this.taskId,
     this.sliceId,
     this.steeringState,
+    this.switchTitle,
+    this.switchStep,
+    this.switchBlock,
     this.remote,
     this.consoleCapabilities,
     this.switchOffer,
@@ -108,6 +115,9 @@ class Session {
       taskId: _str(j['taskId']),
       sliceId: _str(j['sliceId']),
       steeringState: _str(j['steeringState']),
+      switchTitle: _str(j['switchTitle']),
+      switchStep: _str(j['switchStep']),
+      switchBlock: _str(j['switchBlock']),
       remote: _map(j['remote']),
       consoleCapabilities: _map(j['consoleCapabilities']),
       switchOffer: _map(j['switchOffer']),

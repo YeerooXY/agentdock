@@ -124,6 +124,10 @@ class _ConsoleMoreMenuState extends State<ConsoleMoreMenu> {
         .whereType<Map>()
         .where((target) => target['ready'] == true)
         .toList();
+    // Why the account cannot change now, in the PC's words.
+    final blocked = session['switching'] == true
+        ? '${session['switchTitle'] ?? 'Switching'}, ${'${session['switchStep'] ?? 'in progress'}'.toLowerCase()}'
+        : session['switchBlock'] as String?;
     final usage = c.state['usage'], now = DateTime.now();
     ({double? left, String text}) allowance(Object? id) =>
         accountAllowance(usage, id, now);
@@ -165,24 +169,24 @@ class _ConsoleMoreMenuState extends State<ConsoleMoreMenu> {
           (session['switchMethod'] == 'resume' ||
               (session['switchMethod'] == null &&
                   ['codex', 'claude'].contains(session['provider']))) &&
-          session['draftSupported'] == true &&
-          session['switching'] != true) ...[
+          session['draftSupported'] == true) ...[
         if (session['accountLabel'] is String) current(),
         for (final target in readyTargets)
           PopupMenuItem(
             value: 'account-switch:${target['id']}',
+            enabled: blocked == null,
             child: _account(
               'Switch to ${target['label']}',
               allowance(target['id']),
+              blocked: blocked,
             ),
           ),
-        // An account with known limits is signed in and needs no setup.
         for (final target in readyTargets)
-          if (allowance(target['id']).left == null)
-            PopupMenuItem(
-              value: 'account-setup:${target['id']}',
-              child: Text('Set up ${target['label']}'),
-            ),
+          PopupMenuItem(
+            value: 'account-setup:${target['id']}',
+            enabled: blocked == null,
+            child: Text('Set up ${target['label']}'),
+          ),
       ] else if (session['accountLabel'] is String)
         current(),
       const PopupMenuItem(value: 'view', child: Text('View options')),
@@ -200,7 +204,11 @@ class _ConsoleMoreMenuState extends State<ConsoleMoreMenu> {
     ];
   }
 
-  Widget _account(String title, ({double? left, String text}) allowance) {
+  Widget _account(
+    String title,
+    ({double? left, String text}) allowance, {
+    String? blocked,
+  }) {
     final low = (allowance.left ?? 100) <= 10;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -213,6 +221,8 @@ class _ConsoleMoreMenuState extends State<ConsoleMoreMenu> {
             allowance.text,
             style: TextStyle(fontSize: 12, color: low ? pink : muted),
           ),
+          if (blocked != null)
+            Text(blocked, style: const TextStyle(fontSize: 12, color: muted)),
         ],
       ),
     );

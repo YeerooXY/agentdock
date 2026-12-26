@@ -9,6 +9,8 @@ function plainTerminalText(value) {
   return String(value || '').replace(/\x1b\][^\x07]*(?:\x07|\x1b\\)/g, '').replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '').replace(/\x1b[()][A-Z0-9]/g, '').replace(/\r/g, '\n');
 }
 
+const setupNeeded = (label, reason) => `${label} ${reason}. Select "Set up ${label}" in this console's account menu and answer the question there. This console is still running.`;
+
 const commonRuntime = Object.freeze({
   // Which installation runs this console, and whether it runs through WSL.
   resolveInstall: () => ({ install: null, wsl: false }),
@@ -35,4 +37,4 @@ const commonRuntime = Object.freeze({
   stageFailure: () => null
 });
 
-module.exports = { commonRuntime, envValue, plainTerminalText };
+module.exports = { commonRuntime, envValue, plainTerminalText, setupNeeded };

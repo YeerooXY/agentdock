@@ -10,6 +10,11 @@ button { color:inherit; cursor:pointer }
 /* A busy button keeps focus, so it is marked aria-disabled instead of disabled. */
 button[aria-disabled=true] { cursor:progress; opacity:.6 }
 button:disabled { cursor:default; opacity:.45 }
+/* The one mark for every wait. Reduced motion fades it instead of turning it. */
+.spinner { flex:none; width:22px; height:22px; border:2px solid color-mix(in srgb,var(--accent) 24%,transparent); border-top-color:var(--accent); border-radius:50%; animation:spinner-turn .9s linear infinite }
+@keyframes spinner-turn { to { transform:rotate(1turn) } }
+@keyframes spinner-fade { 50% { opacity:.45 } }
+@media(prefers-reduced-motion:reduce) { .spinner { animation:spinner-fade 2s ease-in-out infinite!important } }
 button,input,textarea,select { outline:none }
 button { border:0; background:none }
 h1,h2,h3,p { margin:0 }
@@ -375,6 +380,9 @@ input:not([type="checkbox"]),textarea,select { background:#030407!important }
 .console-panel-header .dot { width:4px; height:4px }
 .console-panel-body { flex:1; min-height:0; position:relative; overflow:hidden; background:#010103 }
 .console-panel-body .terminal-instance { inset:7px 6px 6px 9px }
+.console-cover { position:absolute; inset:0; z-index:3; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:16px; text-align:center; background:#040509 }
+.console-cover strong { margin-top:8px; font-size:14px; font-weight:600 }
+.console-cover [data-step] { color:var(--muted); font-size:12px }
 .session-card:focus-within .console-panel-header strong { color:#e0ddf6 }
 .consoles-only .session-card.empty { background:#010103; isolation:isolate }
 .consoles-only .session-card.empty:hover { background:#030407; border-color:#6261a2 }

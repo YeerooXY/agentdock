@@ -52,6 +52,8 @@ async function accept(raw) {
       if (mode === 'codex-notify' && input.type !== 'agent-turn-complete') return;
       if (name === 'Notification' && !['permission_prompt', 'idle_prompt', 'elicitation_dialog'].includes(input.notification_type)) return;
       event.state = statuses[name] || statuses[mode];
+      // Claude Code sends this after a minute without input. Nothing is waiting for an answer.
+      if (name === 'Notification' && input.notification_type === 'idle_prompt') { event.state = 'ready'; event.idle = true; }
       // A short line for the alert, read from what the agent itself reported.
       if (['ready', 'attention', 'error'].includes(event.state)) {
         try { const summary = require('./alert-summary.cjs').hookSummary(mode === 'codex-notify' ? mode : name, input); if (summary) event.summary = summary; } catch {}

@@ -8,10 +8,20 @@ const { resolveSelection } = require('./model-selection.cjs');
 const { hasClaudeEditorContext, validateDraftText } = require('./draft-policy.cjs');
 const { ordinaryConsole } = require('./worker-sessions.cjs');
 const { publicSession, plainTerminalText } = require('./session-launch.cjs');
+const { screenText } = require('./terminal-screen.cjs');
+
+// How long the new CLI may take to open a conversation of hundreds of megabytes.
+const OPENING_MS = 90000;
 
 // Account and model changes stage a complete replacement before touching the
 // current PTY. Every failure path revokes only staged credentials and preserves
 // the source console, its launch identity and its unsent draft.
+// Why this console cannot change its account or model now, or null when it can.
+function switchBlock(item, busy) {
+  if (item.state === 'active' || busy) return 'Wait until the current reply is finished.';
+  return item.state === 'attention' ? 'Answer the question in this console first.' : null;
+}
+
 class AccountSwitching {
   constructor(host) { this.host = host; }
 
@@ -62,8 +72,9 @@ class AccountSwitching {
   // The CLI can ask before it resumes a large conversation. Choosing its default
   // Resume is what the owner already confirmed when applying the change.
   async answerResumePrompt(session, strategy) {
-    const answer = strategy.resumePromptAnswer(plainTerminalText(session.buffer.slice(-6000)));
+    const answer = session.resumeAnswered ? null : strategy.resumePromptAnswer(await screenText(session));
     if (!answer) return;
+    session.resumeAnswered = true;
     const sequence = session.sequence;
     session.terminal.write(answer);
     await this.waitForOutputIdle(session, { afterSequence: sequence });
@@ -78,8 +89,15 @@ class AccountSwitching {
   validateSwitchDraft(text, provider) { return validateDraftText(text, provider); }
 
   async removeNativeDraftMarker(session, marker, { timeout = 15000 } = {}) {
-    const deadline = Date.now() + timeout;
-    while (!plainTerminalText(session.buffer).replace(/\s/g, '').includes(marker)) {
+    const deadline = Date.now() + timeout, shows = text => text.replace(/\s/g, '').includes(marker);
+    let looked = -1;
+    const displayed = async () => {
+      if (shows(plainTerminalText(session.buffer))) return true;
+      if (session.sequence === looked) return false;
+      looked = session.sequence;
+      return shows(await screenText(session));
+    };
+    while (!await displayed()) {
       if (!session.alive) throw new Error('The CLI closed while Paddock checked the draft. Keep this console open.');
       if (Date.now() >= deadline) throw new Error('The CLI did not display the draft verification marker. Keep the original console open.');
       await new Promise(resolve => setTimeout(resolve, 50));
@@ -118,7 +136,8 @@ class AccountSwitching {
     return {
       awaitEventIdentity: (...args) => this.awaitEventIdentity(...args),
       waitForOutputIdle: (...args) => this.waitForOutputIdle(...args),
-      captureNativeDraft: (...args) => this.captureNativeDraft(...args)
+      captureNativeDraft: (...args) => this.captureNativeDraft(...args),
+      screenText
     };
   }
 
@@ -130,7 +149,8 @@ class AccountSwitching {
     const h = this.host;
     const stateFile = path.join(h.root, 'events', `${session.id}.${session.launchId}.state.json`);
     const usageFile = path.join(h.root, 'events', `${session.id}.${session.launchId}.usage.json`);
-    const deadline = Date.now() + timeout;
+    const deadline = Date.now() + timeout, strategy = settingsAdapter(session.provider);
+    let looked = -1;
     while (Date.now() < deadline) {
       if (!session.alive) throw new Error('The selected conversation could not be reopened. Keep the original console open.');
       const state = readJson(stateFile, {}), usage = readJson(usageFile, {});
@@ -139,6 +159,13 @@ class AccountSwitching {
         session.providerSessionId = event.providerSessionId;
         if (event.model) { session.model = event.model; session.modelId = event.modelId || event.model; }
         return;
+      }
+      if (session.sequence !== looked) {
+        looked = session.sequence;
+        // A long conversation can ask only after it has loaded. Any other question is the user's.
+        await this.answerResumePrompt(session, strategy);
+        const failure = strategy.stageFailure({ screen: await screenText(session), targetLabel: session.accountLabel });
+        if (failure) throw new Error(failure);
       }
       await new Promise(resolve => setTimeout(resolve, 100));
     }
@@ -163,26 +190,29 @@ class AccountSwitching {
     if (!source?.alive || source.dismissed || source.purpose !== 'agent' || source.launchId !== launchId) throw new Error('This console has changed. Select it again before switching.');
     if (settingsAdapter(source.provider).switchMethod !== 'resume' || !h.getAccounts()) throw new Error('Account switching is unavailable for this console.');
     if (h.switchOperations.has(id)) throw new Error('An account switch is already in progress.');
-    if (settingsSelection && !['open', 'ready', 'idle'].includes(source.state)) throw new Error('Wait until this chat is idle before applying settings.');
-    if (source.switching || source.state === 'active' || (source.state === 'attention' || h.isBusy(id))) throw new Error(settingsSelection ? 'Finish the current task before applying settings.' : 'Finish the current task before switching accounts.');
+    const blocked = switchBlock(source, h.isBusy(id));
+    if (blocked) throw new Error(blocked);
+    if (source.switching || settingsSelection && !['open', 'ready', 'idle'].includes(source.state)) throw new Error('This console is not ready yet. Try again in a moment.');
     const target = h.getAccounts().getAccount(targetAccountId, source.provider);
     if (!settingsSelection && target.id === source.accountId) throw new Error('Choose a different account for this console.');
     if (target.profile && !target.loginCompletedAt) throw new Error(`Sign in to ${target.label} before switching to it.`);
     const strategy = settingsAdapter(source.provider);
     const operation = (async () => {
-      let staged = null, stageLaunchId = null, committed = false, step = 'waiting for running tool calls';
+      let staged = null, stageLaunchId = null, committed = false;
       const startedAt = Date.now();
-      source.switching = true; source.switchTargetId = target.id; h.emit('changed');
+      // Both screens name the step instead of showing the draft check in the terminal.
+      const step = text => { source.switchStep = text; h.emit('changed'); };
+      source.switching = true; source.switchTitle = settingsSelection ? 'Changing the model settings' : `Switching to ${target.label}`; step('Waiting for running tools');
       try {
         await h.getHub()?.waitForLaunchCalls?.(id, launchId);
-        step = 'reading the model list';
+        if (settingsSelection) step('Reading the model list');
         if (h.items.get(id) !== source || !source.alive || source.dismissed || !source.switching || source.state === 'active' || (source.state === 'attention' || h.isBusy(id))) throw new Error(settingsSelection ? 'Finish the current task before applying settings. The original console is still running.' : 'Finish the current task before switching accounts. The original console is still running.');
         const selection = settingsSelection ? resolveSelection(await h.getModels(source.provider, source.accountId), settingsSelection, source) : null;
         if (h.items.get(id) !== source || !source.alive || source.dismissed || source.launchId !== launchId) throw new Error('This console changed. Reopen the model choices.');
-        step = 'reading the current draft';
+        step('Checking your draft');
         const draft = await this.captureNativeDraft(source);
         strategy.checkDraft(draft, 'source', { hasClaudeEditorContext });
-        step = 'finding the saved conversation';
+        step(settingsSelection ? 'Finding the conversation' : 'Copying the conversation');
         const currentSource = h.items.get(id);
         if (currentSource !== source || !source.alive || source.dismissed || !source.switching || source.launchId !== launchId || source.state === 'active' || (source.state === 'attention' || h.isBusy(id))) throw new Error('The console changed while Paddock was checking it. The original console is still running.');
         const liveTarget = h.getAccounts().getAccount(target.id, source.provider);
@@ -199,36 +229,35 @@ class AccountSwitching {
         const raw = { provider: source.provider, cwd: source.cwd, name: source.name, nameMode: source.nameMode, projectId: source.projectId, slot: source.slot, width: source.width, height: source.height, consoleKey: source.consoleKey, permissions: source.permissions, model: source.launchModel,
           ...(selection ? {} : { effort: source.launchEffort ?? null }), worktree: source.worktree, ...(source.handoff ? { handoff: source.handoff } : {}) };
         stageLaunchId = crypto.randomUUID();
-        step = 'starting the new console';
+        step('Opening the conversation');
         staged = await h.launcher.createOne(raw, {
           resumeId: source.providerSessionId, resumePath, accountId: target.id, sessionId: source.id, launchId: stageLaunchId, stage: true, resumeModel, resumeEffort: selection?.effort ?? null,
           cancelCheck: () => h.items.get(id) !== source || !source.alive || source.dismissed || !source.switching || source.launchId !== launchId
         });
         const stageSession = h.pendingStages.get(stageLaunchId);
         if (!stageSession) throw new Error('The selected account console could not be started. Keep the original console open.');
-        step = 'waiting for the new console to settle';
-        await this.waitForOutputIdle(stageSession);
-        step = 'answering the resume question';
+        await this.waitForOutputIdle(stageSession, { timeout: OPENING_MS });
         await this.answerResumePrompt(stageSession, strategy);
-        step = 'confirming the saved conversation opened';
-        await this.awaitResumeIdentity(stageSession, source.providerSessionId);
+        const opened = await this.awaitResumeIdentity(stageSession, source.providerSessionId, OPENING_MS);
+        await this.answerResumePrompt(stageSession, strategy);
         if (selection) {
           delete stageSession.model; delete stageSession.modelId; delete stageSession.effort; delete stageSession.settingsAt;
           stageSession.requestedSettings = { ...selection, at: Date.now(), status: 'awaiting-provider' };
           stageSession.launchEffort = selection.effort;
         }
-        step = 'checking the new console draft';
-        const targetDraft = await this.captureNativeDraft(stageSession);
+        step('Checking the new console');
+        const targetDraft = opened?.draft ?? await this.captureNativeDraft(stageSession);
         strategy.checkDraft(targetDraft, 'target', { hasClaudeEditorContext });
         if (targetDraft !== '') throw new Error('The selected account opened with a draft already present. Keep the original console open.');
-        const marker = `PDK${crypto.randomUUID().replaceAll('-', '')}`;
-        step = 'restoring the draft';
-        await this.nativeDraft(stageSession, 'restore', draft + marker);
-        await this.removeNativeDraftMarker(stageSession, marker);
-        step = 'verifying the restored draft';
-        const restored = await this.captureNativeDraft(stageSession);
-        if (restored !== draft) throw new Error('The selected account could not confirm the exact unsent draft. Keep the original console open.');
-        step = 'final checks';
+        // The new composer was just read twice and is empty, like the draft.
+        if (draft !== '') {
+          const marker = `PDK${crypto.randomUUID().replaceAll('-', '')}`;
+          step('Restoring your draft');
+          await this.nativeDraft(stageSession, 'restore', draft + marker);
+          await this.removeNativeDraftMarker(stageSession, marker);
+          const restored = await this.captureNativeDraft(stageSession);
+          if (restored !== draft) throw new Error('The selected account could not confirm the exact unsent draft. Keep the original console open.');
+        }
         if (h.items.get(id) !== source || !source.alive || source.dismissed || !source.switching || source.launchId !== launchId || source.state === 'active' || (source.state === 'attention' || h.isBusy(id))) throw new Error(`The console changed while Paddock was ${settingsSelection ? 'applying settings' : 'switching accounts'}. The original console is still running.`);
         const finalTarget = h.getAccounts().getAccount(target.id, source.provider);
         if (finalTarget.id !== liveTarget.id || finalTarget.provider !== source.provider || (finalTarget.profile && !finalTarget.loginCompletedAt)) throw new Error('The selected account changed. The original console is still running.');
@@ -241,7 +270,7 @@ class AccountSwitching {
         stageSession.terminal.resize?.(stageSession.cols, stageSession.rows);
         h.getHub()?.revoke(id, source.launchId);
         h.getDraftBridge()?.unregister(id, source.launchId);
-        stageSession.switching = false; delete stageSession.switchTargetId;
+        stageSession.switching = false; delete stageSession.resumeAnswered;
         h.items.set(id, stageSession); h.pendingStages.delete(stageLaunchId); committed = true;
         h.emit('changed');
         h.emit('output', { id, launchId: stageSession.launchId, data: stageSession.buffer, sequence: stageSession.sequence, reset: true });
@@ -249,7 +278,7 @@ class AccountSwitching {
         staged = publicSession(stageSession);
       } catch (error) {
         const stageSession = stageLaunchId && h.pendingStages.get(stageLaunchId);
-        const failure = stageSession ? strategy.stageFailure({ buffer: stageSession.buffer, targetLabel: target.label }) : null;
+        const failure = stageSession ? strategy.stageFailure({ screen: await screenText(stageSession), targetLabel: target.label }) : null;
         if (failure && h.items.get(id) === source && source.alive && !source.dismissed) {
           error = new Error(failure);
           h.emit('changed');
@@ -259,11 +288,11 @@ class AccountSwitching {
           h.getHub()?.revoke(stageSession.id, stageSession.launchId); h.getDraftBridge()?.unregister(stageSession.id, stageSession.launchId);
           try { stageSession.terminal.kill(); } catch {}
         }
-        // Name the step so a failed change can be traced without a screenshot of the terminal.
-        if (settingsSelection && error instanceof Error) error.message += ` (Step: ${step}, after ${Math.round((Date.now() - startedAt) / 1000)}s.)`;
+        // The step and time go to the log, so a failed change can be traced without a screenshot.
+        h.emit('switch-failed', { provider: source.provider, settings: !!settingsSelection, step: source.switchStep, seconds: Math.round((Date.now() - startedAt) / 1000), message: error.message });
         throw error;
       } finally {
-        if (!committed && h.items.get(id) === source) { source.switching = false; delete source.switchTargetId; h.emit('changed'); }
+        if (!committed && h.items.get(id) === source) { source.switching = false; delete source.switchTitle; delete source.switchStep; h.emit('changed'); }
         h.switchOperations.delete(id);
       }
       return staged;
@@ -273,4 +302,4 @@ class AccountSwitching {
   }
 }
 
-module.exports = { AccountSwitching };
+module.exports = { AccountSwitching, switchBlock };

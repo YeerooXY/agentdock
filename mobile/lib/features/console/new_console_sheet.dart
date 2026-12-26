@@ -74,6 +74,7 @@ class _NewConsoleSheetState extends State<NewConsoleSheet> {
         }
         loading = false;
       });
+      _checkLimits();
       await Future.wait([loadModels(), loadRoot()]);
     } catch (_) {
       if (mounted) {
@@ -162,28 +163,59 @@ class _NewConsoleSheetState extends State<NewConsoleSheet> {
     return (entry?['accounts'] as List? ?? []).cast<Map<String, dynamic>>();
   }
 
-  /// The account with what it has left, as in the console's switch menu.
-  Widget _accountChoice(Map<String, dynamic> account) {
-    final left = accountAllowance(
-      widget.client.state['usage'],
-      account['id'],
-      DateTime.now(),
-    );
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(account['label'] as String, overflow: TextOverflow.ellipsis),
-        Text(
-          left.text,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 12,
-            color: (left.left ?? 100) <= 10 ? pink : muted,
+  ({double? left, String text}) _left(Map<String, dynamic> account) =>
+      accountAllowance(
+        widget.client.state['usage'],
+        account['id'],
+        DateTime.now(),
+      );
+
+  Text _leftText(({double? left, String text}) left) => Text(
+    left.text,
+    style: TextStyle(
+      fontSize: 12,
+      color: (left.left ?? 100) <= 10 ? pink : muted,
+    ),
+  );
+
+  /// Every account with what it has left, or that line alone for a single one.
+  List<Widget> _accounts() {
+    if (accounts.length == 1) {
+      final left = _left(accounts.single);
+      return [
+        if (left.text != limitsUnknown)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+            child: _leftText(left),
           ),
-        ),
-      ],
-    );
+      ];
+    }
+    return [
+      const SizedBox(height: 12),
+      const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 12),
+        child: Text('Account', style: TextStyle(fontSize: 12, color: muted)),
+      ),
+      for (final (index, entry) in accounts.indexed)
+        // The PC default needs no ID, so older launches match.
+        if (index == 0 ? '' : entry['id'] as String case final id)
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+            enabled: current,
+            selected: account == id,
+            title: Text(entry['label'] as String),
+            subtitle: _leftText(_left(entry)),
+            trailing: account == id ? const Icon(Icons.check) : null,
+            onTap: () => setState(() => account = id),
+          ),
+    ];
+  }
+
+  /// Reads the limits again when an account to choose from has none yet.
+  void _checkLimits() {
+    if (accounts.any((entry) => _left(entry).left == null)) {
+      widget.client.request('usage', {'refresh': true}).ignore();
+    }
   }
 
   Map<String, dynamic> get selectedFeatures {
@@ -402,34 +434,12 @@ class _NewConsoleSheetState extends State<NewConsoleSheet> {
                           account = '';
                           chooseModel = false;
                         });
+                        _checkLimits();
                         loadModels();
                       }
                     : null,
               ),
-            if (supported && !loading && accounts.length > 1) ...[
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                key: ValueKey('accounts:$host:$agent'),
-                initialValue: account,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Account'),
-                items: [
-                  for (final (index, a) in accounts.indexed)
-                    DropdownMenuItem(
-                      // The PC default needs no ID, so older launches match.
-                      value: index == 0 ? '' : a['id'] as String,
-                      child: _accountChoice(a),
-                    ),
-                ],
-                selectedItemBuilder: (_) => [
-                  for (final a in accounts)
-                    Text(a['label'] as String, overflow: TextOverflow.ellipsis),
-                ],
-                onChanged: current
-                    ? (value) => setState(() => account = value!)
-                    : null,
-              ),
-            ],
+            if (supported && !loading && accounts.isNotEmpty) ..._accounts(),
             if (modelLoading) const LinearProgressIndicator(),
             if (models.isNotEmpty) ...[
               const SizedBox(height: 12),

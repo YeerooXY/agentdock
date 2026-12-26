@@ -89,14 +89,4 @@ class LaunchTarget {
       c.typedSessions.any(
         (s) => _sameLaunch(s) && s.accountId == launch.accountId,
       );
-
-  /// The console now runs [accountId] on the same console key.
-  bool switchedTo(DockClient c, String accountId) =>
-      _selected(c) &&
-      c.typedSessions.any(
-        (s) =>
-            s.id == launch.id &&
-            s.consoleKey == launch.consoleKey &&
-            s.accountId == accountId,
-      );
 }

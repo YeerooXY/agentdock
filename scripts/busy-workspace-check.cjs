@@ -24,6 +24,7 @@ const settings = page => [['.sidebar-bottom [data-page="settings"]'], [`.setting
 // Each screen: the clicks that reach it.
 const SCREENS = {
   consoles: [],
+  'account-switching': [],
   'account-menu': [['[data-console-id="session-1"] [data-account-menu-toggle]']],
   'more-tools': [['[data-console-id="session-1"] .console-more-tools > button']],
   chooser: [['.session-card.empty [data-action="new"]', { button: 'right' }]],
@@ -50,7 +51,12 @@ const SCREENS = {
 // Three consoles in the smallest window have no room for these menus; wide ones hide no tools.
 const WITHOUT = { small: ['account-menu', 'more-tools'], side: ['account-menu', 'more-tools'], wide: ['more-tools'] };
 // Screens that need another state than the busy one.
-const CHANGES = { 'first-run': state => { state.settings.setupComplete = false; } };
+const CHANGES = {
+  'first-run': state => { state.settings.setupComplete = false; },
+  'account-switching': state => {
+    for (const [index, session] of state.sessions.slice(0, 2).entries()) Object.assign(session, { switching: true, switchTitle: index ? 'Changing the model settings' : 'Switching to Work', switchStep: index ? 'Reading the model list' : 'Opening the conversation' });
+  },
+};
 
 function serve() {
   const types = { '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp' };

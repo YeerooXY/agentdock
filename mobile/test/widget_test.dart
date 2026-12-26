@@ -802,8 +802,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Set up Beta').last);
     await tester.pumpAndSettle();
-    expect(c.calls, contains('console.setup'));
-    expect(c.payloads.last, {
+    expect(c.payloads[c.calls.indexOf('console.setup')], {
       'id': 'one',
       'launchId': 'launch-a',
       'consoleKey': 'stable-console',
@@ -815,6 +814,7 @@ void main() {
       isEmpty,
       reason: 'setup opens a provider console without submitting phone text',
     );
+    expect(c.selected, 'setup-console', reason: 'its question is answered there');
   });
 
   for (final width in [320.0, 393.0, 800.0]) {

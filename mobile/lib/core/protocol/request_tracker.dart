@@ -36,6 +36,11 @@ class RequestTracker {
     pending.clear();
   }
 
-  static Duration timeout(String method) =>
-      Duration(seconds: method == 'console.settings' ? 120 : 20);
+  /// The PC reopens the conversation for these. Large ones take minutes, and
+  /// the console page shows the step the PC is at.
+  static Duration timeout(String method) => switch (method) {
+    'console.switch' || 'console.settings' => const Duration(minutes: 5),
+    'console.setup' => const Duration(minutes: 2),
+    _ => const Duration(seconds: 20),
+  };
 }

@@ -253,9 +253,9 @@ void main() {
       final report = FlutterError.onError;
       FlutterError.onError = (details) => overflows.add('$screen: ${details.exceptionAsString().split('\n').first}');
       addTearDown(() => FlutterError.onError = report);
-      Future<void> shot(String name) async {
+      Future<void> shot(String name, {bool settle = true}) async {
         screen = name;
-        await tester.pumpAndSettle();
+        if (settle) await tester.pumpAndSettle();
         if (!capture) return;
         await tester.runAsync(() async {
           final image = await (boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage(pixelRatio: 2);
@@ -300,6 +300,18 @@ void main() {
       await tester.tap(find.byTooltip('More options'));
       await shot('more');
       await dismiss();
+      final before = busy.state['sessions'];
+      busy.state['sessions'] = [
+        {...busy.sessions.first, 'switching': true, 'switchTitle': 'Switching to Side projects', 'switchStep': 'Opening the conversation'},
+        ...busy.sessions.skip(1),
+      ];
+      busy.notifyListeners();
+      // The spinner never settles.
+      await tester.pump(const Duration(milliseconds: 300));
+      await shot('switching', settle: false);
+      busy.state['sessions'] = before;
+      busy.notifyListeners();
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Switch console'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('New console').last);

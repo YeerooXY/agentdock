@@ -150,6 +150,25 @@ test('switching Codex chat preserves the new identity despite a late completion 
   assert.equal(f.saved()[0].providerSessionId, newId); assert.equal(f.sessions.list()[0].state, 'active');
 });
 
+test('the idle reminder of Claude Code is no question', async t => {
+  const f = fixture(t), item = await f.sessions.create({ provider: 'claude', cwd: f.root });
+  const live = f.sessions.items.get(item.id), alerts = []; f.sessions.on('attention', value => alerts.push(value.state));
+  const helper = path.resolve(__dirname, '../electron/agent-event.cjs');
+  const env = { ...process.env, PADDOCK_DATA_DIR: f.root, PADDOCK_SESSION_ID: item.id, PADDOCK_LAUNCH_ID: item.launchId };
+  delete env.PADDOCK_BRIDGE_URL; delete env.PADDOCK_BRIDGE_TOKEN;
+  const notify = async type => {
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(spawnSync(process.execPath, [helper, 'hook'], { env, input: JSON.stringify({ hook_event_name: 'Notification', notification_type: type, message: 'Claude is waiting for your input' }), windowsHide: true }).status, 0);
+    f.sessions.scanEvents(); return live.state;
+  };
+  live.state = 'open'; assert.equal(await notify('idle_prompt'), 'open', 'a console you already looked at stays as it is');
+  live.state = 'attention'; assert.equal(await notify('idle_prompt'), 'attention', 'an open question stays');
+  assert.deepEqual(alerts, []);
+  live.state = 'active'; assert.equal(await notify('idle_prompt'), 'ready', 'a turn without a reported end is over');
+  assert.equal(await notify('permission_prompt'), 'attention');
+  assert.deepEqual(alerts, ['ready', 'attention']);
+});
+
 test('completion callbacks expose their exact turn only in the attention event', async t => {
   const f = fixture(t), turnId = crypto.randomUUID();
   const item = await f.sessions.create({ provider: 'codex', cwd: f.root });

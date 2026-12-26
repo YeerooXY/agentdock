@@ -73,7 +73,7 @@ async function fixture(t, { model = 'gpt-5.2-codex', failResumeTarget = false, f
       }
       if (data === '\r' && this.draft === '/status') {
         this.draft = '';
-        setImmediate(() => this.emitData(`Session: ${threadId}\r\n`));
+        setImmediate(() => this.emitData(`\r\n│  Session:  ${threadId}  │\r\n`));
         return;
       }
       if (/^\x7f+$/.test(data)) {
@@ -140,7 +140,7 @@ async function fixture(t, { model = 'gpt-5.2-codex', failResumeTarget = false, f
       if (child.error) throw child.error;
       const isSwitchTarget = args.includes('resume') && env.PADDOCK_ACCOUNT_ID !== first.id;
       const terminal = new FakeTerminal(options, child.status === 0 ? null : child.status, {
-        initialOutput: failTrustTarget && isSwitchTarget ? 'Folder access\r\nTrust\x1b[1Dthis\x1b[1Dfolder?\r\n' : 'READY\r\n',
+        initialOutput: failTrustTarget && isSwitchTarget ? 'Folder access\r\nTrust\x1b[1Cthis\x1b[1Cfolder?\r\n' : 'READY\r\n',
         holdReady: holdStageReady && isSwitchTarget,
         suppressEditor: failTrustTarget && isSwitchTarget
       });
@@ -435,7 +435,7 @@ test('missing login, changed target, unknown resume model, busy session and fail
   assert.equal(f.sessions.items.get(source.id).terminal, originalTerminal);
 
   f.sessions.isBusy = () => true;
-  await assert.rejects(f.sessions.switchAccount({ id: source.id, launchId: source.launchId, targetAccountId: f.second.id }), /Finish the current task/);
+  await assert.rejects(f.sessions.switchAccount({ id: source.id, launchId: source.launchId, targetAccountId: f.second.id }), /Wait until the current reply is finished|Answer the question in this console first/);
   f.sessions.isBusy = () => false;
 
   const f2 = await fixture(t, { model: null });
@@ -590,11 +590,56 @@ test('history transfer handles large transcripts, strict-prefix return, conflict
   const longTranscript = prefix + 'a'.repeat(256 * 1024 - Buffer.byteLength(prefix) - 1) + '€"}}\n';
   await write(large, longTranscript);
   const found = await findConversation(large, 'codex', id);
-  assert.equal(found.buffer.length, Buffer.byteLength(longTranscript));
+  assert.equal(path.join('sessions', found.relative), relative);
+  assert.equal(fs.readFileSync(found.file, 'utf8'), longTranscript);
 
   const dependent = path.join(root, 'dependent');
   await write(dependent, `${JSON.stringify({ type: 'session_meta', payload: { id, history_base: 'rollout-reference.jsonl' } })}\n{"type":"event_msg"}\n`);
   await assert.rejects(findConversation(dependent, 'codex', id), /depends on another rollout/);
+});
+
+// The CLI that is closed after a switch adds a few lines about itself to its own copy.
+test('switching back works after the closed CLI added its closing lines', async t => {
+  const root = tempRoot('paddock-history-back-'), id = threadId;
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 }));
+  const configA = path.join(root, 'a'), configB = path.join(root, 'b'), line = record => JSON.stringify(record) + '\n';
+  const start = line({ type: 'mode', sessionId: id }) + line({ type: 'user', uuid: '1', message: { content: 'hello' } }) + line({ type: 'assistant', uuid: '2', message: { content: 'x'.repeat(5 * 1024 * 1024) } });
+  const files = [configA, configB].map(config => path.join(config, 'projects', 'folder', `${id}.jsonl`));
+  for (const file of files) fs.mkdirSync(path.dirname(file), { recursive: true });
+  const closing = line({ type: 'last-prompt', sessionId: id }) + line({ type: 'cost-state', cost: 1 });
+  fs.writeFileSync(files[0], start + closing);
+  const newer = start + line({ type: 'user', uuid: '3', message: { content: 'again' } });
+  fs.writeFileSync(files[1], newer);
+  const back = () => copyConversation({ sourceConfig: configB, targetConfig: configA, provider: 'claude', sessionId: id });
+  assert.equal((await back()).bytes, Buffer.byteLength(newer));
+  assert.equal(fs.readFileSync(files[0], 'utf8'), newer);
+  const own = start + line({ type: 'user', uuid: '4', message: { content: 'only here' } }) + closing;
+  fs.writeFileSync(files[0], own);
+  await assert.rejects(back(), /different history/);
+  assert.equal(fs.readFileSync(files[0], 'utf8'), own);
+  assert.deepEqual(fs.readdirSync(path.dirname(files[0])), [`${id}.jsonl`], 'no temporary copy is left');
+});
+
+test('an empty draft is not typed into the new console, and the steps are named while it opens', async t => {
+  const f = await fixture(t); writeClaudeHistory(f.firstClaude.configDir, threadId);
+  const source = await f.sessions.create({ provider: 'claude', cwd: f.workspace, model: 'sonnet' }, { accountId: f.firstClaude.id, claudeTarget: { kind: 'native', path: process.execPath } });
+  await new Promise(resolve => setTimeout(resolve, 5)); f.sessions.scanEvents();
+  f.sessions.items.get(source.id).state = 'ready';
+  const steps = [];
+  f.sessions.on('changed', () => {
+    const { switching, switchTitle, switchStep } = f.sessions.list().find(item => item.id === source.id) || {};
+    if (switching && steps.at(-1)?.[1] !== switchStep) steps.push([switchTitle, switchStep]);
+  });
+  await f.sessions.switchAccount({ id: source.id, launchId: source.launchId, targetAccountId: f.secondClaude.id });
+  assert.deepEqual(steps, ['Waiting for running tools', 'Checking your draft', 'Copying the conversation', 'Opening the conversation', 'Checking the new console'].map(step => ['Switching to Claude Backup', step]));
+  const replacement = f.sessions.items.get(source.id).terminal;
+  assert.equal(replacement.writes.filter(keys => keys === '\x07').length, 2, 'only the double check of the empty composer');
+  assert.equal(f.sessions.list().find(item => item.id === source.id).switchStep, undefined);
+});
+
+test('the drawn screen joins letters that a program repaints one by one', async () => {
+  const { screenText } = require('../electron/terminal-screen.cjs');
+  assert.equal(await screenText({ buffer: 'Se  ion: 1\r\x1b[2Css', cols: 40, rows: 5 }), 'Session: 1');
 });
 
 test('draft bridge rejects stale operations after timeout and the editor parser preserves quoted shims', async t => {
@@ -618,10 +663,15 @@ test('draft bridge rejects stale operations after timeout and the editor parser 
   assert.equal(await second, 'second fixture draft');
   const timeoutBridge = new DraftBridge({ timeout: 25 }); await timeoutBridge.start();
   t.after(() => timeoutBridge.close());
-  const expiring = timeoutBridge.request(session, launch, 'capture'), expirationCheck = assert.rejects(expiring, /could not verify/);
+  const expiring = timeoutBridge.request(session, launch, 'capture'), expirationCheck = assert.rejects(expiring, /did not open its message box/);
   await expirationCheck;
-  const blocked = timeoutBridge.request(session, launch, 'capture'), blockedCheck = assert.rejects(blocked, /Restart this console/);
-  await blockedCheck;
+  // Nothing opened, so the next try may run. An editor that opened and never answered blocks it.
+  const late = timeoutBridge.register(session, launch, { node: process.execPath, helper: draftEditor, editorCommand: '' });
+  timeoutBridge.timeout = 400;
+  const claimed = timeoutBridge.request(session, launch, 'capture'), claimedCheck = assert.rejects(claimed, /could not read the draft/);
+  assert.equal((await fetch(late.url, { method: 'POST', headers: { authorization: `Bearer ${late.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ action: 'prepare', operationId: crypto.randomUUID(), sessionId: session, launchId: launch }) })).status, 200);
+  await claimedCheck;
+  await assert.rejects(timeoutBridge.request(session, launch, 'capture'), /did not finish\. Close the console/);
   await bridge.close();
   assert.equal(resolveWindowsShim('code', { PATH: 'C:\\Tools', PATHEXT: '.EXE;.CMD' }), 'code');
   const root = tempRoot('paddock-editor-delegate-'), editor = path.join(root, 'editor script.cjs'), file = path.join(root, 'draft with spaces.md');
@@ -707,8 +757,8 @@ test('idle settings reject missing consent, busy/stale sessions and unavailable 
   await new Promise(resolve => setTimeout(resolve, 5)); f.sessions.scanEvents();
   const original = f.sessions.items.get(source.id), request = { id: source.id, launchId: source.launchId, model: 'test-model', effort: 'high', confirmConversationReload: true };
   await assert.rejects(f.sessions.switchSettings({ ...request, confirmConversationReload: false }), /Confirm reloading/);
-  original.state = 'active'; await assert.rejects(f.sessions.switchSettings(request), /idle/);
-  original.state = 'error'; await assert.rejects(f.sessions.switchSettings(request), /idle/);
+  original.state = 'active'; await assert.rejects(f.sessions.switchSettings(request), /Wait until the current reply is finished/);
+  original.state = 'error'; await assert.rejects(f.sessions.switchSettings(request), /not ready yet/);
   original.state = 'ready'; await assert.rejects(f.sessions.switchSettings({ ...request, launchId: 'stale' }), /changed/);
   await assert.rejects(f.sessions.switchSettings({ ...request, model: 'unavailable' }), /not offered/);
   await assert.rejects(f.sessions.switchSettings({ ...request, effort: 'ultra' }), /effort level/);
@@ -724,14 +774,17 @@ test('attention and busy sessions block settings and account switching', async t
   await new Promise(resolve => setTimeout(resolve, 5)); f.sessions.scanEvents();
   const original = f.sessions.items.get(source.id);
   const request = { id: source.id, launchId: source.launchId, model: 'test-model', effort: 'high', confirmConversationReload: true };
+  const shown = () => f.sessions.list().find(item => item.id === source.id).switchBlock;
+  assert.equal(shown(), null);
   f.sessions.isBusy = () => true;
-  original.state = 'attention';
-  await assert.rejects(f.sessions.switchSettings(request), /idle/);
   original.state = 'ready';
-  await assert.rejects(f.sessions.switchSettings(request), /applying settings/);
+  await assert.rejects(f.sessions.switchSettings(request), /Wait until the current reply is finished/);
+  assert.equal(shown(), 'Wait until the current reply is finished.');
+  f.sessions.isBusy = () => false;
   f.sessions.signal(source.id, 'question');
-  await assert.rejects(f.sessions.switchAccount({ id: source.id, launchId: source.launchId, targetAccountId: f.second.id }), /Finish the current task before switching accounts/);
-  await assert.rejects(f.sessions.switchSettings(request), /idle/);
+  assert.equal(shown(), 'Answer the question in this console first.');
+  await assert.rejects(f.sessions.switchAccount({ id: source.id, launchId: source.launchId, targetAccountId: f.second.id }), /Answer the question in this console first/);
+  await assert.rejects(f.sessions.switchSettings(request), /Answer the question in this console first/);
   assert.equal(original.terminal.killed, false);
 });
 
@@ -780,7 +833,9 @@ test('Claude settings answer the resume dialog before capturing the draft, and n
   const other = await g.sessions.create({ provider: 'claude', cwd: g.workspace, model: 'sonnet' }, { accountId: g.firstClaude.id, claudeTarget: { kind: 'native', path: process.execPath } });
   await new Promise(resolve => setTimeout(resolve, 5)); g.sessions.scanEvents();
   const kept = g.sessions.items.get(other.id); kept.state = 'ready';
-  await assert.rejects(g.sessions.switchSettings({ id: other.id, launchId: other.launchId, model: 'opus', effort: 'high', confirmConversationReload: true }), /could not verify the CLI draft.*\(Step: checking the new console draft, after \d+s\.\)/);
+  const failures = []; g.sessions.on('switch-failed', failure => failures.push(failure));
+  await assert.rejects(g.sessions.switchSettings({ id: other.id, launchId: other.launchId, model: 'opus', effort: 'high', confirmConversationReload: true }), /did not open its message box/);
+  assert.deepEqual(failures.map(x => [x.provider, x.settings, x.step]), [['claude', true, 'Checking the new console']]);
   assert.equal(g.sessions.items.get(other.id), kept); assert.equal(kept.terminal.killed, false);
 });
 

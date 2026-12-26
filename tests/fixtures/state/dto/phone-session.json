@@ -76,6 +76,9 @@
       }
     ],
     "switching": false,
+    "switchTitle": null,
+    "switchStep": null,
+    "switchBlock": null,
     "purpose": "agent",
     "taskId": null,
     "sliceId": null,

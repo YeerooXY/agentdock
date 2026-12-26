@@ -9,11 +9,14 @@ class AccountsDock extends FakeDock {
     state['capabilities'] = ['console.agents'];
   }
 
+  int usageChecks = 0;
+
   @override
   Future<dynamic> request(
     String method, [
     Map<String, dynamic> payload = const {},
   ]) async {
+    if (method == 'usage' && payload['refresh'] == true) usageChecks++;
     if (method == 'console.agents') {
       return {
         'defaultProvider': 'claude',
@@ -56,11 +59,10 @@ void main() {
     await tester.pumpAndSettle();
     // The PC default agent has two signed-in accounts; the default is shown.
     expect(find.text('Account'), findsOneWidget);
-    expect(find.text('Main'), findsOneWidget);
-    await tester.tap(find.text('Main'));
+    expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'Main')).selected, isTrue);
+    await tester.tap(find.text('Work'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Work').last);
-    await tester.pumpAndSettle();
+    expect(tester.widget<ListTile>(find.widgetWithText(ListTile, 'Work')).selected, isTrue);
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
     expect(result?['accountId'], 'work');
@@ -90,10 +92,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: 'an archived project is ignored');
-    await tester.tap(find.text('Main'));
-    await tester.pumpAndSettle();
+    // Visible without opening a list, and the unknown one is checked now.
     expect(find.text('80% left (Weekly)'), findsOneWidget);
     expect(find.text('Limits not checked yet'), findsOneWidget);
+    expect(client.usageChecks, 1);
   });
 
   testWidgets('an agent with one account shows no account choice', (
@@ -110,5 +112,19 @@ void main() {
     await tester.tap(find.text('Codex').last);
     await tester.pumpAndSettle();
     expect(find.text('Account'), findsNothing);
+    expect(find.text('Limits not checked yet'), findsNothing);
+    client.state['usage'] = [
+      {
+        'id': 'codex:default',
+        'provider': 'codex',
+        'check': {'status': 'current'},
+        'windows': [
+          {'minutes': 300, 'usedPercent': 35},
+        ],
+      },
+    ];
+    client.notifyListeners();
+    await tester.pumpAndSettle();
+    expect(find.text('65% left (5 hours)'), findsOneWidget);
   });
 }

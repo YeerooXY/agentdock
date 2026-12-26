@@ -7,6 +7,7 @@ import '../../console_surface.dart';
 import '../../dock_client.dart';
 import '../../terminal_viewport.dart';
 import 'console_chat_view.dart';
+import 'switch_cover.dart';
 
 /// One console's terminal inside its themed surface. Output rebuilds only
 /// this pane, through the console's own terminal signal.
@@ -65,7 +66,9 @@ class ConsoleTerminalPane extends StatelessWidget {
             stateEffectKind: c.consoleStateEffectKind(id),
             activity: c.consoleOutputSequence(id),
             outputBurst: c.consoleOutputBurstSequence(id),
-            child: chat && !fitWidth && chatAvailable(c, session)
+            child: SwitchCover.shownFor(session)
+                ? SwitchCover(session: session)
+                : chat && !fitWidth && chatAvailable(c, session)
                 ? Listener(
                     onPointerDown: (_) => onPointerDown(),
                     child: ConsoleChatView(

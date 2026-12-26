@@ -1,35 +1,42 @@
 'use strict';
 const path = require('node:path');
-const { commonRuntime, plainTerminalText } = require('./common.cjs');
+const { commonRuntime, plainTerminalText, setupNeeded } = require('./common.cjs');
 const UUID_TEXT = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
 function hasCodexFolderTrustPrompt(value) {
   const text = plainTerminalText(value).toLowerCase();
   return /folder\s*access/.test(text) && /trust\s*this\s*folder/.test(text);
 }
+const shownSession = screen => [...screen.matchAll(new RegExp(`^[\\s│]*Session:\\s*(${UUID_TEXT})`, 'gim'))].at(-1)?.[1].toLowerCase();
+async function press(session, keys, waitForOutputIdle) {
+  const afterSequence = session.sequence;
+  session.terminal.write(keys);
+  await waitForOutputIdle(session, { afterSequence });
+}
 // Codex writes no identity event while resuming, so its local /status command
 // is the confirmation. The composer must be empty before and after the check.
-async function confirmResumeIdentity({ waitForOutputIdle, captureNativeDraft }, session, expectedId) {
+async function confirmResumeIdentity({ waitForOutputIdle, captureNativeDraft, screenText }, session, expectedId) {
   if (!/^[a-f0-9-]{36}$/i.test(expectedId || '')) throw new Error('The selected Codex conversation ID is unavailable. Keep the original console open.');
   await waitForOutputIdle(session);
   if (await captureNativeDraft(session) !== '') throw new Error('The selected account opened with a draft already present. Keep the original console open.');
-  const originalBuffer = session.buffer, initialSequence = session.sequence;
-  session.terminal.write('/status');
-  await waitForOutputIdle(session, { afterSequence: initialSequence });
-  const popupSequence = session.sequence;
-  session.terminal.write('\x1b');
-  await waitForOutputIdle(session, { afterSequence: popupSequence });
+  const originalBuffer = session.buffer;
+  await press(session, '/status', waitForOutputIdle);
+  await press(session, '\x1b', waitForOutputIdle);
   if (await captureNativeDraft(session, { dismissCodexStatusPopup: true }) !== '/status') throw new Error('Codex did not confirm its local status command. Keep the original console open.');
-  const commandSequence = session.sequence;
-  const statusStart = session.buffer.length;
-  session.terminal.write('\r');
-  await waitForOutputIdle(session, { afterSequence: commandSequence });
-  const statusText = plainTerminalText(session.buffer.slice(statusStart));
-  const match = statusText.match(new RegExp(`(?:^|\\n)\\s*Session:\\s*(${UUID_TEXT})`, 'i'));
-  if (!match) throw new Error('Codex did not report the selected conversation ID. Keep the original console open.');
-  if (match[1].toLowerCase() !== expectedId.toLowerCase()) throw new Error('Codex opened a different conversation. Keep the original console open.');
+  await press(session, '\r', waitForOutputIdle);
+  // Codex 0.179 opens a small window with the ID on its last page; older versions print it.
+  const screen = await screenText(session), pages = /Session status[^]*esc close/.test(screen);
+  let id = shownSession(screen);
+  for (let page = 0; pages && !id && page < 4; page++) {
+    await press(session, '\x1b[C', waitForOutputIdle);
+    id = shownSession(await screenText(session));
+  }
+  if (pages) await press(session, '\x1b', waitForOutputIdle);
+  if (!id) throw new Error('Codex did not report the selected conversation ID. Keep the original console open.');
+  if (id !== expectedId.toLowerCase()) throw new Error('Codex opened a different conversation. Keep the original console open.');
   if (await captureNativeDraft(session) !== '') throw new Error('Codex did not return to an empty composer after its local status check. Keep the original console open.');
   session.buffer = originalBuffer;
   session.providerSessionId = expectedId;
+  return { draft: '' };
 }
 function codexAdapter() {
   return {
@@ -50,8 +57,8 @@ function codexAdapter() {
     loginLaunch: ({ executable, args }) => ({ executable, args }),
     confirmResumeIdentity,
     resumeModel: ({ targetAccountId, source, getThreadModel }) => getThreadModel(targetAccountId, source.providerSessionId),
-    stageFailure: ({ buffer, targetLabel }) => hasCodexFolderTrustPrompt(buffer)
-      ? `${targetLabel} needs to trust this project folder before it can resume here. Select "Set up ${targetLabel}" in this console's account menu. Paddock kept this console and its draft open.`
+    stageFailure: ({ screen, targetLabel }) => hasCodexFolderTrustPrompt(screen)
+      ? setupNeeded(targetLabel, 'does not trust this project folder yet')
       : null,
     launchArgs(ctx) {
       const { resumeId, resumeModel, resumeEffort, permissions, account, node, helper,

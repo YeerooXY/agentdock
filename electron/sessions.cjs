@@ -19,7 +19,7 @@ const { consoleCapabilities } = require('./worker-placement.cjs');
 const { studyContext, playtimeDirectory } = require('./study-context.cjs');
 const { SessionLauncher, publicSession } = require('./session-launch.cjs');
 const { SessionEventRuntime } = require('./session-runtime.cjs');
-const { AccountSwitching } = require('./account-switching.cjs');
+const { AccountSwitching, switchBlock } = require('./account-switching.cjs');
 const { sessionPolicy } = require('./providers/index.cjs');
 
 const isPanel = item => ['code', 'web', 'review'].includes(item?.kind);
@@ -120,7 +120,8 @@ class Sessions extends EventEmitter {
     consoleCapabilities: consoleCapabilities(item, this.ownerConsoles, !!this.workerBridge),
     switchMethod: item.remote || item.taskId ? 'none' : settingsAdapter(item.provider).switchMethod,
       ...(this.accounts && !item.taskId && settingsAdapter(item.provider).switchMethod === 'resume' && !['login', 'setup'].includes(item.purpose) ? {
-      switchTargets: this.accounts.choices(item.provider).filter(x => x.id !== item.accountId).map(({ id, label, loginCompletedAt }) => ({ id, label, ready: id.endsWith(':default') || !!loginCompletedAt }))
+      switchTargets: this.accounts.choices(item.provider).filter(x => x.id !== item.accountId).map(({ id, label, loginCompletedAt }) => ({ id, label, ready: id.endsWith(':default') || !!loginCompletedAt })),
+      switchBlock: switchBlock(item, this.isBusy(item.id))
     } : {})
   })).sort((a, b) => a.slot - b.slot); }
   codePanels() { return [...this.items.values()].filter(item => isPanel(item) && item.alive).map(publicSession); }

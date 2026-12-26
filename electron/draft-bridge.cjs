@@ -43,15 +43,17 @@ class DraftBridge {
   request(sessionId, launchId, mode, text = undefined) {
     if (!['capture', 'restore'].includes(mode)) return Promise.reject(new Error('Draft action is unavailable.'));
     const key = this.key(sessionId, launchId);
-    if (this.blocked.has(key)) return Promise.reject(new Error('Draft verification timed out. Restart this console before switching accounts again.'));
+    if (this.blocked.has(key)) return Promise.reject(new Error('An earlier draft check in this console did not finish. Close the console and reopen its chat before changing the account or model.'));
     if (this.pending.has(key)) return Promise.reject(new Error('A draft action is already running.'));
     return new Promise((resolve, reject) => {
       const pending = { mode, text, operationId: null, resolve, reject, timer: null, claimed: false };
       pending.timer = setTimeout(() => {
         if (this.pending.get(key) !== pending) return;
         this.pending.delete(key);
-        this.blocked.add(key);
-        reject(new Error('Paddock could not verify the CLI draft. Keep this console open and try again from its message prompt.'));
+        // An editor that opened but never answered could still take the next request.
+        if (pending.claimed) this.blocked.add(key);
+        reject(new Error(pending.claimed ? 'Paddock could not read the draft in this console. The console is still running.'
+          : 'This console did not open its message box. Close any open menu or question in it, then try again.'));
       }, this.timeout);
       this.pending.set(key, pending);
     });

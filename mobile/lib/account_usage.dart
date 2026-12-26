@@ -124,6 +124,8 @@ String usageStatusLabel(Map<dynamic, dynamic> check) {
   return _usageStatus[status] ?? 'Not checked';
 }
 
+const limitsUnknown = 'Limits not checked yet';
+
 /// What an account has left, in the words of the PC's switch menu
 /// (src/account-allowance.js). `left` is null while it is unknown.
 ({double? left, String text}) accountAllowance(
@@ -131,7 +133,7 @@ String usageStatusLabel(Map<dynamic, dynamic> check) {
   Object? accountId,
   DateTime now,
 ) {
-  const unknown = (left: null, text: 'Limits not checked yet');
+  const unknown = (left: null, text: limitsUnknown);
   final account = (usage is List ? usage : const [])
       .whereType<Map>()
       .where((item) => item['id'] == accountId)

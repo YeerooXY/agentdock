@@ -131,6 +131,7 @@ class ConsoleChatPanel extends StatelessWidget {
           onSend:
               c.connected &&
                   !sending &&
+                  !typed.switching &&
                   composer.editor.text.trim().isNotEmpty &&
                   (typed.taskId == null || steering)
               ? onSend

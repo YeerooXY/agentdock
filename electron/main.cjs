@@ -698,6 +698,7 @@ app.whenReady().then(() => guardStartup(async () => {
   if (kept.length !== limits.length) { limits = kept; persistLimits(); }
   subscriptionUsage.seed(limits);
   sessions.on('changed', publish);
+  sessions.on('switch-failed', x => crash.log('WARN', `${x.settings ? 'Model' : 'Account'} change in ${x.provider} failed after ${x.seconds} s (${x.step}): ${x.message}`));
   sessions.on('changed', () => { for (const item of sessions.items.values()) if (!item.alive && turns.active.has(item.id)) turns.finish(item.id).catch(() => {}); });
   sessions.on('output', data => { if (window && !window.isDestroyed()) window.webContents.send('dock:output', data); });
   sessions.on('limits', value => {

@@ -7,7 +7,7 @@ import { projectDot } from '../project-colors.js';
 import { icon } from '../ui/icons.js';
 import { badge } from '../ui/format.js';
 import { launchHint, isOpenConsole, isReady, gridSize, gridCapacity, allPanels, coveredSlots, openPanel, resizeHandles, newConsoleMark } from './panels.js';
-import { accountSwitchMenu, syncConsoleSwitchUi } from './account-menu.js';
+import { accountSwitchMenu, syncConsoleSwitchUi, syncSwitchCover } from './account-menu.js';
 import { moreTools } from './more-tools.js';
 import { setBusy } from '../ui/busy.js';
 
@@ -160,6 +160,7 @@ export function consoleGrid({ getState, view, clearExpanded, appearance, termina
       end.title = endLabel;
       end.setAttribute('aria-label', `${endLabel} ${slot}`);
       terminals.mount(session, panel.querySelector('.console-panel-body'), true);
+      syncSwitchCover(panel.querySelector('.console-panel-body'), session);
       workerComposers.sync(panel, session);
       delegateComposers.sync(panel, session);
     }

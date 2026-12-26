@@ -1,6 +1,6 @@
 'use strict';
 const path = require('node:path');
-const { commonRuntime, envValue } = require('./common.cjs');
+const { commonRuntime, envValue, setupNeeded } = require('./common.cjs');
 // Exact read-only Paddock tools. dock_call can reach mutation tools, so it keeps its prompt.
 const READ_ONLY_TOOLS = ['mcp__paddock__dock_context', 'mcp__paddock__dock_tools'];
 const WSL_AGENT_VARIABLES = ['PADDOCK_DATA_DIR', 'PADDOCK_SESSION_ID', 'PADDOCK_LAUNCH_ID', 'PADDOCK_ACCOUNT_ID', 'PADDOCK_BRIDGE_URL', 'PADDOCK_BRIDGE_TOKEN', 'PADDOCK_INSTRUCTIONS/p', 'PADDOCK_MCP_CONFIG/p', 'CLAUDE_CODE_NO_FLICKER'];
@@ -56,6 +56,13 @@ function claudeAdapter() {
     // dialog whose default choice is Resume. The composer ignores keys until it is
     // answered, so the replacement console cannot capture a draft behind it.
     resumePromptAnswer: text => /Resume\s*this\s*conversation\?/.test(text) && /[❯>]\s*1\.\s*Resume/.test(text) ? '\r' : null,
+    // Questions the other account must answer once. Paddock never answers them.
+    // An open question ends the screen; a conversation may quote one further up.
+    stageFailure({ screen, targetLabel }) {
+      if (!/enter to confirm\s*·\s*esc to cancel$/i.test(screen)) return null;
+      if (/Bypass Permissions mode/.test(screen) && /Yes, I accept/.test(screen)) return setupNeeded(targetLabel, 'has not accepted working without permission questions yet');
+      return /Trust this folder\?/i.test(screen) ? setupNeeded(targetLabel, 'does not trust this project folder yet') : null;
+    },
     resumePath: ({ target, history, selection }) => path.join(target.configDir, 'projects', selection ? history.relative : history.path),
     launchArgs(ctx) {
       const { resumeId, resumePath, resumeModel, resumeEffort, permissions, node, helper,

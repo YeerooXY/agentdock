@@ -140,9 +140,12 @@ test('switch strategies preserve draft refusal, resume path, model and trust mes
   assert.deepEqual([codex.label, claude.label], ['Codex', 'Claude Code']);
 
   const prompt = 'Folder access\r\nTrust\x1b[1Dthis\x1b[1Dfolder?\r\n';
-  assert.equal(codex.stageFailure({ buffer: 'READY', targetLabel: 'Work' }), null);
-  assert.equal(claude.stageFailure({ buffer: prompt, targetLabel: 'Work' }), null);
-  assert.match(codex.stageFailure({ buffer: prompt, targetLabel: 'Work' }), /^Work needs to trust this project folder.*"Set up Work"/);
+  assert.equal(codex.stageFailure({ screen: 'READY', targetLabel: 'Work' }), null);
+  assert.match(codex.stageFailure({ screen: prompt, targetLabel: 'Work' }), /^Work does not trust this project folder yet\..*"Set up Work"/);
+  const ask = question => `${question}\n ❯ No, exit\n   Yes, I accept\n\n enter to confirm · esc to cancel`;
+  assert.match(claude.stageFailure({ screen: ask('Trust this folder?'), targetLabel: 'Work' }), /^Work does not trust this project folder yet\..*"Set up Work"/);
+  assert.match(claude.stageFailure({ screen: ask('WARNING: Claude Code running in Bypass Permissions mode'), targetLabel: 'Work' }), /^Work has not accepted working without permission questions yet/);
+  assert.equal(claude.stageFailure({ screen: ask('Trust this folder?') + '\n────\n❯ \n────', targetLabel: 'Work' }), null, 'a question quoted in the conversation is not an open one');
   assert.equal(launch.hasCodexFolderTrustPrompt(prompt), true, 'the launcher export remains available');
   assert.equal(launch.plainTerminalText('a\x1b[1mb\r'), 'ab\n');
 });
@@ -150,7 +153,7 @@ test('switch strategies preserve draft refusal, resume path, model and trust mes
 function identityFixture(reported) {
   const session = { provider: 'codex', buffer: 'history', sequence: 0, writes: [], terminal: { write(data) {
     session.writes.push(data); session.sequence++;
-    if (data === '\r') session.buffer += `Session: ${reported}\r\n`;
+    if (data === '\r') session.buffer += `\r\nSession: ${reported}\r\n`;
   } } };
   const drafts = ['', '/status', ''], switching = new AccountSwitching({});
   switching.waitForOutputIdle = async () => {};

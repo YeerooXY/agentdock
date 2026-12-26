@@ -24,6 +24,7 @@ import '../features/console/console_title.dart';
 import '../features/console/console_view_sheets.dart';
 import '../features/console/console_workspace.dart';
 import '../features/console/prompt_suggestion_chip.dart';
+import '../features/console/switch_cover.dart';
 import '../features/console/terminal_typing.dart';
 import '../pair_page.dart';
 import '../projects_page.dart';
@@ -375,7 +376,12 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
               onSwitchAccount: (target, account) =>
                   commands.switchAccount(context, target, account),
               onSetupAccount: (target, account) =>
-                  commands.setupAccount(context, target, account),
+                  commands.setupAccount(
+                    context,
+                    target,
+                    account,
+                    onOpened: (id) => unawaited(run(() => c.select(id))),
+                  ),
               onApp: () => showAppOptions(context, c, run),
               onView: viewOptions,
               onConsoleAction: consoleAction,
@@ -482,11 +488,12 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
                   },
                 ),
               ),
-              AgentDialogPanel(
-                client: c,
-                onTerminalKeys: openTerminalKeyboard,
-                onTypeAnswer: showMessageBox,
-              ),
+              if (!SwitchCover.shownFor(session))
+                AgentDialogPanel(
+                  client: c,
+                  onTerminalKeys: openTerminalKeyboard,
+                  onTypeAnswer: showMessageBox,
+                ),
               if (terminalKeyboard)
                 TerminalKeys(
                   key: const ValueKey('terminal-keys'),
@@ -495,7 +502,8 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
                   onMessageBox: showMessageBox,
                 )
               else ...[
-                PromptSuggestionChip(client: c, composer: composer, run: run),
+                if (!SwitchCover.shownFor(session))
+                  PromptSuggestionChip(client: c, composer: composer, run: run),
                 ConsoleChatPanel(
                   client: c,
                   session: session,

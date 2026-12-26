@@ -102,6 +102,8 @@ class SessionEventRuntime {
     }
     if (event.state && item.alive) {
       if (event.studyContinuation && !h.getHub()?.workbench?.completion?.canContinueStudy(item.id, event.turnId || null)) return changed;
+      // An idle reminder only ends a turn that never reported its end, such as one stopped with Escape.
+      if (event.idle && item.state !== 'active') return changed;
       item.state = event.state; item.updatedAt = event.at;
       changed = true;
       if (['ready', 'attention'].includes(event.state)) h.emit('attention', { ...h.listItem(item.id), turnId: event.turnId || null, summary: typeof event.summary === 'string' ? event.summary.slice(0, 200) : '' });

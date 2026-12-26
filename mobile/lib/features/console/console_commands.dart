@@ -32,6 +32,16 @@ class ConsoleCommands {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
 
+  /// Stays long enough to read what to do next.
+  void _tellError(BuildContext context, Object error) =>
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$error'.replaceFirst('Bad state: ', '')),
+          duration: const Duration(seconds: 12),
+          showCloseIcon: true,
+        ),
+      );
+
   /// Opens the new-console sheet and creates the console on the same PC and
   /// connection. [onCreated] receives the new console's ID.
   Future<void> create(
@@ -266,7 +276,8 @@ class ConsoleCommands {
         'targetAccountId': accountId,
       };
 
-  /// Switches the console's CLI to another signed-in account.
+  /// Switches the console's CLI to another signed-in account. The console page
+  /// shows the steps from the PC's state, also after a reconnect.
   Future<void> switchAccount(
     BuildContext context,
     LaunchTarget target,
@@ -283,28 +294,26 @@ class ConsoleCommands {
         _accountPayload(target, accountId),
       );
       if (!context.mounted) return;
-      if (target.switchedTo(client, accountId)) {
-        final label = target.launch.switchTargets
-            .where((item) => item.id == accountId)
-            .firstOrNull
-            ?.label;
-        _tell(
-          context,
-          'Switched to ${label == null || label.isEmpty ? 'account' : label}.',
-        );
-      }
+      final label = target.launch.switchTargets
+          .where((item) => item.id == accountId)
+          .firstOrNull
+          ?.label;
+      _tell(
+        context,
+        'Switched to ${label == null || label.isEmpty ? 'the other account' : label}.',
+      );
     } catch (error) {
-      if (!context.mounted) return;
-      if (target.isSameAccount(client)) _tell(context, '$error');
+      if (context.mounted) _tellError(context, error);
     }
   }
 
-  /// Opens a setup console on the PC for an account that needs sign-in.
+  /// Opens a setup console, where the account's first questions are answered.
   Future<void> setupAccount(
     BuildContext context,
     LaunchTarget target,
-    String accountId,
-  ) async {
+    String accountId, {
+    required ValueChanged<String> onOpened,
+  }) async {
     if (!context.mounted) return;
     if (!target.isSameAccount(client)) {
       _tell(context, 'Console changed. Open its account menu again.');
@@ -316,12 +325,9 @@ class ConsoleCommands {
         _accountPayload(target, accountId),
       );
       if (!context.mounted) return;
-      if (target.isSameAccount(client)) {
-        _tell(context, 'Setup console opened on the PC in ${setup['cwd']}.');
-      }
+      if (target.isSameAccount(client)) onOpened(setup['id'] as String);
     } catch (error) {
-      if (!context.mounted) return;
-      if (target.isSameAccount(client)) _tell(context, '$error');
+      if (context.mounted) _tellError(context, error);
     }
   }
 }
