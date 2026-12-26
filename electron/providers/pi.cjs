@@ -14,7 +14,8 @@ module.exports = {
   },
   launch: {
     modelFlag: '--model',
-    mcp: '.pi/agent/mcp.json'
+    mcp: '.pi/agent/mcp.json',
+    message: []
   },
   accounts: {
     isolation: {

@@ -80,13 +80,16 @@ class TasksPage extends StatefulWidget {
 class _TasksPageState extends State<TasksPage> {
   String error = '';
   final busy = <String>{};
+  // Stands for all finished tasks among the busy ones.
+  static const finished = 'finished';
 
-  Future<void> run(String id, String method, [Map<String, dynamic> extra = const {}]) async {
+  Future<dynamic> run(String id, String method, [Map<String, dynamic> extra = const {}]) async {
     setState(() { busy.add(id); error = ''; });
     try {
-      await widget.client.request(method, {'id': id, ...extra});
+      return await widget.client.request(method, {if (id != finished) 'id': id, ...extra});
     } catch (e) {
       if (mounted) setState(() => error = e.toString().replaceFirst('Bad state: ', ''));
+      return null;
     } finally {
       if (mounted) setState(() => busy.remove(id));
     }
@@ -104,9 +107,31 @@ class _TasksPageState extends State<TasksPage> {
     if (confirmed == true && mounted) await run(task.id, 'tasks.stop', {'confirm': true});
   }
 
-  Future<void> close(Task task) async {
-    final reason = await showDialog<String>(context: context, builder: (_) => _CloseTaskDialog(title: task.title));
-    if (reason != null && reason.isNotEmpty && mounted) await run(task.id, 'tasks.close', {'reason': reason});
+  // The PC wants a reason. The owner does not have to type one.
+  Future<void> close(Task task) => run(task.id, 'tasks.close', {'reason': 'Closed on the phone.'});
+
+  Future<void> closeFinished() async {
+    final found = await run(finished, 'tasks.closeFinished');
+    if (found is! Map || !mounted) return;
+    final count = found['finished'] as int? ?? 0, waiting = found['waiting'] as int? ?? 0;
+    if (count == 0) {
+      setState(() => error = 'These results are from the last seven days and still wait for you. Close them one by one.');
+      return;
+    }
+    final stay = switch (waiting) {
+      0 => '',
+      1 => ' One result from the last seven days still waits for you and will stay.',
+      _ => ' $waiting results from the last seven days still wait for you and will stay.',
+    };
+    final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: Text(count == 1 ? 'Close 1 finished task?' : 'Close $count finished tasks?'),
+      content: Text('They leave this list. Their files and reports stay on the PC.$stay'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep them')),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Close tasks')),
+      ],
+    ));
+    if (confirmed == true && mounted) await run(finished, 'tasks.closeFinished', {'confirm': true});
   }
 
   @override
@@ -123,8 +148,16 @@ class _TasksPageState extends State<TasksPage> {
           padding: const EdgeInsets.only(bottom: 12),
           child: Text(error, style: TextStyle(color: theme.colorScheme.error)),
         ),
+        if (widget.client.supports('tasks.closeFinished') && tasks.any((task) => task.finishedAt != null && task.state != 'plan-ready')) Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: busy.contains(finished) || !widget.client.connected ? null : closeFinished,
+            icon: BusyIcon(Icons.done_all, busy: busy.contains(finished)),
+            label: const Text('Close finished'),
+          ),
+        ),
         if (tasks.isEmpty) const Text(
-          'No tasks yet. Ask an agent to hand work to another agent, or turn on Plan mode in a console\u2019s + menu.',
+          'No open tasks. Ask an agent to hand work to another agent, or turn on Plan mode in a console\u2019s + menu.',
           style: TextStyle(color: muted, height: 1.5),
         ),
         for (final task in tasks) Card(child: Padding(
@@ -171,50 +204,5 @@ class _TasksPageState extends State<TasksPage> {
         )),
       ]);
     }),
-  );
-}
-
-/// Asks for the reason before a task is closed. It owns its text controller,
-/// so the controller lives until the dialog has finished closing.
-class _CloseTaskDialog extends StatefulWidget {
-  final String title;
-  const _CloseTaskDialog({required this.title});
-
-  @override
-  State<_CloseTaskDialog> createState() => _CloseTaskDialogState();
-}
-
-class _CloseTaskDialogState extends State<_CloseTaskDialog> {
-  final reason = TextEditingController();
-
-  @override
-  void dispose() {
-    reason.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Close task?'),
-    scrollable: true,
-    content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(widget.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-      const SizedBox(height: 12),
-      TextField(
-        controller: reason,
-        autofocus: true,
-        maxLength: 300,
-        onChanged: (_) => setState(() {}),
-        decoration: const InputDecoration(labelText: 'Reason', hintText: 'For example: replaced by a newer task'),
-      ),
-      const Text('The task leaves this list. Its report stays on the PC.'),
-    ]),
-    actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-      FilledButton(
-        onPressed: reason.text.trim().isEmpty ? null : () => Navigator.pop(context, reason.text.trim()),
-        child: const Text('Close task'),
-      ),
-    ],
   );
 }

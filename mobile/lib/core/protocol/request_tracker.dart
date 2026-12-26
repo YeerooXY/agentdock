@@ -40,7 +40,7 @@ class RequestTracker {
   /// the console page shows the step the PC is at.
   static Duration timeout(String method) => switch (method) {
     'console.switch' || 'console.settings' => const Duration(minutes: 5),
-    'console.setup' => const Duration(minutes: 2),
+    'console.setup' || 'console.continue' => const Duration(minutes: 2),
     // The first PDF of a text goes through LaTeX, or through a hidden page.
     'projects.document.pdf' => const Duration(minutes: 5),
     _ => const Duration(seconds: 20),

@@ -56,3 +56,26 @@ test('a console keeps its worktree in the saved layout; malformed values are dro
   assert.equal(dropped.worktree, undefined);
   assert.deepEqual(sessions.savedConsoles().find(x => x.slot === kept.slot).worktree, worktree);
 });
+
+test('a PC without Git says so for tasks and worktrees, and Git installed meanwhile works at once', async t => {
+  const { findGit, withGit } = require('../electron/git-program.cjs'), delegation = require('../electron/delegation.cjs');
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'dock-no-git-')));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 }));
+  const absent = Object.assign(new Error('spawn git ENOENT'), { code: 'ENOENT' }), missing = /Git is not installed on the PC\. Install it from git-scm\.com, then try again\./;
+  const none = run => withGit(run, { folder: root, locate: () => null });
+  await assert.rejects(none(async () => { throw absent; }), missing);
+  await assert.rejects(new Worktrees(root, { git: () => none(async () => { throw absent; }) }).create(root, 'x'), missing);
+  // A folder that is gone gives the same code and is no reason to install anything.
+  await assert.rejects(withGit(async () => { throw absent; }, { folder: path.join(root, 'gone'), locate: () => null }), /ENOENT/);
+  await assert.rejects(delegation.git(path.join(root, 'gone'), ['status']), error => error.code === 'ENOENT');
+  let runs = 0;
+  assert.equal(await withGit(async () => { if (!runs++) throw absent; return 'done'; }, { folder: root, locate: () => 'C:\\Git\\cmd\\git.exe' }), 'done');
+  // Git's installer changes PATH for programs that start later.
+  const cmd = path.join(root, 'Git', 'cmd'), env = { ProgramFiles: root, LOCALAPPDATA: path.join(root, 'none'), PATH: 'C:\\Windows' };
+  assert.equal(findGit({ find: () => null, env, platform: 'win32' }), null);
+  fs.mkdirSync(cmd, { recursive: true }); fs.writeFileSync(path.join(cmd, 'git.exe'), '');
+  assert.equal(findGit({ find: () => null, env, platform: 'win32' }), path.join(cmd, 'git.exe'));
+  assert.equal(env.PATH, ['C:\\Windows', cmd].join(path.delimiter));
+  assert.equal(findGit({ find: () => null, env, platform: 'linux' }), null);
+  assert.equal(findGit({ find: () => '/usr/bin/git', env, platform: 'linux' }), '/usr/bin/git');
+});

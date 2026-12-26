@@ -1,13 +1,13 @@
 'use strict';
-// What a console shows now, as plain lines. Programs repaint only the characters
-// that changed, so the raw output alone can miss letters.
-async function readScreen({ buffer = '', cols, rows } = {}) {
+// What a console shows now, as plain lines, with the rows above it when asked. Programs repaint
+// only the characters that changed, so the raw output alone can miss letters.
+async function readScreen({ buffer = '', cols, rows } = {}, { scrollback = 0 } = {}) {
   const { Terminal } = require('@xterm/headless');
-  const term = new Terminal({ allowProposedApi: true, cols: cols || 110, rows: rows || 30, scrollback: 0 });
+  const term = new Terminal({ allowProposedApi: true, cols: cols || 110, rows: rows || 30, scrollback });
   try {
     await new Promise(resolve => term.write(buffer, resolve));
     const shown = term.buffer.active;
-    const text = Array.from({ length: term.rows }, (_, row) => shown.getLine(shown.baseY + row)?.translateToString(true) || '').join('\n').trimEnd();
+    const text = Array.from({ length: shown.baseY + term.rows }, (_, row) => shown.getLine(row)?.translateToString(true) || '').join('\n').trimEnd();
     return { text, bracketedPaste: term.modes.bracketedPasteMode };
   } finally { term.dispose(); }
 }
@@ -20,6 +20,10 @@ function menuOpen(text) {
   // Codex shows a whole request in a view of its own. Claude's question about a plan loses its closing line in a low console.
   const plan = lines.lastIndexOf('Would you like to proceed?');
   if (/(^|\s)q close$/.test(lines.at(-1)) || plan >= 0 && lines.slice(plan + 1).some(line => /^[❯›]\s*\d[.)]\s/.test(line))) return true;
+  // Kimi Code frames a question with two lines and names the keys above the answers.
+  const frame = lines.findLastIndex((line, index) => index < lines.length - 1 && /^─{8,}$/.test(line)), framed = lines.slice(frame + 1, -1);
+  const keys = framed.findIndex(line => /^[^❯]*\bnavigate\b.*\benter\b.*\besc\b/i.test(line));
+  if (/^─{8,}$/.test(lines.at(-1)) && keys >= 0 && framed.slice(keys + 1).some(line => /^❯\s*\S/.test(line))) return true;
   // A line closes the message box, so a draft in it is no part of the footer.
   const end = lines.slice(-3), footer = end.slice(end.findLastIndex(line => /^[─━═╌┄┈▔▁]{8,}$/.test(line)) + 1).join(' ');
   // "enter to submit answer | esc to interrupt" closes a question of Codex. Without the first part it is still working.

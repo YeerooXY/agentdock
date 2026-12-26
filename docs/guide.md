@@ -18,6 +18,8 @@ This guide covers Paddock on the PC and points to the page for each larger topic
 
 The first start opens a setup window. It lists the agents that are already on the PC and offers to install others from their official sources. Pick the agent or shell that **+** opens, and the folder it starts in. Skip the window with **×** or Escape; **Settings → Agents** offers the same later.
 
+On a new PC Paddock offers to create a Projects folder. [Git](https://git-scm.com/downloads) is the one program it does not bring: tasks and plans need it, consoles work without it. The setup window says when it is missing.
+
 Each agent signs in by itself. Open its console and follow its login. Paddock has no account of its own. The [agent setup page](agent-setup.md) covers every agent.
 
 Closing the window keeps the consoles running in the system tray. **Quit Paddock** in the tray menu or in **Settings → General** ends them.
@@ -34,6 +36,7 @@ Closing the window keeps the consoles running in the system tray. **Quit Paddock
 | Fill the window | The expand button, and again to return |
 | Change the text size | **A−** and **A+** in the header. **Settings → Appearance** sets it for all others |
 | Start fresh in the same place | **New session** in the header. You can write a handoff for the new chat |
+| Go on in a different agent | [**Continue in another agent**](#continue-in-another-agent) in the header or in the menu of the account name |
 | Find anything | Ctrl K |
 
 A narrow console keeps the buttons that do not fit under **More tools**.
@@ -45,6 +48,13 @@ The dot and the border show the state: working, ready for you, or needs you. The
 After a restart Paddock opens your consoles again. Claude Code, Codex and Antigravity continue their chat; other agents and shells start new. **Settings → General → Restore previous consoles** turns this off.
 
 Consoles can also run on a Linux computer over SSH. See [Linux hosts](ssh-hosts.md).
+
+### Continue in another agent
+
+Any agent can go on with the chat of any other. The list shows each agent and account on this PC with what it has left. Your choice opens as a new console in the same folder and project, reads the chat and goes on where it stopped. The old console stays open. Stop it first if it is still working, or both change the same files. Consoles over SSH do not offer it.
+
+- **What the new agent gets.** From Claude Code and Codex it is the record of the chat: your messages, the answers and one line for each step, without pictures and command output. A long chat is shortened to your first message, the agent's notes, your later messages and the newest part. From other agents it is what their console showed last.
+- **What it may ask first.** Some agents ask whether they may work in the folder or read the chat. Kimi Code keeps the first message in its box until you press Enter.
 
 ### Pictures and choices in a chat
 
@@ -64,6 +74,8 @@ On the phone they appear above the message box. **Settings → Devices → Show 
 **Settings → Agents** adds more accounts for Antigravity, Claude Code, Codex, Grok Build and Pi. Each gets its own sign-in folder on this PC.
 
 The account name in a console header shows when its allowance runs low. Click it to see your other accounts with what each has left. Claude Code and Codex can continue the same chat there. Paddock starts the chat on the new account first and closes the old one once the new one works. A message you were typing moves along. Paddock never switches by itself.
+
+No account left? [Continue in another agent](#continue-in-another-agent) works between all agents. On the phone, a card above the message box offers both ways once 10% or less is left.
 
 Your provider's terms apply to every account. OpenAI and Anthropic forbid getting around usage limits. [Account switching](account-switching.md) has the sources.
 
@@ -91,6 +103,7 @@ An agent can hand a piece of work to another agent and go on. Ask it to, or pres
 - **Where.** A task works on the current branch, one at a time, or in its own Git worktree, several at once.
 - **Follow it.** **Projects → Tasks** lists what runs, waits, needs you or is done. Open a task for its progress, checks, review and changes. **Stop** ends it.
 - **Finish.** A task counts as done once its checks pass and any review approves it. In a plan, a worker that changed no files is not done until a review or you say so. Changes in a separate worktree wait until you accept them. **Settings → Projects** can turn the automatic part off and set how many tasks run together.
+- **Clear the list.** **Close finished** takes finished tasks off the list, on the PC and on the phone. Results of the last seven days that still wait for you stay. Files and reports are kept.
 
 ## Local models
 
@@ -143,7 +156,7 @@ Everything is on your PC, in `%APPDATA%\Paddock` on Windows, `~/Library/Applicat
 | `sessions/`, `tasks/`, `results/`, `screenshots/` | Files of consoles and tasks, pictures and reports |
 | `logs/` | Errors, with keys and your user folder removed |
 
-The chats themselves stay where each agent keeps them, for example `~/.claude` or `~/.codex`.
+The chats themselves stay where each agent keeps them, for example `~/.claude` or `~/.codex`. The text of a chat that goes on in another agent is only in memory until Paddock quits.
 
 ## When something goes wrong
 

@@ -108,6 +108,28 @@ test('task listing paginates and stale closure previews only eligible tasks owne
   assert.equal(listTasks(f.loop, f.repo).tasks.length, 3);
 });
 
+test('the owner closes every finished task at once, and recent results that still wait stay', async t => {
+  const { closeFinished } = require('../electron/task-management.cjs');
+  const f = fixture(t), now = Date.now(), old = now - 8 * 86400000;
+  const add = (id, state, time, extra = {}) => f.loop.jobs.set(id, { id, title: id, repo: path.join(f.repo, id), state, startedAt: time, finishedAt: time, ...extra });
+  add('expired', 'needs-you', old); add('accepted', 'accepted', now); add('failed', 'failed', now); add('plan', 'failed', now, { kind: 'owner-message' });
+  add('replaced', 'needs-you', now, { supersededBy: 'other' }); add('seen', 'passed', now, { acknowledgedAt: now });
+  add('waits', 'needs-you', now); add('ready', 'passed', now); add('resumable', 'interrupted', now);
+  add('running', 'implementing', old, { finishedAt: null }); add('queued', 'queued', old, { finishedAt: null }); add('approval', 'plan-ready', old, { kind: 'owner-message' });
+  add('notes', 'passed', old, { kind: 'knowledge-maintenance' }); add('moving', 'accepted', old); f.loop.applying.add('moving');
+  assert.deepEqual(await closeFinished(f.loop), { finished: 6, waiting: 3 });
+  assert.ok([...f.loop.jobs.values()].every(job => !job.dismissedAt), 'counting closes nothing');
+  let changes = 0; f.loop.on('changed', () => changes++);
+  assert.deepEqual(await closeFinished(f.loop, { confirm: true }), { closed: 6 });
+  assert.equal(changes, 1, 'the lists are sent once, not for every task');
+  assert.deepEqual([...f.loop.jobs.values()].filter(job => job.dismissedAt).map(job => job.id), ['expired', 'accepted', 'failed', 'plan', 'replaced', 'seen']);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(f.loop.dir, 'expired.json'), 'utf8')).dismissedBy, 'owner');
+  assert.deepEqual(f.loop.snapshot().map(job => job.id).sort(), ['approval', 'moving', 'queued', 'ready', 'resumable', 'running', 'waits']);
+  f.loop.persist = () => false; add('later', 'failed', old);
+  await assert.rejects(closeFinished(f.loop, { confirm: true }), /could not be closed/);
+  f.loop.jobs.clear(); f.loop.applying.clear();
+});
+
 test('quota stops preserve a worktree and a new provider continues the same task', async t => {
   const f = fixture(t, [{ edit, code: 1, stderr: 'Provider quota exhausted' }, { type: 'implement' }, { code: 0 }]);
   const started = await f.start({ workflow: 'worktree', reviewer: null });

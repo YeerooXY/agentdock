@@ -104,6 +104,7 @@ function claudeAdapter() {
         );
       }
       if (permissions === 'unrestricted') claudeArgs.push('--dangerously-skip-permissions');
+      claudeArgs.push(...ctx.firstArgs || []);
 
       let executable, args;
       if (isWsl) {

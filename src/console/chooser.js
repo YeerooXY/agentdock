@@ -16,7 +16,7 @@ function rememberChoice(provider, accountId) {
   try { localStorage.setItem(RECENT_KEY, JSON.stringify(recent)); } catch { /* order falls back to open consoles */ }
 }
 
-export function consoleChooser({ call, getState, view, providerName, consoleProviders, shellMark, openSetup, projects, openNew, toast }) {
+export function consoleChooser({ call, getState, view, providerName, consoleProviders, startChoices, shellMark, openSetup, projects, openNew, toast }) {
   const $ = selector => document.querySelector(selector);
   const dialog = $('#console-chooser'), form = $('#one-off-console-form');
   let chooserOpener = null, chooserModelRequest = 0;
@@ -38,19 +38,11 @@ export function consoleChooser({ call, getState, view, providerName, consoleProv
   function consoleFeatures(provider) {
     return getState().agents?.find(agent => agent.id === provider)?.consoleFeatures || {};
   }
-  // Agent choices: installed agents only, one row per signed-in Codex or Claude
-  // account, most recently used first.
+  // Agent choices, most recently used first.
   function consoleChoices() {
     const state = getState(), host = state.sshHosts?.find(h => h.id === form.elements.remoteHostId.value);
     if (host) return ['shell', ...(host.agents || [])].map(provider => ({ provider, accountId: '', label: providerName(provider), group: 'On ' + host.name }));
-    const installed = provider => ['shell', 'custom'].includes(provider) || !!state.agents?.find(x => x.id === provider)?.installed || !!state.capabilities?.[provider];
-    const rows = [];
-    for (const provider of consoleProviders().filter(installed)) {
-      const accounts = (state.accounts || []).filter(a => a.provider === provider && !a.unavailableReason && (!a.profile || a.loginCompletedAt));
-      if (accounts.length > 1) for (const a of accounts) rows.push({ provider, accountId: a.id, label: `${providerName(provider)}, ${a.label}` });
-      else rows.push({ provider, accountId: accounts[0]?.id || '', label: providerName(provider) });
-    }
-    const recent = recentChoices();
+    const rows = startChoices(), recent = recentChoices();
     for (const row of rows) {
       const opened = state.sessions.filter(s => s.provider === row.provider && (!row.accountId || (s.accountId || `${s.provider}:default`) === row.accountId)).map(s => s.createdAt || 0);
       row.usedAt = Math.max(recent[`${row.provider}|${row.accountId}`] || 0, ...opened);

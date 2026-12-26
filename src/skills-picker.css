@@ -11,6 +11,13 @@ dialog.skills-picker:not([open]) { display: none }
 .skills-picker .skills-row { width: 100%; display: grid; gap: 3px; text-align: left; padding: 9px 12px; border: 0; border-radius: 10px; background: transparent; color: inherit; transition: background-color 120ms ease }
 .skills-picker .skills-row strong { font-size: 14px; font-weight: 600 }
 .skills-picker .skills-row small { color: var(--muted); font-size: 12px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
-.skills-picker .skills-row:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--accent-pink) 14%, transparent) }
+.skills-picker .skills-row:hover { background: color-mix(in srgb, var(--accent-pink) 14%, transparent) }
+.skills-picker .skills-row:focus-visible { background: color-mix(in srgb, var(--accent-pink) 24%, transparent); box-shadow: none !important }
 .skills-picker .skills-empty { margin: 8px 0; color: var(--muted) }
+/* "Continue in another agent": the same list, with the mark of each agent in front of its two lines. */
+.continue-chat .skills-row { min-height: 52px; grid-template-columns: 22px minmax(0, 1fr); column-gap: 12px; align-items: center }
+.continue-chat .shell-mark { grid-row: 1 / 3 }
+.continue-chat .skills-row > :is(strong, small) { grid-column: 2 }
+.continue-chat .shell-mark .spinner { width: 18px; height: 18px }
+.continue-chat .skills-row.opening { opacity: 1; background: color-mix(in srgb, var(--accent-pink) 14%, transparent) }
 @media (prefers-reduced-motion: reduce) { .skills-picker .skills-row { transition: none } }

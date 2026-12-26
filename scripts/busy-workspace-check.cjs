@@ -31,6 +31,7 @@ const SCREENS = {
   'chat-preview': [['[data-preview-open="preview-start"]']],
   'chat-preview-ideas': [['[data-preview-open="preview-icons"]'], ['[data-preview="earlier"]']],
   'account-menu': [['[data-console-id="session-1"] [data-account-menu-toggle]']],
+  'continue-chat': [['[data-console-id="session-1"] [data-account-menu-toggle]'], ['.account-menu-items:popover-open [data-action="continue-chat"]']],
   'more-tools': [['[data-console-id="session-1"] .console-more-tools > button']],
   chooser: [['.session-card.empty [data-action="new"]', { button: 'right' }]],
   search: [['[data-action="open-search"]']],
@@ -60,10 +61,12 @@ const SCREENS = {
   'settings-models': settings('api-settings'),
   'settings-instructions': settings('instructions'),
   'settings-previews': settings('previews'),
-  'first-run': []
+  'first-run': [],
+  'first-run-bare': [],
+  'projects-empty': [[rail('projects')]]
 };
 // Three consoles in the smallest window have no room for these menus; wide ones hide no tools.
-const WITHOUT = { small: ['account-menu', 'more-tools'], side: ['account-menu', 'more-tools'], wide: ['more-tools'] };
+const WITHOUT = { small: ['account-menu', 'continue-chat', 'more-tools'], side: ['account-menu', 'continue-chat', 'more-tools'], wide: ['more-tools'] };
 // Screens that need another state than the busy one.
 const withPreviews = state => { state.workbench.previews = shownPreviews(state.sessions); };
 const withPlan = stage => state => { state.tasks = [samplePlan(stage), ...state.tasks]; };
@@ -73,6 +76,12 @@ const CHANGES = {
   'chat-previews': withPreviews, 'chat-preview': withPreviews, 'chat-preview-ideas': withPreviews,
   'plan-ready': withPlan('ready'), 'plan-running': withPlan('running'), 'plan-stopped': withPlan('stopped'),
   'first-run': state => { state.settings.setupComplete = false; },
+  // A new PC: no Projects folder, no agents and no Git.
+  'first-run-bare': state => {
+    Object.assign(state, { sessions: [], newFolder: 'C:\\Users\\Alex\\Projects', capabilities: { ...state.capabilities, git: false, codex: false, claude: false }, agents: state.agents.map(agent => ({ ...agent, installed: false, update: null })) });
+    Object.assign(state.settings, { setupComplete: false, consoleDefaults: { ...state.settings.consoleDefaults, cwd: 'C:\\Users\\Alex', provider: 'shell' } });
+  },
+  'projects-empty': state => { Object.assign(state, { projects: [], sessions: [] }); },
   'account-switching': state => {
     for (const [index, session] of state.sessions.slice(0, 2).entries()) Object.assign(session, { switching: true, switchTitle: index ? 'Changing the model settings' : 'Switching to Work', switchStep: index ? 'Reading the model list' : 'Opening the conversation' });
   },
@@ -113,7 +122,7 @@ async function openWorkspace(browser, options, url, errors, change, delay = 0) {
   });
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto(url); await page.locator('.session-grid .session-card[data-console-id]').first().waitFor();
+  await page.goto(url); await page.locator(`.session-grid .session-card${state.sessions.length ? '[data-console-id]' : ''}`).first().waitFor();
   return { context, page, state, calls };
 }
 // Sideways scroll, controls off screen or cut off, text under 11 px and touch targets under 44 px.

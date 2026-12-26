@@ -1,5 +1,6 @@
 'use strict';
 const { verifyTask } = require('./task-verification.cjs');
+const { closeFinished } = require('./task-management.cjs');
 
 function desktopTaskCommands({ tasks, sessions, projects, dialog, getWindow, testMode, workbench }) {
   return {
@@ -17,6 +18,17 @@ function desktopTaskCommands({ tasks, sessions, projects, dialog, getWindow, tes
     'tasks.dismiss': async payload => {
       if (!tasks.dismiss(payload?.id)) throw Error('The task closure could not be saved.');
       return true;
+    },
+    'tasks.closeFinished': async () => {
+      const { finished, waiting } = await closeFinished(tasks);
+      if (!finished) throw Error(waiting ? 'These results are from the last seven days and still wait for you. Close them one by one.' : 'There are no finished tasks to close.');
+      if (!testMode) {
+        const stay = waiting ? ` ${waiting === 1 ? 'One result' : `${waiting} results`} from the last seven days still ${waiting === 1 ? 'waits' : 'wait'} for you and will stay.` : '';
+        const { response } = await dialog.showMessageBox(getWindow(), { type: 'question', buttons: ['Keep them', 'Close tasks'], defaultId: 0, cancelId: 0, noLink: true,
+          message: `Close ${finished === 1 ? '1 finished task' : `${finished} finished tasks`}?`, detail: `They leave this list. Their files and reports stay on this PC.${stay}` });
+        if (response !== 1) return false;
+      }
+      return closeFinished(tasks, { confirm: true });
     },
     'tasks.approvePlan': async payload => tasks.approvePlan(payload),
     'tasks.resume': async payload => tasks.resume(payload?.id, undefined, { other: payload?.other === true }),

@@ -57,7 +57,7 @@ function desktopSystemCommands(h) {
     },
     'docs': async payload => {
       const urls = { codex: 'https://learn.chatgpt.com/docs/codex/cli', claude: 'https://code.claude.com/docs/en/overview', openai: 'https://developers.openai.com/api/docs/pricing', anthropic: 'https://platform.claude.com/docs/en/about-claude/pricing' };
-      Object.assign(urls, { tailscale: 'https://tailscale.com/download', 'mobile-guide': 'https://github.com/YeerooXY/agentdock/blob/main/docs/android-setup.md', 'android-download': 'https://github.com/YeerooXY/agentdock/releases' });
+      Object.assign(urls, { tailscale: 'https://tailscale.com/download', git: 'https://git-scm.com/downloads', 'mobile-guide': 'https://github.com/YeerooXY/agentdock/blob/main/docs/android-setup.md', 'android-download': 'https://github.com/YeerooXY/agentdock/releases' });
       for (const item of integrationDefinitions) urls[item.id] = item.docs;
       for (const item of creativeTools) urls[item.id] = item.docs;
       for (const item of recommendedTools) urls[item.id] = item.docs;

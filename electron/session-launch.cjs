@@ -13,6 +13,7 @@ const { defaultId, inside } = require('./account-profiles.cjs');
 const { shQuote, quote, shellLaunch, programLaunch, customLaunch } = require('./platform.cjs');
 const { cleanWorktree } = require('./worktrees.cjs');
 const { stripInheritedSessionEnv } = require('./agent-env.cjs');
+const { takenOver, firstMessage, typeFirstMessage } = require('./console-handoff.cjs');
 
 function removeEnv(env, names) { const set = new Set(names.map(x => x.toLowerCase())); for (const key of Object.keys(env)) if (set.has(key.toLowerCase())) delete env[key]; }
 function canonical(value) { const result = path.resolve(value).replace(/[\\/]+$/, ''); return process.platform === 'win32' ? result.toLowerCase() : result; }
@@ -86,7 +87,8 @@ class SessionLauncher {
     const playtimeDataDir = raw.playtimeDataDir == null ? undefined : h.playtimeDirectory(raw.playtimeDataDir);
     const summary = purpose === 'agent' && h.getHub() ? h.getHub().summary({ projectId: raw.projectId, knowledgeEnabled: h.getHub().knowledgeEnabled?.(raw.projectId) === true }) + (h.getProjects()?.chatSummary({ projectId: raw.projectId, name, cwd }) || '') + h.studyContext({ cwd, playtimeDataDir, purpose, provider: raw.provider, projectId: raw.projectId || null }) : '';
     const summaryPath = purpose === 'agent' && h.getHub() ? path.join(dir, 'PADDOCK.md') : undefined;
-    const initialContext = summary + require('./console-handoff.cjs').handoffText(raw.handoff);
+    const initialContext = summary + takenOver(raw);
+    const message = raw.continues && cliAgents.get(raw.provider)?.message;
     if (summaryPath) { fs.writeFileSync(summaryPath, initialContext, { mode: 0o600 }); h.contexts.set(id, initialContext); }
     const helper = h.getRuntime()?.event || path.join(__dirname, 'agent-event.cjs');
     const node = h.getRuntime()?.node || h.findProgram('node.exe') || h.findProgram('node');
@@ -99,6 +101,7 @@ class SessionLauncher {
     const adapterCtx = {
       purpose, model, resumeId, resumePath, resumeModel, resumeEffort,
       permissions, account, node, helper, summary: initialContext, summaryPath,
+      firstArgs: message ? [...message, firstMessage(raw.continues)] : [],
       mcpConfig, dir, cwd, isWsl, claudeInstall,
       hub: !!h.getHub(), codexScrollback: () => h.codexScrollback(),
       nativeCodex: () => h.nativeCodex(), programLaunch, prepareCli,
@@ -160,12 +163,14 @@ class SessionLauncher {
     const session = { id, consoleKey, projectId: raw.projectId || null, ...(cleanWorktree(raw.worktree) ? { worktree: cleanWorktree(raw.worktree) } : {}), slot, width, height, name, nameMode, cwd, provider: raw.provider, permissions, launchModel: resumeModel || model, command: raw.provider === 'custom' ? raw.command : '', accountId: selectedAccountId, accountLabel: account?.label || null, accountConfigDir: account?.configDir || null, launchId, purpose, switching: false, draftSupported: !!bridge, ...strategy.sessionFields({ install: claudeInstall, wsl: isWsl }), editorRoots, state: 'open', alive: true, ...size, createdAt: Date.now(), updatedAt: Date.now(), terminal, buffer: '', sequence: 0, usage: null, providerSessionId: resumeId };
     session.launchEffort = resumeEffort;
     if (raw.handoff) session.handoff = raw.handoff;
+    if (raw.continues) session.continues = raw.continues;
     if (resumeModel) { session.model = resumeModel; session.modelId = resumeModel; session.settingsAt = Date.now(); }
     if (playtimeDataDir) session.playtimeDataDir = playtimeDataDir;
     if (trackingWarning) session.buffer = trackingWarning;
     if (!stage) h.items.set(id, session);
     else h.pendingStages.set(launchId, session);
     h.events.bindAgent(session, { resumeId });
+    if (raw.continues && !message) void typeFirstMessage(session, firstMessage(raw.continues), { write: text => h.write(id, text) }).catch(() => {});
     if (!stage) h.emit('changed');
     return stage ? publicSession(session) : h.listItem(id);
   }

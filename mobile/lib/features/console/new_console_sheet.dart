@@ -174,7 +174,7 @@ class _NewConsoleSheetState extends State<NewConsoleSheet> {
     left.text,
     style: TextStyle(
       fontSize: 12,
-      color: (left.left ?? 100) <= 10 ? pink : muted,
+      color: (left.left ?? 100) <= lowPercent ? pink : muted,
     ),
   );
 
@@ -183,7 +183,7 @@ class _NewConsoleSheetState extends State<NewConsoleSheet> {
     if (accounts.length == 1) {
       final left = _left(accounts.single);
       return [
-        if (left.text != limitsUnknown)
+        if (![limitsUnknown, limitsUnreadable].contains(left.text))
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
             child: _leftText(left),

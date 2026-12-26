@@ -14,6 +14,7 @@ const fixture = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" hre
   import { consoleChooser } from './src/console/chooser.js';
   import { applyTheme } from './src/ui/theme-sync.js';
   import { formSubmitter } from './src/ui/form-submit.js';
+  import { providerNames } from './src/ui/providers.js';
   const project = { id: 'notes', name: 'Notes', folders: [{ path: 'C:/Projects/Notes', label: 'Notes' }, { path: 'C:/Projects/Notes/site', label: 'Website' }] };
   const state = {
     settings: { trimStyle: new URL(location.href).searchParams.get('theme'), panelStars: false, agentPermissions: 'unrestricted',
@@ -21,14 +22,13 @@ const fixture = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" hre
     agents: [{ id: 'codex', installed: true, consoleFeatures: { model: true, permissions: true, modelChoices: true } }],
     sessions: [], projects: [], limits: [], sshHosts: [{ id: 'server', name: 'Server', folder: '/work', agents: ['codex'] }]
   };
-  const consoleProviders = () => ['codex', 'shell', 'custom'];
-  const providerName = id => ({ codex: 'Codex', shell: 'Shell', custom: 'Custom command' })[id];
+  const { providerName, consoleProviders, startChoices } = providerNames(() => state);
   mountShell(document.querySelector('#app'), { consoleProviders, providerName });
   applyTheme(state, { appearance: { syncSettings() {} }, lightingChanged() {} });
   document.querySelector('#consoles-page').hidden = false;
   document.querySelector('.session-grid').innerHTML = '<button type="button" data-action="new" data-slot="1">New console</button>';
   const form = document.querySelector('#one-off-console-form');
-  const chooser = consoleChooser({ getState: () => state, view: {}, consoleProviders, providerName,
+  const chooser = consoleChooser({ getState: () => state, view: {}, consoleProviders, providerName, startChoices,
     shellMark: id => '<span class="fixture-mark">' + (id === 'codex' ? 'C' : '&gt;') + '</span>',
     call: async () => [{ id: 'fixture-mini', name: 'Fixture Mini' }],
     projects: () => ({ edit: (_id, done) => { state.projects = [project]; setTimeout(() => done(project), 50); } }),
@@ -136,7 +136,7 @@ test('chooser preserves keyboard, folder and agent behavior with reduced motion'
     await chooser.locator('[name=remoteHostId]').selectOption('');
     await chooser.locator('[name=projectId]').selectOption('');
     await chooser.locator('.shell-picker-trigger').click();
-    await chooser.getByRole('button', { name: 'Custom command' }).click();
+    await chooser.locator('.shell-picker-options [data-choice]').filter({ hasText: 'Custom' }).click();
     assert.equal(await focus('.shell-picker-trigger'), true);
     await chooser.locator('[name=command]').fill('run-local');
     assert.equal(await chooser.locator('#one-off-permissions').isVisible(), true);

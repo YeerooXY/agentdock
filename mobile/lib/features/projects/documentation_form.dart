@@ -5,24 +5,6 @@ import '../../dock_client.dart';
 import '../../dock_style.dart';
 import 'documentation.dart';
 
-/// A button's icon, or the spinner while its action runs.
-class DocumentBusyIcon extends StatelessWidget {
-  const DocumentBusyIcon(this.icon, {super.key, required this.busy});
-  final IconData icon;
-  final bool busy;
-
-  @override
-  Widget build(BuildContext context) => busy
-      ? SizedBox.square(
-          dimension: 18,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: IconTheme.of(context).color,
-          ),
-        )
-      : Icon(icon);
-}
-
 /// Who writes, from which folder and with what wishes.
 class DocumentationForm extends StatelessWidget {
   const DocumentationForm({
@@ -147,7 +129,7 @@ class DocumentationForm extends StatelessWidget {
         const SizedBox(height: 14),
         FilledButton.icon(
           onPressed: onSubmit,
-          icon: DocumentBusyIcon(Icons.edit_note, busy: busy),
+          icon: BusyIcon(Icons.edit_note, busy: busy),
           label: Text(
             again ? 'Write a new version' : 'Write the documentation',
           ),

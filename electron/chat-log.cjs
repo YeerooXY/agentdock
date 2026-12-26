@@ -4,6 +4,8 @@ const { requestDigest } = require('./request-digest.cjs');
 const { TEXT, clip, resultText, outputText, printedStep, askedQuestions, givenAnswers, planText, requestText, previewId, toolStep, codexStep, finishedStep } = require('./chat-steps.cjs');
 
 const KEEP = 300;
+// The notes of Claude Code, without its reminders and what it tells itself after them.
+const ownNotes = text => text.replace(/<system-reminder>[\s\S]*?<\/system-reminder>\s*/g, '').split('\n\nIf you need specific details from before compaction')[0].trim();
 // Context that an agent adds in the person's name (instructions, reminders, command echoes) is not chat. Newer versions
 // say whether the person wrote a message; older ones leave only its first characters to go by.
 const INTERRUPTED = /^\s*\[Request interrupted/;
@@ -37,13 +39,15 @@ class ChatLog {
     this.calls = new Map(); this.done = new Set(); this.cells = new Map(); this.unfilled = new Set(); this.current = null;
     // Whether this is the record of another agent that the main one started.
     this.agent = false;
+    // How many items stay, and the notes the agent made in place of older ones.
+    this.keep = KEEP; this.notes = null;
     this.file = null; this.offset = 0; this.cut = false; this.failedAt = 0; this.reading = null;
   }
   put(id, fields) {
     let item = this.items.get(id);
     if (!item) {
       item = { id, n: ++this.n }; this.items.set(id, item); this.order.push(id);
-      while (this.order.length > KEEP) { const old = this.order.shift(); this.items.delete(old); }
+      while (this.order.length > this.keep) { const old = this.order.shift(); this.items.delete(old); }
     }
     Object.assign(item, fields, { rev: ++this.rev });
     return item;
@@ -66,7 +70,8 @@ class ChatLog {
     this.cells.clear(); this.current = null;
   }
   claude(entry, at) {
-    if (!!entry.isSidechain !== this.agent || entry.isMeta || entry.isCompactSummary) return;
+    if (!!entry.isSidechain !== this.agent || entry.isMeta) return;
+    if (entry.isCompactSummary) { this.notes = { n: this.n, text: ownNotes(resultText(entry.message?.content)) }; return; }
     if (entry.type === 'attachment') {
       // A message sent while the agent was working.
       const sent = entry.attachment;

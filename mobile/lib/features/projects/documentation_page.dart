@@ -201,7 +201,7 @@ class _DocumentationPageState extends State<DocumentationPage> {
   );
 
   Widget get _pdfIcon =>
-      DocumentBusyIcon(Icons.picture_as_pdf_outlined, busy: busy == 'open');
+      BusyIcon(Icons.picture_as_pdf_outlined, busy: busy == 'open');
 
   Widget _heading(String text) => Padding(
     padding: const EdgeInsets.only(top: 20, bottom: 8),
@@ -268,7 +268,7 @@ class _DocumentationPageState extends State<DocumentationPage> {
                 else
                   OutlinedButton.icon(
                     onPressed: () => write(update: true),
-                    icon: DocumentBusyIcon(
+                    icon: BusyIcon(
                       Icons.refresh,
                       busy: busy == 'update',
                     ),
@@ -363,7 +363,7 @@ class _DocumentationPageState extends State<DocumentationPage> {
               const SizedBox(height: 10),
               OutlinedButton.icon(
                 onPressed: stop,
-                icon: DocumentBusyIcon(Icons.stop, busy: busy == 'stop'),
+                icon: BusyIcon(Icons.stop, busy: busy == 'stop'),
                 label: const Text('Stop'),
               ),
             ],

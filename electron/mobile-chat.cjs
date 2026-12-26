@@ -12,6 +12,8 @@ const { screenText, asksAbout } = require('./terminal-screen.cjs');
 const FIRST = 200;
 // The first read starts this far from the end; long records stay fast.
 const TAIL = 16 * 1024 * 1024, READ_LIMIT = 16 * 1024 * 1024, RETRY_MS = 3000;
+// Enough for a long chat, and for the start of one that does not fit.
+const WHOLE = 4000, START = 1024 * 1024;
 const PROVIDERS = new Set(['claude', 'codex']);
 
 /** The console's conversation file, found with the account switcher's checks. */
@@ -89,6 +91,22 @@ class ChatTranscripts {
     const asked = (await this.openCalls(session)).findLast(call => call.questions);
     return asked ? asked.questions.map(x => ({ ...x, question: this.redact(x.question), header: this.redact(x.header),
       options: x.options.map(y => ({ label: this.redact(y.label), description: this.redact(y.description) })) })) : null;
+  }
+  /** The whole chat at once, for another agent that goes on with it, or null without a record. Nothing of it is kept. */
+  async whole(session) {
+    if (!chatAvailable(session) || !session.providerSessionId) return null;
+    const log = Object.assign(new ChatLog('', session.cwd, session.createdAt), { keep: WHOLE });
+    await this.load(log, session);
+    if (!log.file) return null;
+    const items = log.order.map(id => log.items.get(id)), written = list => list.find(item => item.kind === 'user')?.text;
+    let first = written(items);
+    if (log.cut || log.n > items.length) {
+      const start = new ChatLog('', session.cwd, session.createdAt), handle = await fs.open(log.file, 'r');
+      try { const { buffer, bytesRead } = await handle.read(Buffer.alloc(START), 0, START, 0); start.parse(buffer.subarray(0, bytesRead), session.provider, 0); }
+      finally { await handle.close(); }
+      first = written([...start.items.values()]) || first;
+    }
+    return { items: items.filter(item => item.n > (log.notes?.n || 0)), first: first || '', notes: log.notes?.text || '' };
   }
   async read(session, { epoch, after = 0 } = {}) {
     if (!chatAvailable(session)) return { available: false, reason: 'unsupported' };

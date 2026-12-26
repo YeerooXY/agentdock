@@ -4,7 +4,6 @@ import '../../dock_client.dart';
 import '../../dock_style.dart';
 import 'document_files.dart';
 import 'documentation.dart';
-import 'documentation_form.dart';
 
 Future<void> shareDocumentation(
   BuildContext context,
@@ -169,7 +168,7 @@ class _ShareSheetState extends State<_ShareSheet> {
             ),
           FilledButton.icon(
             onPressed: share,
-            icon: DocumentBusyIcon(Icons.share_outlined, busy: making),
+            icon: BusyIcon(Icons.share_outlined, busy: making),
             label: Text(making ? 'Making the PDF' : 'Choose an app'),
           ),
         ],

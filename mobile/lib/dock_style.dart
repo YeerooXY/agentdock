@@ -125,3 +125,21 @@ class DockSendButton extends StatelessWidget {
     ),
   );
 }
+
+/// A button's icon, or the spinner while its action runs.
+class BusyIcon extends StatelessWidget {
+  const BusyIcon(this.icon, {super.key, required this.busy});
+  final IconData icon;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) => busy
+      ? SizedBox.square(
+          dimension: 18,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: IconTheme.of(context).color,
+          ),
+        )
+      : Icon(icon);
+}

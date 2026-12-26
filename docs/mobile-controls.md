@@ -37,6 +37,7 @@ Tap the chat name to switch consoles or choose **New console**. New consoles can
 
 The **More options (⋮)** menu itself lists the accounts of the console and:
 
+- **Continue in another agent:** lists every agent and account on the PC with what it has left. Your choice opens in the same folder, reads this chat and goes on with it. The old console stays open. Some agents ask something first; the question is in their terminal. When the first message waits in the box of the program, press **Enter** under **Terminal keys**.
 - **Show terminal** or **Show chat**.
 - **Type directly in terminal:** explicitly opens the keyboard for terminal interaction. Touching or scrolling output dismisses it; scrolling never requests keyboard focus.
 - **Close console:** asks before stopping that console.
@@ -84,7 +85,7 @@ Each action sends one input to the original console. Controls stop after switchi
 
 ## Usage, devices and notifications
 
-Usage shows remaining allowance separately for each account window, with provider icons/colors, reset times and refresh. Missing values remain Unknown and stale readings stay marked. A reset time alone never refills the meter. Claude supplies subscription usage through its status-line callback, normally after a response; signing in alone does not produce usage percentages. API amounts remain estimated spending.
+Usage shows remaining allowance separately for each account window, with provider icons/colors, reset times and refresh. Missing values remain Unknown and stale readings stay marked. Once the account of a console has 10% or less left, a card above the message box offers **Switch to** another account and **Use another agent**. It can be closed and comes back when the account is used up. A reset time alone never refills the meter. Claude supplies subscription usage through its status-line callback, normally after a response; signing in alone does not produce usage percentages. API amounts remain estimated spending.
 
 **Usage** shows account allowances and API estimates. **Settings → Devices** manages computers and phone names. **Settings → General → Stay connected** turns on alerts and shows a permanent Android notification. Power saving can delay them. **Settings → Appearance** controls text size. The API, Keys, Tools and Instructions categories show the selected PC's configuration; edit those settings on the PC. Key values and connection bindings stay on the PC. [Android setup](android-setup.md).
 

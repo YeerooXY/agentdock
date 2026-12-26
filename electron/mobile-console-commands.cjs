@@ -3,6 +3,7 @@ const { consoleChoices, mobileLaunch, consoleFiles, worktreeRoot } = require('./
 const { prepareWorktree } = require('./worktrees.cjs');
 const { consoleFeaturesFor } = require('./providers/index.cjs');
 const { consoleSkills } = require('./console-skills.cjs');
+const { continueChat } = require('./console-handoff.cjs');
 
 // Console and worker mutations. Selection, launch/account identity and phone
 // authorization are checked again around asynchronous boundaries.
@@ -47,6 +48,11 @@ function mobileConsoleCommands(h) {
       }
       const { accountId, ...options } = launch;
       return h.sessions.create(options, accountId ? { accountId } : undefined);
+    },
+    'console.continue': async (client, payload) => {
+      const session = currentManagedSession(h, client, payload);
+      const { provider, accountId } = mobileLaunch(h.sessions, {}, { agent: payload.agent, accountId: payload.accountId });
+      return continueChat(h.sessions, h.continuedChats, { id: session.id, launchId: session.launchId, provider, accountId });
     },
     'console.chat': (client, payload) => fromChat(client, payload, session => h.chat.read(session, { epoch: payload.epoch, after: payload.after })),
     'console.question': (client, payload) => fromChat(client, payload, async session => ({ questions: await h.chat.question(session), request: await h.chat.request(session) })),

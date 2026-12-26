@@ -73,8 +73,11 @@ function validate(adapter, file) {
     check(catalog.windowsBuild === undefined || Number.isInteger(catalog.windowsBuild), id, 'windowsBuild must be an integer');
   }
   check(plain(launch), id, 'launch must be an object');
-  only(launch, ['args', 'modelFlag', 'unrestricted', 'mcp'], id, 'launch');
-  for (const key of ['args', 'unrestricted']) check(launch[key] === undefined || strings(launch[key]), id, `launch.${key} must be strings`);
+  // `message` is what stands before the first message of a new console. Without it the program takes none.
+  // `resultBytes` is how long the answer of a tool may be before the program cuts out its middle.
+  only(launch, ['args', 'modelFlag', 'unrestricted', 'mcp', 'message', 'resultBytes'], id, 'launch');
+  check(launch.resultBytes === undefined || Number.isInteger(launch.resultBytes), id, 'launch.resultBytes must be an integer');
+  for (const key of ['args', 'unrestricted', 'message']) check(launch[key] === undefined || strings(launch[key]), id, `launch.${key} must be strings`);
   for (const key of ['modelFlag', 'mcp']) check(launch[key] === undefined || text(launch[key]), id, `launch.${key} must be text`);
   check(catalog !== null || Object.keys(launch).length === 0, id, 'a provider without a CLI has no launch settings');
   if (accounts !== null) {
@@ -123,6 +126,8 @@ function deriveCatalog(adapters) {
     if (launch.args) entry.args = [...launch.args];
     if (launch.modelFlag) entry.model = launch.modelFlag;
     if (launch.mcp) entry.mcp = launch.mcp;
+    if (launch.message) entry.message = [...launch.message];
+    if (launch.resultBytes) entry.resultBytes = launch.resultBytes;
     if (catalog.native) entry.native = true;
     if (catalog.windowsBuild) entry.windowsBuild = catalog.windowsBuild;
     if (launch.unrestricted) entry.unrestricted = [...launch.unrestricted];

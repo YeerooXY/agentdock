@@ -16,7 +16,7 @@ module.exports = {
     auth: 'Sign in with ChatGPT in your console.',
     native: true
   },
-  launch: {},
+  launch: { message: [], resultBytes: 9500 },
   accounts: {
     isolation: {
       env: 'CODEX_HOME',

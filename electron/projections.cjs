@@ -167,7 +167,7 @@ function slicesFromLegacy(raw, onError = (slice, error) => { throw error; }) {
   const builders = {
     shell: () => ({ platform: raw.platform, mode: raw.mode, transitioning: raw.transitioning, trayHidden: raw.trayHidden, grid: raw.grid,
       storageError: raw.storageError, workspaceError: raw.workspaceError, shortcutAvailable: raw.shortcutAvailable, safeMode: raw.safeMode,
-      startupNotices: raw.startupNotices, defaultFolder: raw.defaultFolder, version: raw.version, capabilities: raw.capabilities }),
+      startupNotices: raw.startupNotices, newFolder: raw.newFolder, version: raw.version, capabilities: raw.capabilities }),
     preferences: () => (raw.settings),
     sessions: () => (toCollection(raw.sessions || [])),
     panels: () => (toCollection(raw.codePanels || [], { meta: { codeRevision: raw.codeRevision } })),

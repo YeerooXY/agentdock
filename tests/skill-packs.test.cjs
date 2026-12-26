@@ -155,9 +155,10 @@ test('a failed catalog download leaves no target installation and releases the b
   assert.equal(skills.list().find(x => x.id === 'catalog-demo').downloadable, true);
 });
 
-test('the bundled web-ux-ui pack is valid and carries no personal or third-party screenshot content', () => {
+test('the bundled web-ux-ui pack is valid and carries no personal or third-party screenshot content', t => {
   const dir = path.join(__dirname, '..', 'skills', 'web-ux-ui');
-  const skills = new SkillPacks(fs.mkdtempSync(path.join(os.tmpdir(), 'dock-skills-real-')), { home: os.tmpdir(), bundled: path.join(__dirname, '..', 'skills') });
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dock-skills-real-')); t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const skills = new SkillPacks(root, { home: root, bundled: path.join(__dirname, '..', 'skills') });
   assert.ok(skills.packs().some(x => x.id === 'web-ux-ui' && x.source === 'bundled'));
   const files = fs.readdirSync(dir, { recursive: true }).map(x => x.replaceAll('\\', '/'));
   assert.equal(files.some(x => /\.(png|jpe?g|pdf)$/i.test(x)), false);

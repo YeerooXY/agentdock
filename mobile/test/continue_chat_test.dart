@@ -1,0 +1,284 @@
+import 'dart:async';
+
+import 'package:agent_dock_mobile/app/dock_app.dart';
+import 'package:agent_dock_mobile/core/protocol/request_tracker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'account_switch_test.dart' show openMenu, switchable, update;
+import 'widget_test.dart' show FakeDock;
+
+Map<String, dynamic> account(
+  String id,
+  num? used, {
+  String status = 'current',
+}) => {
+  'id': id,
+  'provider': id.split(':').first,
+  'check': {'status': status},
+  'windows': [
+    if (used != null) {'label': 'Weekly', 'usedPercent': used},
+  ],
+};
+
+/// A Codex console whose PC offers other agents: Claude Code with two accounts,
+/// Kiro, Grok without readable limits, and one that is not installed.
+FakeDock elsewhere({num used = 40, Map<String, dynamic> extra = const {}}) {
+  final c = switchable(extra: {'switchMethod': 'resume', ...extra});
+  c.state['capabilities'] = ['console.continue', 'console.manage'];
+  c.state['usage'] = [
+    account('codex:alpha', used),
+    account('codex:beta', 30),
+    account('claude:default', 100),
+    account('claude:work', 25),
+    account('kiro:default', 55),
+    account('grok:default', null, status: 'unsupported'),
+    account('cursor:default', null, status: 'sign-in'),
+  ];
+  Map<String, dynamic> agent(
+    String id,
+    String name,
+    Map<String, String> accounts, {
+    bool installed = true,
+  }) => {
+    'id': id,
+    'name': name,
+    'installed': installed,
+    'accounts': [
+      for (final entry in accounts.entries)
+        {'id': entry.key, 'label': entry.value},
+    ],
+  };
+  c.requestResults['console.agents'] = {
+    'agents': [
+      agent('codex', 'Codex', {'codex:alpha': 'Alpha', 'codex:beta': 'Beta'}),
+      agent('claude', 'Claude Code', {
+        'claude:default': 'Default',
+        'claude:work': 'Work',
+      }),
+      agent('cursor', 'Cursor', {'cursor:default': 'Cursor'}),
+      agent('grok', 'Grok CLI', {}),
+      agent('kiro', 'Kiro', {'kiro:default': 'Kiro'}),
+      agent('qwen', 'Qwen Code', {}, installed: false),
+    ],
+  };
+  return c;
+}
+
+const title = 'Continue in another agent';
+
+Future<void> openSheet(WidgetTester tester, FakeDock c) async {
+  addTearDown(c.dispose);
+  await tester.pumpWidget(DockApp(client: c));
+  await openMenu(tester);
+  await tester.tap(find.text(title));
+  await tester.pumpAndSettle();
+}
+
+List<String> rows(WidgetTester tester) => [
+  for (final tile in tester.widgetList<ListTile>(find.byType(ListTile)))
+    '${(tile.title! as Text).data}: ${((tile.subtitle! as Semantics).child! as Text).data}',
+];
+
+void main() {
+  test('opening an agent may take a while on the PC', () {
+    expect(
+      RequestTracker.timeout('console.continue'),
+      const Duration(minutes: 2),
+    );
+  });
+
+  testWidgets('the chat goes on in the agent that is tapped', (tester) async {
+    final c = elsewhere();
+    await openSheet(tester, c);
+    // The most left first, a used-up account last. Beta is in the menu, where switching keeps the chat itself.
+    expect(rows(tester), [
+      'Claude Code, Work: 75% left (Weekly)',
+      'Kiro: 45% left (Weekly)',
+      'Grok CLI: Limits unknown',
+      'Cursor: Sign in needed',
+      'Claude Code, Default: Used up (Weekly)',
+    ]);
+    final answer = Completer<void>();
+    c.onRequest = (method, _) async {
+      if (method == 'console.continue') await answer.future;
+    };
+    await tester.tap(find.text('Kiro'));
+    await tester.pump();
+    expect(find.text('Opening…'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await tester.tap(find.text('Grok CLI'));
+    await tester.pump();
+    expect(c.calls.where((call) => call == 'console.continue'), hasLength(1));
+    expect(c.payloads[c.calls.indexOf('console.continue')], {
+      'id': 'one',
+      'consoleKey': 'stable-console',
+      'launchId': 'launch-a',
+      'agent': 'kiro',
+      'accountId': 'kiro:default',
+    });
+    // Refused: the reason stands in the list, and another agent can be chosen.
+    answer.completeError(StateError('Nothing was said in this chat yet.'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing was said in this chat yet.'), findsOneWidget);
+    expect(find.text('Opening…'), findsNothing);
+    c.onRequest = null;
+    c.requestResults['console.continue'] = <String, dynamic>{
+      'id': 'next',
+      'waits': false,
+    };
+    await tester.tap(find.text('Grok CLI'));
+    await tester.pumpAndSettle();
+    expect(c.payloads[c.calls.lastIndexOf('console.continue')]['agent'], 'grok');
+    expect(find.text(title), findsNothing);
+    expect(c.selected, 'next');
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('a first message that waits is named, and a working console warns', (
+    tester,
+  ) async {
+    final c = elsewhere(extra: {'state': 'active', 'draftSupported': false});
+    c.requestResults['console.continue'] = <String, dynamic>{
+      'id': 'next',
+      'waits': true,
+    };
+    await openSheet(tester, c);
+    expect(find.textContaining('This console is still working.'), findsOneWidget);
+    // Without switching, another account of the same agent is a way to go on.
+    expect(rows(tester).take(2), [
+      'Claude Code, Work: 75% left (Weekly)',
+      'Codex, Beta: 70% left (Weekly)',
+    ]);
+    await tester.tap(find.text('Codex, Beta'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'When Codex, Beta is ready, the first message stands in its box. Press Enter to send it.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a list that cannot load offers another try', (tester) async {
+    final c = elsewhere();
+    c.onRequest = (method, _) async {
+      if (method == 'console.agents') throw StateError('Timed out');
+    };
+    await openSheet(tester, c);
+    expect(find.text('Could not load the agents.'), findsOneWidget);
+    c.onRequest = null;
+    c.requestResults['console.agents'] = {'agents': <Object>[]};
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No other agent is installed on your PC.'), findsOneWidget);
+  });
+
+  testWidgets('a sheet closed while it opens still tells the result', (
+    tester,
+  ) async {
+    final c = elsewhere(), answer = Completer<void>();
+    c.requestResults['console.continue'] = <String, dynamic>{
+      'id': 'next',
+      'waits': false,
+    };
+    await openSheet(tester, c);
+    c.onRequest = (method, _) async {
+      if (method == 'console.continue') await answer.future;
+    };
+    await tester.tap(find.text('Kiro'));
+    await tester.pump();
+    await tester.tapAt(const Offset(10, 10));
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('Opening…'), findsNothing);
+    answer.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Kiro opened in a new console.'), findsOneWidget);
+    expect(c.selected, 'one');
+  });
+
+  testWidgets('only agent chats on a PC that offers it can go on elsewhere', (
+    tester,
+  ) async {
+    final c = elsewhere();
+    addTearDown(c.dispose);
+    await tester.pumpWidget(DockApp(client: c));
+    Future<int> offered(Map<String, dynamic> fields) async {
+      update(c, fields);
+      await tester.pump();
+      await openMenu(tester);
+      final found = find.text(title).evaluate().length;
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      return found;
+    }
+
+    expect(await offered({}), 1);
+    expect(await offered({'provider': 'shell'}), 0);
+    expect(await offered({'provider': 'kiro', 'remote': {'host': 'x'}}), 0);
+    expect(await offered({'remote': null, 'purpose': 'setup'}), 0);
+    c.state['capabilities'] = ['console.manage'];
+    expect(await offered({'purpose': 'agent'}), 0);
+  });
+
+  testWidgets('a nearly used-up account shows the ways to go on', (
+    tester,
+  ) async {
+    final c = elsewhere(used: 50), card = find.byKey(const ValueKey('low-usage'));
+    addTearDown(c.dispose);
+    await tester.pumpWidget(DockApp(client: c));
+    await tester.pumpAndSettle();
+    expect(card, findsNothing);
+    void use(num used) {
+      c.state['usage'] = [
+        account('codex:alpha', used),
+        ...(c.state['usage'] as List).skip(1),
+      ];
+      c.notifyListeners();
+    }
+
+    use(94);
+    await tester.pumpAndSettle();
+    Finder inCard(String text) =>
+        find.descendant(of: card, matching: find.text(text));
+    expect(inCard('6% left (Weekly)'), findsOneWidget);
+    await tester.tap(inCard('Switch to Beta'));
+    await tester.pumpAndSettle();
+    expect(
+      c.payloads[c.calls.indexOf('console.switch')]['targetAccountId'],
+      'codex:beta',
+    );
+    // The message about it stands over the card for a moment.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.tap(inCard('Use another agent'));
+    await tester.pumpAndSettle();
+    expect(find.text('Claude Code, Work'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    // Closed, it stays away until the account is used up.
+    await tester.tap(find.byTooltip('Close limit notice'));
+    await tester.pumpAndSettle();
+    expect(card, findsNothing);
+    use(97);
+    await tester.pumpAndSettle();
+    expect(card, findsNothing);
+    use(100);
+    await tester.pumpAndSettle();
+    expect(inCard('Used up (Weekly)'), findsOneWidget);
+    // Nothing to switch to while a reply runs; another agent can still take over.
+    update(c, {'switchBlock': 'Wait until the current reply is finished.'});
+    await tester.pumpAndSettle();
+    expect(inCard('Switch to Beta'), findsNothing);
+    expect(inCard('Use another agent'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close limit notice'));
+    use(5);
+    await tester.pumpAndSettle();
+    use(100);
+    await tester.pumpAndSettle();
+    expect(card, findsOneWidget, reason: 'the next time it runs out');
+  });
+}

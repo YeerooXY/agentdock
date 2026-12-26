@@ -4,7 +4,6 @@ import '../../dock_client.dart';
 import '../../dock_style.dart';
 import '../console/console_chat_items.dart';
 import 'document_files.dart';
-import 'documentation_form.dart';
 
 /// One part to read, with the parts it leads to.
 class DocumentPartPage extends StatefulWidget {
@@ -76,7 +75,7 @@ class _DocumentPartPageState extends State<DocumentPartPage> {
             IconButton(
               tooltip: making ? 'Making the PDF' : 'Open this part as PDF',
               onPressed: openPdf,
-              icon: DocumentBusyIcon(
+              icon: BusyIcon(
                 Icons.picture_as_pdf_outlined,
                 busy: making,
               ),

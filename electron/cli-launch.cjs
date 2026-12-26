@@ -4,6 +4,7 @@ const { byId } = require('./cli-catalog.cjs');
 const { atomicJson, readJson } = require('./storage.cjs');
 const { moveFile } = require('./move-file.cjs');
 const { STRATA_MODEL, strataConfig } = require('./local-models.cjs');
+const { READ_ONLY } = require('./tool-contract.cjs');
 const bridgeVariables = ['PADDOCK_BRIDGE_URL', 'PADDOCK_BRIDGE_TOKEN', 'PADDOCK_INSTRUCTIONS'];
 function bridgeConfig(runtime, syntax = 'shell') {
   const config = { command: runtime.node, args: [runtime.tools] };
@@ -74,7 +75,7 @@ function prepareCli(id, { directory, runtime, summary, summaryPath, home = os.ho
     atomicJson(mcpFile, { mcpServers: { paddock: { type: 'local', ...bridgeConfig(runtime), tools: ['*'] } } });
     fs.writeFileSync(path.join(directory, 'AGENTS.md'), summary, { mode: 0o600 });
     env.COPILOT_CUSTOM_INSTRUCTIONS_DIRS = [process.env.COPILOT_CUSTOM_INSTRUCTIONS_DIRS, directory].filter(Boolean).join(',');
-    args.push('--additional-mcp-config', '@' + mcpFile);
+    args.push('--additional-mcp-config', '@' + mcpFile, ...READ_ONLY.map(tool => `--allow-tool=paddock(${tool})`));
   } else if (id === 'cline') {
     // A shared Cline hub retains the environment of its first console. Keep
     // this launch local so its MCP child inherits this console's bridge grant.
@@ -93,12 +94,13 @@ function prepareCli(id, { directory, runtime, summary, summaryPath, home = os.ho
     // Extra accounts keep their MCP configuration in their own folder.
     const userMcp = id === 'pi' && configDir ? path.join(configDir, 'mcp.json') : id === 'grok' && configDir ? path.join(configDir, 'config.toml')
       : path.join(home, id === 'kimi' ? '.kimi-code/mcp.json' : agent.mcp);
-    saveManagedMcp(userMcp, bridgeConfig(runtime, syntax));
+    // Pi names the tools of a server to its model only when they are direct.
+    saveManagedMcp(userMcp, { ...bridgeConfig(runtime, syntax), ...(id === 'pi' ? { exposure: 'direct' } : {}) });
     if (id === 'antigravity') {
       require('./antigravity-session.cjs').prepareAntigravityTracking(home, runtime);
       env.PADDOCK_CLI_PROVIDER = 'antigravity';
     }
-    if (id === 'grok') args.push('--rules', `Before each task, call paddock dock_context for shared instructions and tools. Shared instructions are also in ${summaryPath}.`);
+    if (id === 'grok') args.push(...READ_ONLY.flatMap(tool => ['--allow', `MCPTool(paddock__${tool})`]), '--rules', `Before each task, call paddock dock_context for shared instructions and tools. Shared instructions are also in ${summaryPath}.`);
     if (id === 'kiro') {
       // Kiro V3's headless permission matcher uses action IDs, not the
       // display selectors (@paddock/tool). Grant only our three bridge tools;

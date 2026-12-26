@@ -18,6 +18,7 @@ function cliAdapter({ resumeFlag } = {}) {
           ? prepareCli(provider, { directory: dir, runtime: { ...runtime, node, tools: bridgeHelper }, summary, summaryPath, home: agentHome, configDir: account?.profile ? account.configDir : null, model, permissions, profiles: profiles || [] })
           : { args: [...(agent.args || []), ...(model && agent.model ? [agent.model, model] : [])], env: {} };
         if (resumeFlag && resumeId) prepared.args.push(resumeFlag, resumeId);
+        prepared.args.push(...ctx.firstArgs || []);
         const { executable, args } = programLaunch(program, prepared.args, { bypass: true });
         return { executable, args, env: prepared.env };
       }

@@ -106,7 +106,7 @@ List<Map<dynamic, dynamic>> sortedUsageWindows(List<Map<dynamic, dynamic>> windo
 }
 
 const _usageStatus = {
-  'sign-in': 'Sign in needed', 'missing-key': 'Add key', 'not-installed': 'Not installed',
+  'sign-in': signInNeeded, 'missing-key': 'Add key', 'not-installed': 'Not installed',
   'unsupported': 'Unsupported', 'limited': 'Try later', 'timeout': 'Timed out', 'unavailable': 'Unavailable',
   'not-isolated': 'Not isolated', 'no-quota': 'No quota', 'inactive': 'Other account open', 'stale': 'Stale',
 };
@@ -124,7 +124,38 @@ String usageStatusLabel(Map<dynamic, dynamic> check) {
   return _usageStatus[status] ?? 'Not checked';
 }
 
-const limitsUnknown = 'Limits not checked yet';
+const limitsUnknown = 'Limits not checked yet', signInNeeded = 'Sign in needed';
+
+/// Some agents have no limits that Paddock can read.
+const limitsUnreadable = 'Limits unknown';
+
+/// From here on an account counts as nearly used up.
+const lowPercent = 10;
+
+/// Whether this console can go on in another account of the same agent.
+bool canSwitchAccount(Map<String, dynamic> session) =>
+    session['taskId'] == null &&
+    (session['switchMethod'] == 'resume' ||
+        (session['switchMethod'] == null &&
+            ['codex', 'claude'].contains(session['provider']))) &&
+    session['draftSupported'] == true;
+
+/// The signed-in accounts this console can switch to, the most left first and
+/// unknown ones last.
+List<Map> switchTargets(
+  Map<String, dynamic> session,
+  Object? usage,
+  DateTime now,
+) {
+  if (!canSwitchAccount(session)) return const [];
+  double left(Map target) =>
+      accountAllowance(usage, target['id'], now).left ?? -1;
+  return (session['switchTargets'] as List? ?? [])
+      .whereType<Map>()
+      .where((target) => target['ready'] == true)
+      .toList()
+    ..sort((a, b) => left(b).compareTo(left(a)));
+}
 
 /// What an account has left, in the words of the PC's switch menu
 /// (src/account-allowance.js). `left` is null while it is unknown.
@@ -152,9 +183,12 @@ const limitsUnknown = 'Limits not checked yet';
       )
       .toList();
   if (windows.isEmpty) {
-    return check['status'] == 'sign-in'
-        ? (left: null, text: 'Sign in needed')
-        : unknown;
+    return switch (check['status']) {
+      'sign-in' => (left: null, text: signInNeeded),
+      'no-quota' => (left: 100, text: 'No limit'),
+      'unsupported' || 'not-isolated' => (left: null, text: limitsUnreadable),
+      _ => unknown,
+    };
   }
   final group = provider == 'copilot'
       ? [

@@ -21,7 +21,8 @@ module.exports = {
     unrestricted: [
       '--dangerously-skip-permissions'
     ],
-    mcp: '.gemini/config/mcp_config.json'
+    mcp: '.gemini/config/mcp_config.json',
+    message: ['--prompt-interactive']
   },
   // Antigravity keeps its sign-in in one Windows credential ("gemini:antigravity"),
   // so extra accounts switch that credential instead of using a folder. One

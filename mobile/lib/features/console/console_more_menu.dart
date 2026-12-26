@@ -6,6 +6,7 @@ import '../../dock_style.dart';
 import '../previews/chat_preview.dart';
 import 'command_target.dart';
 import 'console_terminal_pane.dart';
+import 'continue_chat_sheet.dart';
 
 /// The app bar's More options menu.
 ///
@@ -24,6 +25,7 @@ class ConsoleMoreMenu extends StatefulWidget {
     required this.onManage,
     required this.onSwitchAccount,
     required this.onSetupAccount,
+    required this.onContinue,
     required this.onApp,
     required this.onView,
     required this.onConsoleAction,
@@ -42,6 +44,7 @@ class ConsoleMoreMenu extends StatefulWidget {
   final void Function(String action, LaunchTarget target) onManage;
   final void Function(LaunchTarget target, String accountId) onSwitchAccount;
   final void Function(LaunchTarget target, String accountId) onSetupAccount;
+  final ValueChanged<LaunchTarget> onContinue;
   final VoidCallback onApp;
   final ValueChanged<Map<String, dynamic>> onView;
   final void Function(String action, Map<String, dynamic> session)
@@ -74,6 +77,14 @@ class _ConsoleMoreMenuState extends State<ConsoleMoreMenu> {
     if (action == 'rename' || action == 'project') {
       if (target != null) {
         widget.onManage(action, target);
+      } else {
+        _tell('This console changed. Open its menu again.');
+      }
+      return;
+    }
+    if (action == 'continue') {
+      if (target != null) {
+        widget.onContinue(target);
       } else {
         _tell('This console changed. Open its menu again.');
       }
@@ -124,10 +135,6 @@ class _ConsoleMoreMenuState extends State<ConsoleMoreMenu> {
     Map<String, dynamic> session,
   ) {
     final worker = session['taskId'] != null;
-    final readyTargets = (session['switchTargets'] as List? ?? [])
-        .whereType<Map>()
-        .where((target) => target['ready'] == true)
-        .toList();
     // Why the account cannot change now, in the PC's words.
     final blocked = session['switching'] == true
         ? '${session['switchTitle'] ?? 'Switching'}, ${'${session['switchStep'] ?? 'in progress'}'.toLowerCase()}'
@@ -135,12 +142,7 @@ class _ConsoleMoreMenuState extends State<ConsoleMoreMenu> {
     final usage = c.state['usage'], now = DateTime.now();
     ({double? left, String text}) allowance(Object? id) =>
         accountAllowance(usage, id, now);
-    // The account with the most left comes first; unknown ones come last.
-    readyTargets.sort(
-      (a, b) => (allowance(b['id']).left ?? -1).compareTo(
-        allowance(a['id']).left ?? -1,
-      ),
-    );
+    final readyTargets = switchTargets(session, usage, now);
     PopupMenuItem<String> current() => PopupMenuItem(
       enabled: false,
       child: _account(
@@ -169,30 +171,29 @@ class _ConsoleMoreMenuState extends State<ConsoleMoreMenu> {
           child: const Text('Project'),
         ),
       ],
-      if (!worker &&
-          (session['switchMethod'] == 'resume' ||
-              (session['switchMethod'] == null &&
-                  ['codex', 'claude'].contains(session['provider']))) &&
-          session['draftSupported'] == true) ...[
-        if (session['accountLabel'] is String) current(),
-        for (final target in readyTargets)
-          PopupMenuItem(
-            value: 'account-switch:${target['id']}',
-            enabled: blocked == null,
-            child: _account(
-              'Switch to ${target['label']}',
-              allowance(target['id']),
-              blocked: blocked,
-            ),
+      if (session['accountLabel'] is String) current(),
+      for (final target in readyTargets)
+        PopupMenuItem(
+          value: 'account-switch:${target['id']}',
+          enabled: blocked == null,
+          child: _account(
+            'Switch to ${target['label']}',
+            allowance(target['id']),
+            blocked: blocked,
           ),
-        for (final target in readyTargets)
-          PopupMenuItem(
-            value: 'account-setup:${target['id']}',
-            enabled: blocked == null,
-            child: Text('Set up ${target['label']}'),
-          ),
-      ] else if (session['accountLabel'] is String)
-        current(),
+        ),
+      if (canContinueElsewhere(c, session))
+        PopupMenuItem(
+          value: 'continue',
+          enabled: c.connected,
+          child: const Text(continueTitle),
+        ),
+      for (final target in readyTargets)
+        PopupMenuItem(
+          value: 'account-setup:${target['id']}',
+          enabled: blocked == null,
+          child: Text('Set up ${target['label']}'),
+        ),
       if (ChatPreview.ofChat(c, session['consoleKey']).isNotEmpty)
         const PopupMenuItem(value: 'previews', child: Text('Previews')),
       if (ConsoleTerminalPane.chatAvailable(c, session))
@@ -222,7 +223,7 @@ class _ConsoleMoreMenuState extends State<ConsoleMoreMenu> {
     ({double? left, String text}) allowance, {
     String? blocked,
   }) {
-    final low = (allowance.left ?? 100) <= 10;
+    final low = (allowance.left ?? 100) <= lowPercent;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(

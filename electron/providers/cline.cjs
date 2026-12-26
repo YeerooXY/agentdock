@@ -17,7 +17,9 @@ module.exports = {
       '--auto-approve',
       'true'
     ],
-    mcp: '.cline/data/settings/cline_mcp_settings.json'
+    mcp: '.cline/data/settings/cline_mcp_settings.json',
+    message: ['--tui', '--act'],
+    resultBytes: 7800
   },
   accounts: null,
   usage: {

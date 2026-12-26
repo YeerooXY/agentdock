@@ -4,6 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { CliSetup, installEnvironment, runInstaller, verifyExecutable, sanitizeDiagnostic } = require('../electron/cli-setup.cjs');
 const { catalog } = require('../electron/cli-catalog.cjs');
+const { findProgram, findClaude } = require('../electron/adapters.cjs');
+const { READ_ONLY_TOOLS } = require('../electron/providers/strategies/claude.cjs');
 const { prepareCli, saveManagedMcp } = require('../electron/cli-launch.cjs');
 const { Sessions, validateConsoleDefaults } = require('../electron/sessions.cjs');
 const { SetupRequests } = require('../electron/setup-requests.cjs');
@@ -29,6 +31,16 @@ function fixture(t) {
   const runtime = { node: process.execPath, npm: path.join(root, 'npm-cli.js'), tools: path.join(root, 'agent-tools.cjs') };
   fs.writeFileSync(runtime.npm, ''); return { root, runtime };
 }
+test('an agent installed with npm starts from a file that this system can run', t => {
+  const { root } = fixture(t), before = process.env.PATH, windows = process.platform === 'win32', folder = path.join(root, 'npm'), program = path.join(folder, 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe');
+  fs.mkdirSync(folder); t.after(() => { process.env.PATH = before; }); process.env.PATH = folder + path.delimiter + before;
+  for (const name of ['paddock-test-agent', 'claude']) { fs.writeFileSync(path.join(folder, name), '#!/bin/sh\n', { mode: 0o755 }); fs.writeFileSync(path.join(folder, name + '.cmd'), '@echo off\r\n'); }
+  const end = windows ? '.cmd' : '';
+  assert.equal(findProgram('paddock-test-agent'), path.join(folder, 'paddock-test-agent' + end));
+  assert.equal(findClaude().path, path.join(folder, 'claude' + end));
+  fs.mkdirSync(path.dirname(program), { recursive: true }); fs.writeFileSync(program, '');
+  assert.equal(findClaude().path, windows ? program : path.join(folder, 'claude'), 'arguments reach the program of the npm package unchanged');
+});
 test('optional installer uses only selected official recipes, skips installed tools and reports progress', async t => {
   const { root, runtime } = fixture(t), found = new Map([['codex', 'codex.exe']]), calls = [], states = [], verified = [];
   const setup = new CliSetup(root, runtime, { platform: 'win32', build: 30000, detect: id => found.get(id), download: async url => { assert.equal(url, catalog.find(x => x.id === 'claude').script); return '# Official installer fixture'; },
@@ -188,6 +200,14 @@ test('every catalog launch preserves the project, supplies shared context and ne
     assert.ok(!JSON.stringify(calls.at(-1).args).includes('PRIVATE_SESSION_TOKEN'));
     sessions.end(session.id);
   }
+});
+
+test('reading the shared context needs no question, and calling a shared tool still does', t => {
+  const { root, runtime } = fixture(t), launch = id => { const directory = path.join(root, id); fs.mkdirSync(directory); return prepareCli(id, { directory, runtime, summary: '', summaryPath: path.join(directory, 'PADDOCK.md'), home: root }).args; };
+  assert.deepEqual(launch('copilot').filter(arg => arg.startsWith('--allow')), ['--allow-tool=paddock(dock_context)', '--allow-tool=paddock(dock_tools)']);
+  const grok = launch('grok'); assert.deepEqual(grok.filter((_, index) => grok[index - 1] === '--allow'), ['MCPTool(paddock__dock_context)', 'MCPTool(paddock__dock_tools)']);
+  assert.deepEqual(READ_ONLY_TOOLS, ['mcp__paddock__dock_context', 'mcp__paddock__dock_tools']);
+  launch('pi'); assert.equal(JSON.parse(fs.readFileSync(path.join(root, '.pi/agent/mcp.json'), 'utf8')).mcpServers.paddock.exposure, 'direct', 'Pi names these tools to its model');
 });
 
 test('Cline consoles use their own bridge environment without reusing a shared hub or saving its token', t => {

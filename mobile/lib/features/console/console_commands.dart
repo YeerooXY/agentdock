@@ -5,6 +5,7 @@ import '../../dock_client.dart';
 import '../../dock_style.dart';
 import 'command_target.dart';
 import 'composer_controller.dart';
+import 'continue_chat_sheet.dart';
 
 /// Console changes confirmed in a dialog: create, close, rename, project and
 /// account switching.
@@ -68,6 +69,35 @@ class ConsoleCommands {
         await onCreated(session['id'] as String, value['chooseModel'] == true);
       }
     });
+  }
+
+  /// Lets the person choose who goes on with this chat, and shows the console
+  /// that opened for it.
+  Future<void> continueElsewhere(
+    BuildContext context,
+    LaunchTarget target, {
+    required ValueChanged<String> onOpened,
+  }) async {
+    if (!target.isLiveLaunch(client)) {
+      _tell(context, 'This console changed. Open its menu again.');
+      return;
+    }
+    releaseInput();
+    final next = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => ContinueChatSheet(client: client, target: target),
+    );
+    if (next == null || !context.mounted) return;
+    onOpened(next['id'] as String);
+    if (next['waits'] == true) {
+      _tell(
+        context,
+        'When ${next['label']} is ready, the first message stands in its box. Press Enter to send it.',
+      );
+    }
   }
 
   /// Closes the selected console, or stops its worker for task consoles.

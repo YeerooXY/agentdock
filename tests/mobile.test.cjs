@@ -967,6 +967,10 @@ test('phones mark tasks as seen and close stopped tasks with a reason, and only 
   await assert.rejects(c.call('tasks.stop', { id: 'missing', confirm: true }), /no longer running/);
   assert.equal(await c.call('tasks.stop', { id: 'running', confirm: true }), true);
   assert.deepEqual(done.at(-1), ['stop', 'running']);
+  const over = { id: 'over', state: 'accepted', finishedAt: 5 }, closed = [];
+  f.m.getTasks = () => ({ now: Date.now, jobs: new Map([['over', over]]), pending: new Map(), applying: new Set(), cancelling: new Set(), listed: () => [over], dismiss: id => closed.push(id), emit() {} });
+  assert.deepEqual(await c.call('tasks.closeFinished', {}), { finished: 1, waiting: 0 }); assert.deepEqual(closed, []);
+  assert.deepEqual(await c.call('tasks.closeFinished', { confirm: true }), { closed: 1 }); assert.deepEqual(closed, ['over']);
   f.m.getTasks = null;
   await assert.rejects(c.call('tasks.seen', { id: 't1' }), /unavailable/);
 });

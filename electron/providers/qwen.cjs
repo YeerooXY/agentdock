@@ -17,7 +17,8 @@ module.exports = {
     unrestricted: [
       '--approval-mode',
       'yolo'
-    ]
+    ],
+    message: ['--prompt-interactive']
   },
   accounts: null,
   usage: {

@@ -23,7 +23,7 @@ const answers = {
       ['message_delta', { delta: { stop_reason: stop, stop_sequence: null }, usage: { output_tokens: 8 } }], ['message_stop', {}]]);
   },
   codex(response, _asked, said, id) {
-    const item = said.tool ? { id: `fc_${id}`, type: 'function_call', status: 'completed', name: said.tool, call_id: `call_${id}`, arguments: JSON.stringify(said.input) }
+    const item = said.tool ? { id: `fc_${id}`, type: 'function_call', status: 'completed', name: said.tool, ...(said.namespace ? { namespace: said.namespace } : {}), call_id: `call_${id}`, arguments: JSON.stringify(said.input) }
       : { id: `msg_${id}`, type: 'message', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: said, annotations: [] }] };
     const reply = { id: `resp_${id}`, object: 'response' }, usage = { input_tokens: 10, input_tokens_details: { cached_tokens: 0 }, output_tokens: 8, output_tokens_details: { reasoning_tokens: 0 }, total_tokens: 18 };
     events(response, [['response.created', { response: { ...reply, status: 'in_progress', output: [] } }], ['response.output_item.added', { output_index: 0, item: { ...item, status: 'in_progress', ...(said.tool ? { arguments: '' } : { content: [] }) } }],
@@ -41,7 +41,7 @@ const answers = {
 const PATHS = [[/\/v1\/messages$/, 'claude', 'messages'], [/\/responses$/, 'codex', 'input'], [/\/chat\/completions$/, 'opencode', 'messages']];
 const RESULT = /"type":"(?:tool_result|function_call_output|custom_tool_call_output)"|"role":"tool"/g;
 
-/** `answer(request)` returns a text, or { tool, input } to call a tool, and may take its time. A request without tools, such as one for a title, gets "ok". */
+/** `answer(request)` returns a text, or { tool, input } to call a tool, and may take its time; `request.asked` is the whole request. One without tools, such as one for a title, gets "ok". */
 async function modelServer(answer) {
   const requests = [];
   const server = http.createServer(async (request, response) => {
@@ -54,7 +54,7 @@ async function modelServer(answer) {
     const seen = { agent, model: asked.model, tools, text: JSON.stringify(messages), last: JSON.stringify(last), results: (JSON.stringify(messages).match(RESULT) || []).length };
     if (tools.length) requests.push(seen);
     const id = requests.length;
-    answers[agent](response, asked, tools.length ? await answer(seen) : 'ok', id);
+    answers[agent](response, asked, tools.length ? await answer({ ...seen, asked }) : 'ok', id);
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   return { url: `http://127.0.0.1:${server.address().port}`, requests, close() { server.close(); server.closeAllConnections(); } };

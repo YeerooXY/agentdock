@@ -20,7 +20,8 @@ module.exports = {
     unrestricted: [
       '--force'
     ],
-    mcp: '.cursor/mcp.json'
+    mcp: '.cursor/mcp.json',
+    message: []
   },
   accounts: null,
   usage: {

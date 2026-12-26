@@ -31,6 +31,6 @@ export function snapshotFromSlices(state, ephemeral = {}) {
     settings: state.preferences ?? undefined, storageError: shell.storageError, workspaceError: shell.workspaceError, shortcutAvailable: shell.shortcutAvailable,
     safeMode: shell.safeMode, startupNotices: shell.startupNotices,
     integrations: tools.integrations ?? undefined, toolCatalog: tools.toolCatalog ?? [], toolLimits: tools.toolLimits ?? {}, localModel: tools.localModel ?? undefined,
-    defaultFolder: shell.defaultFolder, version: shell.version, screenshot: state.screenshots ?? null,
+    newFolder: shell.newFolder, version: shell.version, screenshot: state.screenshots ?? null,
   };
 }

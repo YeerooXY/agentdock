@@ -18,12 +18,20 @@ Take the newest version from the [releases page](https://github.com/YeerooXY/age
 
 The Windows installer is not signed yet, so Windows warns about an unknown publisher. Download it only from this page. To check a file, compare the output of `Get-FileHash <file>` in PowerShell with `SHA256SUMS.txt` in the same release.
 
+## What you need
+
+Nothing has to be installed on the PC first. Paddock brings its own Node.js and installs the agents you tick. Antigravity and Kiro need Windows 11.
+
+- **An account** with at least one agent, for example Claude or ChatGPT, or a [model on your PC](docs/local-models.md).
+- **[Git](https://git-scm.com/downloads)** for tasks and plans. Consoles work without it.
+- **[Tailscale](https://tailscale.com/download)** for the phone, on both devices and with the same account. Connecting the first phone asks once for administrator approval on the PC.
+
 ## Start
 
 1. Run the installer. The setup window lists the agents it finds on your PC and can install others.
 2. Open a console with **+** and sign in to the agent there, as you would in any terminal. Paddock itself needs no account.
 3. Right-click **+** to choose the agent, account, model, project and folder for one console.
-4. To use your phone, open **Settings → Devices → Connect a phone**. Both devices need [Tailscale](https://tailscale.com/download).
+4. To use your phone, open **Settings → Devices → Connect a phone**.
 
 The [user guide](docs/guide.md) explains every page.
 
@@ -31,7 +39,7 @@ The [user guide](docs/guide.md) explains every page.
 
 **Consoles.** Up to 64 terminals in a grid you can resize and rearrange. Each header shows the name, the account and whether the agent is working, finished or waiting for you. Closing the window keeps them running in the tray. After a restart Paddock opens them again and continues the chats of agents that support it.
 
-**Accounts and usage.** One page shows what is left of every limit and when it returns, for Claude Code, Codex, Copilot, Cursor, Antigravity, Kimi Code, Kiro, OpenCode and Pi. A Claude Code or Codex chat can continue in another of your accounts.
+**Accounts and usage.** One page shows what is left of every limit and when it returns, for Claude Code, Codex, Copilot, Cursor, Antigravity, Kimi Code, Kiro, OpenCode and Pi. When one runs low, a Claude Code or Codex chat can move to another of your accounts, and any chat can go on in another agent.
 
 ![The usage page with the remaining allowance of four accounts](docs/images/usage.webp)
 
@@ -63,7 +71,7 @@ Paddock has no server, no account and no telemetry. It connects to:
 - Google, when the phone scans the pairing code: its scanner reports usage data. You can paste the code instead,
 - the tools, models and APIs you connect yourself.
 
-The agents send your prompts and files to their providers, as they do in any terminal. API keys are encrypted with Windows, the macOS Keychain or your Linux keyring. Paddock's data is in `%APPDATA%\Paddock` on Windows. The [guide](docs/guide.md#your-data) lists what each file holds, and [SECURITY.md](SECURITY.md) explains how to report a problem.
+The agents send your prompts and files to their providers, as they do in any terminal. When you continue a chat in another agent, its provider gets the chat too. API keys are encrypted with Windows, the macOS Keychain or your Linux keyring. Paddock's data is in `%APPDATA%\Paddock` on Windows. The [guide](docs/guide.md#your-data) lists what each file holds, and [SECURITY.md](SECURITY.md) explains how to report a problem.
 
 ## Run it from source
 

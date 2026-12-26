@@ -89,7 +89,7 @@ class Sessions extends EventEmitter {
       root: this.root, get items() { return facade.items; }, starting: this.starting, pendingStages: this.pendingStages, contexts: this.contexts,
       loginAccounts: this.loginAccounts, setupAccounts: this.setupAccounts, events: this.eventRuntime, pty: this.pty, agentHome: this.agentHome,
       isStopping: () => !!this.stopping, getGrid: () => this.grid, layoutItems: () => this.layoutItems(),
-      commitLayout: (plan, grid) => this.commitLayout(plan, grid), emit: (...args) => this.emit(...args), listItem: id => this.list().find(item => item.id === id),
+      commitLayout: (plan, grid) => this.commitLayout(plan, grid), emit: (...args) => this.emit(...args), listItem: id => this.list().find(item => item.id === id), write: (id, text) => this.write(id, text),
       getProjects: () => this.projects, getHub: () => this.hub, getAccounts: () => this.accounts, getCredentialSwitch: () => this.credentialSwitch,
       getDraftBridge: () => this.draftBridge, getRuntime: () => this.runtime, getCliSetup: () => this.cliSetup, getClaude: () => this.claude, getSsh: () => this.ssh,
       findProgram: name => this.findProgram(name), nativeCodex: () => this.nativeCodex(), prepareCodexSession: (...args) => this.prepareCodexSession(...args),
@@ -296,7 +296,7 @@ class Sessions extends EventEmitter {
     const names = sessionPolicy(item.provider).instructionFiles;
     let temp;
     try {
-      const summary = this.hub.summary({ projectId: item.projectId, knowledgeEnabled: this.hub.knowledgeEnabled?.(item.projectId) === true }) + (this.projects?.chatSummary(item) || '') + this.studyContext(item) + require('./console-handoff.cjs').handoffText(item.handoff);
+      const summary = this.hub.summary({ projectId: item.projectId, knowledgeEnabled: this.hub.knowledgeEnabled?.(item.projectId) === true }) + (this.projects?.chatSummary(item) || '') + this.studyContext(item) + require('./console-handoff.cjs').takenOver(item);
       if (this.contexts.get(item.id) === summary) return;
       for (const name of names) {
         const file = path.join(this.root, 'sessions', item.id, name); temp = file + '.tmp';

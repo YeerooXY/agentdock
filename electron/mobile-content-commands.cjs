@@ -4,6 +4,7 @@ const workspace = require('./mobile-project-workspace.cjs');
 const { settingsSummary } = require('./mobile-settings.cjs');
 const { resumableImageJob } = require('./mobile-images.cjs');
 const { turnPage } = require('./mobile-usage.cjs');
+const { closeFinished } = require('./task-management.cjs');
 
 const previewsOff = 'Previews on the phone are off. Turn them on under Settings, Devices on your PC.';
 
@@ -83,6 +84,12 @@ function mobileContentCommands(h) {
       const reason = typeof payload.reason === 'string' ? payload.reason.trim() : '';
       if (!reason || reason.length > 300) throw new Error('Enter a reason up to 300 characters.');
       return tasks.dismiss(payload.id, { reason, by: 'owner' });
+    },
+    // The phone shows the numbers and asks before it confirms.
+    'tasks.closeFinished': async (_client, payload) => {
+      const tasks = h.tasks();
+      if (!tasks) throw new Error('Tasks are unavailable on this PC.');
+      return closeFinished(tasks, { confirm: payload.confirm === true });
     },
     // The phone asks for confirmation first. Work done so far is kept.
     'tasks.stop': async (_client, payload) => {

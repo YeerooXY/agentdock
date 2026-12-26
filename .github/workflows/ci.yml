@@ -146,6 +146,21 @@ jobs:
         if: runner.os != 'Linux'
         shell: bash
         run: set -o pipefail; npm run test:packaged 2>&1 | tee test.log
+      # What a person does on a new PC: run the setup file, start Paddock, remove it again.
+      - name: Test the setup file
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $folder = "$env:LOCALAPPDATA\Programs\Paddock"
+          Start-Process (Get-Item release/Paddock-*-Setup-x64.exe).FullName -ArgumentList '/S' -Wait
+          foreach ($file in "$folder\Paddock.exe", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Paddock.lnk", "$([Environment]::GetFolderPath('Desktop'))\Paddock.lnk") {
+            if (-not (Test-Path $file)) { throw "The setup file did not create $file" }
+          }
+          node scripts/packaged-smoke.cjs "--app=$folder\Paddock.exe" 2>&1 | Tee-Object -Append test.log
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Start-Process "$folder\Uninstall Paddock.exe" -ArgumentList '/S' -Wait
+          for ($i = 0; (Test-Path "$folder\Paddock.exe") -and $i -lt 60; $i++) { Start-Sleep 1 }
+          if (Test-Path "$folder\Paddock.exe") { throw 'Paddock is still there after uninstalling.' }
       - name: Report failing tests
         if: failure()
         shell: bash

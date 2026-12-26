@@ -16,7 +16,8 @@ function codexRequestError(detail) {
 function findProgram(name) {
   if (process.platform === 'win32') {
     const result = spawnSync('where.exe', [name], { encoding: 'utf8', windowsHide: true, timeout: 3000 });
-    return (result.stdout || '').trim().split(/\r?\n/).find(x => x && fs.existsSync(x)) || null;
+    // npm puts a script for other systems next to its .cmd file, and Windows lists that one first.
+    return (result.stdout || '').trim().split(/\r?\n/).find(x => /\.(exe|cmd|bat|com|ps1)$/i.test(x) && fs.existsSync(x)) || null;
   }
   return (process.env.PATH || '').split(path.delimiter).map(x => path.join(x, name)).find(x => fs.existsSync(x)) || null;
 }
@@ -45,7 +46,10 @@ function locateCodex() {
 }
 function findClaude() {
   const ext = process.platform === 'win32' ? '.exe' : '';
-  const native = findProgram('claude') || [path.join(os.homedir(), '.local', 'bin', 'claude' + ext), path.join(os.homedir(), '.claude', 'local', 'claude' + ext)].find(x => fs.existsSync(x));
+  const found = findProgram('claude') || [path.join(os.homedir(), '.local', 'bin', 'claude' + ext), path.join(os.homedir(), '.claude', 'local', 'claude' + ext)].find(x => fs.existsSync(x));
+  // An installation with npm starts this program through a .cmd file, which changes quotes in arguments.
+  const packaged = ext && found && path.join(path.dirname(found), 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe');
+  const native = packaged && fs.existsSync(packaged) ? packaged : found;
   if (native) return { kind: 'native', path: native, label: { win32: 'Windows', darwin: 'macOS', linux: 'Linux' }[process.platform] || process.platform };
   if (process.platform !== 'win32') return null;
   const list = spawnSync('wsl.exe', ['--list', '--quiet'], { encoding: 'utf16le', windowsHide: true, timeout: 5000 });

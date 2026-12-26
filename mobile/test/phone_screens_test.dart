@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -99,7 +100,7 @@ class BusyDock extends FakeDock {
     state = {
       'capabilities': [
         'projects.read', 'projects.documents', 'console.agents', 'console.manage', 'console.files', 'console.chat.v2',
-        'console.models', 'console.settings', 'console.attachments', 'console.skills', 'console.question', 'code.read', 'tools.status',
+        'console.models', 'console.settings', 'console.continue', 'console.attachments', 'console.skills', 'console.question', 'code.read', 'tools.status',
         'tasks.actions', 'tasks.plan', 'tasks.stop', 'tasks.continue', 'prompts', 'image.jobs',
       ],
       'sessions': [
@@ -261,8 +262,12 @@ class BusyDock extends FakeDock {
           ],
         },
         {'id': 'codex', 'name': 'Codex', 'installed': true},
+        {'id': 'antigravity', 'name': 'Google Antigravity', 'installed': true},
+        {'id': 'kiro', 'name': 'Kiro', 'installed': true, 'accounts': [{'id': 'kiro:default', 'label': 'Kiro'}]},
+        {'id': 'cursor', 'name': 'Cursor', 'installed': false},
       ],
     },
+    'console.continue' => Completer<Object>().future,
     'settings.summary' => {
       'apis': [{'id': 'zai', 'name': 'Z.AI / GLM', 'protocol': 'chat'}],
       'keys': [{'name': 'Saved keys: 3'}],
@@ -374,7 +379,18 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('More options'));
       await shot('more');
-      await dismiss();
+      final goOn = find.widgetWithText(PopupMenuItem<String>, 'Continue in another agent');
+      await tester.ensureVisible(goOn);
+      await tester.pumpAndSettle();
+      await tester.tap(goOn);
+      await shot('continue');
+      await tester.ensureVisible(find.text('Codex'));
+      await tester.tap(find.text('Codex'));
+      // The spinner never settles.
+      await tester.pump(const Duration(milliseconds: 300));
+      await shot('continue-opening', settle: false);
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pump(const Duration(seconds: 1));
       final before = busy.state['sessions'];
       busy.state['sessions'] = [
         {...busy.sessions.first, 'switching': true, 'switchTitle': 'Switching to Side projects', 'switchStep': 'Opening the conversation'},

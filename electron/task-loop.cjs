@@ -10,6 +10,7 @@ const { permitted } = require('./code-panel.cjs');
 const { localArtifactsPathspec } = require('./capture-files.cjs');
 const { usageEnvironment } = require('./subscription-usage.cjs');
 const { collectChanges, reviewBrief, reviewerLaunch, parseReply, progressStream, progressLog, appendLog, killTree, redactText, REVIEWERS, git: runGit } = require('./delegation.cjs');
+const { gitMissing } = require('./git-program.cjs');
 const { defaults: routingDefaults, suggestAssignment, accountAllowance } = require('./task-routing.cjs');
 const { TASK_SCHEMA_VERSION, ATTEMPT_SCHEMA_VERSION, STEERING_SCHEMA_VERSION, attemptId, migrateTaskRecord } = require('./task-contracts.cjs');
 const { STRATA_MODEL, STRATA_ACCOUNT, localProblem, strataConfig, validOpenCodeTaskModel } = require('./local-models.cjs');
@@ -352,8 +353,10 @@ class TaskLoop extends EventEmitter {
     if (compact) return job;
     return structuredClone({ ...job, subtasks: job.subtasks?.map(({ baselineUntrackedState, baselineUntracked, processPid, processRecordedAt, ...sub }) => ({ ...sub, log: [] })), log: RUNNING.has(job.state) ? tail([...(job.log || []), ...(job.subtasks || []).flatMap(sub => (sub.log || []).slice(-10).map(line => `${sub.subtaskId}: ${line}`))].join('\n'), 8000).split('\n') : [] });
   }
+  // The tasks of the Tasks page.
+  listed() { return [...this.jobs.values()].filter(job => !job.dismissedAt && !OWN_PAGE.has(job.kind)); }
   snapshot() {
-    const jobs = [...this.jobs.values()].filter(job => !job.dismissedAt && !OWN_PAGE.has(job.kind)).sort((a, b) => b.startedAt - a.startedAt);
+    const jobs = this.listed().sort((a, b) => b.startedAt - a.startedAt);
     const active = job => RUNNING.has(job.state) || ['plan-ready', 'queued'].includes(job.state) || this.cancelling.has(job.id);
     return [...jobs.filter(active), ...jobs.filter(job => !active(job)).slice(0, MAX_HISTORY)]
       .sort((a, b) => b.startedAt - a.startedAt).map(job => this.view(job));
@@ -364,7 +367,7 @@ class TaskLoop extends EventEmitter {
     return this.view(job);
   }
   // Dismiss hides a finished task from the list and attention counts. Its technical report stays in execution history.
-  dismiss(id, { reason = null, by = 'owner' } = {}) {
+  dismiss(id, { reason = null, by = 'owner', notify = true } = {}) {
     const job = this.jobs.get(String(id)); if (!job) throw new Error('Task not found.');
     if (this.applying.has(job.id)) throw Error('Wait for integration to finish before closing the task.');
     if (RUNNING.has(job.state) || job.state === 'queued' || this.cancelling.has(job.id)) throw new Error('Stop the task before dismissing it.');
@@ -372,7 +375,7 @@ class TaskLoop extends EventEmitter {
     job.dismissedAt = this.now(); job.acknowledgedAt ||= job.dismissedAt;
     if (reason) job.dismissReason = String(reason).slice(0, 300);
     job.dismissedBy = by === 'agent' ? 'agent' : 'owner';
-    if (this.persist(job)) {
+    if (this.persist(job, { notify })) {
       this.workers?.complete(job);
       for (const sub of job.subtasks || []) this.workers?.complete(sub);
       return true;
@@ -433,7 +436,7 @@ class TaskLoop extends EventEmitter {
       repo = realRoot((await this.git(args.repo, ['rev-parse', '--show-toplevel'])).trim());
       const common = (await this.git(repo, ['rev-parse', '--git-common-dir'])).trim();
       repoKey = folderKey(path.resolve(repo, common));
-    } catch { throw new Error('Choose a folder in a Git working tree with a commit.'); }
+    } catch (error) { throw gitMissing(error) ? error : new Error('Choose a folder in a Git working tree with a commit.'); }
     if (folderKey(args.repo) !== folderKey(repo)) throw new Error('Select the Git repository root as the project or console folder. Subfolders cannot start tasks.');
     if (this.closing) throw new Error('Paddock is closing. Start the task after reopening.');
     const config = async key => {

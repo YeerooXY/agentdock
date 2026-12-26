@@ -17,7 +17,8 @@ module.exports = {
     unrestricted: [
       '--always-approve'
     ],
-    mcp: '.grok/config.toml'
+    mcp: '.grok/config.toml',
+    message: []
   },
   // Verified 3 November 2026 (Windows): the whole sign-in lives in
   // $GROK_HOME/auth.json and nothing goes to the system keychain, so an empty

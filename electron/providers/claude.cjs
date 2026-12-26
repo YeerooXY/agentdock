@@ -16,7 +16,7 @@ module.exports = {
     auth: 'Sign in with your Claude account in your console.',
     native: true
   },
-  launch: {},
+  launch: { message: ['--'] },
   accounts: {
     isolation: {
       env: 'CLAUDE_CONFIG_DIR',

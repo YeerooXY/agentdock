@@ -189,6 +189,9 @@ test('an open question is told apart from the message box and from work in progr
   assert.equal(menuOpen(' \u276f 1. first point\n Thinking (esc to interrupt)'), false);
   assert.equal(menuOpen('Which colour?\n\n  \u203a 1. Blue   Like the sky\n    2. Green  Like grass\n\n  tab to add notes | enter to submit answer\n  esc to interrupt'), true, 'a question of Codex');
   assert.equal(menuOpen(''), false);
+  const line = '─'.repeat(60);
+  assert.equal(menuOpen(`${line}\n  Trust this folder?\n  ↑↓ navigate · Enter select · Esc exit\n\n  C:\\bakery\n\n   ❯ Trust and continue\n     Exit\n${line}`), true, 'Kimi Code names the keys above the answers');
+  assert.equal(menuOpen(`  ↑↓ navigate · Enter select · Esc exit\n${line}\n❯ my draft\n${line}`), false, 'a message box after such a line');
   // Claude Code's offer at the start has answers without numbers.
   const offer = footer => `Make auto mode your default?\n\n  \u276f Yes, set auto mode as my default\n    permission mode\n    No, keep manual mode\n \u2191 2 more lines\n  ${footer}`;
   assert.equal(menuOpen(offer('enter to confirm \u00b7 esc to decline')), true);

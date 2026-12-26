@@ -151,7 +151,7 @@ export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toa
     if (!bucket) bucket = jobs().length && jobs().every(historic) ? 'history' : 'active';
     if (!visibleJobs().some(job => job.id === selected)) selected = visibleJobs()[0]?.id || '';
     detailStamp = ''; listStamp = ''; announcement = '';
-    return `<div class="task-page"><header class="page-heading"><h1>Tasks</h1><div class="task-actions"><button type="button" class="secondary" data-task-action="refresh">${icon('refresh')}Refresh</button></div></header>${messages.composer()}${tabs()}<p id="task-announcement" class="task-announcement" role="status" aria-live="polite" aria-atomic="true"></p><p class="task-empty field-hint" ${visibleJobs().length ? 'hidden' : ''}>${bucket === 'history' ? 'No finished tasks.' : 'No active tasks. Start a task from a console.'}</p><div class="task-layout" ${visibleJobs().length ? '' : 'hidden'}><nav aria-label="Repository tasks"><ul class="task-list">${list()}</ul></nav><div id="task-content">${detail(jobs().find(job => job.id === selected))}</div></div></div>`;
+    return `<div class="task-page"><header class="page-heading"><h1>Tasks</h1><div class="task-actions"><button type="button" class="secondary" data-task-action="closeFinished" ${jobs().some(finished) ? '' : 'hidden'}>Close finished</button><button type="button" class="secondary" data-task-action="refresh">${icon('refresh')}Refresh</button></div></header>${messages.composer()}${tabs()}<p id="task-announcement" class="task-announcement" role="status" aria-live="polite" aria-atomic="true"></p><p class="task-empty field-hint" ${visibleJobs().length ? 'hidden' : ''}>${bucket === 'history' ? 'No finished tasks.' : 'No active tasks. Start a task from a console.'}</p><div class="task-layout" ${visibleJobs().length ? '' : 'hidden'}><nav aria-label="Repository tasks"><ul class="task-list">${list()}</ul></nav><div id="task-content">${detail(jobs().find(job => job.id === selected))}</div></div></div>`;
   }
   async function loadChoices() {
     const version = ++request;
@@ -167,6 +167,9 @@ export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toa
     if (!visibleJobs().some(job => job.id === selected)) selected = visibleJobs()[0]?.id || '';
     document.querySelector('.task-layout').hidden = !visibleJobs().length;
     document.querySelector('.task-empty').hidden = !!visibleJobs().length;
+    const clear = document.querySelector('[data-task-action=closeFinished]'), none = !jobs().some(finished);
+    if (none && document.activeElement === clear) document.querySelector('[data-task-action=refresh]').focus({ preventScroll: true });
+    clear.hidden = none;
     for (const node of document.querySelectorAll('[data-task-action=filter]')) {
       const history = node.dataset.id === 'history';
       node.textContent = `${history ? 'History' : 'Active'} (${jobs().filter(job => historic(job) === history).length})`;
@@ -267,6 +270,10 @@ export function taskLoopUI({ call, getState, getPage, escape: e, renderPage, toa
     } else setBusy(button);
     try {
       if (action === 'refresh') { await call('tasks.list'); await loadChoices(); sync(); }
+      if (action === 'closeFinished') {
+        const result = await call('tasks.closeFinished');
+        if (result) toast(result.closed === 1 ? '1 task closed.' : `${result.closed} tasks closed.`);
+      }
       if (['stop', 'accept', 'verify', 'resume', 'resumeOther', 'approvePlan', 'approveMessage', 'continueMessage'].includes(action)) {
         const current = jobs().find(job => job.id === id), method = action === 'resumeOther' ? 'resume' : action;
         const extra = { approvePlan: () => planDraft(current), approveMessage: () => messages.approval(current), continueMessage: () => ({ how: button.dataset.how }), resumeOther: () => ({ other: true }) }[action]?.();

@@ -51,7 +51,7 @@ void main() {
     expect(find.text('Mark as seen'), findsNWidgets(2));
   });
 
-  testWidgets('Mark as seen and Close send the task id; Close needs a reason', (tester) async {
+  testWidgets('Mark as seen and Close send the task id with one tap each', (tester) async {
     final client = dock([task('t1', 'needs-you')]);
     addTearDown(client.dispose);
     await tester.pumpWidget(MaterialApp(home: TasksPage(client: client)));
@@ -61,13 +61,43 @@ void main() {
     expect(client.payloads[client.calls.indexOf('tasks.seen')], {'id': 't1'});
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
-    final closeButton = find.widgetWithText(FilledButton, 'Close task');
-    expect(tester.widget<FilledButton>(closeButton).onPressed, isNull, reason: 'empty reason');
-    await tester.enterText(find.byType(TextField), 'Replaced by a newer task');
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(client.payloads[client.calls.indexOf('tasks.close')], {'id': 't1', 'reason': 'Closed on the phone.'});
+  });
+
+  testWidgets('Close finished says how many leave the list and what stays, then closes them', (tester) async {
+    final client = dock([task('a', 'needs-you', finished: 5), task('b', 'passed', finished: 4)]);
+    addTearDown(client.dispose);
+    await tester.pumpWidget(MaterialApp(home: TasksPage(client: client)));
     await tester.pumpAndSettle();
-    await tester.tap(closeButton);
+    expect(find.text('Close finished'), findsNothing, reason: 'an older PC cannot close them together');
+    client.state['capabilities'] = ['tasks.actions', 'tasks.closeFinished'];
+    client.requestResults['tasks.closeFinished'] = {'finished': 137, 'waiting': 5};
+    client.notifyListeners();
     await tester.pumpAndSettle();
-    expect(client.payloads[client.calls.indexOf('tasks.close')], {'id': 't1', 'reason': 'Replaced by a newer task'});
+    await tester.tap(find.text('Close finished'));
+    await tester.pumpAndSettle();
+    expect(find.text('Close 137 finished tasks?'), findsOneWidget);
+    expect(find.text('They leave this list. Their files and reports stay on the PC. 5 results from the last seven days still wait for you and will stay.'), findsOneWidget);
+    await tester.tap(find.text('Keep them'));
+    await tester.pumpAndSettle();
+    expect(client.calls.where((call) => call == 'tasks.closeFinished'), hasLength(1), reason: 'only counted');
+    await tester.tap(find.text('Close finished'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Close tasks'));
+    await tester.pumpAndSettle();
+    expect(client.payloads[client.calls.lastIndexOf('tasks.closeFinished')], {'confirm': true});
+    // Nothing but results that still wait: the page says so and closes nothing.
+    client.requestResults['tasks.closeFinished'] = {'finished': 0, 'waiting': 2};
+    await tester.tap(find.text('Close finished'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.textContaining('still wait for you. Close them one by one.'), findsOneWidget);
+    // A plan that waits for approval is not finished.
+    client.state['tasks'] = [task('p', 'plan-ready', finished: 3), task('r', 'implementing')];
+    client.notifyListeners();
+    await tester.pumpAndSettle();
+    expect(find.text('Close finished'), findsNothing);
   });
 
   testWidgets('Stop asks first and only shows on running tasks the PC can stop', (tester) async {
@@ -106,7 +136,7 @@ void main() {
     addTearDown(empty.dispose);
     await tester.pumpWidget(MaterialApp(home: TasksPage(client: empty)));
     await tester.pumpAndSettle();
-    expect(find.textContaining('No tasks yet.'), findsOneWidget);
+    expect(find.textContaining('No open tasks.'), findsOneWidget);
     final old = dock([task('x', 'failed')])..state['capabilities'] = <String>[];
     addTearDown(old.dispose);
     await tester.pumpWidget(MaterialApp(home: TasksPage(client: old)));

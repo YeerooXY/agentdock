@@ -9,7 +9,7 @@
 .project-card-footer{display:flex;flex-direction:column;align-items:stretch;gap:12px;margin-top:auto;padding-top:16px}
 #project-cards .project-card-footer .project-actions button{height:40px;min-height:40px;padding:0 8px;font-size:12px;justify-content:center}
 .project-actions,.project-dialog-actions{display:flex;gap:8px;align-items:center;justify-content:flex-start}.project-actions .primary{flex:none}.project-dialog-actions{margin-top:20px}.project-dialog-actions>[type=submit]{margin-left:auto}
-.project-empty{grid-column:1/-1;padding:40px;text-align:center}.project-empty p{margin:12px 0 24px}
+.project-empty{grid-column:1/-1;padding:40px;text-align:center}.project-empty p{margin:12px 0 0}
 #project-editor{width:min(620px,calc(100vw - 32px));max-height:calc(100dvh - 40px);overflow:auto}
 #project-form{display:grid;gap:18px}#project-form :is(label,.form-pair,.project-dialog-actions,.form-error){margin-top:0}#project-form [data-project-folder]{justify-self:start;margin-top:-8px}
 .project-field-label{display:block;margin-bottom:8px;color:#aab7dc;font-size:12px;line-height:1.5}#project-editor details{margin-top:20px}#project-editor details label{margin-top:14px}#project-editor summary{color:#c9bddf}

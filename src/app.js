@@ -11,6 +11,7 @@ import { consoleDragging } from './console-drag.js';
 import { consoleLayoutUI } from './console-layout-ui.js';
 import { consoleMotion } from './console-motion.js';
 import { newSessionDialog } from './console/new-session.js';
+import { continueChatDialog, continueChoices } from './console/continue-chat.js';
 import { skillsPicker } from './console/skills-picker.js';
 import { closeConsoleSnapshot, playConsoleStateEffect } from './console-effects.js';
 import { consoleAppearance } from './console-appearance.js';
@@ -47,7 +48,7 @@ import { consoleGrid } from './console/grid.js';
 import { consoleChooser } from './console/chooser.js';
 import { installCommandSearch } from './ui/command-search.js';
 import { slotNames } from './console/slot-names.js';
-import { installAccountMenus } from './console/account-menu.js';
+import { installAccountMenus, leaveAccountMenu } from './console/account-menu.js';
 import { installMoreTools } from './console/more-tools.js';
 import { taskCounts } from './project-activity.js';
 import { usagePage } from './pages/usage-page.js';
@@ -94,7 +95,7 @@ function toast(message, error = false) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { element.className = ''; }, 6500);
 }
 
-const { providerName, consoleProviders } = providerNames(getState);
+const { providerName, consoleProviders, startChoices } = providerNames(getState);
 const { shellMark, readyIcon } = consoleMarks(providerName);
 const workerComposers = workerComposer({ call, escape, toast });
 const delegateComposers = delegateComposer({ call, escape, toast, icon, openTask: job => { taskLoops.open(job); navigatePage('tasks'); } });
@@ -136,7 +137,7 @@ window.dock.onNotice?.(item => {
 const store = createStateClient();
 connectStateV2({ transport: window.dock.state, read: method => call(method), onSnapshot: receive,
   onError: error => toast('State updates stopped: ' + error.message, true) });
-const chooser = consoleChooser({ call, getState, view: readView, providerName, consoleProviders, shellMark, openSetup: () => setup.open(), projects: () => projects, openNew, toast });
+const chooser = consoleChooser({ call, getState, view: readView, providerName, consoleProviders, startChoices, shellMark, openSetup: () => setup.open(), projects: () => projects, openNew, toast });
 async function focusConsoleInGrid(id) {
   if (!['consoles', 'overview'].includes(view.page) || view.expandedId) navigatePage('consoles');
   view.selectedId = id;
@@ -398,6 +399,12 @@ function closeSettings() {
   if (!reducedMotion.matches) $('.workspace')?.animate([{ opacity: .6, transform: 'scale(.985)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.22,1,.36,1)' });
   $('.sidebar-bottom [data-page=settings]')?.focus({ preventScroll: true });
 }
+// A new console gets the focus in the grid, or takes the place of the expanded one.
+async function showOpened(id) {
+  if (view.expandedId) { await selectSession(id); return; }
+  view.selectedId = id; navigatePage('consoles');
+  await focusTerminal(id);
+}
 async function openNew(slot, overrides = null) {
   if (view.openingConsole) return;
   if (!slot) slot = Array.from({ length: gridCapacity(state) }, (_, i) => i + 1).find(x => !coveredSlots(state).has(x));
@@ -409,11 +416,7 @@ async function openNew(slot, overrides = null) {
     await names.settled();
     const session = await call('session.create', { ...overrides, ...(slot ? { slot: Number(slot) } : {}) });
     if (overrides) chooser.close();
-    if (view.expandedId) await selectSession(session.id);
-    else {
-      view.selectedId = session.id; navigatePage('consoles');
-      await focusTerminal(session.id);
-    }
+    await showOpened(session.id);
     return session;
   } catch (error) {
     if (overrides) throw error;
@@ -456,9 +459,15 @@ const actions = {
   'new-session'(button) {
     const session = state.sessions.find(item => item.id === button.dataset.id);
     if (!session) return;
-    newSessionDialog(session, button, { call, opened: async next => {
-      await selectSession(next.id);
-      requestAnimationFrame(() => { const terminal = terminals.get(next.id); if (terminal) terminal.term.focus(); else button.focus(); });
+    newSessionDialog(session, button, { call, opened: next => showOpened(next.id) });
+  },
+  'continue-chat'(button) {
+    const session = state.sessions.find(item => item.id === button.dataset.id);
+    if (!session) return;
+    const trigger = leaveAccountMenu(button) || button;
+    continueChatDialog(session, trigger, { call, toast, choices: continueChoices(session, state, startChoices()), setUp: () => setup.open(), opened: async (next, label) => {
+      await showOpened(next.id);
+      if (next.waits) toast(`When ${label} is ready, the first message stands in its box. Press Enter to send it.`);
     } });
   },
   'console-skills'(button) {

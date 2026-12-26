@@ -17,7 +17,8 @@ module.exports = {
     modelFlag: '--model',
     unrestricted: [
       '--auto'
-    ]
+    ],
+    message: ['--prompt']
   },
   accounts: null,
   usage: {

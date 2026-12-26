@@ -78,7 +78,7 @@ export function projectsUI({ call, getState, escape: e, icon, toast, renderPage,
             <div class="project-folder-links">${p.folders.map((f, index) => `<button class="subtle" data-project-folder-open="${e(p.id)}" data-folder-index="${index}" title="${e(f.path)}">${icon('folder')}<span>${e(f.label || f.path)}</span></button>`).join('')}</div>
           </div></details></div>
         </footer></article>`;
-    }).join('') : `<div class="surface project-empty"><h2>${projects().length ? 'No matching projects' : 'No projects'}</h2>${projects().length ? '<p>Try a different filter.</p>' : ''}<button class="primary" data-project-new>${icon('plus')}New project</button></div>`;
+    }).join('') : `<div class="surface project-empty"><h2>${projects().length ? 'No matching projects' : 'No projects'}</h2><p>${projects().length ? 'Try a different filter.' : 'A project keeps the folders, consoles and documentation of one piece of work together.'}</p></div>`;
   }
 
   function refreshCards(force = false) {

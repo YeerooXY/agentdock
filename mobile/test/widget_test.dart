@@ -16,6 +16,8 @@ class FakeDock extends DockClient {
   /// the command, file or plan that a permission question is about.
   List<Object>? questions;
   Map<String, Object>? asked;
+  /// Answers of the PC to requests that this fake does not know.
+  final requestResults = <String, Object?>{};
   final calls = <String>[];
   final payloads = <Map<String, dynamic>>[];
   final inputs = <Map<String, dynamic>>[];
@@ -69,6 +71,7 @@ class FakeDock extends DockClient {
       inputs.add(Map.of(payload));
       await onInput?.call(payload);
     }
+    if (requestResults.containsKey(method)) return requestResults[method];
     if (method == 'console.question') {
       return {'questions': questions, 'request': asked};
     }

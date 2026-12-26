@@ -9,6 +9,7 @@ const { pathToFileURL } = require('node:url');
 const { Vault, readJson, atomicJson, atomicJsonAsync } = require('./storage.cjs');
 const { SshHosts } = require('./ssh-hosts.cjs');
 const { CodexAccount, RecentCodex, findProgram, nativeCodex, findClaude } = require('./adapters.cjs');
+const { findGit } = require('./git-program.cjs');
 const { strataTaskCandidates, StrataReadiness } = require('./local-models.cjs');
 const { CHECK_EVERY_MS, BACKGROUND_CHECK_MS } = require('./usage-reading.cjs');
 const { runtimeFiles } = require('./runtime.cjs');
@@ -41,6 +42,7 @@ const { showWindow, windowPlacement } = require('./window-visibility.cjs');
 const { completionNotice } = require('./completion-notice.cjs');
 const { WorkPower } = require('./power.cjs');
 const { SharedHub } = require('./shared.cjs');
+const { ContinuedChats } = require('./chat-text.cjs');
 const { ToolIntegrations, runProgram } = require('./integrations.cjs');
 const { McpCatalog } = require('./mcp-catalog.cjs');
 const { known: policyLimits, budgetUnit } = require('./tool-policy.cjs');
@@ -176,6 +178,8 @@ const entryFile = path.join(__dirname, '..', 'dist', 'index.html');
 const entryUrl = pathToFileURL(entryFile).href;
 const projectsFolder = path.join(os.homedir(), 'Projects');
 const defaultFolder = fs.existsSync(projectsFolder) && fs.statSync(projectsFolder).isDirectory() ? projectsFolder : os.homedir();
+// Without a Projects folder, setup offers to create one: a console should not start in the whole home folder.
+const newFolder = () => settings && !settings.setupComplete && settings.consoleDefaults.cwd === os.homedir() && !fs.existsSync(projectsFolder) ? projectsFolder : '';
 // State store (protocol 2). Until each service writes its own slice, main reads
 // the services and writes every slice through that slice's single writer handle;
 // the desktop snapshot is then rebuilt from the store. See docs/state-protocol.md.
@@ -249,7 +253,7 @@ function serviceSnapshot(includeTasks) {
     sshHosts: ssh?.list() || [], capabilities, projects: projects?.list({ pictures: true }) || [], mobile: mobile?.snapshot(), workbench: workbench?.snapshot(), vault: { available: vault?.available() || false, entries: vault?.list() || [] },
     ...usageHistorySnapshot(), shared: hub?.snapshot(), updates: updates?.snapshot(), grid: sessions?.grid || settings?.grid, settings, storageError, workspaceError, shortcutAvailable, safeMode, startupNotices: crash.notices,
     integrations: integrations?.snapshot(hub?.config.connections || [], vault?.list() || []), toolCatalog: mcpCatalog?.snapshot(hub?.config.connections || []) || [],
-    toolLimits: Object.fromEntries((hub?.config.connections || []).map(x => [x.id, { models: policyLimits[x.id]?.models?.order || [], unit: budgetUnit(x.id) }])), localModel: localModels?.summary(), defaultFolder, version: app.getVersion(), screenshot: screenshots?.snapshot() || null };
+    toolLimits: Object.fromEntries((hub?.config.connections || []).map(x => [x.id, { models: policyLimits[x.id]?.models?.order || [], unit: budgetUnit(x.id) }])), localModel: localModels?.summary(), newFolder: newFolder(), version: app.getVersion(), screenshot: screenshots?.snapshot() || null };
 }
 // Tools set to Ask me first: the user approves each call. Tests always deny.
 async function confirmToolCall({ connection, tool, args }) {
@@ -522,6 +526,7 @@ app.whenReady().then(() => guardStartup(async () => {
   });
   capabilities = { codex: false, claude: !!claude, claudeLocation: claude?.label, node: !!runtime.node, shell: true };
   await startupStep('Codex check', () => { capabilities.codex = !!nativeCodex(); }, { optional: true });
+  await startupStep('Git check', () => { capabilities.git = !!findGit(); }, { optional: true });
   const savedSettings = readJson(path.join(root, 'settings.json'), {});
   settings = initialSettings(savedSettings, defaultFolder, capabilities);
   const skillsHome = (!startupCheck && process.env.PADDOCK_SKILLS_HOME) || (testMode ? path.join(root, 'test-skills-home') : os.homedir());
@@ -685,9 +690,11 @@ app.whenReady().then(() => guardStartup(async () => {
   workbench.turns = turns;
   codePanel = new CodePanel(sessions, { onChange: publish, getProjects: () => projects.list(), getSecrets: () => vault.list().flatMap(x => { try { return [vault.get(x.id)]; } catch { return []; } }) });
   turns.codePanel = codePanel;
+  const continuedChats = new ContinuedChats({ root, redact: value => hub.redact(value) });
+  hub.earlierChat = (session, part) => continuedChats.part(session, part);
   turns.on('tracking-error', ({ owner, message }) => workbench.alerts.send({ title: 'Code capture needs attention', message, sessionId: owner, kind: 'error' }));
   prompts.on('changed', publish);
-  mobile = new MobileCompanion(root, safeStorage, { codePanel, sessions, concepts: workbench.concepts, redactImageText: value => hub.redact(value), skillSources: () => ({ home: skillPacks.home, connections: hub.config.connections }), results: workbench.results, chatPreviews: workbench.previews, phonePreviews: () => settings.phonePreviews !== false, alerts: workbench.alerts, prompts, getUsage: usageSnapshot, getUsageTurns: () => [...(messageUsage?.items || []), ...apiMessages(ledger || [])], refreshUsage: refreshLimits, getDefaults: () => ({ ...settings.consoleDefaults, permissions: settings.agentPermissions }), worktrees, endMobileSession: (id, choice, valid) => endMobileSession(id, choice, valid, { sessions, getSettings: () => settings, persistSettings, worktrees }), getModels: modelChoices, toolsStatus: true, getSettings: () => { const shared = hub.snapshot(), keys = vault.list(); return { shared, keys, integrations: integrations.snapshot(shared.connections, keys), setupRequests: workbench.snapshot().setupRequests, redact: value => hub.redact(value) }; }, stateSync: { history: phoneHistory, enabled: stateV2Enabled }, getTasks: () => tasks, knowledge: workbench.knowledgeAccess, documents: workbench.documents, networkScript: app.isPackaged ? path.join(process.resourcesPath, 'mobile-network.ps1') : path.join(__dirname, 'mobile-network.ps1'), program: process.execPath, testMode });
+  mobile = new MobileCompanion(root, safeStorage, { codePanel, sessions, continuedChats, concepts: workbench.concepts, redactImageText: value => hub.redact(value), skillSources: () => ({ home: skillPacks.home, connections: hub.config.connections }), results: workbench.results, chatPreviews: workbench.previews, phonePreviews: () => settings.phonePreviews !== false, alerts: workbench.alerts, prompts, getUsage: usageSnapshot, getUsageTurns: () => [...(messageUsage?.items || []), ...apiMessages(ledger || [])], refreshUsage: refreshLimits, getDefaults: () => ({ ...settings.consoleDefaults, permissions: settings.agentPermissions }), worktrees, endMobileSession: (id, choice, valid) => endMobileSession(id, choice, valid, { sessions, getSettings: () => settings, persistSettings, worktrees }), getModels: modelChoices, toolsStatus: true, getSettings: () => { const shared = hub.snapshot(), keys = vault.list(); return { shared, keys, integrations: integrations.snapshot(shared.connections, keys), setupRequests: workbench.snapshot().setupRequests, redact: value => hub.redact(value) }; }, stateSync: { history: phoneHistory, enabled: stateV2Enabled }, getTasks: () => tasks, knowledge: workbench.knowledgeAccess, documents: workbench.documents, networkScript: app.isPackaged ? path.join(process.resourcesPath, 'mobile-network.ps1') : path.join(__dirname, 'mobile-network.ps1'), program: process.execPath, testMode });
   mobile.on('changed', publish);
   mobile.on('pairing-requested', () => { if (settings.notifications && !testMode) notifications?.show({ title: 'Approve a phone?', message: 'Compare the codes on your PC and phone before allowing access.', destination: 'phone-pairing' }); });
   const savedLimits = readJson(path.join(root, 'limits.json'), [], {
@@ -915,11 +922,11 @@ app.whenReady().then(() => guardStartup(async () => {
   const desktopCommands = createDesktopCommands({
     app, dialog, shell, nativeImage, clipboard, Menu, crash, testMode, safeMode, root,
     mobile, workbench, tasks, sessions, projects, screenshots, accounts, worktrees, cliSetup, codePanel,
-    prompts, ownerConsoles, codexAccounts, credentialSwitch, hub, workspace, turns, skillPacks, ssh,
+    prompts, ownerConsoles, codexAccounts, credentialSwitch, hub, workspace, turns, skillPacks, ssh, continuedChats,
     vault, integrations, mcpCatalog, updates, localModels,
     getWindow: () => window, getSettings: () => settings, persistSettings, publish,
     getLimits: () => limits, setLimits: value => { limits = value; }, setStorageError: value => { storageError = value; },
-    getCapabilities: () => capabilities, setCapabilities: value => { capabilities = value; },
+    newFolder, getCapabilities: () => capabilities, setCapabilities: value => { capabilities = value; },
     getLedger: () => ledger, setLedger: value => { ledger = value; },
     getApiBusy: () => apiBusy, setApiBusy: value => { apiBusy = value; }, updatePower,
     setQuitting: value => { quitting = value; }, getMode: () => mode,
@@ -933,7 +940,7 @@ app.whenReady().then(() => guardStartup(async () => {
     if (!['settings', 'projects.knowledgeMode'].includes(method)) throw new Error('Unsupported knowledge command.');
     return desktopCommands.call(method, payload);
   };
-  const workspaceCommands = new Set(['setup.complete', 'session.create', 'session.retry', 'session.fresh', 'session.move',
+  const workspaceCommands = new Set(['setup.complete', 'session.create', 'session.retry', 'session.fresh', 'session.continue', 'session.move',
     'session.layout', 'accounts.login', 'accounts.setup', 'accounts.remove', 'grid.configure', 'settings']);
   ipcMain.handle('dock:call', async (event, method, payload) => {
     if (event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame || event.senderFrame.url !== entryUrl) throw new Error('Untrusted client.');

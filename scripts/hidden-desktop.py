@@ -38,6 +38,7 @@ def declare(function, result, *arguments): function.restype, function.argtypes =
 declare(user32.CreateDesktopW, w.HANDLE, w.LPCWSTR, w.LPCWSTR, ctypes.c_void_p, w.DWORD, w.DWORD, ctypes.c_void_p)
 declare(user32.CloseDesktop, w.BOOL, w.HANDLE)
 declare(user32.EnumDesktopWindows, w.BOOL, w.HANDLE, Window, w.LPARAM)
+declare(user32.GetWindowRect, w.BOOL, w.HWND, ctypes.POINTER(w.RECT))
 declare(kernel32.CreateJobObjectW, w.HANDLE, ctypes.c_void_p, w.LPCWSTR)
 declare(kernel32.SetInformationJobObject, w.BOOL, w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD)
 declare(kernel32.AssignProcessToJobObject, w.BOOL, w.HANDLE, w.HANDLE)
@@ -54,7 +55,9 @@ declare(kernel32.CreateProcessW, w.BOOL, w.LPCWSTR, w.LPWSTR, ctypes.c_void_p, c
 def owners(desktop):
     found = set()
     def each(window, _):
-        if user32.IsWindowVisible(window):
+        area = w.RECT(); user32.GetWindowRect(window, ctypes.byref(area))
+        # A console program has a window of its own without any size. Nobody sees that one.
+        if user32.IsWindowVisible(window) and area.right > area.left and area.bottom > area.top:
             owner = w.DWORD(); user32.GetWindowThreadProcessId(window, ctypes.byref(owner)); found.add(owner.value)
         return True
     user32.EnumDesktopWindows(desktop, Window(each), 0)

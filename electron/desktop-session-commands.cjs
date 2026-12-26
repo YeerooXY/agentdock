@@ -11,16 +11,21 @@ const { endSession } = require('./session-end.cjs');
 const { validateConsoleDefaults } = require('./sessions.cjs');
 const { consoleModels } = require('./adapters.cjs');
 const filePreview = require('./file-preview.cjs');
+const { freshSession, continueChat } = require('./console-handoff.cjs');
 const { NO_VALUE } = require('./command-result.cjs');
 
 function desktopSessionCommands(h) {
   const { sessions, accounts, projects, worktrees, getSettings, persistSettings, publish, dialog, getWindow, cliSetup,
     codePanel, prompts, clipboard, Menu, screenshots, shell, workbench, ownerConsoles, codexAccounts,
-    credentialSwitch, root, getLimits, setLimits, setStorageError, limitAccountId } = h;
+    credentialSwitch, root, getLimits, setLimits, setStorageError, limitAccountId, newFolder, continuedChats } = h;
+  function setupDefaults(payload) {
+    if (payload?.cwd && payload.cwd === newFolder()) fs.mkdirSync(payload.cwd);
+    return validateConsoleDefaults(payload);
+  }
   return {
-    'setup.validate': async payload => validateConsoleDefaults(payload),
+    'setup.validate': async payload => setupDefaults(payload),
     'setup.complete': async payload => {
-      const consoleDefaults = validateConsoleDefaults(payload);
+      const consoleDefaults = setupDefaults(payload);
       if (cliAgents.has(consoleDefaults.provider) && !cliSetup.executable(consoleDefaults.provider)) throw new Error('Install this agent, then check again. You can also start with PowerShell.');
       const opened = payload.launchNow === true ? await sessions.create({ ...consoleDefaults, permissions: getSettings().agentPermissions }) : null;
       persistSettings({ ...getSettings(), consoleDefaults, setupComplete: true });
@@ -97,7 +102,8 @@ function desktopSessionCommands(h) {
     'session.move': async payload => layoutSession({ id: payload?.id, slot: payload?.slot }),
     'session.layout': async payload => layoutSession({ id: payload?.id, slot: payload?.slot, width: payload?.width, height: payload?.height }),
     'session.retry': async payload => sessions.retry(payload),
-    'session.fresh': async payload => require('./console-handoff.cjs').freshSession(sessions, payload),
+    'session.fresh': async payload => freshSession(sessions, payload),
+    'session.continue': async payload => continueChat(sessions, continuedChats, payload),
     'session.releaseToHub': async payload => { ownerConsoles.release(payload?.consoleKey, payload?.launchId); return NO_VALUE; },
     'session.input': async payload => { sessions.write(payload?.id, payload?.data); return NO_VALUE; },
     'prompt.save': async payload => prompts.save(payload),

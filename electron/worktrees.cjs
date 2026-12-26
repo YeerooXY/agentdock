@@ -9,18 +9,19 @@ const crypto = require('node:crypto');
 const { promisify } = require('node:util');
 const execFile = promisify(require('node:child_process').execFile);
 const { realRoot } = require('./platform.cjs');
+const { withGit, gitMissing } = require('./git-program.cjs');
 
 const slug = value => String(value || '').normalize('NFKD').replace(/[^\w\s-]/g, '').trim().toLowerCase().replace(/[\s_]+/g, '-').replace(/-+/g, '-').slice(0, 32).replace(/^-|-$/g, '') || 'console';
 const inside = (root, target) => { const r = path.relative(root, target); return !!r && r !== '..' && !r.startsWith('..' + path.sep) && !path.isAbsolute(r); };
 
 class Worktrees {
-  constructor(root, { git = (args, options) => execFile('git', args, { windowsHide: true, timeout: 30000, maxBuffer: 4 * 1024 * 1024, ...options }) } = {}) {
+  constructor(root, { git = (args, options) => withGit(() => execFile('git', args, { windowsHide: true, timeout: 30000, maxBuffer: 4 * 1024 * 1024, ...options })) } = {}) {
     this.dir = path.join(realRoot(root), 'worktrees');
     this.git = git;
   }
   async repository(folder) {
     try { return realRoot((await this.git(['-C', folder, 'rev-parse', '--show-toplevel'])).stdout.trim()); }
-    catch { return null; }
+    catch (error) { if (gitMissing(error)) throw error; return null; }
   }
   // Creates a branch and folder for one console. The console starts in the same
   // subfolder it would have used in the main checkout.

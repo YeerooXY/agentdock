@@ -23,6 +23,7 @@ import '../features/console/console_terminal_pane.dart';
 import '../features/console/console_title.dart';
 import '../features/console/console_view_sheets.dart';
 import '../features/console/console_workspace.dart';
+import '../features/console/low_usage_card.dart';
 import '../features/console/prompt_suggestion_chip.dart';
 import '../features/console/switch_cover.dart';
 import '../features/console/terminal_typing.dart';
@@ -68,6 +69,7 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
   late final ConsoleSheets sheets;
   late final ConsoleCommands commands;
   late final Listenable changes;
+  final closedLimits = <String>{};
 
   bool get onConsolePage => mounted && page == HomePages.console;
 
@@ -246,6 +248,14 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
     },
   );
 
+  void continueElsewhere(LaunchTarget target) => unawaited(
+    commands.continueElsewhere(
+      context,
+      target,
+      onOpened: (id) => unawaited(run(() => c.select(id))),
+    ),
+  );
+
   void startTerminalTyping() {
     if (!fitWidth) {
       showForNow(ConsoleView.grid);
@@ -416,6 +426,7 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
                   account,
                   onOpened: (id) => unawaited(run(() => c.select(id))),
                 ),
+                onContinue: continueElsewhere,
                 onApp: () => showAppOptions(context, c, run),
                 onView: viewOptions,
                 onConsoleAction: consoleAction,
@@ -558,8 +569,19 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
                   ),
                 ),
               ),
-              if (!SwitchCover.shownFor(session))
+              if (!SwitchCover.shownFor(session)) ...[
                 ChatPreviewCard(client: c, session: session, run: run),
+                if (MediaQuery.viewInsetsOf(context).bottom == 0 &&
+                    !terminalKeyboard)
+                  LowUsageCard(
+                    client: c,
+                    session: session,
+                    closed: closedLimits,
+                    onSwitch: (target, account) =>
+                        commands.switchAccount(context, target, account),
+                    onContinue: continueElsewhere,
+                  ),
+              ],
               if (terminalKeyboard)
                 TerminalKeys(
                   key: const ValueKey('terminal-keys'),

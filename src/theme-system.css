@@ -228,8 +228,8 @@ body:not([data-lighting=static]) .console-skin::after { inset:calc(var(--trim-wi
 .console-panel-header :is(.icon-button,.console-grip,.console-account-toggle){display:inline-flex;align-items:center;justify-content:center;min-height:28px;padding-block:0;vertical-align:middle}
 .console-panel-header .console-grip .notification-icon{display:inline-flex;align-items:center}
 /* The name and the Expand and End buttons always fit. A narrower header gives up, in this order:
-   text size, the status word (its dot stays), the slot and theme, skills, all tools, plan mode,
-   the project dot and the account. More tools lists the hidden buttons; under 250px only
+   text size, the status word (its dot stays), the slot and theme, skills and the way to another agent,
+   all tools, plan mode, the project dot and the account. More tools lists the hidden buttons; under 250px only
    Expand is left, which shows them all. */
 .console-more-tools { display:none }
 .console-more-tools [role=menuitem] { display:grid; grid-template-columns:20px 1fr; align-items:center; gap:10px }
@@ -237,13 +237,13 @@ body:not([data-lighting=static]) .console-skin::after { inset:calc(var(--trim-wi
 .console-more-tools [role=menuitem] svg { width:15px; height:15px }
 .console-more-tools [aria-disabled=true] { cursor:default }
 @container console (max-width:640px) { .console-more-tools { display:block } .console-tools .text-size-buttons { display:none } }
-@container console (max-width:580px) { .console-panel-header .status { font-size:0; gap:0 } .console-panel-header .status .dot { width:7px; height:7px } }
-@container console (max-width:540px) { .console-panel-header :is(.slot,.console-color-button) { display:none } .console-panel-header :is(.console-account-control,.console-account-label) { max-width:84px } }
-@container console (max-width:480px) { .console-tools [data-action=console-skills] { display:none } }
-@container console (max-width:440px) { .console-tools { display:none } }
-@container console (max-width:360px) { .console-panel-header :is(.delegate-toggle,.worktree-badge) { display:none } }
-@container console (max-width:300px) { .console-panel-header .console-project-color { display:none } }
-@container console (max-width:290px) { .console-panel-header :is(.console-account-control,.console-account-label) { display:none } }
+@container console (max-width:625px) { .console-panel-header .status { font-size:0; gap:0 } .console-panel-header .status .dot { width:7px; height:7px } }
+@container console (max-width:580px) { .console-panel-header :is(.slot,.console-color-button) { display:none } .console-panel-header :is(.console-account-control,.console-account-label) { max-width:84px } }
+@container console (max-width:530px) { .console-tools :is([data-action=console-skills],[data-action=continue-chat]) { display:none } }
+@container console (max-width:475px) { .console-tools { display:none } }
+@container console (max-width:400px) { .console-panel-header :is(.delegate-toggle,.worktree-badge) { display:none } }
+@container console (max-width:340px) { .console-panel-header .console-project-color { display:none } }
+@container console (max-width:315px) { .console-panel-header :is(.console-account-control,.console-account-label) { display:none } }
 @container console (max-width:250px) { .console-more-tools { display:none } }
 
 /* "Pa" tile: the mark carries its own dark plate and themed edge. */

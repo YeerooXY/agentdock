@@ -17,7 +17,8 @@ module.exports = {
     modelFlag: '--model',
     unrestricted: [
       '--allow-all'
-    ]
+    ],
+    message: ['--interactive']
   },
   accounts: null,
   usage: {

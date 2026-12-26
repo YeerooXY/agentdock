@@ -18,7 +18,8 @@ module.exports = {
       '--auto',
       'high'
     ],
-    mcp: '.factory/mcp.json'
+    mcp: '.factory/mcp.json',
+    message: []
   },
   accounts: null,
   usage: {

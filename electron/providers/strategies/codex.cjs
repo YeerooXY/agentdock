@@ -99,6 +99,7 @@ function codexAdapter() {
       }
 
       if (permissions === 'unrestricted') args.push('--dangerously-bypass-approvals-and-sandbox');
+      args.push(...ctx.firstArgs || []);
 
       return { executable, args, env: {} };
     }

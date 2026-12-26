@@ -7,6 +7,8 @@ export function firstRun({ call, escape, icon, pdMark = () => icon('dock'), getS
   let opened = false, manual = false, busy = false;
   const selected = new Set(), agents = () => getState().agents || [];
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
+  // Coming back from an installer updates what this PC is missing.
+  window.addEventListener('focus', () => { if (dialog.open && !busy && !dialog.querySelector('[data-setup-git]').hidden) void call('agents.refresh').catch(() => {}); });
   // Closing the first run leaves the app usable; it is offered again at the next start.
   function close() {
     if (busy) return;
@@ -31,6 +33,10 @@ export function firstRun({ call, escape, icon, pdMark = () => icon('dock'), getS
     const guide = dialog.querySelector('[data-setup-guide]'); guide.hidden = !agent; guide.dataset.docs = agent?.id || '';
     const pending = pendingAgentIds(selected, agents()), submit = form.querySelector('[type=submit]');
     submit.setAttribute('aria-disabled', String(busy)); submit.textContent = busy ? 'Setting up…' : pending.length ? `Install ${pending.length} and ${manual ? 'save' : 'open Paddock'}` : manual ? 'Save choices' : 'Open Paddock';
+    const folder = getState().newFolder;
+    dialog.querySelector('[data-setup-folder]').hidden = !folder || form.elements.cwd.value !== folder;
+    const git = dialog.querySelector('[data-setup-git]'), focused = git.contains(document.activeElement);
+    git.hidden = getState().capabilities?.git !== false; if (git.hidden && focused) form.elements.launchNow.focus();
     form.elements.provider.disabled = busy; form.elements.cwd.readOnly = busy; form.elements.launchNow.disabled = busy;
     for (const input of form.querySelectorAll('[data-install-skill]:not([data-installed])')) input.disabled = busy;
     form.elements.mobileSetup.disabled = busy;
@@ -39,18 +45,20 @@ export function firstRun({ call, escape, icon, pdMark = () => icon('dock'), getS
   function open(isManual = false) {
     if (dialog.open) return;
     manual = isManual; opened = true; selected.clear();
-    const defaults = getState().settings.consoleDefaults;
+    const defaults = getState().settings.consoleDefaults, folder = getState().newFolder || defaults.cwd;
     dialog.innerHTML = `<form id="first-run-form">
       <header class="setup-heading"><div class="setup-star" aria-hidden="true">${pdMark()}</div>
         <div><h1 id="first-run-title">${manual ? 'Set up your agents' : 'Set up Paddock'}</h1><p id="first-run-hint">Choose a project folder and a default console.</p></div>
         <button type="button" class="icon-button" data-setup-close aria-label="${manual ? 'Close setup' : 'Skip setup'}" title="${manual ? 'Close' : 'Skip setup'}">${icon('close')}</button></header>
       <div class="setup-columns"><section aria-label="Workspace">
-        <label>Project folder<div class="folder-input"><input name="cwd" required value="${escape(defaults.cwd)}" autofocus><button type="button" data-action="pick-folder" aria-label="Choose your first project folder">${icon('folder')}</button></div></label>
+        <label>Project folder<div class="folder-input"><input name="cwd" required value="${escape(folder)}" autofocus><button type="button" data-action="pick-folder" aria-label="Choose your first project folder">${icon('folder')}</button></div></label>
+        <p class="field-hint" data-setup-folder hidden>Paddock creates this folder.</p>
         <label>Default console<select name="provider">${agents().map(agent => `<option value="${agent.id}">${escape(agent.name)}</option>`).join('')}<option value="shell">PowerShell</option><option value="custom">Custom command</option></select></label>
         <label id="setup-command" hidden>Command<textarea name="command" rows="2" maxlength="4000" spellcheck="false" placeholder="The command to run">${escape(defaults.command)}</textarea></label>
         <p id="setup-agent-hint" class="field-hint"></p><button type="button" class="subtle" data-setup-guide data-docs="codex">Setup guide ↗</button>
         <label class="setup-check"><input type="checkbox" name="launchNow" ${manual ? '' : 'checked'}><span>Open this console when setup finishes</span></label>
         <label class="setup-check"><input type="checkbox" name="mobileSetup"><span>Connect my Android phone next, through Tailscale</span></label>
+        <div data-setup-git hidden><p class="field-hint">Tasks and plans need Git, which is not installed on this PC.</p><button type="button" class="subtle" data-docs="git">Get Git ↗</button></div>
       </section><section class="setup-agents" aria-label="Install agents">
         <div class="setup-agents-heading"><h2>Install agents <span class="optional">optional</span></h2><button type="button" class="subtle" data-setup-refresh>Check again</button></div>
         <p class="field-hint">Tick what to install. Each agent uses your own account.</p>
@@ -65,7 +73,7 @@ export function firstRun({ call, escape, icon, pdMark = () => icon('dock'), getS
     </form>`;
     dialog.querySelector('[name=provider]').value = defaults.provider; update(); dialog.showModal();
   }
-  dialog.addEventListener('input', () => { dialog.querySelector('.form-error').textContent = ''; });
+  dialog.addEventListener('input', event => { dialog.querySelector('.form-error').textContent = ''; if (event.target.name === 'cwd') update(); });
   dialog.addEventListener('change', event => {
     if (event.target.matches('[data-install-agent]')) {
       const id = event.target.value;

@@ -11,6 +11,7 @@
 .setup-columns>section { min-width:0 }
 .setup-agents-heading { display:flex; align-items:center; justify-content:space-between; gap:12px }
 .setup-agents-heading h2 { color:#e4cdec }
+.setup-skills-heading { margin-top:22px }
 .setup-agent-list { border:1px solid #40374e; border-radius:8px; margin-top:12px; background:#030408; padding:4px }
 .setup-agent { display:flex; align-items:center; gap:8px; border-radius:5px }
 .setup-agent:hover { background:linear-gradient(100deg,#89b4ff13,#f19cda10) }
@@ -26,7 +27,8 @@
 .setup-agent[data-status=installed]>label { cursor:default }
 .setup-agent[data-status=installed] [data-install-agent] { display:none }
 #first-run .field-hint { font-size:12px; line-height:1.5 }
-#first-run [data-setup-guide] { margin-left:-8px }
+#first-run :is([data-setup-guide],[data-docs=git]) { margin-left:-8px }
+[data-setup-git] { margin-top:18px }
 .setup-agent[data-status=installing] { background:linear-gradient(100deg,#89b4ff24,#f19cda24) }
 .setup-agent[data-status=error] small { color:#ffb3bd }
 .setup-check { display:flex; align-items:center; gap:10px; line-height:1.5; color:#d8cce5 }

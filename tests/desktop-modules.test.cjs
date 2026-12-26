@@ -41,6 +41,9 @@ test('account menus show what each account has left, most first', async () => {
   // A window that has reset since the reading says nothing about now.
   assert.deepEqual(accountAllowance(state, 'codex', 'reset', now), { left: null, low: false, text: 'Limits not checked yet' });
   assert.equal(accountAllowance(state, 'codex', 'never', now).left, null);
+  // Agents whose limits nobody can read, and local models that have none.
+  const served = status => accountAllowance({ limits: [], usageChecks: [{ accountId: 'x', status, lastReadings: [] }] }, 'grok', 'x', now).text;
+  assert.deepEqual(['unsupported', 'not-isolated', 'no-quota', 'timeout'].map(served), ['Limits unknown', 'Limits unknown', 'No limit', 'Limits not checked yet']);
   const session = { id: 's', provider: 'codex', accountId: 'codex:default', switchMethod: 'resume', draftSupported: true,
     switchTargets: ['spent', 'never', 'fresh'].map(id => ({ id, label: id, ready: true })) };
   const menu = accountSwitchMenu(session, 'panel', () => 'Codex', state);
@@ -49,6 +52,13 @@ test('account menus show what each account has left, most first', async () => {
   const alone = { ...session, switchTargets: [] };
   assert.match(accountSwitchMenu(alone, 'panel', () => 'Codex', state), />4% left</);
   assert.equal(accountSwitchMenu({ ...alone, accountId: 'codex:default' }, 'panel', () => 'Codex', { ...state, usageChecks: [check('codex:default', 20)] }), '');
+  // With no account to switch to, the warning leads to another agent, also for agents without account switching.
+  const agent = { ...alone, alive: true, purpose: 'agent' }, kiro = { ...agent, provider: 'kiro', switchMethod: 'none', accountId: 'kiro:default' };
+  const lone = accountSwitchMenu(agent, 'panel', () => 'Codex', state);
+  assert.match(lone, /data-account-menu-toggle[^]*4% left[^]*data-action="continue-chat"/); assert.doesNotMatch(lone, /Switch to|Set up/);
+  assert.match(accountSwitchMenu(kiro, 'panel', () => 'Kiro', { limits: [], usageChecks: [check('kiro:default', 97)] }), /3% left[^]*Continue in another agent/);
+  assert.equal(accountSwitchMenu(kiro, 'panel', () => 'Kiro', { limits: [], usageChecks: [check('kiro:default', 50)] }), '');
+  assert.match(accountSwitchMenu({ ...session, alive: true, purpose: 'agent' }, 'panel', () => 'Codex', state), /Switch to never[^]*Continue in another agent[^]*Set up fresh/);
 });
 
 test('panels: open consoles, grid capacity and covered cells', async () => {
@@ -142,6 +152,18 @@ test('the desktop continues plans and resumes split tasks with other accounts', 
   await handlers['tasks.continueMessage']({ id: 'plan', how: 'other' });
   await handlers['tasks.resume']({ id: 'split' }); await handlers['tasks.resume']({ id: 'split', other: true }); await handlers['tasks.resume']({ id: 'split', other: 'yes' });
   assert.deepEqual(calls, [['continue', { id: 'plan', how: 'other' }], ['resume', 'split', undefined, { other: false }], ['resume', 'split', undefined, { other: true }], ['resume', 'split', undefined, { other: false }]]);
+});
+
+test('setup creates the folder it offered, and no other one', async t => {
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { desktopSessionCommands } = require('../electron/desktop-session-commands.cjs');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-setup-')), offered = path.join(home, 'Projects'); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  let settings = { consoleDefaults: { cwd: home } };
+  const commands = desktopSessionCommands({ publish() {}, newFolder: () => fs.existsSync(offered) ? '' : offered, getSettings: () => settings, persistSettings: value => { settings = value; }, cliSetup: { executable: () => null } });
+  const choose = cwd => ({ provider: 'shell', cwd, name: '', command: '', launchNow: false });
+  await assert.rejects(commands['setup.validate'](choose(path.join(home, 'Projcts'))), /existing project folder/);
+  assert.deepEqual(fs.readdirSync(home), []);
+  await commands['setup.validate'](choose(offered)); await commands['setup.complete'](choose(offered));
+  assert.deepEqual([fs.statSync(offered).isDirectory(), settings.setupComplete, settings.consoleDefaults.cwd], [true, true, offered]);
 });
 
 test('checking for agent updates first finds agents installed in another terminal', async () => {

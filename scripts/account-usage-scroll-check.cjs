@@ -13,7 +13,7 @@ const base={
   settings:initialSettings({setupComplete:true,suggestProjects:false},'C:\\Workspace',{}),
   projects:[],agents:[],accounts:[],limits:[],recent:[],accountError:null,refreshing:false,lastRefresh:0,capabilities:{},sshHosts:[],messages:[],ledger:[],
   summary:{requests:0,tokens:0},shared:{connections:[],profiles:[],imageGeneration:{provider:'agent',previewFirst:true},instructions:''},
-  workbench:{results:[],concepts:[],unreadResults:0,setupRequests:[]},vault:{available:false,entries:[]},integrations:[],toolCatalog:[],toolLimits:{},defaultFolder:'C:\\Workspace',version:'fixture',screenshot:null
+  workbench:{results:[],concepts:[],unreadResults:0,setupRequests:[]},vault:{available:false,entries:[]},integrations:[],toolCatalog:[],toolLimits:{},newFolder:'',version:'fixture',screenshot:null
 };
 const server=http.createServer((req,res)=>{const name=new URL(req.url,'http://localhost').pathname,file=path.resolve(dist,'.'+(name==='/'?'/index.html':name));if(!file.startsWith(dist+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);return res.end();}res.setHeader('Content-Type',{'.js':'text/javascript','.css':'text/css','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml'}[path.extname(file)]||'text/html');fs.createReadStream(file).pipe(res);});
 const profiles=[['windows',chromium,{viewport:{width:1440,height:1000}}],['mac-emulated',webkit,{...devices['Desktop Safari'],viewport:{width:1440,height:1000}}],['android-emulated',chromium,devices['Pixel 7']],['iphone-emulated',webkit,devices['iPhone 13']]];

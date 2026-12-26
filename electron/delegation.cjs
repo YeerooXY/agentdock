@@ -11,6 +11,7 @@ const { StringDecoder } = require('node:string_decoder');
 const { permitted } = require('./code-panel.cjs');
 const { localArtifactsPathspec } = require('./capture-files.cjs');
 const { programLaunch } = require('./platform.cjs');
+const { withGit } = require('./git-program.cjs');
 const { names, isNativeWorker, workerLaunch, workerInput, workerPrompt, workerReply, workerProgress } = require('./provider-workers.cjs');
 const { launchArgs: effortLaunchArgs } = require('./task-effort.cjs');
 const { claudeTokens } = require('./native-token-usage.cjs');
@@ -24,7 +25,7 @@ const MAX_PER_HOUR = 20;
 
 function git(cwd, args, run = execFile) {
   const safeArgs = args[0] === 'diff' ? ['diff', '--no-textconv', '--no-ext-diff', ...args.slice(1)] : args;
-  return new Promise((resolve, reject) => run('git', ['-c', 'core.fsmonitor=false', ...safeArgs], { cwd, windowsHide: true, maxBuffer: 8 * 1024 * 1024, timeout: 20000 }, (error, stdout) => error ? reject(error) : resolve(String(stdout))));
+  return withGit(() => new Promise((resolve, reject) => run('git', ['-c', 'core.fsmonitor=false', ...safeArgs], { cwd, windowsHide: true, maxBuffer: 8 * 1024 * 1024, timeout: 20000 }, (error, stdout) => error ? reject(error) : resolve(String(stdout)))), { folder: cwd });
 }
 
 function cleanFiles(files) {

@@ -8,7 +8,9 @@
       "shScript": "https://chatgpt.com/codex/install.sh",
       "docs": "https://learn.chatgpt.com/docs/codex/cli",
       "auth": "Sign in with ChatGPT in your console.",
-      "native": true
+      "native": true,
+      "message": [],
+      "resultBytes": 9500
     },
     {
       "id": "claude",
@@ -18,7 +20,10 @@
       "shScript": "https://claude.ai/install.sh",
       "docs": "https://code.claude.com/docs/en/setup",
       "auth": "Sign in with your Claude account in your console.",
-      "native": true
+      "native": true,
+      "message": [
+        "--"
+      ]
     },
     {
       "id": "antigravity",
@@ -35,6 +40,9 @@
       "windowsBuild": 22000,
       "unrestricted": [
         "--dangerously-skip-permissions"
+      ],
+      "message": [
+        "--prompt-interactive"
       ]
     },
     {
@@ -48,6 +56,9 @@
       "native": true,
       "unrestricted": [
         "--allow-all"
+      ],
+      "message": [
+        "--interactive"
       ]
     },
     {
@@ -61,6 +72,9 @@
       "native": true,
       "unrestricted": [
         "--auto"
+      ],
+      "message": [
+        "--prompt"
       ]
     },
     {
@@ -78,7 +92,8 @@
       "mcp": ".cursor/mcp.json",
       "unrestricted": [
         "--force"
-      ]
+      ],
+      "message": []
     },
     {
       "id": "grok",
@@ -92,7 +107,8 @@
       "mcp": ".grok/config.toml",
       "unrestricted": [
         "--always-approve"
-      ]
+      ],
+      "message": []
     },
     {
       "id": "kiro",
@@ -110,7 +126,8 @@
       "windowsBuild": 22000,
       "unrestricted": [
         "--trust-tools=fs_read,fs_write"
-      ]
+      ],
+      "message": []
     },
     {
       "id": "qwen",
@@ -124,6 +141,9 @@
       "unrestricted": [
         "--approval-mode",
         "yolo"
+      ],
+      "message": [
+        "--prompt-interactive"
       ]
     },
     {
@@ -152,7 +172,12 @@
       "unrestricted": [
         "--auto-approve",
         "true"
-      ]
+      ],
+      "message": [
+        "--tui",
+        "--act"
+      ],
+      "resultBytes": 7800
     },
     {
       "id": "droid",
@@ -165,7 +190,8 @@
       "unrestricted": [
         "--auto",
         "high"
-      ]
+      ],
+      "message": []
     },
     {
       "id": "pi",
@@ -176,7 +202,8 @@
       "docs": "https://pi.dev/docs/latest/quickstart",
       "auth": "Run /login to choose a provider, subscription, API key or local model.",
       "model": "--model",
-      "mcp": ".pi/agent/mcp.json"
+      "mcp": ".pi/agent/mcp.json",
+      "message": []
     }
   ],
   "providers": [

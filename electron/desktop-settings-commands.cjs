@@ -7,6 +7,7 @@ const { frameStyles, lightingStyles } = require('./console-appearance.cjs');
 const { REVIEWERS } = require('./delegation.cjs');
 const { validateExplorerWidth } = require('./domain.cjs');
 const { findClaude, nativeCodex } = require('./adapters.cjs');
+const { findGit } = require('./git-program.cjs');
 const { validateConsoleDefaults } = require('./sessions.cjs');
 const { NO_VALUE } = require('./command-result.cjs');
 
@@ -159,7 +160,7 @@ function desktopSettingsCommands(h) {
 
   function refreshAgents() {
     sessions.claude = findClaude();
-    const capabilities = { ...getCapabilities(), codex: !!nativeCodex(), claude: !!sessions.claude, claudeLocation: sessions.claude?.label };
+    const capabilities = { ...getCapabilities(), codex: !!nativeCodex(), claude: !!sessions.claude, claudeLocation: sessions.claude?.label, git: !!findGit() };
     setCapabilities(capabilities); publish(); return capabilities;
   }
 }

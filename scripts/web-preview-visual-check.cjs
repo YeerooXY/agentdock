@@ -37,7 +37,7 @@ function makeState(sitePort) {
     accounts: [], limits: [], projects: [], recent: [], accountError: null, refreshing: false, lastRefresh: 0, capabilities: {}, sshHosts: [], messages: [], ledger: [],
     summary: { requests: 0, tokens: 0 }, shared: { connections: [], profiles: [], imageGeneration: { provider: 'agent', previewFirst: true }, instructions: '' },
     workbench: { results: [], concepts: [], unreadResults: 0, setupRequests: [] }, vault: { available: false, entries: [] }, integrations: [], toolCatalog: [], toolLimits: {},
-    defaultFolder: 'C:\\Workspace', version: 'fixture', screenshot: null,
+    newFolder: '', version: 'fixture', screenshot: null,
   };
 }
 (async () => {

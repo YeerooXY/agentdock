@@ -22,7 +22,8 @@ module.exports = {
     unrestricted: [
       '--trust-tools=fs_read,fs_write'
     ],
-    mcp: '.kiro/settings/mcp.json'
+    mcp: '.kiro/settings/mcp.json',
+    message: []
   },
   accounts: null,
   usage: {

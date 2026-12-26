@@ -4,6 +4,8 @@ import { icon } from '../ui/icons.js';
 
 export const launchHint = 'title="Click to open. Hold or right-click to choose." aria-haspopup="dialog"';
 export const isOpenConsole = session => !!session && !session.dismissed && (session.alive || session.restoreError);
+/** A local agent console the person works in, not a shell, a worker, a sign-in or a console on another computer. */
+export const isAgentChat = session => !!session.alive && !session.taskId && !session.remote && session.purpose === 'agent' && !['shell', 'custom'].includes(session.provider);
 export const isReady = session => !session.dismissed && session.alive && ['ready', 'attention'].includes(session.state);
 export const gridSize = state => state?.grid || { columns: 3, rows: 3 };
 export const gridCapacity = state => gridSize(state).columns * gridSize(state).rows;

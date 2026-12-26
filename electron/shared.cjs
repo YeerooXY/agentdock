@@ -11,6 +11,7 @@ const { SSEClientTransport } = require('@modelcontextprotocol/sdk/client/sse.js'
 const { readJson, atomicJson, validateKeyId } = require('./storage.cjs');
 const { moveFile } = require('./move-file.cjs');
 const { textResult, describedTools } = require('./tool-contract.cjs');
+const { takenOver } = require('./console-handoff.cjs');
 const { selectSkills, FORCE_DELEGATION_ID } = require('./skill-policy.cjs');
 const { studyContextSnapshot, studyRefresh } = require('./study-context.cjs');
 const { guides, guideIds } = require('./guides.cjs');
@@ -336,17 +337,19 @@ class SharedHub extends EventEmitter {
           throw new Error('Use the complete sinceContextRevision object from your own context response without detail.');
         }
       }
+      if (args.part !== undefined && (args.detail !== 'chat' || !Number.isInteger(args.part) || args.part < 1)) throw new Error('Use part as a whole number from 1 with detail: chat.');
       if (args.includeProject !== undefined && (args.detail || typeof args.includeProject !== 'boolean')) throw new Error('Use includeProject as a boolean without detail.');
       if (args.detail) {
         const session = worker || this.workbench?.turns?.session(ownerId);
         if (args.detail === 'study') return textResult(JSON.stringify((this.studyRefresh || studyRefresh)(session, { sinceReflectionRevision: args.sinceReflectionRevision })));
         if (args.detail === 'shared') return textResult(this.fullSummary({ knowledgeEnabled: this.knowledgeEnabled(session?.projectId) }));
+        if (args.detail === 'chat') return textResult(!worker && this.earlierChat?.(session, args.part) || 'This console has no earlier chat to go on with. Ask the person what to do.');
         const project = this.workbench?.projects?.get(session?.projectId);
         if (!project) return textResult('No project is linked to this console.');
         if (args.detail === 'project') {
           return textResult(JSON.stringify(this.workbench.projects.brief(project.id)));
         }
-        throw new Error('Choose project, shared or study details.');
+        throw new Error('Choose project, shared, study or chat details.');
       }
       const session = worker || this.workbench?.turns?.session(ownerId);
       const project = this.workbench?.projects?.get(session?.projectId);
@@ -354,7 +357,7 @@ class SharedHub extends EventEmitter {
       const projectBrief = project ? this.workbench.projects.brief(project.id) : null;
       const projectDetails = projectContextIncluded ? JSON.stringify(this.workbench.projects.brief(project.id)) : '';
       const study = (this.studyContextSnapshot || studyContextSnapshot)(session);
-      const instructions = this.summary({ knowledgeEnabled: !worker && this.knowledgeEnabled(session?.projectId) }) + (this.workbench?.projects?.chatSummary(session) || '') + study.instructions + (!worker && this.workbench?.knowledgeAccess?.enabled(session?.projectId) ? '\n\nProject knowledge is enabled. Use source tools first; dock/knowledge_context returns bounded exact source and applicable note handles on demand. Notes may be stale or incomplete. Existing task completion queues upkeep; routine coding does not require an inline documentation rewrite.' : '');
+      const instructions = this.summary({ knowledgeEnabled: !worker && this.knowledgeEnabled(session?.projectId) }) + (this.workbench?.projects?.chatSummary(session) || '') + study.instructions + (worker ? '' : takenOver(session)) + (!worker && this.workbench?.knowledgeAccess?.enabled(session?.projectId) ? '\n\nProject knowledge is enabled. Use source tools first; dock/knowledge_context returns bounded exact source and applicable note handles on demand. Notes may be stale or incomplete. Existing task completion queues upkeep; routine coding does not require an inline documentation rewrite.' : '');
       // Caller-owned receipts avoid one agent consuming another agent's context.
       // Include launch/binding identity and optional policies, but no live timer.
       const hash = value => crypto.createHash('sha256').update(value).digest('hex');
