@@ -63,7 +63,7 @@ class BoundedOutput {
   value() { return [...this.lines, ...(this.pending && !this.discarding ? [sanitizeLine(this.pending)] : [])].join('\n'); }
 }
 
-function capturedProcess(command, args, options, { timeoutMs = 10 * 60 * 1000, label = 'Process' } = {}) {
+function capturedProcess(command, args, { onStart, ...options } = {}, { timeoutMs = 10 * 60 * 1000, label = 'Process' } = {}) {
   return new Promise((resolve, reject) => {
     let child, settled = false;
     const stdout = new BoundedOutput(), stderr = new BoundedOutput();
@@ -90,6 +90,7 @@ function capturedProcess(command, args, options, { timeoutMs = 10 * 60 * 1000, l
     } catch {
       fail(`${label} could not start. Check the installation and retry.`); return;
     }
+    if (child.pid) onStart?.(child.pid);
     child.stdout?.on('data', chunk => stdout.add(chunk));
     child.stderr?.on('data', chunk => stderr.add(chunk));
     child.once('error', () => fail(`${label} could not start. Check the installation and retry.`));

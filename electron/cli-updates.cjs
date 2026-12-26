@@ -7,12 +7,16 @@
 const fs = require('node:fs'), path = require('node:path');
 const { byId } = require('./cli-catalog.cjs');
 const { installEnvironment } = require('./cli-setup.cjs');
+const { readJson, atomicJson } = require('./storage.cjs');
+const { putBack } = require('./npm-put-back.cjs');
 
 // Script-installed CLIs that also publish the same versions on npm.
 const NPM_MIRRORS = { codex: '@openai/codex', claude: '@anthropic-ai/claude-code' };
 const MODES = ['notify', 'auto', 'lock'];
 const VERSION = /^\d+\.\d+\.\d+(?:-[\w.]+)?$/;
 const DAY = 24 * 60 * 60 * 1000;
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const alive = pid => { try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; } };
 
 const packageFor = id => byId.get(id)?.npm || NPM_MIRRORS[id] || null;
 const parseVersion = text => String(text || '').match(/\d+\.\d+\.\d+(?:-[\w.]+)?/)?.[0] || null;
@@ -82,8 +86,9 @@ class CliUpdates {
     const agent = byId.get(id); if (!agent) throw new Error('Choose an agent from the list.');
     if (version !== 'latest' && !VERSION.test(version)) throw new Error('Enter a version such as 1.2.3.');
     if (this.busy.has(id)) throw new Error(`${agent.name} is already updating.`);
-    if (this.isRunning(id)) throw new Error(`Close the ${agent.name} consoles, then update.`);
+    if (this.isRunning(id)) throw new Error(`Close the ${agent.name} consoles and wait for its running tasks, then update.`);
     const found = this.install(id); if (!found) throw new Error(`${agent.name} is not installed.`);
+    let failure = null;
     this.busy.add(id); this.state[id] = { ...this.state[id], error: null }; this.onChange();
     try {
       // Paddock's own background helpers (Codex usage readings) let go of the files first.
@@ -95,7 +100,9 @@ class CliUpdates {
       if (found.kind === 'npm') {
         const scripts = agent.ignoreScripts ? '--ignore-scripts' : '--dangerously-allow-all-scripts';
         const target = found.managed ? ['--save-exact'] : ['--global'];
-        await this.cliSetup.run(runtime.node, [runtime.npm, 'install', '--prefix', found.prefix, ...target, '--no-audit', '--no-fund', '--registry=https://registry.npmjs.org', scripts, `${packageFor(id)}@${version}`], { cwd: work, env });
+        await this.cliSetup.run(runtime.node, [runtime.npm, 'install', '--prefix', found.prefix, ...target, '--no-audit', '--no-fund', '--registry=https://registry.npmjs.org', scripts, `${packageFor(id)}@${version}`],
+          { cwd: work, env, onStart: pid => { try { atomicJson(this.unfinished(id), { prefix: found.prefix, pid, at: Date.now() }); } catch { /* The update runs without this safety net. */ } } });
+        fs.rmSync(this.unfinished(id), { force: true });
       } else if (id === 'claude') {
         // Claude's native installer takes a version or "latest".
         await this.cliSetup.run(found.executable, ['install', version], { cwd: work, env });
@@ -109,15 +116,34 @@ class CliUpdates {
         else await this.cliSetup.run('/bin/bash', [installer], { cwd: work, env });
       }
     } catch (error) {
-      this.state[id] = { ...this.state[id], error: error?.message || 'The update failed. Retry or open the setup guide.' };
+      failure = error?.message || 'The update failed. Retry or open the setup guide.';
       throw error;
     } finally {
+      await this.finish(id).catch(() => {});
       this.busy.delete(id); this.cliSetup.refresh();
       await this.check([id]).catch(() => {});
+      if (failure) { this.state[id] = { ...this.state[id], error: failure }; this.onChange(); }
       try { this.afterUpdate(id); } catch { /* A follow-up check must not turn a finished update into a failure. */ }
     }
     return this.status(id);
   }
+  // npm removes the old version before it downloads the new one. When it is stopped in between, by a shutdown for
+  // example, the agent is missing. Then the old version comes back, and the next check updates it again.
+  unfinished(id) { return path.join(this.cliSetup.directory, '.updates', `${id}.json`); }
+  async finish(id) {
+    const file = this.unfinished(id), { prefix, pid, at } = readJson(file, {}); if (!prefix) return;
+    // npm can go on when only Paddock was closed. After a quarter of an hour its number belongs to another program.
+    const running = () => Date.now() - at < 15 * 60 * 1000 && alive(pid);
+    for (let i = 0; i < 12 && running(); i++) await wait(250);
+    if (running()) return;
+    const executable = this.cliSetup.executable(id);
+    const works = executable && await this.cliSetup.verify(executable, ['--version'], { cwd: this.cliSetup.directory }).then(() => true, () => false);
+    if (!works) { putBack(prefix); this.cliSetup.refresh(); }
+    fs.rmSync(file, { force: true });
+  }
+  async recover() { for (const id of byId.keys()) if (!this.busy.has(id)) await this.finish(id); }
+  /** Waits for a running update, for work that starts without a person. */
+  async settled(id) { while (this.busy.has(id)) await wait(500); }
   // Updates every CLI with a newer or locked version waiting, one at a time.
   async updateAll() {
     const results = [];
@@ -152,6 +178,7 @@ class CliUpdates {
   }
   stop() { for (const timer of this.timers || []) { clearTimeout(timer); clearInterval(timer); } }
   async runScheduled() {
+    await this.recover().catch(() => {});
     await this.check();
     for (const id of Object.keys(this.state)) {
       const { mode, target } = this.status(id);

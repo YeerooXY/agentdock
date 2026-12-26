@@ -22,12 +22,16 @@ const outputText = (name, output) => SHELLS.has(name) ? clipStart(output, OUTPUT
 /** What a command of the person printed. They asked for it, so it may be longer than the output of a step. */
 const printedStep = (output, status = 'done', nothing = 'None') => ({ kind: 'tool', name: 'Output', summary: firstLine(output) || nothing, detail: '', output: clipStart(output, TEXT), status });
 
+/** A file in the folder of the console, named from there. Any other path stays as it is. */
+function ownPath(value, cwd) {
+  const path = String(value ?? ''), file = path.replaceAll('\\', '/'), folder = String(cwd ?? '').replaceAll('\\', '/').replace(/\/+$/, '');
+  // Only Windows takes C:/Bakery and c:/bakery for the same folder.
+  const same = /^[a-z]:/i.test(folder) ? text => text.toLowerCase() : text => text;
+  return folder && same(file).startsWith(`${same(folder)}/`) ? file.slice(folder.length + 1) : path;
+}
 /** A path for one line of a phone: the file name, and as many of its folders as fit in front. */
 function shortPath(value, cwd) {
-  let file = String(value ?? '').replaceAll('\\', '/');
-  const folder = String(cwd ?? '').replaceAll('\\', '/').replace(/\/+$/, '');
-  if (folder && file.toLowerCase().startsWith(`${folder.toLowerCase()}/`)) file = file.slice(folder.length + 1);
-  const parts = file.split('/').filter(Boolean);
+  const file = ownPath(value, cwd).replaceAll('\\', '/'), parts = file.split('/').filter(Boolean);
   let short = parts.pop() || file;
   while (parts.length && parts.at(-1).length + short.length < 28) short = `${parts.pop()}/${short}`;
   return parts.length ? `…/${short}` : file;
@@ -62,10 +66,10 @@ function toolDetail(input = {}, limit = DETAIL) {
   return clip([input.content, input.new_source].find(x => typeof x === 'string') ?? commandText(input), limit);
 }
 // What a permission question is about, in full. A console of a few rows shows neither the command nor the file.
-function requestText(name, input = {}) {
+function requestText(name, input = {}, cwd = '') {
   const plan = planText(name, input);
   if (plan) return plan;
-  const file = input.file_path ?? input.notebook_path, detail = toolDetail(input, TEXT);
+  const path = input.file_path ?? input.notebook_path, file = path && ownPath(path, cwd), detail = toolDetail(input, TEXT);
   // Other tools show their values one below the other, as the console does.
   const values = () => [name, ...Object.entries(input).map(([key, value]) => `${key}: ${typeof value === 'string' ? value : JSON.stringify(value)}`)];
   return clip((file || detail ? [file, detail] : values()).filter(Boolean).join('\n'), TEXT);

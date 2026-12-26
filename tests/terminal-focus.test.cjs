@@ -88,3 +88,29 @@ test('unchanged fractional grid heights and cached dimensions do not resize on a
     assert.deepEqual(terminalResizes, [[70, rows]]);
   }
 });
+
+test('an agent in a low console keeps ten rows, and the window draws them with the newest text in view', async t => {
+  const { fitRecords, showNewest } = await fitModule;
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  for (const [provider, least] of [['codex', 10], ['claude', 10], ['shell', 5]]) {
+    const { sessions, item } = fixture(t, provider), lines = Array.from({ length: 40 }, (_, i) => `line ${i}`), buffer = { viewportY: 30, baseY: 30, cursorY: least - 1, getLine: row => ({ translateToString: () => lines[row] || '' }) };
+    let room = { cols: 70, rows: 3 }; const sizes = [], element = { style: {}, querySelector: () => ({ offsetHeight: term.rows * 18 }) };
+    const term = { cols: item.cols, rows: item.rows, element, options: { fontSize: 14 }, buffer: { active: buffer }, resize(cols, rows) { this.cols = cols; this.rows = rows; sizes.push(rows); }, refresh() {}, scrollToBottom() {} };
+    const record = { id: item.id, term, follow: true, least: sessions.list()[0].leastSize, node: { clientWidth: 600, clientHeight: 54, getClientRects: () => [{}] }, fit: { proposeDimensions: () => room, fit: () => term.resize(room.cols, room.rows) } }, terminals = new Map([[item.id, record]]);
+    const fit = () => { fitRecords([record], { terminals, call: async (_, size) => sessions.resize(size.id, size.cols, size.rows), pixelRatio: 1 }); t.mock.timers.tick(250); };
+    fit();
+    assert.deepEqual([term.rows, item.rows, record.shown], [least, least, 3], provider);
+    assert.deepEqual(sizes, [least], 'the terminal never gets lower on the way, which would drop rows');
+    assert.equal(element.style.top, `-${(least - 3) * 18}px`, 'the last rows are in view');
+    buffer.viewportY = 12; showNewest(record);
+    assert.equal(element.style.top, '', 'scrolling back shows the upper rows');
+    Object.assign(buffer, { viewportY: 0, baseY: 0, cursorY: 1 }); lines.fill('', 2); showNewest(record);
+    assert.equal(element.style.top, '', 'a short text at the top is not hidden');
+    room = { cols: 90, rows: 30 }; record.node.clientHeight = 540; fit();
+    assert.deepEqual([term.cols, term.rows, item.rows, record.shown, element.style.top], [90, 30, 30, 30, '']);
+    room = null; record.node.clientHeight = 54; fit(); // the size of before, without another measurement
+    assert.deepEqual([term.cols, term.rows, item.rows, record.shown], [70, least, least, 3]);
+    room = { cols: 9, rows: 30 }; record.node.clientWidth = 80; fit();
+    assert.deepEqual([term.cols, item.cols], [20, 20], 'a very narrow console');
+  }
+});

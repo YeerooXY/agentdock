@@ -222,7 +222,8 @@ class _ConsoleOverviewState extends State<ConsoleOverview> {
                                           style: const TextStyle(color: muted, fontSize: 12)),
                                     // Only output already cached on this phone. It may
                                     // be older than a console that is not selected.
-                                    ListenableBuilder(
+                                    // The last line of an agent is only its status bar.
+                                    if (['shell', 'custom'].contains(session['provider'])) ListenableBuilder(
                                       listenable: client.terminalSignal(id),
                                       builder: (context, _) {
                                         final screen = client.screens[id];

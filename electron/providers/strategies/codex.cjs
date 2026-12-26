@@ -80,8 +80,8 @@ function codexAdapter() {
 
       if (account?.profile) args.push('-c', `sqlite_home=${JSON.stringify(path.join(account.configDir, 'sqlite'))}`);
 
-      if (!resumeId && ctx.model) args.push('--model', ctx.model);
-      if (resumeId && resumeModel) args.push('--model', resumeModel);
+      const model = resumeModel || (resumeId ? null : ctx.model);
+      if (model) args.push('--model', model);
       if (resumeEffort !== null) args.push('-c', `model_reasoning_effort=${JSON.stringify(resumeEffort)}`);
 
       if (hub && purpose === 'agent') {

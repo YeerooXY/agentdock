@@ -4,6 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const { CliSetup } = require('../electron/cli-setup.cjs');
 const { CliUpdates, compareVersions } = require('../electron/cli-updates.cjs');
+const { aside } = require('../electron/npm-put-back.cjs');
+const { atomicJson } = require('../electron/storage.cjs');
 const parent = path.resolve(__dirname, '../test-data');
 
 function fixture(t, { latest = { '@openai/codex': '0.175.0', cline: '3.0.76' }, running = new Set() } = {}) {
@@ -105,4 +107,63 @@ test('update all updates each waiting CLI, frees its files first and reports fai
   assert.match(results[1].error, /Close the Cline consoles/);
   assert.deepEqual(freed, ['codex']); assert.equal(calls.length, 1);
   assert.deepEqual(rechecked, ['codex']); // Usage is read again once the update ends.
+});
+
+// An npm folder as npm leaves it when it is stopped: the old files moved aside, the new ones half there.
+function stopped(t, { complete = false } = {}) {
+  fs.mkdirSync(parent, { recursive: true }); const root = fs.realpathSync(fs.mkdtempSync(path.join(parent, 'cli-stopped-')));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const prefix = path.join(root, 'npm-global'), shim = path.join(prefix, 'codex.cmd'), folder = path.join(prefix, 'node_modules', '@openai', 'codex');
+  const write = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };
+  write(shim, 'old'); write(path.join(folder, 'package.json'), '{"version":"0.166.0"}'); write(path.join(folder, 'codex.exe'), 'old');
+  const npmStops = () => {
+    for (const file of [shim, folder]) fs.renameSync(file, path.join(path.dirname(file), aside(file)));
+    write(path.join(folder, 'package.json'), '{"version":"0.175.0"}'); if (complete) write(shim, 'new');
+  };
+  let run = async () => {};
+  const setup = new CliSetup(root, { node: process.execPath, npm: 'npm-cli.js' }, { platform: 'win32', detect: id => id === 'codex' && fs.existsSync(shim) ? shim : null, run: (...args) => run(...args), verify: async () => ({ stdout: 'codex-cli' }) });
+  const updates = new CliUpdates(setup, { getSettings: () => ({}), persistSettings() {}, isRunning: () => false, fetch: async () => ({ ok: true, json: async () => ({ version: '0.175.0' }) }) });
+  setup.updates = updates;
+  return { setup, updates, prefix, shim, folder, npmStops, onRun: next => { run = next; }, version: () => JSON.parse(fs.readFileSync(path.join(folder, 'package.json'), 'utf8')).version, left: () => [prefix, path.dirname(folder)].flatMap(dir => fs.readdirSync(dir)).filter(name => name.startsWith('.')) };
+}
+
+test('the names of files that npm moves aside are the ones npm uses', () => {
+  const retirePath = require('../node_modules/npm/node_modules/@npmcli/arborist/lib/retire-path.js');
+  for (const file of [path.join(parent, 'codex.cmd'), path.join(parent, 'node_modules', '@openai', 'codex')]) assert.equal(path.join(path.dirname(file), aside(file)), retirePath(file));
+});
+
+test('an update that fails half-way leaves the old version working', async t => {
+  const f = stopped(t);
+  f.onRun(async (command, args, options) => { options.onStart(0x7ffffffe); f.npmStops(); throw new Error('Installation timed out. Retry or open the setup guide.'); });
+  await assert.rejects(f.updates.update('codex'), /timed out/);
+  assert.equal(f.setup.executable('codex'), f.shim); assert.equal(f.version(), '0.166.0'); assert.equal(fs.readFileSync(path.join(f.folder, 'codex.exe'), 'utf8'), 'old');
+  assert.deepEqual(f.left(), []); assert.equal(fs.existsSync(f.updates.unfinished('codex')), false);
+  assert.match(f.updates.status('codex').error, /timed out/, 'Settings names the reason, also for an automatic update');
+});
+
+test('the next start brings back an agent whose update was cut off, and keeps a finished one', async t => {
+  const f = stopped(t); f.npmStops();
+  atomicJson(f.updates.unfinished('codex'), { prefix: f.prefix, pid: process.pid, at: Date.now() });
+  await f.updates.recover();
+  assert.equal(fs.existsSync(f.shim), false, 'npm is still at work, so nothing is touched');
+  // Since yesterday Windows can have given its number to another program.
+  atomicJson(f.updates.unfinished('codex'), { prefix: f.prefix, pid: process.pid, at: Date.now() - 24 * 60 * 60 * 1000 });
+  await f.updates.recover();
+  assert.equal(f.setup.executable('codex'), f.shim); assert.equal(f.version(), '0.166.0'); assert.deepEqual(f.left(), []);
+  assert.equal(fs.existsSync(f.updates.unfinished('codex')), false);
+
+  const done = stopped(t, { complete: true }); done.npmStops();
+  atomicJson(done.updates.unfinished('codex'), { prefix: done.prefix, pid: 0x7ffffffe, at: Date.now() });
+  await done.updates.recover();
+  assert.equal(done.version(), '0.175.0', 'a version that starts stays');
+  assert.equal(fs.existsSync(done.updates.unfinished('codex')), false);
+});
+
+test('work that starts without a person waits for a running update', async t => {
+  const f = stopped(t); let end, waited = false;
+  f.onRun(() => new Promise(resolve => { end = resolve; }));
+  const update = f.updates.update('codex'); while (!end) await new Promise(resolve => setTimeout(resolve, 5));
+  const settled = f.updates.settled('codex').then(() => { waited = true; });
+  await new Promise(resolve => setTimeout(resolve, 30)); assert.equal(waited, false);
+  end(); await update; await settled; assert.equal(waited, true);
 });

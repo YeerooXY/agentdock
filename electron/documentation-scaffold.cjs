@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash, randomUUID } = require('node:crypto');
 const taxonomy = require('../skills/project-documentation/assets/taxonomy.json');
+const { moveFile } = require('./move-file.cjs');
 const ADDRESS = /^[0-7](?:\.[1-9]\d{0,3}){0,2}$/;
 const ID = /^[a-z][a-z0-9_-]{0,95}$/;
 const HEADINGS = ['Responsibility', 'State ownership', 'Rules and obligations', 'Effects and failures', 'Connections', 'Verification', 'Gaps'];
@@ -43,7 +44,7 @@ function replaceText(root, rel, text, expected) {
   try {
     createFile(root, temp, text);
     if (sha(fs.readFileSync(checkedPath(root, rel))) !== expected) return false;
-    fs.renameSync(checkedPath(root, temp), file);
+    moveFile(checkedPath(root, temp), file);
     return true;
   } finally { const target = checkedPath(root, temp); if (fs.existsSync(target)) fs.unlinkSync(target); }
 }

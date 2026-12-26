@@ -8,7 +8,7 @@ import { fileLinks, webLinkHandler } from '../file-links.js';
 import { playConsoleStateEffect } from '../console-effects.js';
 import { escapeHtml as escape } from '../html-escape.js';
 import { isOpenConsole } from './panels.js';
-import { keepFollowing, clearTerminalAnchor, visibleTerminalAnchor, fitRecords } from './terminal-fit.js';
+import { keepFollowing, clearTerminalAnchor, visibleTerminalAnchor, showNewest, fitRecords } from './terminal-fit.js';
 
 export const SCREENSHOT_DRAG = 'application/x-paddock-screenshot';
 const credentialPaste = /-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk-[a-z0-9_-]{24,}|gh[pousr]_[a-z0-9]{30,}|github_pat_[a-z0-9_]{30,}|AKIA[A-Z0-9]{16}|AIza[a-z0-9_-]{35})\b/i;
@@ -118,8 +118,9 @@ export function consoleTerminals({ call, toast, getState, view, openFile, acknow
       const themeId = state.settings.slotTrims?.[session.slot] || state.settings.trimStyle || 'classic';
       const term = new Terminal({ cols: session.cols || 110, rows: session.rows || 30, fontFamily: 'Cascadia Code, Consolas, monospace', fontSize: textSize(session.id, compact), lineHeight: 1.22, cursorBlink: !!state.settings.cursorBlink, scrollback: 3000, allowTransparency: true, disableStdin: !!session.switching, theme: terminalTheme(themeId), linkHandler: webLinkHandler(openWeb) });
       const fit = new FitAddon(); term.loadAddon(fit); term.open(node);
-      record = { id, term, fit, node, compact, themeId, loading: true, queued: [], follow: true, scrollAnchor: null, launchId: session.launchId || null, writeChain: Promise.resolve() }; terminals.set(id, record);
+      record = { id, term, fit, node, compact, themeId, loading: true, queued: [], follow: true, scrollAnchor: null, launchId: session.launchId || null, least: session.leastSize, writeChain: Promise.resolve() }; terminals.set(id, record);
       record.output = terminalOutput((data, done) => queueTerminalWrite(record, data).then(() => { keepFollowing(record); done?.(); }), onWrite);
+      term.onRender(() => showNewest(record));
       // Only the user's own scrolling stops a console following new output. Moves,
       // resizes and hidden periods can leave xterm's viewport behind otherwise.
       for (const event of ['wheel', 'keyup', 'pointerup']) node.addEventListener(event, e => {

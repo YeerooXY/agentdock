@@ -28,7 +28,7 @@ function restoreEnvironment(saved) { for (const [name, value] of Object.entries(
 const startQuestion = '\x1b[1mMake auto mode your default permission mode?\x1b[22m\r\n\r\n\x1b[36m❯ Yes, set auto mode as my default permission mode\x1b[39m\r\n  No, keep manual mode\r\n\r\nenter to confirm · esc to decline\r\n';
 const resumeDialog = '\x1b[1mResume this conversation?\x1b[22m\r\nThis conversation has been inactive for 7s and is 385.2k\r\ntokens long.\r\n\x1b[36m❯ 1. Resume\x1b[39m\r\n  2. Start a new conversation\r\n';
 
-async function fixture(t, { model = 'gpt-5.2-codex', failResumeTarget = false, failSameResume = false, failTrustTarget = false, holdStageReady = false, deferStageSetup = false, bridgeTimeout = 12000, onEditorExit = null, claudeResumeDialog = false, claudeStartQuestion = null, claudeLines = null } = {}) {
+async function fixture(t, { model = 'gpt-5.2-codex', codexUnused = false, failResumeTarget = false, failSameResume = false, failTrustTarget = false, holdStageReady = false, deferStageSetup = false, bridgeTimeout = 12000, onEditorExit = null, claudeResumeDialog = false, claudeStartQuestion = null, claudeLines = null } = {}) {
   const root = tempRoot('paddock-account-switch-'), workspace = path.join(root, 'project');
   fs.mkdirSync(workspace);
   const accounts = new AccountProfiles(root, { env: process.env, home: path.join(root, 'home') });
@@ -40,7 +40,7 @@ async function fixture(t, { model = 'gpt-5.2-codex', failResumeTarget = false, f
   accounts.markLoginCompleted(firstClaude.id, true); accounts.markLoginCompleted(secondClaude.id, true);
   const bridge = new DraftBridge({ timeout: bridgeTimeout });
   await bridge.start();
-  const terminals = [], loginLaunches = [], setupLaunches = [];
+  const terminals = [], launches = [], loginLaunches = [], setupLaunches = [];
   process.env.FAKE_CLI_RECORD_DIR = path.join(root, 'records');
   let prepareCalls = 0, releaseStageSetup = null, markStageSetupStarted;
   const stageSetupStarted = new Promise(resolve => { markStageSetupStarted = resolve; });
@@ -118,6 +118,7 @@ async function fixture(t, { model = 'gpt-5.2-codex', failResumeTarget = false, f
       : [{ id: 'test-model', efforts: ['low', 'high'] }],
     isBusy: () => false,
     pty: { spawn(executable, args, options) {
+      launches.push([...args]);
       if (args.includes('login')) {
         const allowed = ['CODEX_HOME', 'CODEX_SQLITE_HOME', 'CLAUDE_CONFIG_DIR', 'PADDOCK_ACCOUNT_ID'];
         loginLaunches.push({ args: [...args], env: Object.fromEntries(allowed.filter(key => options.env[key] !== undefined).map(key => [key, options.env[key]])) });
@@ -138,7 +139,7 @@ async function fixture(t, { model = 'gpt-5.2-codex', failResumeTarget = false, f
           const terminal = new FakeTerminal(options, null, { initialOutput: question || claudeLines?.join('\r\n') || 'CLAUDE READY\r\n', dialog: !!question, lateDialog: resumed && claudeStartQuestion === 'late' ? startQuestion : null, lines: claudeLines }); terminals.push(terminal); return terminal;
         }
       }
-      const env = { ...options.env };
+      const env = { ...options.env, ...(codexUnused ? { FAKE_CLI_UNUSED: '1' } : {}) };
       if (failSameResume && args.includes('resume')) env.FAKE_CLI_FAIL_RESUME = '1';
       if (failResumeTarget && env.PADDOCK_ACCOUNT_ID !== first.id && args.includes('resume')) env.FAKE_CLI_FAIL_RESUME = '1';
       const child = spawnSync(process.execPath, [fakeCli, ...args], { env, encoding: 'utf8', windowsHide: true });
@@ -162,7 +163,7 @@ async function fixture(t, { model = 'gpt-5.2-codex', failResumeTarget = false, f
     }
     assert.equal(ownedTempRoot, true, 'fixture data stays within its temporary directory');
   });
-  return { root, workspace, accounts, first, second, firstClaude, secondClaude, bridge, sessions, terminals, loginLaunches, setupLaunches, stageSetupStarted, releaseStageSetup: () => releaseStageSetup?.() };
+  return { root, workspace, accounts, first, second, firstClaude, secondClaude, bridge, sessions, terminals, launches, loginLaunches, setupLaunches, stageSetupStarted, releaseStageSetup: () => releaseStageSetup?.() };
 }
 
 function writeClaudeHistory(configDir, id) {
@@ -835,6 +836,62 @@ test('Claude idle settings resume the original transcript in the same profile', 
   assert.deepEqual(saved(), { model: 'opus', resolvedModel: 'claude-opus-test' }, 'the provider confirming the selection keeps it');
   Object.assign(replacement, { model: 'Sonnet', modelId: 'claude-sonnet-4-5', settingsAt: Date.now() + 2000 });
   assert.equal(saved(), undefined, 'a newer, different provider report replaces the selection');
+});
+
+const claudeTarget = { kind: 'native', path: process.execPath };
+const modelOf = args => args.includes('--model') ? args[args.indexOf('--model') + 1] : null, resumes = args => args.includes('--resume') || args.includes('resume'), newName = args => args.includes('--session-id') ? args[args.indexOf('--session-id') + 1] : null;
+function reportState(f, item, event) {
+  const file = path.join(f.root, 'events', `${item.id}.${item.launchId}.state.json`); fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ session: item.id, launchId: item.launchId, accountId: item.accountId, at: Date.now(), ...event })); f.sessions.eventTimes.delete(file); f.sessions.scanEvents();
+}
+
+test('a console in which nothing was said takes another account or model without a saved chat', async t => {
+  const f = await fixture(t, { codexUnused: true });
+  for (const [provider, first, second, model] of [['codex', f.first, f.second, 'gpt-5.1-codex'], ['claude', f.firstClaude, f.secondClaude, 'claude-sonnet-4-5']]) {
+    const source = await f.sessions.create({ provider, cwd: f.workspace, model }, { accountId: first.id, ...(provider === 'claude' ? { claudeTarget } : {}) });
+    await new Promise(resolve => setTimeout(resolve, 5)); f.sessions.scanEvents();
+    const original = f.sessions.items.get(source.id), named = original.providerSessionId; original.terminal.draft = 'Not sent yet';
+    assert.equal(!!named, provider === 'claude');
+    const switched = await f.sessions.switchAccount({ id: source.id, launchId: source.launchId, targetAccountId: second.id });
+    const item = f.sessions.items.get(source.id);
+    assert.equal(switched.accountId, second.id); assert.equal(item.terminal.draft, 'Not sent yet'); assert.equal(original.terminal.killed, true); assert.equal(item.said, undefined);
+    assert.equal(item.providerSessionId, named, 'the phone knows the console by this ID'); assert.equal(newName(f.launches.at(-1)), named);
+    assert.equal(resumes(f.launches.at(-1)), false, provider + ' has nothing to resume'); assert.equal(modelOf(f.launches.at(-1)), model, provider + ' keeps its model');
+    const choice = provider === 'claude' ? 'opus' : 'test-model';
+    await f.sessions.switchSettings({ id: item.id, launchId: item.launchId, model: choice, effort: 'high', confirmConversationReload: true });
+    assert.equal(resumes(f.launches.at(-1)), false); assert.equal(modelOf(f.launches.at(-1)), choice); assert.equal(newName(f.launches.at(-1)), named);
+    assert.equal(f.sessions.items.get(source.id).terminal.draft, 'Not sent yet');
+    f.sessions.end(source.id);
+  }
+});
+
+test('a chat with messages is never replaced by an empty console, and /clear makes it one again', async t => {
+  const f = await fixture(t), source = await f.sessions.create({ provider: 'claude', cwd: f.workspace }, { accountId: f.firstClaude.id, claudeTarget });
+  await new Promise(resolve => setTimeout(resolve, 5)); f.sessions.scanEvents();
+  const item = f.sessions.items.get(source.id), attempt = () => f.sessions.switchAccount({ id: item.id, launchId: item.launchId, targetAccountId: f.secondClaude.id });
+  reportState(f, item, { providerSessionId: threadId, state: 'ready' });
+  assert.equal(item.said, true); assert.equal(f.sessions.savedConsoles()[0].said, true);
+  await assert.rejects(attempt(), /history was not found/);
+  assert.equal(f.sessions.items.get(source.id), item); assert.equal(item.alive, true);
+  reportState(f, item, { providerSessionId: threadId, state: 'open', cleared: true });
+  assert.equal(item.said, undefined); assert.equal((await attempt()).accountId, f.secondClaude.id);
+});
+
+test('after a restart an unused console starts again, a saved chat is resumed and a lost one is reported', async t => {
+  const f = await fixture(t), other = '32345678-1234-4234-8234-123456789abc'; writeClaudeHistory(f.firstClaude.configDir, other);
+  const entry = { slot: 1, provider: 'claude', name: 'Chat', cwd: f.workspace, permissions: 'default', accountId: f.firstClaude.id, claudeTarget };
+  const launched = async extra => { const opened = await f.sessions.restore({ ...entry, ...extra }), args = f.launches.at(-1); assert.equal(opened.restoreError, undefined); f.sessions.end(opened.id); return args; };
+  const again = await launched({ providerSessionId: threadId, model: 'sonnet' });
+  assert.equal(resumes(again), false); assert.equal(newName(again), threadId); assert.equal(modelOf(again), 'sonnet');
+  assert.ok((await launched({ providerSessionId: other })).includes(other));
+  assert.ok((await launched({ providerSessionId: threadId, said: true })).includes(threadId), 'the program says that it cannot find the chat');
+  assert.ok((await launched({ providerSessionId: threadId, claudeTarget: { kind: 'wsl', distro: 'Ubuntu', path: '/usr/bin/claude' } })).includes(threadId), 'the folder in WSL cannot be checked');
+});
+
+test('a console of an agent that is being updated is not opened', async t => {
+  const f = await fixture(t); f.sessions.cliSetup = { updates: { busy: new Set(['codex']), updatesLocked: () => false } };
+  await assert.rejects(f.sessions.create({ provider: 'codex', cwd: f.workspace }, { accountId: f.first.id }), /^Error: Codex is being updated\. Try again in a minute\.$/);
+  assert.equal(f.launches.length, 0);
 });
 
 test('Claude settings answer the resume dialog before capturing the draft, and name the failing step otherwise', async t => {

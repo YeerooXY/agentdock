@@ -49,7 +49,8 @@ function terminalEnvironment() {
 class SessionLauncher {
   constructor(host) { this.host = host; }
 
-  async createOne(raw, { resumeId = null, resumePath = null, claudeTarget = null, accountId = null, sessionId = null, launchId = null, stage = false, resumeModel = null, resumeEffort = null, purpose = 'agent', login = false, cancelCheck = null, size = { cols: 110, rows: 30 } } = {}) {
+  // `fresh`: nothing was said in the conversation of resumeId, so it starts again instead of being resumed.
+  async createOne(raw, { resumeId = null, fresh = false, resumePath = null, claudeTarget = null, accountId = null, sessionId = null, launchId = null, stage = false, resumeModel = null, resumeEffort = null, purpose = 'agent', login = false, cancelCheck = null, size = { cols: 110, rows: 30 } } = {}) {
     const h = this.host;
     resumeEffort ??= raw?.effort ?? null;
     if (h.isStopping()) throw new Error('Paddock is closing.');
@@ -61,6 +62,7 @@ class SessionLauncher {
     opening.plan = opening.plan.filter(x => h.items.has(x.id));
     const { slot, width, height } = opening;
     if (!providers.includes(raw?.provider)) throw new Error('Choose a console type.');
+    if (h.getCliSetup()?.updates?.busy.has(raw.provider)) throw new Error(`${cliAgents.get(raw.provider).name} is being updated. Try again in a minute.`);
     if (resumeId != null && !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(resumeId)) throw new Error('The saved conversation ID is invalid.');
     const selectedPermissions = raw.permissions ?? 'default';
     if (!['default', 'unrestricted'].includes(selectedPermissions)) throw new Error('Choose a supported agent permission mode.');
@@ -99,7 +101,7 @@ class SessionLauncher {
     if (purpose === 'agent' && h.getHub() && node) atomicJson(mcpConfig, { mcpServers: { paddock: { type: 'stdio', command: isWsl ? wslPath(node) : node, args: [bridgeHelper], env: { PADDOCK_BRIDGE_URL: '${PADDOCK_BRIDGE_URL}', PADDOCK_BRIDGE_TOKEN: '${PADDOCK_BRIDGE_TOKEN}', ...(isWsl ? { WSLENV: 'PADDOCK_BRIDGE_URL:PADDOCK_BRIDGE_TOKEN' } : {}) } } } });
     let { executable, args } = shellLaunch(), cliEnv = {};
     const adapterCtx = {
-      purpose, model, resumeId, resumePath, resumeModel, resumeEffort,
+      purpose, model, resumeId, fresh, resumePath, resumeModel, resumeEffort,
       permissions, account, node, helper, summary: initialContext, summaryPath,
       firstArgs: message ? [...message, firstMessage(raw.continues)] : [],
       mcpConfig, dir, cwd, isWsl, claudeInstall,
@@ -162,6 +164,7 @@ class SessionLauncher {
     const consoleKey = /^[a-f0-9-]{36}$/i.test(raw.consoleKey || '') ? raw.consoleKey : id;
     const session = { id, consoleKey, projectId: raw.projectId || null, ...(cleanWorktree(raw.worktree) ? { worktree: cleanWorktree(raw.worktree) } : {}), slot, width, height, name, nameMode, cwd, provider: raw.provider, permissions, launchModel: resumeModel || model, command: raw.provider === 'custom' ? raw.command : '', accountId: selectedAccountId, accountLabel: account?.label || null, accountConfigDir: account?.configDir || null, launchId, purpose, switching: false, draftSupported: !!bridge, ...strategy.sessionFields({ install: claudeInstall, wsl: isWsl }), editorRoots, state: 'open', alive: true, ...size, createdAt: Date.now(), updatedAt: Date.now(), terminal, buffer: '', sequence: 0, usage: null, providerSessionId: resumeId };
     session.launchEffort = resumeEffort;
+    if (resumeId && !fresh) session.said = true;
     if (raw.handoff) session.handoff = raw.handoff;
     if (raw.continues) session.continues = raw.continues;
     if (resumeModel) { session.model = resumeModel; session.modelId = resumeModel; session.settingsAt = Date.now(); }
@@ -169,7 +172,7 @@ class SessionLauncher {
     if (trackingWarning) session.buffer = trackingWarning;
     if (!stage) h.items.set(id, session);
     else h.pendingStages.set(launchId, session);
-    h.events.bindAgent(session, { resumeId });
+    h.events.bindAgent(session, { resumeId: fresh ? null : resumeId });
     if (raw.continues && !message) void typeFirstMessage(session, firstMessage(raw.continues), { write: text => h.write(id, text) }).catch(() => {});
     if (!stage) h.emit('changed');
     return stage ? publicSession(session) : h.listItem(id);

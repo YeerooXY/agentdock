@@ -37,7 +37,7 @@ FakeDock consoles() {
         'id': id,
         'consoleKey': id,
         'name': 'Console $id',
-        'provider': id == 'two' ? 'claude' : 'codex',
+        'provider': switch (id) { 'two' => 'claude', 'seven' => 'shell', _ => 'codex' },
         'state': state,
         'projectId': 'project',
         if (id == 'one') 'model': 'Test model',
@@ -48,7 +48,8 @@ FakeDock consoles() {
     final id = session['id'] as String;
     client.screens.putIfAbsent(id, () => client.makeScreen(id));
   }
-  client.screens['one']!.terminal.write('\r\nLast cached output\r\n');
+  client.screens['one']!.terminal.write('\r\ngpt-5.2-codex default\r\n');
+  client.screens['seven']!.terminal.write('\r\nLast cached output\r\n');
   return client;
 }
 
@@ -470,6 +471,8 @@ void main() {
         -300,
       );
       expect(find.text('Test model, Work account'), findsOneWidget);
+      // The last line of an agent is its status bar.
+      expect(find.text('gpt-5.2-codex default'), findsNothing);
       expect(find.text('Last cached output'), findsOneWidget);
       expect(client.calls, isEmpty);
     },

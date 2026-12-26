@@ -482,13 +482,13 @@ app.whenReady().then(() => guardStartup(async () => {
   // A newly signed-in Claude profile gets the skill packs the other agents have.
   accounts = new AccountProfiles(root, { onLoginCompleted: () => { skillPacks?.syncProfiles().then(publish, error => crash.log('WARN', `Skill sync: ${error.message}`)); } });
   // CLIs with one fixed system credential (Antigravity) switch accounts instead of separating folders.
-  credentialSwitch = new CredentialSwitch(root, { safeStorage,
-    providers: Object.fromEntries(require('./provider-account-capabilities.cjs').listAccountProviders().filter(item => item.switch).map(item => [item.id, { target: item.switch.target, name: item.name }])),
-    inUse: (provider, except = null) => [
-      ...[...(sessions?.items.values() || []), ...(sessions?.pendingStages?.values() || [])].filter(item => item.alive && item.provider === provider && item.id !== except).map(item => item.accountId || `${provider}:default`),
-      // Running task workers and reviews hold their account too.
-      ...[...(tasks?.jobs.values() || [])].filter(job => require('./task-plan.cjs').ACTIVE.has(job.state)).flatMap(job => [job.implementer, job.reviewer, job.planner]).filter(step => step?.provider === provider).map(step => step.accountId),
-      ...[...(workbench?.delegation?.jobs?.values?.() || [])].filter(job => job.state === 'running' && job.reviewer?.provider === provider).map(job => job.reviewer.accountId)] });
+  // Consoles, running task workers and reviews, by account.
+  const accountsInUse = (provider, except = null) => [
+    ...[...(sessions?.items.values() || []), ...(sessions?.pendingStages?.values() || [])].filter(item => item.alive && item.provider === provider && item.id !== except).map(item => item.accountId || `${provider}:default`),
+    ...[...(tasks?.jobs.values() || [])].filter(job => require('./task-plan.cjs').ACTIVE.has(job.state)).flatMap(job => [job.implementer, job.reviewer, job.planner]).filter(step => step?.provider === provider).map(step => step.accountId),
+    ...[...(workbench?.delegation?.jobs?.values?.() || [])].filter(job => job.state === 'running' && job.reviewer?.provider === provider).map(job => job.reviewer.accountId)];
+  credentialSwitch = new CredentialSwitch(root, { safeStorage, inUse: accountsInUse,
+    providers: Object.fromEntries(require('./provider-account-capabilities.cjs').listAccountProviders().filter(item => item.switch).map(item => [item.id, { target: item.switch.target, name: item.name }])) });
   worktrees = new Worktrees(root);
   prompts = new PromptLibrary(root);
   draftBridge = new DraftBridge(); await startupStep('Draft bridge', () => draftBridge.start(), { optional: true });
@@ -504,8 +504,12 @@ app.whenReady().then(() => guardStartup(async () => {
     beforeUpdate: id => { if (id === 'codex') for (const reader of codexAccounts.values()) reader.stop(); },
     // Usage checks skip a CLI while it updates; read it again as soon as it is back.
     afterUpdate: id => { void subscriptionUsage?.refresh(usageAccounts().filter(account => account.provider === id), { force: true }); },
-    isRunning: id => !!sessions?.list().some(item => item.provider === id && item.alive) });
-  if (!safeMode && !testMode) { cliSetup.removeRetired(); cliSetup.updates.start(); }
+    isRunning: id => accountsInUse(id).length > 0 });
+  if (!safeMode && !testMode) {
+    cliSetup.removeRetired();
+    await startupStep('Agent updates', () => cliSetup.updates.recover(), { optional: true });
+    cliSetup.updates.start();
+  }
   let claude = null;
   await startupStep('Claude Code check', () => { claude = findClaude(); }, { optional: true });
   const usageDirectory = path.join(root, 'usage-reader'); fs.mkdirSync(usageDirectory, { recursive: true });
@@ -564,6 +568,7 @@ app.whenReady().then(() => guardStartup(async () => {
     usageEnvironment,
     credentialSwitch,
     clineRoute,
+    updateSettled: provider => cliSetup.updates.settled(provider)
   });
   workbench.delegation = new Delegation(root, { ...taskAccounts, testMode, getSettings: () => settings,
     openPanel: job => sessions?.createReviewPanel(job), panelOpen: id => sessions?.items.get(id)?.kind === 'review' });

@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { ChatLog } = require('../electron/chat-log.cjs');
-const { shortPath } = require('../electron/chat-steps.cjs');
+const { shortPath, requestText } = require('../electron/chat-steps.cjs');
 
 function read(provider, entries, log = new ChatLog('key', 'C:\\Projects\\bakery')) {
   const buffer = Buffer.from(entries.map(entry => `${JSON.stringify(entry)}\n`).join(''));
@@ -192,4 +192,10 @@ test('a path keeps its file name in one line of a phone', () => {
   assert.equal(shortPath('/home/me/x.js', ''), '/home/me/x.js');
   assert.equal(shortPath('C:\\Projects\\bakery\\src\\a-file-with-a-name-longer-than-a-line.js', folder), '…/a-file-with-a-name-longer-than-a-line.js');
   assert.equal(shortPath('', folder), '');
+  // Before a change is allowed, the whole path stands there unless the file is in the folder of the console.
+  const asked = (file_path, cwd = folder) => requestText('Edit', { file_path, old_string: '1', new_string: '2' }, cwd).split('\n')[0];
+  assert.equal(asked('C:\\Projects\\bakery\\src\\components\\a-file-with-a-long-name.js'), 'src/components/a-file-with-a-long-name.js');
+  assert.equal(asked('C:\\Projects\\bakery-old\\page.js'), 'C:\\Projects\\bakery-old\\page.js');
+  assert.equal(asked('C:\\Projects\\bakery\\..\\keys.txt'), '../keys.txt');
+  assert.equal(asked('/home/me/App/page.js', '/home/me/app'), '/home/me/App/page.js', 'two folders on Linux');
 });

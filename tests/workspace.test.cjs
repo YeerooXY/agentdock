@@ -74,6 +74,18 @@ test('restores nine slots, folders, names and exact agent conversations without 
   assert.deepEqual(second.errors, []);
 });
 
+test('a saved console opens after the update of its agent has ended', async t => {
+  const first = fixture(t);
+  for (const provider of ['shell', 'codex']) await first.sessions.create({ provider, name: provider, cwd: first.root, permissions: 'default' });
+  first.workspace.freeze(); await first.sessions.stop();
+  const second = fixture(t, first.root), asked = []; let ended;
+  second.sessions.cliSetup = { updates: { busy: new Set(), updatesLocked: () => false, settled: provider => { asked.push(provider); return provider === 'codex' ? new Promise(resolve => { ended = resolve; }) : null; } } };
+  const restored = second.workspace.restore(); while (!ended) await new Promise(setImmediate);
+  assert.deepEqual([asked, second.sessions.list().map(item => item.name)], [['shell', 'codex'], ['shell']]);
+  ended(); await restored;
+  assert.deepEqual(second.sessions.list().map(item => [item.name, item.alive, item.restoreError]), [['shell', true, undefined], ['codex', true, undefined]]);
+});
+
 test('Antigravity saves exact identities and restores independent conversations in the same folder', async t => {
   const first = fixture(t), threads = [crypto.randomUUID(), crypto.randomUUID()];
   for (let i = 0; i < threads.length; i++) {

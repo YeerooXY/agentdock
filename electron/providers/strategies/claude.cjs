@@ -8,6 +8,8 @@ function claudeAdapter() {
   return {
     ...commonRuntime,
     switchMethod: 'resume', native: true, label: 'Claude Code',
+    // Claude Code names a conversation at once but saves it with the first message. Until then it starts again under its name.
+    namesUnused: true,
     resolveInstall({ claudeTarget, getClaude, findProgram }) {
       const install = claudeTarget || getClaude() || { kind: 'native', path: findProgram('claude') };
       return { install, wsl: install.kind === 'wsl' };
@@ -69,7 +71,7 @@ function claudeAdapter() {
     stageSize: source => ({ cols: Math.max(source.cols || 110, 40), rows: Math.max(source.rows || 30, 40) }),
     resumePath: ({ target, history, selection }) => path.join(target.configDir, 'projects', selection ? history.relative : history.path),
     launchArgs(ctx) {
-      const { resumeId, resumePath, resumeModel, resumeEffort, permissions, node, helper,
+      const { resumeId, fresh, resumePath, resumeModel, resumeEffort, permissions, node, helper,
         summaryPath, mcpConfig, dir, isWsl, claudeInstall, hub,
         purpose, programLaunch, atomicJson, shQuote, wslPath, cwd } = ctx;
 
@@ -93,10 +95,10 @@ function claudeAdapter() {
         claudeArgs.push('--settings', isWsl ? wslPath(settings) : settings);
       }
 
-      if (!resumeId && ctx.model) claudeArgs.push('--model', ctx.model);
-      if (resumeId && resumeModel) claudeArgs.push('--model', resumeModel);
+      const model = resumeModel || (resumeId && !fresh ? null : ctx.model);
+      if (model) claudeArgs.push('--model', model);
       if (resumeEffort !== null) claudeArgs.push('--effort', resumeEffort);
-      if (resumeId) claudeArgs.push('--resume', resumePath || resumeId);
+      if (resumeId) claudeArgs.push(...fresh ? ['--session-id', resumeId] : ['--resume', resumePath || resumeId]);
       if (hub && purpose === 'agent') {
         claudeArgs.push(
           '--append-system-prompt-file', isWsl ? wslPath(summaryPath) : summaryPath,

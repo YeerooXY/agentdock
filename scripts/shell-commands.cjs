@@ -9,6 +9,8 @@ const ps = text => "'" + String(text).replaceAll("'", "''") + "'";
 const join = (first, second) => windows ? `Write-Output (${ps(first)} + ${ps(second)})` : `printf '%s%s\\n' ${sh(first)} ${sh(second)}`;
 // Print a fixed line.
 const say = text => windows ? `Write-Output ${ps(text)}` : `printf '%s\\n' ${sh(text)}`;
+// Print numbered lines: name1, name2 and so on.
+const count = (name, total) => windows ? `1..${total} | ForEach-Object { ${ps(name)} + $_ }` : `for i in $(seq ${total}); do printf '%s%s\\n' ${sh(name)} "$i"; done`;
 // Run a program with arguments.
 const run = (program, ...args) => windows ? `& ${[program, ...args].map(ps).join(' ')}` : [program, ...args].map(sh).join(' ');
 // Write raw text, such as an escape sequence, to the terminal.
@@ -22,4 +24,4 @@ const prompt = text => windows ? text.includes('PS ') : /[$%#] $/m.test(text.rep
 // CI hosts can have very long prompts; in a small console they wrap and push a marker out of view.
 // Set a two-character prompt in the same command line (bash reads PS1, zsh PROMPT).
 const shortPrompt = command => windows ? command : `PS1='$ ' PROMPT='$ '; ${command}`;
-module.exports = { windows, join, say, run, write, saveBridge, prompt, shortPrompt };
+module.exports = { windows, join, say, count, run, write, saveBridge, prompt, shortPrompt };

@@ -30,6 +30,8 @@ const log = path.join(process.env.FAKE_CLI_RECORD_DIR, `${process.env.PADDOCK_LA
 fs.mkdirSync(path.dirname(log), { recursive: true });
 fs.writeFileSync(log, JSON.stringify(record));
 
+// Codex names a conversation and saves it with the first message.
+if (process.env.FAKE_CLI_UNUSED === '1') process.exit(0);
 const eventRoot = path.join(process.env.PADDOCK_DATA_DIR, 'events');
 fs.mkdirSync(eventRoot, { recursive: true });
 fs.writeFileSync(path.join(eventRoot, `${process.env.PADDOCK_SESSION_ID}.${process.env.PADDOCK_LAUNCH_ID}.identity.json`), JSON.stringify({

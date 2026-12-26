@@ -106,7 +106,7 @@ class ChatLog {
       else if (block?.type === 'tool_use') {
         const plan = planText(block.name, block.input);
         if (!this.over) this.calls.set(block.id, { digest: requestDigest(block.name, block.input), name: block.name, file: block.input?.file_path ?? block.input?.notebook_path,
-          text: requestText(block.name, block.input), questions: block.name === 'AskUserQuestion' ? askedQuestions(block.input) : null });
+          text: requestText(block.name, block.input, this.cwd), questions: block.name === 'AskUserQuestion' ? askedQuestions(block.input) : null });
         if (plan) this.put(id, { kind: 'assistant', text: plan });
         else this.startTool(block.id, id, toolStep(block.name, block.input, this.cwd));
       }

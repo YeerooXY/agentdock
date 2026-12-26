@@ -46,7 +46,8 @@ class TasksButton extends StatelessWidget {
       ),
       icon: Badge(
         isLabelVisible: attention > 0,
-        label: Text('$attention'),
+        // The tooltip says it. With this number read too, the button would only be called "2".
+        label: ExcludeSemantics(child: Text('$attention')),
         child: Icon(
           attention > 0
               ? Icons.assignment_late_outlined

@@ -10,6 +10,8 @@ const { moveFileAsync } = require('./move-file.cjs');
 // Long conversations reach hundreds of megabytes, so files are compared and copied in pieces.
 const HEAD_BYTES = 256 * 1024, CHUNK_BYTES = 4 * 1024 * 1024;
 const MAX_SCAN_ENTRIES = 50000;
+// Where a CLI keeps its conversations inside its own folder.
+const historyFolder = provider => provider === 'codex' ? 'sessions' : 'projects';
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const canonical = value => { const result = path.resolve(value).replace(/[\\/]+$/, ''); return process.platform === 'win32' ? result.toLowerCase() : result; };
 
@@ -90,10 +92,16 @@ async function candidates(root, provider, sessionId) {
   return matches;
 }
 
+// Whether the CLI has saved this conversation. It creates the file with the first message.
+async function hasConversation(configDir, provider, sessionId) {
+  if (!sessionId) return false;
+  const { root, exists } = await checkedRoot(configDir, historyFolder(provider));
+  return exists && (await candidates(root, provider, sessionId)).length > 0;
+}
+
 async function findConversation(configDir, provider, sessionId) {
   if (!['codex', 'claude'].includes(provider) || !UUID.test(sessionId || '')) throw new Error('This console has no resumable conversation ID.');
-  const name = provider === 'codex' ? 'sessions' : 'projects';
-  const { root, exists } = await checkedRoot(configDir, name);
+  const { root, exists } = await checkedRoot(configDir, historyFolder(provider));
   if (!exists) throw new Error('The selected conversation history was not found. Keep the current console open.');
   const files = await candidates(root, provider, sessionId);
   const valid = [];
@@ -185,8 +193,7 @@ async function placeTranscript(root, relative, source, provider, sessionId, isTa
 
 async function copyConversation({ sourceConfig, targetConfig, provider, sessionId, isTargetInUse }) {
   const found = await findConversation(sourceConfig, provider, sessionId);
-  const name = provider === 'codex' ? 'sessions' : 'projects';
-  const targetRoot = path.join(await fs.realpath(targetConfig), name);
+  const targetRoot = path.join(await fs.realpath(targetConfig), historyFolder(provider));
   try { await fs.mkdir(targetRoot); } catch (error) { if (error.code !== 'EEXIST') throw error; }
   const targetStat = await fs.lstat(targetRoot), targetReal = await fs.realpath(targetRoot), targetConfigReal = await fs.realpath(targetConfig);
   if (!targetStat.isDirectory() || targetStat.isSymbolicLink() || !inside(targetConfigReal, targetReal)) throw new Error('The target account history folder is linked or unavailable. Keep the current console open.');
@@ -194,4 +201,4 @@ async function copyConversation({ sourceConfig, targetConfig, provider, sessionI
   return { path: found.relative, bytes };
 }
 
-module.exports = { copyConversation, findConversation, matchingId, inside, checkedRoot, candidates, UUID };
+module.exports = { copyConversation, findConversation, hasConversation, matchingId, inside, checkedRoot, candidates, UUID };

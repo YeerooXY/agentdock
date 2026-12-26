@@ -86,10 +86,10 @@ test('a permission question leads to exactly the call it asks about', async t =>
   const long = `git push origin main && ${'echo sk-secret && '.repeat(400)}rm -rf build`;
   const list = [['a', 'Bash', { command: 'npm test', description: 'Test' }], ['b', 'Bash', { command: long }], ['c', 'Write', { file_path: 'C:/bakery/new.txt', content: 'one\ntwo' }],
     ['d', 'WebFetch', { url: 'https://example.com/a', prompt: 'What is it?' }], ['e', 'mcp__notes__add', { text: 'Buy flour', tags: ['one', 'two'] }]];
-  const f = fixture(t, 'claude', calls(list)), one = i => f.asks([list[i].slice(1)]);
+  const f = fixture(t, 'claude', calls(list)), one = i => f.asks([list[i].slice(1)]); f.session.cwd = 'C:/bakery';
   assert.equal(await f.asks([['Bash', { description: 'Test', command: 'npm test' }]]), 'npm test', 'the order of the fields does not matter');
   assert.equal(await one(1), long.replaceAll('sk-secret', '[redacted]'), 'the end of a long command is there');
-  assert.equal(await one(2), 'C:/bakery/new.txt\none\ntwo');
+  assert.equal(await one(2), 'new.txt\none\ntwo');
   assert.equal(await one(3), 'WebFetch\nurl: https://example.com/a\nprompt: What is it?');
   assert.equal(await one(4), 'mcp__notes__add\ntext: Buy flour\ntags: ["one","two"]');
   assert.equal(await f.asks([['Bash', { command: 'rm -rf /' }]]), undefined, 'the record has no such call');

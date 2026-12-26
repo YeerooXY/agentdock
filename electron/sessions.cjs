@@ -10,6 +10,7 @@ const { settingsAdapter } = require('./provider-settings.cjs');
 const { cachedAntigravityConversation } = require('./antigravity-session.cjs');
 const { prepareCodexSession } = require('./codex-session.cjs');
 const { defaultId } = require('./account-profiles.cjs');
+const { hasConversation } = require('./account-history.cjs');
 const { psQuote, realRoot } = require('./platform.cjs');
 const { moveFile } = require('./move-file.cjs');
 const { cleanWorktree } = require('./worktrees.cjs');
@@ -24,6 +25,9 @@ const { sessionPolicy } = require('./providers/index.cjs');
 const { chatAvailable } = require('./mobile-chat.cjs');
 
 const isPanel = item => ['code', 'web', 'review'].includes(item?.kind);
+// The window draws the same size, also when the console has less room. In a terminal below ten rows Codex 0.179
+// (up to 7 rows, and at 9) and Claude Code 2.1 (at 5) lose answers for good.
+const leastSize = item => ({ cols: 20, rows: item.provider === 'shell' ? 5 : 10 });
 const MODEL_ID = /^[a-zA-Z0-9][a-zA-Z0-9._:/\[\]@+-]{0,199}$/;
 const lastTypingInteraction = new WeakMap();
 // A model applied through switchSettings stays with the console across restores
@@ -122,6 +126,7 @@ class Sessions extends EventEmitter {
     switchMethod: item.remote || item.taskId ? 'none' : settingsAdapter(item.provider).switchMethod,
     // Only here is the account's folder known. It never leaves this list.
     chat: chatAvailable(item),
+    leastSize: item.taskId ? null : leastSize(item),
       ...(this.accounts && !item.taskId && settingsAdapter(item.provider).switchMethod === 'resume' && !['login', 'setup'].includes(item.purpose) ? {
       switchTargets: this.accounts.choices(item.provider).filter(x => x.id !== item.accountId).map(({ id, label, loginCompletedAt }) => ({ id, label, ready: id.endsWith(':default') || !!loginCompletedAt })),
       switchBlock: switchBlock(item, this.isBusy(item.id))
@@ -174,8 +179,15 @@ class Sessions extends EventEmitter {
       ...(x.worktree ? { worktree: x.worktree } : {}),
       ...(x.playtimeDataDir ? { playtimeDataDir: x.playtimeDataDir } : {}),
       ...(x.handoff ? { handoff: x.handoff } : {}),
-      ...(selectedModel(x) ? { selection: selectedModel(x) } : {})
+      ...(selectedModel(x) ? { selection: selectedModel(x) } : {}),
+      ...(x.said ? { said: true } : {})
     })).sort((a, b) => a.slot - b.slot);
+  }
+  // A conversation without a message was never saved, so resuming it would fail.
+  async unusedConversation(entry) {
+    if (entry.said || !entry.providerSessionId || !this.accounts || entry.claudeTarget?.kind === 'wsl' || !settingsAdapter(entry.provider).namesUnused) return false;
+    try { return !await hasConversation(this.accounts.getAccount(entry.accountId || defaultId(entry.provider), entry.provider).configDir, entry.provider, entry.providerSessionId); }
+    catch { return false; }
   }
   async restore(entry, { recoverAntigravity = false } = {}) {
     if (['code', 'web'].includes(entry.kind) || ['code', 'web'].includes(entry.provider)) return null;
@@ -185,7 +197,7 @@ class Sessions extends EventEmitter {
     const pin = selectedModel({ ...entry, requestedSettings: entry.selection });
     try {
       if (recoverAntigravity && entry.provider === 'antigravity' && !entry.providerSessionId) entry = { ...entry, providerSessionId: cachedAntigravityConversation(entry.cwd, this.agentHome) };
-      const opened = await this.createOne({ ...entry, permissions: entry.permissions === 'system' ? 'default' : entry.permissions }, { resumeId: entry.providerSessionId, claudeTarget: entry.claudeTarget, accountId: entry.accountId, resumeModel: pin?.model || null });
+      const opened = await this.createOne({ ...entry, permissions: entry.permissions === 'system' ? 'default' : entry.permissions }, { resumeId: entry.providerSessionId, fresh: await this.unusedConversation(entry), claudeTarget: entry.claudeTarget, accountId: entry.accountId, resumeModel: pin?.model || null });
       const item = pin && this.items.get(opened?.id);
       if (!item) return opened;
       // Launch arguments do not prove the effective model.
@@ -283,7 +295,8 @@ class Sessions extends EventEmitter {
     const item = this.items.get(id); if (!item?.alive) return;
     if (item.taskId) return;
     if (isPanel(item)) return;
-    cols = Math.max(20, Math.min(500, Math.floor(cols) || 80)); rows = Math.max(5, Math.min(200, Math.floor(rows) || 24));
+    const least = leastSize(item);
+    cols = Math.max(least.cols, Math.min(500, Math.floor(cols) || 80)); rows = Math.max(least.rows, Math.min(200, Math.floor(rows) || 24));
     if (item.cols === cols && item.rows === rows) return;
     item.cols = cols; item.rows = rows;
     this.emit('resize', { id, cols, rows });

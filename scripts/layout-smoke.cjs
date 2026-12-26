@@ -201,6 +201,14 @@ async function resize(id, edge, dx, dy, cancel = false, snapshot) {
   await app.evaluate(({ BrowserWindow }, bounds) => BrowserWindow.getAllWindows()[0].setBounds(bounds), restoredBounds);
   await call('mode', 'fullscreen'); await call('mode', 'dashboard');
   assert.deepEqual(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds()), restoredBounds, 'leaving fullscreen restores the previous window');
-  console.log('PASS edge/corner grid resize, preview/cancel/invalid sizing, keyboard resize, sliding drop with terminal contents, red badges/acknowledgment, window controls, steady cursor, settings persistence');
+  // With five rows of consoles only one to three lines fit into each. The newest stay in view, and scrolling back reaches the first.
+  await call('grid.configure', { columns: 3, rows: 5 }); await call('session.layout', { id: first.id, width: 1, height: 1 });
+  const low = firstPanel.locator('.terminal-instance'), rows = () => low.evaluate(pane => { const box = pane.getBoundingClientRect(); return [...pane.querySelectorAll('.xterm-rows > div')].map(row => { const { top, bottom } = row.getBoundingClientRect(); return { text: row.textContent.trim(), seen: top >= box.top - 1 && bottom <= box.bottom + 1 }; }); });
+  const newest = async () => { const all = (await rows()).filter(row => row.text); return all.some(row => row.text === 'LOW_LINE_30') && all.at(-1).seen; };
+  await call('session.input', { id: first.id, data: shellCommand.count('LOW_LINE_', 30) + '\r' }); await until(newest);
+  assert.ok((await rows()).length > (await rows()).filter(row => row.seen).length, 'the console is lower than its terminal');
+  await capture('low-console'); await low.hover(); await page.mouse.wheel(0, -9000); await until(async () => (await rows())[0].seen && !await newest());
+  await page.mouse.wheel(0, 9000); await until(newest);
+  console.log('PASS edge/corner grid resize, preview/cancel/invalid sizing, keyboard resize, sliding drop with terminal contents, low consoles, red badges/acknowledgment, window controls, steady cursor, settings persistence');
   await call('quit'); await app.close(); app = null;
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => { if (app) await app.close().catch(() => {}); assert.equal(path.dirname(fs.realpathSync(profile)), fs.realpathSync(parent)); fs.rmSync(profile, { recursive: true, force: true }); });

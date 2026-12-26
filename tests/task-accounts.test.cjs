@@ -38,3 +38,15 @@ test('task accounts read current workers, quota freshness and funding without a 
   assert.deepEqual(routing.candidates().find(item => item.provider === 'cline').model, 'verified-free-route');
   assert.equal(routing.getLimits()[0].usageCheck.status, 'sign-in');
 });
+
+test('a task starts its agent after an update of that agent has ended', async () => {
+  const order = []; let ended;
+  const routing = createTaskAccounts({
+    credentialSwitch: { activate: async (provider, id) => { order.push(`${provider} starts with ${id}`); return 'ready'; }, release() {} },
+    updateSettled: provider => { order.push(`${provider} is being updated`); return new Promise(resolve => { ended = resolve; }); }
+  });
+  const ready = routing.prepareAccount('codex:second', 'codex'); await new Promise(setImmediate);
+  assert.deepEqual(order, ['codex is being updated']);
+  ended(); assert.equal(await ready, 'ready');
+  assert.deepEqual(order, ['codex is being updated', 'codex starts with codex:second']);
+});

@@ -21,7 +21,7 @@ export function consoleLayoutUI({ call, getState, motion, toast }) {
     guide.querySelector('.resize-footprint').style.cssText = `left:${left * x}px;top:${top * y}px;width:${change.width * x - gapX}px;height:${change.height * y - gapY}px`;
     feedback.querySelector('.resize-feedback-label').textContent = blocked ? 'Not enough room' : 'Resizing';
     feedback.querySelector('.resize-feedback-size').textContent = `${change.width} \u00d7 ${change.height}`;
-    feedback.querySelector('.resize-feedback-hint').textContent = blocked ? `Release to keep ${g.session.width || 1} \u00d7 ${g.session.height || 1}` : 'Release to set \u00b7 Esc to cancel';
+    feedback.querySelector('.resize-feedback-hint').textContent = blocked ? `Release to keep ${g.session.width || 1} \u00d7 ${g.session.height || 1}` : 'Release to set. Esc cancels.';
     guide.querySelectorAll('.resize-guide-cells i').forEach((cell, index) => {
       const col = index % columns, row = Math.floor(index / columns);
       cell.classList.toggle('selected', col >= left && col < left + change.width && row >= top && row < top + change.height);

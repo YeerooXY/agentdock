@@ -133,7 +133,7 @@ Skills are instructions for a kind of work, such as interface design. Paddock ca
 
 Paddock looks for a new version once a day and shows a number on **Settings**. **Settings → General → Updates** downloads it, compares its checksum with the one on GitHub and installs it when you say so. Preview versions offer newer previews; a stable version offers only stable ones.
 
-Agents have their own setting under **Settings → Agents**: tell me, update by itself when no console uses it, or stay on one version.
+Agents have their own setting under **Settings → Agents**: ask, update by itself when no console or task uses it, or stay on one version. If a shutdown cuts such an update off, the next start brings the old version back.
 
 On the phone, open **Settings → General → Updates**.
 

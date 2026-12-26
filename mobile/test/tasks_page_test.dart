@@ -152,6 +152,8 @@ void main() {
     // A top-bar icon with a badge, not a row of its own.
     expect(find.byTooltip('Tasks: 1 need you'), findsOneWidget);
     expect(find.text('1'), findsWidgets);
+    // A screen reader says the whole name and not the bare number.
+    expect(tester.getSemantics(find.byTooltip('Tasks: 1 need you')).label, isEmpty);
     await tester.tap(find.byTooltip('Tasks: 1 need you'));
     await tester.pumpAndSettle();
     expect(find.byType(TasksPage), findsOneWidget);

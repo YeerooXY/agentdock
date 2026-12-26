@@ -5,6 +5,18 @@ export function keepFollowing(record) {
   const buffer = record.term.buffer.active;
   if (record.follow && buffer.viewportY < buffer.baseY) record.term.scrollToBottom();
 }
+// A program can need more rows than its console has room for. Then the console shows the newest rows, and the upper
+// ones when the person scrolls back.
+export function showNewest(record) {
+  const { term, shown = term.rows } = record; let first = 0;
+  if (shown < term.rows) {
+    const buffer = term.buffer.active; let last = term.rows - 1;
+    while (last > buffer.cursorY && !buffer.getLine(buffer.baseY + last)?.translateToString(true).trim()) last--;
+    if (buffer.viewportY >= buffer.baseY) first = Math.max(0, Math.min(last + 1 - shown, buffer.cursorY));
+  }
+  const top = first ? `${-Math.round(first * term.element.querySelector('.xterm-screen').offsetHeight / term.rows)}px` : '';
+  if ((record.top || '') !== top) { record.top = top; term.element.style.top = top; }
+}
 export function clearTerminalAnchor(record) {
   record.anchorRestoreToken = (record.anchorRestoreToken || 0) + 1;
   record.scrollAnchor?.marker?.dispose();
@@ -72,15 +84,20 @@ export function fitRecords(records, { terminals, call, pixelRatio }) {
           // which rounds to one column less at the same size. Reuse the size this
           // console had before at these dimensions so agents are not resized again.
           const known = record.fitted?.get(dimensions);
-          if (known) record.term.resize(known.cols, known.rows);
+          if (known) { record.term.resize(known.cols, known.rows); record.shown = known.shown; }
           else {
-            record.fit.fit();
+            // Straight to the lowest size: a terminal that shrinks drops the rows below its cursor.
+            const { least } = record, room = least && record.fit.proposeDimensions();
+            if (room && (room.cols < least.cols || room.rows < least.rows)) record.term.resize(Math.max(room.cols, least.cols), Math.max(room.rows, least.rows));
+            else record.fit.fit();
+            record.shown = Math.min(room?.rows ?? record.term.rows, record.term.rows);
             record.fitted ||= new Map();
             if (record.fitted.size > 40) record.fitted.clear();
-            record.fitted.set(dimensions, { cols: record.term.cols, rows: record.term.rows });
+            record.fitted.set(dimensions, { cols: record.term.cols, rows: record.term.rows, shown: record.shown });
           }
           if (wasFollowing) keepFollowing(record);
           else { record.follow = false; scheduleTerminalAnchorRestore(record, anchor); }
+          showNewest(record);
           fitted = true;
         } finally { if (!fitted && anchor) clearTerminalAnchor(record); }
       } else keepFollowing(record);

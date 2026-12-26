@@ -5,7 +5,7 @@ const { modelsFromReading } = require('./routing-models.cjs');
 function createTaskAccounts({
   getWorkers, usageAccounts, getUsageCheck, getLimits, limitAccountId, reviewers,
   executable, choices, getAccount, namedProfiles, hasCredentials, environment,
-  usageEnvironment, credentialSwitch, clineRoute, saveResult, now = Date.now
+  usageEnvironment, credentialSwitch, clineRoute, saveResult, updateSettled = async () => {}, now = Date.now
 }) {
   const signedIn = (accountId, providerId = String(accountId).split(':')[0]) => {
     const status = getUsageCheck(accountId)?.status;
@@ -55,7 +55,7 @@ function createTaskAccounts({
           ...(providerId === 'cline' && !choice.profile ? clineRoute() || {} : {}) })) : [];
     }),
     environment: (id, providerId) => usageEnvironment(environment(id, providerId)),
-    prepareAccount: (id, providerId) => credentialSwitch.activate(providerId, id),
+    prepareAccount: async (id, providerId) => { await updateSettled(providerId); return credentialSwitch.activate(providerId, id); },
     releaseAccount: (_id, providerId) => { void credentialSwitch.release(providerId); },
     saveResult
   };

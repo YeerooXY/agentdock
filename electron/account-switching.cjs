@@ -3,7 +3,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { readJson } = require('./storage.cjs');
 const { settingsAdapter } = require('./provider-settings.cjs');
-const { copyConversation, findConversation } = require('./account-history.cjs');
+const { copyConversation, findConversation, hasConversation } = require('./account-history.cjs');
 const { resolveSelection } = require('./model-selection.cjs');
 const { hasClaudeEditorContext, validateDraftText } = require('./draft-policy.cjs');
 const { ordinaryConsole } = require('./worker-sessions.cjs');
@@ -248,28 +248,31 @@ class AccountSwitching {
         if (currentSource !== source || !source.alive || source.dismissed || !source.switching || source.launchId !== launchId || source.state === 'active' || (source.state === 'attention' || h.isBusy(id))) throw new Error('The console changed while Paddock was checking it. The original console is still running.');
         const liveTarget = h.getAccounts().getAccount(target.id, source.provider);
         if (liveTarget.id !== target.id || liveTarget.provider !== source.provider || (liveTarget.profile && !liveTarget.loginCompletedAt)) throw new Error('The selected account changed or needs sign-in. The original console is still running.');
-        const history = selection ? await findConversation(source.accountConfigDir, source.provider, source.providerSessionId) : await copyConversation({
+        // Nothing was said yet, so there is nothing to take along. The console starts again with the new choice.
+        const unused = !source.said && (!source.providerSessionId || !!strategy.namesUnused && !await hasConversation(source.accountConfigDir, source.provider, source.providerSessionId));
+        const history = unused ? null : selection ? await findConversation(source.accountConfigDir, source.provider, source.providerSessionId) : await copyConversation({
           sourceConfig: source.accountConfigDir, targetConfig: liveTarget.configDir, provider: source.provider, sessionId: source.providerSessionId,
           isTargetInUse: () => [...h.items.values()].some(item => item !== source && item.alive && item.provider === source.provider && item.accountId === target.id && item.providerSessionId === source.providerSessionId)
         });
         if (h.items.get(id) !== source || !source.alive || source.dismissed || !source.switching || source.launchId !== launchId) throw new Error('The original console was closed while Paddock checked its conversation.');
-        const resumeModel = selection ? selection.model : await strategy.resumeModel({ targetAccountId: target.id, source, getThreadModel: (...args) => h.getThreadModel(...args) });
-        if (!resumeModel) throw new Error(`${strategy.label} has not confirmed the current conversation model. Keep the current console open.`);
+        const resumeModel = selection ? selection.model : unused ? source.modelId || source.launchModel : await strategy.resumeModel({ targetAccountId: target.id, source, getThreadModel: (...args) => h.getThreadModel(...args) });
+        if (!resumeModel && !unused) throw new Error(`${strategy.label} has not confirmed the current conversation model. Keep the current console open.`);
         if (h.items.get(id) !== source || !source.alive || source.dismissed || !source.switching || source.launchId !== launchId) throw new Error('The original console was closed while Paddock checked its model.');
-        const resumePath = strategy.resumePath({ target: liveTarget, history, selection });
+        const resumePath = unused ? null : strategy.resumePath({ target: liveTarget, history, selection });
         const raw = { provider: source.provider, cwd: source.cwd, name: source.name, nameMode: source.nameMode, projectId: source.projectId, slot: source.slot, width: source.width, height: source.height, consoleKey: source.consoleKey, permissions: source.permissions, model: source.launchModel,
           ...(selection ? {} : { effort: source.launchEffort ?? null }), worktree: source.worktree, ...(source.handoff ? { handoff: source.handoff } : {}) };
         stageLaunchId = crypto.randomUUID();
-        step('Opening the conversation');
+        step(unused ? 'Opening the console' : 'Opening the conversation');
         staged = await h.launcher.createOne(raw, {
-          resumeId: source.providerSessionId, resumePath, accountId: target.id, sessionId: source.id, launchId: stageLaunchId, stage: true, size: strategy.stageSize(source), resumeModel, resumeEffort: selection?.effort ?? null,
+          resumeId: source.providerSessionId || null, fresh: unused, resumePath, accountId: target.id, sessionId: source.id, launchId: stageLaunchId, stage: true, size: strategy.stageSize(source), resumeModel, resumeEffort: selection?.effort ?? null,
           cancelCheck: () => h.items.get(id) !== source || !source.alive || source.dismissed || !source.switching || source.launchId !== launchId
         });
         const stageSession = h.pendingStages.get(stageLaunchId);
         if (!stageSession) throw new Error('The selected account console could not be started. Keep the original console open.');
         await this.waitForOutputIdle(stageSession, { timeout: OPENING_MS });
         await this.answerResumePrompt(stageSession, strategy);
-        const opened = await this.awaitResumeIdentity(stageSession, source.providerSessionId, OPENING_MS);
+        // An unused Codex console has no ID yet. The checks below show that the new one works.
+        const opened = source.providerSessionId ? await this.awaitResumeIdentity(stageSession, source.providerSessionId, OPENING_MS) : null;
         await this.answerResumePrompt(stageSession, strategy);
         if (selection) {
           delete stageSession.model; delete stageSession.modelId; delete stageSession.effort; delete stageSession.settingsAt;

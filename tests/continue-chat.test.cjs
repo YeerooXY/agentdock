@@ -95,10 +95,10 @@ test('a long chat keeps its first message, the notes, what the person wrote and 
   assert.match(text, /Person:\nOld wish 29\n\nClaude Code:\nOld answer 29 /);
   assert.ok(text.length < 26000 && !text.includes('Old answer 3 '), String(text.length));
   // What came before the notes of the agent is in them.
-  f.write([...lines, { ...said('user', '<system-reminder>private</system-reminder>\nNOTES: importer half done\n\nIf you need specific details from before compaction, read the file'), isCompactSummary: true }, said('user', 'Go on'), said('assistant', 'The importer reads files now.')]);
+  f.write([...lines, { ...said('user', '<system-reminder>HIDDEN</system-reminder>\nNOTES: importer half done\n\nIf you need specific details from before compaction, read the file'), isCompactSummary: true }, said('user', 'Go on'), said('assistant', 'The importer reads files now.')]);
   text = await f.chats.read(from, 'Claude Code');
   assert.ok(text.includes('## First message of the person\nFIRST: build the importer\n\n## Notes that Claude Code made of the older part\nNOTES: importer half done\n\n## The newest part\nPerson:\nGo on'), text);
-  assert.doesNotMatch(text, /Old wish|private|read the file/);
+  assert.doesNotMatch(text, /Old wish|HIDDEN|read the file/);
 });
 
 test('an agent that cuts long answers reads the chat in parts, and nothing is lost', async t => {

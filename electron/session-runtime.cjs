@@ -92,7 +92,7 @@ class SessionEventRuntime {
     const state = rules.asks && title.includes(rules.asks) ? 'attention' : new RegExp(rules.works).test(title) ? 'active' : 'idle';
     if (this.titles.get(session)?.state === state) return;
     this.titles.set(session, { state, at: Date.now() });
-    if (state === 'active') { delete session.request; this.answered.delete(session); }
+    if (state === 'active') { delete session.request; this.answered.delete(session); if (session.lastInputAt) session.said = true; }
     // A program that only starts has nothing to report.
     if (state !== 'idle' && session.lastInputAt && session.state !== state && session.alive && this.tracked(session)) this.setState(session, state);
   }
@@ -146,7 +146,9 @@ class SessionEventRuntime {
       changed = true;
     }
     if (kind === 'identity') return changed;
-    if (event.usage) { item.usage = event.usage; changed = true; }
+    // `said`: the conversation of this console has a message, so it must be there after a restart or a switch.
+    if (event.cleared) delete item.said;
+    if (event.usage) { item.usage = event.usage; if (event.usage.total > 0) item.said = true; changed = true; }
     if (event.messageUsage) h.emit('message-usage', { session: item, messages: [event.messageUsage] });
     if (event.model) {
       item.model = event.model; item.modelId = event.modelId || event.model; item.effort = event.effort || null; item.settingsAt = event.at;
@@ -158,6 +160,7 @@ class SessionEventRuntime {
     }
     if (event.state && item.alive) {
       item.turnEvents = true;
+      if (!event.idle && !['open', 'ended'].includes(event.state)) item.said = true;
       if (event.studyContinuation && !h.getHub()?.workbench?.completion?.canContinueStudy(item.id, event.turnId || null)) return changed;
       // An idle reminder only ends a turn that never reported its end, such as one stopped with Escape.
       if (event.idle && item.state !== 'active') return changed;

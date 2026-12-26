@@ -58,6 +58,9 @@ class Workspace {
         // Older saves had no Antigravity identity. A workspace cache can recover
         // one console, but cannot distinguish concurrent chats in that folder.
         const recoverAntigravity = entry.provider === 'antigravity' && entries.filter(other => other.provider === 'antigravity' && workspaceKey(other.cwd) === workspaceKey(entry.cwd)).length === 1;
+        // An agent cannot start while it is being updated.
+        await this.sessions.cliSetup?.updates?.settled(entry.provider);
+        if (this.frozen) return;
         await this.sessions.restore(entry, { recoverAntigravity });
       }
     } catch (error) {
