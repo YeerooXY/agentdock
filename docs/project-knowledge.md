@@ -1,8 +1,11 @@
 # Project knowledge implementation
 
-Implementation status, 6 November 2026: the desktop and phone Projects workspace,
-source snapshots, syntax extraction, map adoption and opt-in background upkeep
-are implemented in source. An older running app needs a normal restart. This is
+These are the notes agents keep about a project's code for each other. The text
+for people is described in [Documentation of a project](documentation.md); a
+project's page shows it first and these notes below it as "Notes from agents".
+
+Implementation status, 6 November 2026: source snapshots, syntax extraction, map
+adoption and opt-in background upkeep are implemented in source. This is
 a bounded implementation of the reviewed protocol, not a complete LSP or a claim
 that model-written documentation is semantically correct.
 
@@ -39,9 +42,8 @@ outside an overview's citations invalidate it even after generic module upkeep
 commits; changing a cited file also invalidates its evidence. Unmanaged, uncited
 external additions require another scoped inventory, not a claim of completeness.
 
-The desktop and phone Overview display this application information separately
-from saved goals/plans. The desktop Build project map action initializes only
-local source facts; an agent supplies the semantic notes. Source matches do not
+The desktop and phone show these notes and saved goals on the project's page. The
+source directory is not shown there; it has nothing to read. Source matches do not
 establish semantic truth. Read mode makes no unattended documentation model calls.
 
 Targeted integration tests cover the guide/tool path, greenfield initialization,
@@ -51,13 +53,13 @@ reload in an isolated profile. No live project store was changed by that check.
 
 ## Controls and workspace
 
-Knowledge defaults to **Off**. Settings > Projects offers Off, On demand and
-Automatic. Each project can inherit the global setting or restrict access.
+Knowledge defaults to **Off**. Settings > Projects > Project documentation offers
+Off, When I ask and Automatic, for the notes and the documentation together. Each project can inherit the global setting or restrict access.
 Global Off always wins. Off blocks inventory, snapshots, reads, knowledge tool
 discovery and future context injection. It preserves saved records and cannot
 recall context already sent to a model.
 
-On demand makes no background model requests. Automatic requires a saved native
+When I ask makes no background model requests. Automatic requires a saved native
 account/model and an explicit free, included or local allowance declaration.
 Known metered routes are rejected; unknown provider funding remains unknown in
 records. Fresh native quota and shared execution admission are checked before
@@ -66,12 +68,8 @@ projects, and no automatic retry or paid fallback. Critical policy, persistence,
 security and scheduling changes require focused review instead of small-model
 maintenance. Local inference was unavailable during this increment.
 
-Projects owns Overview, Work and Knowledge on desktop and on a phone
-connected to a workspace-capable host. Work exposes instructions, assigned model,
-size and reports on demand. Routine reports remain internal. Project files remain on disk. The default
-workspace has no Seen/Accept/Close notification chores. Older phone hosts retain
-the prior navigation. Phone report reads are bounded and direct large-report
-continuation to the PC.
+The notes are on the project's page on the desktop, and in Documentation on a
+project's page on the phone. Older phone apps show them as a list called Knowledge.
 
 ## Retrieval and adoption
 
@@ -89,7 +87,7 @@ populated note handles without initializing the map or capturing the repository.
 Known paths still select directly cited obligations. Live hashes and pending
 upkeep are checked before note prose is included. Stale/missing sources remain
 labelled; source identity does not certify semantics or complete dependencies.
-At most three whole source/claim bodies share a 4?64 KiB JSON budget.
+At most three whole source/claim bodies share a 4 to 64 KiB JSON budget.
 
 For explicit broader browsing, use `dock/knowledge_directory` or
 `dock/knowledge_resolve`, then `dock/knowledge_read` or `dock/knowledge_bundle`. Bundles contain whole saved

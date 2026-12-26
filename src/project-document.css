@@ -1,0 +1,75 @@
+/* The page of a project: its documentation as a table of contents, the reader and the copy. */
+.project-workspace { display:grid; gap:20px; min-width:0 }
+.project-workspace > * { min-width:0 }
+.project-workspace-header { display:grid; justify-items:start; gap:4px }
+.project-workspace-header button { margin-left:-9px }
+.project-workspace-header h1, .document-reader h2 { overflow-wrap:anywhere }
+.project-workspace :is(h1, h2, [role=status]):focus, :is(.document-reader, .document-copy) h2:focus { outline:none }
+#content .project-workspace h2 { margin:0; font-size:19px; font-weight:600; letter-spacing:-.2px; color:#e9edf8 }
+.project-workspace p { margin:0; font-size:14px; line-height:1.6; color:#c3cadc; max-width:74ch; overflow-wrap:anywhere }
+.project-workspace p.field-hint { font-size:13px }
+.document-top, .document-changes, .document-run, .document-options { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px 20px }
+.document-actions { display:flex; flex-wrap:wrap; gap:10px }
+.document-status, .document-run [role=status] { display:flex; align-items:center; gap:10px; min-height:24px }
+.document-top .document-status { margin-top:2px }
+.document-run [role=status] > span:last-child { display:grid; gap:2px; min-width:0 }
+.document-run small { font-size:13px; color:#a5b0ca; overflow-wrap:anywhere }
+.document-changes p { color:#ffd9a8 }
+#content .project-workspace .surface { padding:18px 20px }
+#content .project-workspace :is(.document-changes, .document-run) { padding:12px 14px 12px 20px }
+.document-start { display:grid; grid-template-columns:minmax(0, 1fr); justify-items:start; gap:14px }
+.document-form { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 280px), 1fr)); justify-items:start; gap:16px; width:100%; max-width:760px }
+.project-workspace label { margin:0; font-size:13px; color:#c3cadc }
+.document-form label { width:100%; min-width:0 }
+.document-form :is(.document-wish, p, button) { grid-column:1 / -1 }
+.document-form textarea { min-height:64px; resize:vertical }
+#content .document-form button { margin:0 }
+#content .project-workspace .document-contents { padding:6px 12px 12px }
+.document-contents h3 { margin:18px 8px 4px; font-size:13px; font-weight:600; color:color-mix(in srgb, var(--accent-blue) 45%, #c4cbe0) }
+.document-parts { list-style:none; margin:0; padding:0 }
+.document-part { display:grid; grid-template-columns:minmax(150px, 280px) minmax(0, 1fr) auto; align-items:baseline; gap:4px 20px; width:100%; min-height:44px; padding:11px 8px; border-radius:var(--radius-md); text-align:left; transition:background-color .15s ease-out }
+.document-part:is(:hover, :focus-visible) { background:color-mix(in srgb, var(--accent-blue) 12%, transparent) }
+.document-part strong { font-size:15px; font-weight:550; color:#e9edf8; overflow-wrap:anywhere }
+.document-part span { font-size:13px; line-height:1.5; color:#a9b3cb; overflow-wrap:anywhere }
+.document-part em, .document-old { font-style:normal; font-size:12px; color:#ffd9a8 }
+.document-more > summary { width:fit-content; min-height:32px; padding:4px 0; cursor:pointer; font-size:14px; color:color-mix(in srgb, var(--accent-blue) 45%, #dfe4f2) }
+.document-more > :not(summary) { margin-top:14px }
+.document-options { align-items:end; padding-top:18px; border-top:1px solid var(--line) }
+.document-options > div { display:grid; justify-items:end; gap:4px }
+.document-mode select { min-width:240px }
+.document-options .danger { color:#eea39c }
+@media (max-width:700px) {
+  .document-part { grid-template-columns:minmax(0, 1fr) }
+  .document-top .document-actions, .document-options > div { width:100%; justify-items:start }
+  .document-top .document-actions button { flex:1 1 auto }
+  .document-mode, .document-mode select { width:100% }
+}
+
+:is(.document-reader, .document-copy)[open] { display:flex; flex-direction:column; gap:14px; width:min(780px, calc(100vw - 32px)); max-width:none; max-height:calc(100dvh - 48px); box-sizing:border-box; padding:22px 24px }
+:is(.document-reader, .document-copy) h2 { margin:0; font-size:20px; font-weight:600; letter-spacing:-.2px }
+:is(.document-reader, .document-copy) .dialog-heading { align-items:center }
+:is(.document-reader, .document-copy) .document-actions { justify-content:flex-end; align-items:center }
+:is(.document-reader, .document-copy) p { margin:0; text-wrap:pretty }
+.document-text { flex:1 1 auto; min-height:80px; overflow:auto; font-size:15px; line-height:1.65; color:#dbe1f0; overflow-wrap:anywhere }
+.document-text > :first-child { margin-top:0 }
+.document-text :is(p, ul, ol, pre, table, blockquote) { margin:0 0 12px } .document-text p { color:inherit; font-size:inherit }
+.document-text :is(h1, h2, h3, h4) { margin:20px 0 6px; font-size:16px; font-weight:600; letter-spacing:0 }
+.document-text :is(ul, ol) { padding-left:22px } .document-text li { margin:4px 0 }
+.document-text :is(code, pre) { font-family:'Cascadia Code', Consolas, monospace; font-size:13px; color:#e5e7ef }
+.document-text pre { padding:12px; border-radius:var(--radius-md); background:#0a0c12; overflow:auto; line-height:1.5 }
+.document-text table { display:block; max-width:100%; overflow-x:auto; border-collapse:collapse; font-size:14px }
+.document-text :is(th, td) { padding:7px 14px 7px 0; border-bottom:1px solid var(--line); text-align:left; vertical-align:top }
+.document-text blockquote { padding-left:14px; border-left:2px solid var(--accent-blue); color:#b9c3da }
+.document-text details { margin-top:18px; font-size:14px } .document-text summary { width:fit-content; cursor:pointer; color:#a9b3cb }
+.document-links { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; font-size:13px; color:#a9b3cb }
+.document-links button { min-width:0; text-align:left; white-space:normal }
+.document-copy form { display:flex; flex-direction:column; gap:16px; min-height:0 }
+.document-copy fieldset { min-width:0; margin:0; padding:0; border:0 }
+.document-copy-choices { flex:1 1 auto; min-height:120px; overflow:auto }
+.document-copy legend { padding:0 0 4px; font-size:14px; font-weight:600; color:#e9edf8 }
+.document-copy-parts { padding-left:26px }
+.document-copy fieldset label { display:flex; align-items:center; gap:10px; margin:0; min-height:36px; font-size:14px; color:#dbe1f0; cursor:pointer }
+.document-copy fieldset > label:first-of-type { color:#a9b3cb }
+.document-copy fieldset input { flex:none; width:16px; height:16px; margin:0 }
+.document-format { display:grid; gap:6px; margin:0; width:min(100%, 260px) }
+@media (prefers-reduced-motion:reduce) { .document-part { transition:none } }

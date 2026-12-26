@@ -1,88 +1,89 @@
-// Project knowledge view.
-// Pure render function; controllers and event listeners are owned by the lead.
+// The page of a project: its documentation, who writes it, and the ways to the PDF and a copy.
+// Pure markup. The controller loads the data and answers the controls.
+import { busyMarkup } from '../ui/busy.js';
 
-function defaultEscape(value) {
-  return String(value ?? '').replace(/[&<>"']/g, char => {
-    switch (char) {
-      case '&': return '&amp;';
-      case '<': return '&lt;';
-      case '>': return '&gt;';
-      case '"': return '&quot;';
-      case "'": return '&#39;';
-      default: return char;
-    }
-  });
-}
+const GROUPS = [['overview', 'Overview'], ['flow', 'How it works'], ['part', 'Parts'], ['goal', 'Goals']];
+const day = at => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+const clock = at => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const count = (amount, one, many = `${one}s`) => `${amount} ${amount === 1 ? one : many}`;
+const waiting = text => `<span class="spinner" aria-hidden="true"></span><span>${text}</span>`;
+// The keys tell the page patcher which control is which, so a pressed button never turns into another one.
+const button = (action, label, { kind = 'secondary', busy = false } = {}) => `<button type="button" class="${kind}" data-key="${action}" data-project-document="${action}" ${busyMarkup(busy)}>${label}</button>`;
 
-function renderKnowledge(project, knowledge, mode, e, status = 'ready', error = '') {
-  const selectedMode = project?.knowledgeMode || 'inherit';
-  const selectHtml = `<div class="project-knowledge-control">` +
-    `<label for="project-knowledge-mode">Knowledge mode</label>` +
-    `<select id="project-knowledge-mode" data-project-knowledge-mode>` +
-      `<option value="inherit"${selectedMode === 'inherit' ? ' selected' : ''}>Use app setting</option>` +
-      `<option value="off"${selectedMode === 'off' ? ' selected' : ''}>Off</option>` +
-      `<option value="read"${selectedMode === 'read' ? ' selected' : ''}>On demand</option><option value="automatic"${selectedMode === 'automatic' ? ' selected' : ''}>Automatic when enabled in app settings</option>` +
-    `</select>` +
-  `</div>`;
+/** Documentation is on for a project unless the app or the project itself turned it off. */
+export const documentationOn = (appMode, project) => ['read', 'automatic'].includes(appMode) && project?.knowledgeMode !== 'off';
+/** What people read stands above what agents noted for each other. */
+export const documentedParts = data => data.written ? data.parts.filter(part => part.kind !== 'note') : [];
+export const agentNotes = data => data.written ? data.parts.filter(part => part.kind === 'note') : data.parts;
 
-  if (mode !== 'read') {
-    return `<div class="project-knowledge-content">${selectHtml}<p class="field-hint">Project knowledge is off.</p>${selectedMode === 'off' ? '' : `<p class="field-hint">Turned on, Paddock keeps a map of each project that its agents can look up.</p><button type="button" class="primary" data-project-knowledge-enable>Turn on for all projects</button>`}</div>`;
+export function renderProjectWorkspace({ project, appMode = 'off', data = null, problem = '', draft = {}, busy = '', percent = () => null, escape: e, icon }) {
+  const on = documentationOn(appMode, project);
+
+  function rows(parts, id) {
+    return `<ul class="document-parts" aria-labelledby="${id}">${parts.map(part => `<li data-key="${e(part.id)}"><button type="button" class="document-part" data-key="read" data-project-document="read" data-part="${e(part.id)}">
+      <strong>${e(part.title)}</strong><span>${e(part.line)}</span>${part.changed ? '<em>Code changed</em>' : ''}</button></li>`).join('')}</ul>`;
   }
-
-  const inventoryBtn = `<button type="button" class="secondary" data-project-initialize="${e(project?.id || '')}">Build project map</button><button type="button" class="subtle" data-project-inventory="${e(project?.id || '')}">Scan folder</button>`;
-  const revision = knowledge?.revision != null ? `<p class="knowledge-revision">Revision ${e(knowledge.revision)}</p>` : '';
-  const assuranceText = typeof knowledge?.assurance === 'string'
-    ? knowledge.assurance
-    : knowledge?.assurance?.coverage || 'Unverified: stored section metadata only. Source inventory and freshness have not been verified.';
-  const assuranceHtml = `<p class="knowledge-assurance field-hint">Unverified. ${e(assuranceText)}</p>`;
-
-  const items = Array.isArray(knowledge?.items) ? knowledge.items : [];
-  let entriesHtml = '';
-  if (items.length > 0) {
-    entriesHtml = `<div class="knowledge-entries">${items.map(entry =>
-      `<button type="button" class="subtle knowledge-entry" data-project-knowledge-read="${e(entry.id)}">` +
-        `<strong>${e(entry.title || entry.id)}</strong>` +
-        (entry.kind ? `<span class="task-status">${e(entry.kind)}</span>` : '') +
-      `</button>`
-    ).join('')}</div>`;
-  } else {
-    entriesHtml = status === 'loading' ? '<p role="status">Loading knowledge...</p>' : status === 'error' ? '' : '<p class="field-hint">No knowledge entries recorded.</p>';
+  function modeControl() {
+    const own = project.knowledgeMode || 'inherit', inherited = { off: 'off', read: 'when I ask', automatic: 'automatic' }[appMode] || 'off';
+    // Automatic can only be chosen in Settings: a project cannot do more than the app allows.
+    const choices = [['inherit', `As in Settings: ${inherited}`], ['off', 'Off'], ...(appMode === 'automatic' || own === 'read' ? [['read', 'When I ask']] : []), ...(own === 'automatic' ? [['automatic', 'Automatic when Settings allow it']] : [])];
+    return `<label class="document-mode">Documentation of this project<select data-project-document-mode>${choices.map(([value, label]) => `<option value="${value}"${value === own ? ' selected' : ''}>${label}</option>`).join('')}</select></label>`;
   }
+  function off() {
+    const everywhere = appMode === 'off';
+    return `<section class="surface document-start" data-key="off"><h2 tabindex="-1">Documentation is off${everywhere ? '' : ' for this project'}</h2>
+      <p>An agent can read this project and write down what it does, how it works and where things are. You read it here or as a PDF. Nothing is written until you ask for it.</p>
+      ${button('on', everywhere ? 'Turn on for all projects' : 'Turn on for this project', { kind: 'primary', busy: busy === 'on' })}</section>`;
+  }
+  const writerName = () => data.writers.find(writer => writer.accountId === (draft.accountId || data.suggested)) || data.writers[0];
 
-  return `<div class="project-knowledge-content">` +
-    selectHtml +
-    `<div class="project-knowledge-actions">${inventoryBtn}</div>` +
-    revision +
-    assuranceHtml +
-    (knowledge?.maintenance && (knowledge.maintenance.pending || knowledge.maintenance.blocked || knowledge.maintenance.waitingReason) ? `<details open><summary>Documentation maintenance</summary><p>${e(knowledge.maintenance.pending || 0)} pending. ${e(knowledge.maintenance.blocked || 0)} need technical reconciliation.</p>${knowledge.maintenance.waitingReason ? `<p>${e(knowledge.maintenance.waitingReason)}</p>` : ''}</details>` : '') +
-    entriesHtml +
-    (status === 'error' ? `<p role="alert">${e(error)}</p><button type="button" data-project-knowledge-retry>Retry</button>` : '') +
-    (knowledge?.nextCursor ? `<p class="field-hint">${e(items.length)} of ${e(knowledge.total)} sections</p><button type="button" data-project-knowledge-more ${status === 'loading' ? 'aria-disabled="true"' : ''}>Load more</button>` : '') +
-  `</div>`;
-}
-
-export function renderProjectWorkspace({
-  project,
-  knowledge = null,
-  mode = 'off',
-  knowledgeStatus = 'ready',
-  knowledgeError = '',
-  escape,
-  icon
-}) {
-  const projectId = project?.id || '';
-  const e = typeof escape === 'function' ? escape : defaultEscape;
-  const renderIcon = (name, cls = '') => typeof icon === 'function' ? icon(name, cls) : '';
-
-  const header = `<header class="page-heading project-workspace-header">` +
-    `<div class="project-workspace-nav">` +
-      `<button type="button" class="subtle" data-project-back>${renderIcon('back')}Projects</button>` +
-    `</div>` +
-    `<h1 id="project-workspace-title" tabindex="-1">${e(project?.name || 'Project')}</h1>` +
-  `</header>`;
-
-  return `<div class="surface project-workspace" data-project-workspace="${e(projectId)}">` +
-    header +
-    `<main class="project-workspace-panel" data-project-panel="knowledge">${renderKnowledge(project, knowledge, mode, e, knowledgeStatus, knowledgeError)}</main>` +
-  `</div>`;
+  function form(again) {
+    if (!data.writers.length) return `<p>No agent can write now. Sign in to one, or wait until its limit resets.</p><button type="button" class="secondary" data-page="agent-settings">Open agent settings</button>`;
+    const chosen = writerName(), minutes = chosen.local ? 45 : 20;
+    const left = writer => { const value = writer.local ? null : percent(writer); return value === null ? '' : `, ${Math.round(value)}% left`; };
+    return `<form class="document-form" data-project-document-form>
+      <label>Written by<select name="accountId">${data.writers.map(writer => `<option value="${e(writer.accountId)}"${writer === chosen ? ' selected' : ''}>${e(writer.local ? writer.label : `${writer.label}, ${writer.model}`)}${left(writer)}</option>`).join('')}</select></label>
+      ${data.folders.length > 1 ? `<label>Folder<select name="folderIndex">${data.folders.map(folder => `<option value="${folder.index}"${folder.index === Number(draft.folderIndex || 0) ? ' selected' : ''}>${e(folder.label)}</option>`).join('')}</select></label>` : ''}
+      <label class="document-wish">Your wishes<textarea name="wish" rows="2" maxlength="1000" placeholder="For example: in Hungarian, short, for people who do not write code">${e(draft.wish ?? data.written?.wish ?? '')}</textarea></label>
+      <p class="field-hint">The agent reads the project and changes no files. It can take up to ${minutes} minutes${chosen.local ? '' : ' and counts toward the usage of this account'}.${again ? ' The new text replaces this one when it is finished.' : ''}</p>
+      <button type="submit" data-key="submit" class="${again ? 'secondary' : 'primary'}" ${busyMarkup(busy === 'write')}>${again ? 'Write a new version' : 'Write the documentation'}</button></form>`;
+  }
+  function run() {
+    const { state, update, by, model, startedAt, error } = data.run;
+    if (state === 'writing') return `<div class="surface document-run" data-key="run"><div role="status" tabindex="-1">${waiting(`<strong>${e(by)} is ${update ? 'updating' : 'writing'} the documentation</strong><small>${e(model)}, since ${clock(startedAt)}. You can leave this page.</small>`)}</div>${button('stop', 'Stop', { busy: busy === 'stop' })}</div>`;
+    return `<p class="${state === 'stopped' ? 'field-hint' : 'form-error'}" role="status">${e(error || 'The documentation could not be written.')}</p>`;
+  }
+  function written() {
+    const parts = documentedParts(data), changed = parts.filter(part => part.changed).length, writing = data.run?.state === 'writing', by = writerName();
+    return `<div class="document-top" data-key="top"><div><h2 tabindex="-1">Documentation</h2><p class="document-status" role="status">${busy === 'open' ? waiting('Making the PDF') : `${day(data.written.updatedAt)}, written by ${e(data.written.by || 'an agent')}`}</p></div>
+        <div class="document-actions">${button('save', 'Save a copy')}${button('open', 'Open PDF', { kind: 'primary', busy: busy === 'open' })}</div></div>
+      ${data.run ? run() : ''}
+      ${changed && !writing ? `<div class="surface document-changes" data-key="changes"><p>${changed === 1 ? 'One part describes' : `${changed} parts describe`} code that changed since.</p>${by ? button('update', `Update with ${e(by.label)}`, { busy: busy === 'write' }) : '<p class="field-hint">To update it, sign in to an agent or wait until its limit resets.</p>'}</div>` : ''}
+      <div class="surface document-contents" data-key="contents">${GROUPS.map(([kind, title]) => { const group = parts.filter(part => part.kind === kind); return group.length ? `<h3 id="document-${kind}">${title}</h3>${rows(group, `document-${kind}`)}` : ''; }).join('')}</div>
+      ${writing ? '' : `<details class="document-more" data-key="again" data-project-document-section="again"${draft.again ? ' open' : ''}><summary>Write it again</summary>${form(true)}</details>`}`;
+  }
+  function empty() {
+    const writing = data.run?.state === 'writing';
+    return `${data.run && writing ? run() : ''}${writing ? '' : `<section class="surface document-start" data-key="start"><h2 tabindex="-1">Nothing is written yet</h2>
+      <p>An agent can write down what this project does, how it works and where things are. You read it here or as a PDF, and you decide who gets a copy.</p>${data.run ? run() : ''}${form(false)}</section>`}`;
+  }
+  function notes() {
+    const list = agentNotes(data); if (!list.length && !data.upkeep) return '';
+    return `<details class="document-more" data-key="notes" data-project-document-section="notes"${draft.notes ? ' open' : ''}><summary>Notes from agents (${list.length})</summary>
+      <p class="field-hint">Agents wrote these for each other. Nobody checked them.${data.upkeep ? ` Their automatic update is waiting: ${e(data.upkeep)}` : ''}</p>
+      ${list.length && !data.written ? `<div class="document-actions">${button('open', busy === 'open' ? waiting('Making the PDF') : 'Open notes as PDF', { busy: busy === 'open' })}${button('save', 'Save a copy of the notes')}</div>` : ''}
+      ${list.length ? `<div class="surface document-contents"><h3 id="document-notes" class="sr-only">Notes from agents</h3>${rows(list, 'document-notes')}</div>` : ''}</details>`;
+  }
+  function options() {
+    const deleting = draft.deleting && data?.written;
+    return `<div class="document-options" data-key="options">${modeControl()}${data?.written && data.run?.state !== 'writing' ? `<div>${button('delete', deleting ? 'Confirm delete' : 'Delete documentation', { kind: 'subtle danger', busy: busy === 'delete' })}${deleting ? `<p class="field-hint" role="status">This deletes ${count(documentedParts(data).length, 'part')}. Notes from agents stay.</p>` : ''}</div>` : ''}</div>`;
+  }
+  const body = () => {
+    if (!on) return off();
+    if (problem) return `<section class="surface document-start" data-key="problem"><h2 tabindex="-1">Documentation</h2><p role="alert">${e(problem)}</p>${button('retry', 'Try again')}</section>${options()}`;
+    if (!data) return `<p class="document-status" role="status">${waiting('Loading the documentation')}</p>`;
+    return (data.written ? written() : empty()) + notes() + options();
+  };
+  return `<div class="project-workspace" data-project-workspace="${e(project.id)}">
+    <header class="project-workspace-header"><button type="button" class="subtle" data-project-back>${icon('back')}Projects</button><h1 id="project-workspace-title" tabindex="-1">${e(project.name)}</h1></header>${body()}</div>`;
 }

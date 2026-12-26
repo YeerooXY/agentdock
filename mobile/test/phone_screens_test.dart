@@ -97,7 +97,7 @@ class BusyDock extends FakeDock {
     selected = 'session-1';
     state = {
       'capabilities': [
-        'projects.read', 'projects.workspace', 'console.agents', 'console.manage', 'console.files', 'console.chat',
+        'projects.read', 'projects.documents', 'console.agents', 'console.manage', 'console.files', 'console.chat',
         'console.models', 'console.settings', 'console.attachments', 'console.skills', 'code.read', 'tools.status',
         'tasks.actions', 'tasks.plan', 'tasks.stop', 'tasks.continue', 'prompts', 'image.jobs',
       ],
@@ -192,6 +192,16 @@ class BusyDock extends FakeDock {
     },
   ];
 
+  bool documentWritten = true;
+  Map<String, dynamic>? documentRun;
+  static const documentParts = [
+    {'id': 'overview', 'kind': 'overview', 'title': 'What the shop does', 'line': 'People order bread online and collect it at the bakery.', 'changed': false},
+    {'id': 'buy', 'kind': 'flow', 'title': 'From the cart to a paid order', 'line': 'A customer puts bread in the cart and pays at the counter.', 'changed': true},
+    {'id': 'server', 'kind': 'part', 'title': 'The server and its database', 'line': 'It keeps products, orders and opening hours.', 'changed': false},
+    {'id': 'tax', 'kind': 'part', 'title': 'Tax rates', 'line': 'Each country has its own rate.', 'changed': true},
+    {'id': 'note:cart', 'kind': 'note', 'title': 'How the cart keeps its totals', 'line': 'Totals are kept in cents.', 'changed': false},
+  ];
+
   @override
   Future<dynamic> request(String method, [Map<String, dynamic> payload = const {}]) async => switch (method) {
     'usage' => usage,
@@ -199,20 +209,28 @@ class BusyDock extends FakeDock {
     'projects.list' => projects,
     'projects.detail' => {
       ...projects.firstWhere((p) => p['id'] == payload['id']),
-      'workspace': true,
       'consoles': [
         {'id': 'session-1', 'name': 'Checkout page'},
         {'id': 'session-3', 'name': 'Tests'},
       ],
-      'knowledge': {'mode': 'read'},
     },
-    'projects.knowledge' => {
-      'mode': 'read',
-      'revision': 1,
-      'items': [
-        {'id': 'cart', 'title': 'How the cart keeps its totals'},
-        {'id': 'tax', 'title': 'Tax rates'},
+    'projects.document' => {
+      'written': documentWritten ? {'updatedAt': DateTime(2026, 12, 24, 10).millisecondsSinceEpoch, 'by': 'Work', 'wish': ''} : null,
+      'run': documentRun,
+      'upkeep': null,
+      'suggested': 'claude-work',
+      'writers': [
+        {'accountId': 'claude-work', 'label': 'Work', 'model': 'claude-sonnet-5-5', 'local': false},
+        {'accountId': 'opencode:strata', 'label': 'qwen3-coder:30b (local)', 'model': 'strata/local', 'local': true},
       ],
+      'folders': [{'index': 0, 'label': 'corner-shop'}],
+      'parts': documentWritten ? documentParts : [documentParts.last],
+    },
+    'projects.document.read' => {
+      ...documentParts.firstWhere((x) => x['id'] == payload['part']),
+      'text': 'A customer puts bread in the **cart** and pays at the counter.\n\n1. The page sends the cart to the server.\n2. The server checks the stock and adds the tax.\n3. The order gets the state `paid`.\n\n| State | Meaning |\n| --- | --- |\n| open | The customer still chooses. |\n| paid | The bakery can pack it. |',
+      'files': ['src/cart/totals.js', 'server/orders/create-order.js'],
+      'links': [{'id': 'server', 'title': 'The server and its database'}, {'id': 'tax', 'title': 'Tax rates'}],
     },
     'console.agents' => {
       'defaultProvider': 'claude',
@@ -256,7 +274,7 @@ class EmptyDock extends FakeDock {
     selected = '';
     screens.clear();
     state = {
-      'capabilities': ['projects.read', 'projects.workspace', 'console.agents', 'tasks.actions', 'tools.status'],
+      'capabilities': ['projects.read', 'projects.documents', 'console.agents', 'tasks.actions', 'tools.status'],
       'sessions': [],
       'projects': [],
       'tasks': [],
@@ -404,6 +422,41 @@ void main() {
       await shot('projects');
       await tester.tap(find.text('Corner shop'));
       await shot('project');
+      await tester.tap(find.text('Documentation'));
+      await shot('documentation');
+      await tester.scrollUntilVisible(find.text('Write it again'), 200, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.text('Write it again'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Write it again'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, -900));
+      await shot('documentation-again');
+      await tester.drag(find.byType(ListView), const Offset(0, 5000));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Share a copy'));
+      await shot('documentation-share');
+      await dismiss();
+      await tester.scrollUntilVisible(find.text('From the cart to a paid order'), 200, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.text('From the cart to a paid order'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('From the cart to a paid order'));
+      await shot('documentation-part');
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      busy.documentWritten = false;
+      await tester.tap(find.text('Documentation'));
+      await shot('documentation-new');
+      busy.documentRun = {'state': 'writing', 'update': false, 'startedAt': DateTime(2026, 12, 26, 9, 5).millisecondsSinceEpoch, 'by': 'Work', 'model': 'claude-sonnet-5-5', 'error': ''};
+      await tester.drag(find.byType(ListView), const Offset(0, 400));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      await shot('documentation-writing', settle: false);
+      busy.documentRun = null;
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Tasks: 3 need you'));
       await shot('tasks');
       await tester.scrollUntilVisible(find.text('Plan: 1 of 3 tasks done'), 200, scrollable: find.byType(Scrollable).first);

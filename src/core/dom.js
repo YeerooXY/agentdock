@@ -16,6 +16,8 @@ function keyOf(node) {
 }
 const kept = node => node.nodeType === 1 && node.matches(KEEP);
 const focusable = node => node.matches(FOCUSABLE) && !node.disabled && !node.closest('[hidden],[inert]');
+// A heading that got the focus from code keeps it as well, although Tab does not stop there.
+const holdsFocus = node => focusable(node) || node.matches('[tabindex]') && !node.disabled && !node.closest('[hidden],[inert]');
 const isFocused = node => node.ownerDocument.activeElement === node;
 
 function syncAttributes(from, to) {
@@ -132,7 +134,7 @@ export function patchChildren(root, html) {
 
   for (const [node, top, left] of scrolls) if (node.isConnected) { if (node.scrollTop !== top) node.scrollTop = top; if (node.scrollLeft !== left) node.scrollLeft = left; }
   if (!active) return;
-  if (active.isConnected && focusable(active)) {
+  if (active.isConnected && holdsFocus(active)) {
     if (!isFocused(active)) {
       active.focus({ preventScroll: true });
       if (caret?.[0] != null) try { active.setSelectionRange(caret[0], caret[1], caret[2]); } catch { /* not a text control */ }

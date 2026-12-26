@@ -27,7 +27,8 @@ Start with the [user guide](guide.md).
 | [Module boundaries](module-boundaries.md) | Which file owns what |
 | [State protocol](state-protocol.md) | How the window and the phone receive changes |
 | [Task coordination](worker-task-coordination.md) and [repository tasks](task-loop.md) | How delegated work runs |
-| [Project knowledge](project-knowledge.md) | How the code map is made and read |
+| [Documentation of a project](documentation.md) | Who writes it, the PDF, and what a copy contains |
+| [Project knowledge](project-knowledge.md) | How the notes of agents are made and read |
 | [Tool discovery](tool-discovery.md) | How agents find connected tools |
 | [Themes](theme-authoring.md) | Adding a theme |
 | [UI rules](ui-rules.md) | Automatic interface checks |

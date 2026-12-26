@@ -154,6 +154,6 @@ test('the shared skill reader works without a native file tool and respects Know
   const wb = new Workbench(f.root, {}, { nativeImage: {} }, { getHub: () => f.hub, getProject: () => f.root, getSettings: () => ({ knowledgeMode: 'off' }), onChange() {} });
   const guide = await wb.invoke('dock/skill_guide', { id: 'ponytail' });
   assert.ok(guide.text.includes('ponytail instruction sentinel'));
-  await assert.rejects(wb.invoke('dock/skill_guide', { id: 'project-documentation' }), /Knowledge is off/);
+  await assert.rejects(wb.invoke('dock/skill_guide', { id: 'project-documentation' }), /Documentation is off/);
   await assert.rejects(wb.invoke('dock/skill_guide', { id: 'ponytail', path: '../outside.md' }), /Markdown/);
 });

@@ -1,14 +1,15 @@
 'use strict';
-// Uses the first run, the project dialog, project knowledge, the plan form, a running plan, the settings search, the
+// Uses the first run, the project dialog, a project's documentation, the plan form, a running plan, the settings search, the
 // More tools menu of a narrow console, the phone setup, the tool form and the accounts for delegated
 // tasks headlessly, with keyboard and mouse. Build the renderer first.
-// Usage: node scripts/release-flow-check.cjs [--profiles=pc,mac,android,iphone]
+// Usage: node scripts/release-flow-check.cjs [--profiles=pc,mac,android,iphone] [--flows=plan,search]
 const assert = require('node:assert/strict'), path = require('node:path');
 const { openWorkspace, serve, PROFILES } = require('./busy-workspace-check.cjs');
 const { moveOn } = require('./fixtures/busy-state.cjs');
 const { samplePlan } = require('./fixtures/sample-plans.cjs');
 const root = path.resolve(__dirname, '..');
-const chosen = process.argv.find(value => value.startsWith('--profiles='))?.slice(11).split(',') || ['pc', 'mac', 'android', 'iphone'];
+const argument = name => process.argv.find(value => value.startsWith(`--${name}=`))?.slice(name.length + 3).split(',');
+const chosen = argument('profiles') || ['pc', 'mac', 'android', 'iphone'], wanted = argument('flows');
 
 const focusOf = page => page.evaluate(() => {
   const element = document.activeElement;
@@ -48,17 +49,63 @@ async function projectDialog(page, calls) {
   assert.equal(saved.name, 'Lighthouse'); assert.match(saved.picture, /^data:image\/png/);
 }
 
-async function knowledge(page, calls) {
-  await page.locator('.sidebar [data-page=projects]').click();
-  await page.locator('[data-project-inspect]').first().click();
-  await page.locator('[data-project-knowledge-enable]').focus(); await page.keyboard.press('Enter');
-  assert.deepEqual(calls.find(([method]) => method === 'settings')[1], { knowledgeMode: 'read' });
-  await page.evaluate(() => window.fixturePublish());
-  await page.locator('[data-project-initialize]').waitFor();
-  assert.notEqual(await focusOf(page), 'body', 'turning knowledge on keeps focus on a control');
-  await page.locator('[data-project-back]').click();
-  await page.locator('.project-cards').waitFor();
-  assert.notEqual(await focusOf(page), 'body', 'going back keeps focus on a control');
+// Documentation from "off" to a running agent, for a project where nothing is written.
+async function writeDocument(page, calls) {
+  const last = wanted => calls.findLast(([method]) => method === wanted)?.[1], action = name => page.locator(`[data-project-document="${name}"]`), form = page.locator('[data-project-document-form]');
+  await page.locator('.sidebar [data-page=projects]').click(); await page.locator('[data-project-inspect="p-game"]').click();
+  await page.locator('#project-workspace-title').waitFor(); assert.equal(await focusOf(page), 'project-workspace-title');
+  await action('on').focus(); await page.keyboard.press('Enter'); await form.waitFor();
+  assert.deepEqual(last('settings'), { knowledgeMode: 'read' });
+  assert.equal(await focusOf(page), 'project-workspace-title', 'the title takes the focus of the button that went away');
+  await form.locator('[name=accountId]').selectOption('opencode:strata'); await form.getByText('up to 45 minutes').waitFor();
+  assert.equal(await form.locator('[name=accountId]').evaluate(node => node === document.activeElement || document.activeElement !== document.body), true);
+  await form.locator('[name=folderIndex]').selectOption('1');
+  const wish = form.locator('[name=wish]'); await wish.click(); await page.keyboard.type('Short, please.'); await page.keyboard.press('ArrowLeft');
+  await page.evaluate(() => window.fixturePublish()); await page.waitForTimeout(150); await page.keyboard.type('!');
+  assert.equal(await wish.inputValue(), 'Short, please!.', 'news keeps the text and the place in it');
+  await form.locator('[type=submit]').focus(); await page.keyboard.press('Enter'); await page.locator('.document-run').waitFor();
+  assert.deepEqual(last('documents.write'), { id: 'p-game', update: false, folderIndex: 1, accountId: 'opencode:strata', wish: 'Short, please!.' });
+  assert.equal(await page.evaluate(() => document.activeElement.matches('.document-run [tabindex]')), true, 'the running step has the focus, not Stop');
+  await action('stop').focus(); await page.keyboard.press('Enter'); await page.getByText('You stopped the writing.').waitFor();
+  assert.notEqual(await focusOf(page), 'body', 'stopping keeps focus on the page');
+  await page.locator('[data-project-back]').focus(); await page.keyboard.press('Enter'); await page.locator('.project-cards').waitFor();
+  assert.equal(await focusOf(page), 'Documentation of Harbour game', 'going back returns to the project');
+}
+
+// A finished documentation: reading, the PDF, a copy, an update and deleting it.
+async function readDocument(page, calls) {
+  const last = wanted => calls.findLast(([method]) => method === wanted)?.[1], action = name => page.locator(`[data-project-document="${name}"]`);
+  await page.locator('.sidebar [data-page=projects]').click(); await page.locator('[data-project-inspect="p-shop"]').click();
+  await action('open').focus(); await page.keyboard.press('Space'); await page.waitForTimeout(100);
+  assert.deepEqual(last('documents.open'), { id: 'p-shop' }); assert.equal(await focusOf(page), 'Open PDF');
+  await page.locator('[data-part=order]').focus(); await page.keyboard.press('Enter');
+  const reader = page.locator('.document-reader'), title = reader.locator('h2'); await reader.waitFor();
+  assert.equal(await focusOf(page), 'document-reader-title');
+  await reader.locator('[data-reader=part]').first().press('Enter'); await reader.getByText('Back to From the basket').waitFor();
+  assert.equal(await title.textContent(), 'The server'); assert.equal(await focusOf(page), 'document-reader-title');
+  await reader.locator('[data-reader=pdf]').press('Enter'); await page.waitForTimeout(100);
+  assert.deepEqual(last('documents.open'), { id: 'p-shop', ids: ['server'] });
+  await reader.locator('[data-reader=back]').press('Enter'); await page.waitForTimeout(50); assert.equal(await title.textContent(), 'From the basket to the order');
+  await page.evaluate(() => window.fixturePublish()); await page.waitForTimeout(100); await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+  assert.equal(await reader.count(), 0); assert.equal(await page.evaluate(() => document.activeElement.dataset.part), 'order', 'closing returns to the part');
+  await action('save').press('Enter');
+  const copy = page.locator('.document-copy'), save = copy.locator('[type=submit]'); await copy.waitFor();
+  await copy.locator('[name=all]').uncheck(); await save.press('Enter'); await copy.getByText('Choose at least one part.').waitFor();
+  await copy.locator('[value=order]').check(); assert.equal(await copy.locator('[name=all]').evaluate(node => node.indeterminate), true);
+  await copy.locator('[name=files]').uncheck(); await copy.locator('[name=format]').selectOption('tex'); await save.press('Enter');
+  await page.waitForFunction(() => document.querySelector('#toast').textContent === 'Saved as Corner shop documentation.tex.');
+  assert.deepEqual(last('documents.save'), { id: 'p-shop', ids: ['order'], files: false, format: 'tex' });
+  assert.equal(await focusOf(page), 'Save a copy');
+  await action('update').press('Enter'); await page.locator('.document-run').waitFor(); assert.equal(last('documents.write').update, true);
+  await action('stop').press('Enter'); await page.getByText('You stopped the writing.').waitFor();
+  await page.locator('[data-project-document-section=again] > summary').press('Enter'); await page.evaluate(() => window.fixturePublish()); await page.waitForTimeout(100);
+  assert.equal(await page.locator('[data-project-document-section=again]').getAttribute('open'), '', 'news keeps an open section open');
+  await action('delete').press('Enter'); await page.getByText('Confirm delete').waitFor(); assert.equal(last('documents.remove'), undefined, 'one press deletes nothing');
+  assert.equal(await focusOf(page), 'Confirm delete'); await page.keyboard.press('Enter'); await page.getByText('Nothing is written yet').waitFor();
+  assert.deepEqual(last('documents.remove'), { id: 'p-shop' }); assert.notEqual(await focusOf(page), 'body');
+  await page.locator('[data-project-document-mode]').selectOption('off'); await page.getByText('Documentation is off for this project').waitFor();
+  assert.deepEqual(last('projects.knowledgeMode'), { id: 'p-shop', mode: 'off' }); assert.notEqual(await focusOf(page), 'body');
+  await action('on').press('Enter'); await page.getByText('Nothing is written yet').waitFor(); assert.deepEqual(last('projects.knowledgeMode'), { id: 'p-shop', mode: 'inherit' });
 }
 
 async function planForm(page) {
@@ -213,18 +260,18 @@ async function taskAccounts(page, calls, state) {
 
 (async () => {
   const server = await serve(), url = `http://127.0.0.1:${server.address().port}/`;
-  const flows = { firstRun: [firstRun, state => { state.settings.setupComplete = false; }], projectDialog: [projectDialog], knowledge: [knowledge], planForm: [planForm], plan: [plan, state => { state.tasks = [samplePlan('ready'), ...state.tasks]; }], search: [search], moreTools: [moreTools], toolForm: [toolForm], taskAccounts: [taskAccounts],
+  const flows = { firstRun: [firstRun, state => { state.settings.setupComplete = false; }], projectDialog: [projectDialog], writeDocument: [writeDocument], readDocument: [readDocument, state => { state.settings.knowledgeMode = 'read'; }], planForm: [planForm], plan: [plan, state => { state.tasks = [samplePlan('ready'), ...state.tasks]; }], search: [search], moreTools: [moreTools], toolForm: [toolForm], taskAccounts: [taskAccounts],
     phoneSetup: [phoneSetup, state => { state.mobile = { name: 'Studio PC', enabled: false, host: '', port: 47831, mode: 'tailscale', network: { firewall: 'allowed' }, devices: [], interfaces: [{ name: 'Tailscale', address: '100.64.0.5', tailscale: true }] }; }] };
   let failed = 0;
   try {
     await Promise.all(chosen.map(async profile => {
       const [engine, options] = PROFILES[profile], browser = await engine.launch();
       try {
-        for (const [name, [flow, change]] of Object.entries(flows)) {
+        for (const [name, [flow, change]] of Object.entries(flows).filter(([name]) => !wanted || wanted.includes(name))) {
           const errors = [], { context, page, calls, state } = await openWorkspace(browser, options, url, errors, change);
           page.setDefaultTimeout(5000);
           try { await flow(page, calls, state); assert.deepEqual(errors, [], 'no page errors'); console.log(`PASS ${profile} ${name}`); }
-          catch (error) { failed++; console.log(`FAIL ${profile} ${name}: ${error.message.split('\n').slice(0, 3).join(' ')}`); }
+          catch (error) { failed++; console.log(`FAIL ${profile} ${name}: ${error.message.split('\n').slice(0, 6).join(' ')}`); }
           await context.close();
         }
       } finally { await browser.close(); }

@@ -48,7 +48,7 @@ function knowledgeMode(settings = {}, project = null) {
 function assertKnowledgeRead(settings, project) {
   const mode = knowledgeMode(settings, project);
   if (mode === 'off') {
-    throw new Error('Project knowledge is off.');
+    throw new Error('Documentation is off for this project.');
   }
   return mode;
 }

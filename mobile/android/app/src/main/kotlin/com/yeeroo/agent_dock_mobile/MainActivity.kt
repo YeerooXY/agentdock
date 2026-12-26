@@ -39,5 +39,7 @@ class MainActivity : FlutterActivity() {
         }
         val updates = DockUpdates(this)
         MethodChannel(engine.dartExecutor.binaryMessenger, "agentdock/updates").setMethodCallHandler(updates::handle)
+        val documents = DockDocuments(this)
+        MethodChannel(engine.dartExecutor.binaryMessenger, "agentdock/documents").setMethodCallHandler(documents::handle)
     }
 }

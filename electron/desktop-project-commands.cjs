@@ -4,11 +4,6 @@ const { NO_VALUE } = require('./command-result.cjs');
 function desktopProjectCommands({ projects, sessions, shell, publish, workbench }) {
   return {
     'projects.knowledgeMode': async payload => { const project = projects.setKnowledgeMode(payload?.id, payload?.mode); publish(); return project; },
-    'knowledge.directory': async payload => workbench.knowledgeAccess.directory(payload?.id, payload || {}),
-    'knowledge.read': async payload => workbench.knowledgeAccess.read(payload?.id, payload || {}),
-    'knowledge.inventory': async payload => { const value = workbench.knowledgeAccess.capture(payload?.id, payload || {}); publish(); return value; },
-    'knowledge.initialize': async payload => { const value = workbench.knowledgeAccess.initialize(payload?.id, { folderIndex: payload?.folderIndex ?? 0, ...(payload?.paths ? { paths: payload.paths } : {}) }); publish(); return value; },
-    'knowledge.state': async payload => workbench.knowledgeAccess.state(payload?.id),
     'projects.save': async payload => { const project = projects.save(payload); publish(); return project; },
     'projects.opened': async payload => { projects.markOpened(payload?.id); return NO_VALUE; },
     'open.link': async payload => {
@@ -23,7 +18,7 @@ function desktopProjectCommands({ projects, sessions, shell, publish, workbench 
     },
     'session.project': async payload => sessions.assignProject(payload?.id, payload?.projectId, { useProjectName: payload?.useProjectName }),
     'projects.remove': async payload => {
-      projects.remove(payload);
+      projects.remove(payload); await workbench.documents.forget(payload);
       for (const item of sessions.items.values()) if (item.projectId === payload) item.projectId = null;
       sessions.emit('changed'); publish(); return NO_VALUE;
     }

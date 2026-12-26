@@ -2,7 +2,9 @@ import { Marked } from 'marked';
 import DOMPurify from 'dompurify';
 
 import { escapeHtml as escape } from './html-escape.js';
-const markdown = new Marked({ gfm: true, renderer: {
+// In a text about code, __init__ is a name and not a bold word (electron/document-markup.cjs has the same rule).
+const names = { emStrong(src) { const name = /^__\w+?__/.exec(src)?.[0]; return name ? { type: 'text', raw: name, text: name } : false; } };
+const markdown = new Marked({ gfm: true, tokenizer: names, renderer: {
   html: ({ text }) => escape(text),
   // Reports must not make network requests simply because someone previews them.
   // Task lists are read-only here; a labelled mark reads better than a disabled, unlabelled checkbox.

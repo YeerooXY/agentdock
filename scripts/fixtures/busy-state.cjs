@@ -6,6 +6,7 @@
 const { definitions } = require('../../electron/integrations.cjs'), { catalog } = require('../../electron/mcp-catalog.cjs');
 const { creativeTools } = require('../../electron/creative-tools.cjs'), { guides } = require('../../electron/guides.cjs');
 const { migrateRouting, defaults: routingDefaults } = require('../../electron/task-routing.cjs');
+const { documentCommands } = require('./sample-document.cjs');
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 
 function busyState(base, now = Date.now()) {
@@ -128,6 +129,7 @@ function busyState(base, now = Date.now()) {
 const without = (list, id) => { const index = list.findIndex(item => item.id === id); if (index >= 0) list.splice(index, 1); return true; };
 const changeTask = (state, id, change) => { const task = state.tasks.find(item => item.id === id); return Object.assign(task, change(task)); };
 const busyCommands = {
+  ...documentCommands,
   'tasks.stop': (state, { id }) => changeTask(state, id, () => ({ state: 'stopped' })),
   'tasks.approveMessage': (state, { id }) => changeTask(state, id, task => ({ state: 'building', progress: Object.fromEntries(task.plan.subtasks.filter(sub => sub.kind !== 'question').map((sub, index) => [sub.id, index ? 'waiting' : 'implementing'])) })),
   'tasks.continueMessage': (state, { id }) => changeTask(state, id, task => ({ state: 'building', error: '', stopped: undefined, progress: { ...task.progress, [task.stopped.itemId]: 'implementing' } })),
@@ -145,6 +147,7 @@ const busyCommands = {
   'vault.remove': (state, id) => without(state.vault.entries, id),
   'ssh.remove': (state, id) => without(state.sshHosts, id),
   'projects.remove': (state, id) => without(state.projects, id),
+  'projects.knowledgeMode': (state, { id, mode }) => { state.projects.find(project => project.id === id).knowledgeMode = mode; },
   'workbench.setup.dismiss': (state, id) => without(state.workbench.setupRequests, id),
   'workbench.images.preview': (_state, { id }) => ({ image: mockup(id) }),
   'workbench.previews.close': (state, { id }) => { const set = state.workbench.previews.find(item => item.id === id); if (set) set.state = 'closed'; },

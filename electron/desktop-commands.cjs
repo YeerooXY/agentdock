@@ -2,12 +2,13 @@
 const { desktopMobileCommands } = require('./desktop-mobile-commands.cjs');
 const { desktopTaskCommands } = require('./desktop-task-commands.cjs');
 const { desktopProjectCommands } = require('./desktop-project-commands.cjs');
+const { desktopDocumentCommands } = require('./desktop-document-commands.cjs');
 const { desktopSessionCommands } = require('./desktop-session-commands.cjs');
 const { desktopSettingsCommands } = require('./desktop-settings-commands.cjs');
 const { desktopToolCommands } = require('./desktop-tool-commands.cjs');
 const { desktopSystemCommands } = require('./desktop-system-commands.cjs');
 
-const FAMILIES = [desktopMobileCommands, desktopTaskCommands, desktopProjectCommands, desktopSessionCommands,
+const FAMILIES = [desktopMobileCommands, desktopTaskCommands, desktopProjectCommands, desktopDocumentCommands, desktopSessionCommands,
   desktopSettingsCommands, desktopToolCommands, desktopSystemCommands];
 
 // Composition root for renderer domain commands. Transport authorization,

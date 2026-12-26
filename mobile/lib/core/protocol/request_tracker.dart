@@ -41,6 +41,8 @@ class RequestTracker {
   static Duration timeout(String method) => switch (method) {
     'console.switch' || 'console.settings' => const Duration(minutes: 5),
     'console.setup' => const Duration(minutes: 2),
+    // The first PDF of a text goes through LaTeX, or through a hidden page.
+    'projects.document.pdf' => const Duration(minutes: 5),
     _ => const Duration(seconds: 20),
   };
 }

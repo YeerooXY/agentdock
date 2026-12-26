@@ -111,6 +111,25 @@ function evidenceState(access, id, section, { document, version } = {}) {
     return 'matches';
   } catch (error) { return /source changed/.test(error.message) ? 'changed' : 'unavailable'; }
 }
+/** The file behind every source of the given notes, and the notes whose files changed since. Each snapshot and file is read once. */
+async function evidenceFiles(access, id, sections) {
+  const paths = new Map(), changed = new Set(), bySnapshot = new Map();
+  for (const section of sections) if (section.sourceSnapshot) bySnapshot.set(section.sourceSnapshot, [...(bySnapshot.get(section.sourceSnapshot) || []), section]);
+  for (const [snapshotId, group] of bySnapshot) {
+    // Snapshots can hold megabytes. The windows get a turn between them.
+    await new Promise(resolve => setImmediate(resolve));
+    let snapshot, root = null; try { snapshot = access.sources.load(id, snapshotId); } catch { continue; }
+    try { root = folderFor(access, id, snapshot); } catch {}
+    const files = new Map(snapshot.files.map(file => [file.sourceId, file])), same = new Map();
+    const matches = file => { if (!same.has(file)) { let now = null; try { now = sha(safeRead(root, file.path)); } catch {} same.set(file, now === file.contentHash); } return same.get(file); };
+    for (const section of group) for (const ref of section.sourceRefs) {
+      const file = files.get(ref); if (!file) continue;
+      paths.set(ref, file.path);
+      if (root && !matches(file)) changed.add(section.id);
+    }
+  }
+  return { paths, changed };
+}
 function state(access, id) {
   access.project(id);
   const snapshot = access.store.snapshot(id), entries = snapshot.entries.filter(entry => !entry.deleted && /^(?:initialize:|documentation:)/.test(entry.section.provenance.reference));
@@ -127,4 +146,4 @@ function guide(access, id, { topic = 'retrieval' } = {}) {
   const file = topic === 'authoring' ? ['references', 'managed.md'] : ['SKILL.md'];
   return { name: 'project-documentation', topic, text: fs.readFileSync(path.join(__dirname, '..', 'skills', 'project-documentation', ...file), 'utf8') };
 }
-module.exports = { initialize, write, state, guide, evidenceState };
+module.exports = { initialize, write, state, guide, evidenceState, evidenceFiles };

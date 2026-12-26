@@ -72,7 +72,7 @@ export function projectsUI({ call, getState, escape: e, icon, toast, renderPage,
         <div class="project-tags">${[p.category, ...p.folders.map(f => f.label)].filter(Boolean).slice(0, 3).map(tag => `<span>${e(tag)}</span>`).join('')}</div>
         <div class="project-activity"><span>${current.running} running</span>${current.consoles ? `<span>${current.consoles} console${current.consoles === 1 ? '' : 's'}</span>` : ''}${current.attention ? `<button type="button" class="project-attention" data-page="tasks" aria-label="${attentionLabel(current.attention)}, open tasks">${attentionLabel(current.attention)}</button>` : ''}</div>
         <footer class="project-card-footer">
-          <div class="project-actions"><button class="primary" data-project-open="${e(p.id)}" aria-label="Open console in ${e(p.name)}">Open console</button><button class="secondary" data-project-inspect="${e(p.id)}" aria-label="Knowledge for ${e(p.name)}">Knowledge</button>
+          <div class="project-actions"><button class="primary" data-project-open="${e(p.id)}" aria-label="Open console in ${e(p.name)}">Open console</button><button class="secondary" data-project-inspect="${e(p.id)}" aria-label="Documentation of ${e(p.name)}">Documentation</button>
           <details class="project-more"><summary aria-label="More actions for ${e(p.name)}">•••</summary><div class="project-more-content">
             <button class="subtle" data-project-edit="${e(p.id)}">Edit project</button>
             <div class="project-folder-links">${p.folders.map((f, index) => `<button class="subtle" data-project-folder-open="${e(p.id)}" data-folder-index="${index}" title="${e(f.path)}">${icon('folder')}<span>${e(f.label || f.path)}</span></button>`).join('')}</div>
@@ -162,7 +162,7 @@ export function projectsUI({ call, getState, escape: e, icon, toast, renderPage,
       if (b.hasAttribute('data-project-close') && !saving) dialog.close();
       if (b.hasAttribute('data-project-folder')) { const chosen = await call('pickFolder'); if (chosen) form.elements.folders.value = [form.elements.folders.value.trim(), chosen].filter(Boolean).join('\n'); }
       if (b.hasAttribute('data-project-remove')) {
-        if (!form.dataset.confirmDelete) { form.dataset.confirmDelete = 'true'; b.textContent = 'Confirm delete'; form.querySelector('.form-error').textContent = 'Deletes this project record. Project files and open consoles stay.'; return; }
+        if (!form.dataset.confirmDelete) { form.dataset.confirmDelete = 'true'; b.textContent = 'Confirm delete'; form.querySelector('.form-error').textContent = 'Deletes this project and the documentation Paddock keeps for it. Project files and open consoles stay.'; return; }
         await call('projects.remove', form.dataset.id); dialog.close(); renderPage(); document.querySelector('[data-project-new]')?.focus(); toast('Project deleted.');
       }
     } catch (error) { toast(error.message, true); }
@@ -179,5 +179,5 @@ export function projectsUI({ call, getState, escape: e, icon, toast, renderPage,
     const card = [...document.querySelectorAll('.project-card')].find(x => x.dataset.projectId === id);
     if (card) { card.tabIndex = -1; card.focus({ preventScroll: true }); card.scrollIntoView({ block: 'nearest' }); }
   }
-  return { render, edit, refreshCards, reveal, showWorkspace: workspace.show, observeKnowledgePolicy: workspace.observePolicy };
+  return { render, edit, refreshCards, reveal, showWorkspace: workspace.show };
 }

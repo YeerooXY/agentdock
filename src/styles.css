@@ -26,6 +26,7 @@
 @import './page-layout.css';
 @import './workspace-glass.css';
 @import './message-plan.css';
+@import './project-document.css';
 @import './usage-glass.css';
 @import './settings-system.css';
 @import './routing-controls.css';
@@ -33,16 +34,3 @@
 @import './console-chooser.css';
 @import './focus.css';
 @import './touch.css';
-
-/* Project workspace uses the existing surfaces and controls. */
-.project-workspace { padding: clamp(16px, 3vw, 32px); }
-.project-workspace-header { display:flex; align-items:center; flex-wrap:wrap; gap:16px; }
-.project-workspace-header h1 { flex:1; min-width:160px; margin:0; }
-.project-workspace-panel { display:block; min-height:160px; }
-.knowledge-entries { display:grid; gap:14px; }
-.project-workspace p, .project-workspace code { overflow-wrap:anywhere; white-space:pre-wrap; }
-.knowledge-entry { display:flex; justify-content:space-between; gap:16px; align-items:center; }
-.project-knowledge-control { max-width:360px; display:grid; gap:8px; margin-bottom:16px; }
-
-.project-knowledge-actions { margin-bottom:12px; }
-.project-knowledge-content > .field-hint + .primary { margin-top:16px; }

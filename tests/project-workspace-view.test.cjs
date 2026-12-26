@@ -1,91 +1,57 @@
 'use strict';
+const test = require('node:test'), assert = require('node:assert/strict');
 
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
+const load = async () => ({ ...await import('../src/pages/project-workspace.js'), escape: (await import('../src/html-escape.js')).escapeHtml });
+const project = (more = {}) => ({ id: 'p1', name: 'Bakery', knowledgeMode: 'inherit', ...more });
+const writer = (accountId, more = {}) => ({ accountId, model: 'claude-sonnet-5-5', label: 'Claude', provider: 'claude', local: false, ...more });
+const data = (more = {}) => ({ written: null, run: null, upkeep: null, writers: [writer('claude:default'), writer('opencode:strata', { label: 'qwen3 (local)', local: true })], suggested: 'claude:default', folders: [{ index: 0, label: 'Shop' }], parts: [], ...more });
+const part = (id, kind, more = {}) => ({ id, kind, title: `Title of ${id}`, line: `About ${id}.`, changed: false, ...more });
+const written = { updatedAt: Date.UTC(2026, 11, 26, 12), by: 'Claude', wish: '' };
+const view = async (values = {}) => { const { renderProjectWorkspace, escape } = await load(); return renderProjectWorkspace({ project: project(), appMode: 'read', data: data(), escape, icon: () => '', ...values }); };
+const actions = html => [...html.matchAll(/data-project-document="([a-z]+)"/g)].map(match => match[1]);
 
-let renderProjectWorkspace, escape;
-
-async function setup() {
-  if (!renderProjectWorkspace) {
-    const mod = await import('../src/pages/project-workspace.js');
-    renderProjectWorkspace = mod.renderProjectWorkspace;
-  }
-  if (!escape) {
-    const escMod = await import('../src/html-escape.js');
-    escape = escMod.escapeHtml;
-  }
-  return { render: renderProjectWorkspace, escape };
-}
-
-test('off mode: no index control, displays off message, select has valid values and no automatic', async () => {
-  const { render, escape } = await setup();
-
-  const project = {
-    id: 'proj-k-1',
-    name: 'Knowledge Project',
-    knowledgeMode: 'inherit'
-  };
-
-  const knowledge = {
-    revision: 3,
-    assurance: 'Stored metadata only.',
-    items: [{ id: 'sec-1', title: 'Inventory 1' }]
-  };
-
-  // Mode: off
-  const offHtml = render({
-    project,
-    knowledge,
-    mode: 'off',
-    tab: 'knowledge',
-    escape
-  });
-
-  // Off message
-  assert.ok(offHtml.includes('Project knowledge is off.'), 'displays Project knowledge is off.');
-
-  // Off: NO index control (data-project-inventory) and NO read buttons
-  assert.ok(!offHtml.includes('data-project-inventory'), 'Off has no index control');
-  assert.ok(!offHtml.includes('data-project-knowledge-read'), 'Off has no entry buttons');
-
-  // Select options: inherit, off, read, and NO automatic
-  assert.ok(offHtml.includes('data-project-knowledge-mode'), 'select has data-project-knowledge-mode');
-  assert.ok(offHtml.includes('value="inherit" selected'), 'inherit is selected by default');
-  assert.ok(offHtml.includes('value="off"'), 'has off option');
-  assert.ok(offHtml.includes('value="read"'), 'has read option');
-  assert.ok(offHtml.includes('value="automatic"'), 'automatic override is explicit');
-  assert.ok(offHtml.includes('Automatic when enabled in app settings'));
-
-  // Project with knowledgeMode: read
-  const projectReadMode = { ...project, knowledgeMode: 'read' };
-  const readSelectHtml = render({ project: projectReadMode, mode: 'off', tab: 'knowledge', escape });
-  assert.ok(readSelectHtml.includes('value="read" selected'), 'reflects project knowledgeMode');
-
-  // Mode: read enables inventory and entries
-  const readHtml = render({
-    project,
-    knowledge,
-    mode: 'read',
-    tab: 'knowledge',
-    escape
-  });
-
-  assert.ok(readHtml.includes('data-project-inventory="proj-k-1"'), 'mode read enables data-project-inventory button');
-  assert.ok(readHtml.includes('data-project-knowledge-read="sec-1"'), 'mode read displays entry buttons');
-  assert.ok(readHtml.includes('Revision 3'), 'mode read displays revision');
-  assert.ok(readHtml.includes('Stored metadata only.'), 'mode read displays explicit unverified assurance');
+test('while documentation is off the page only offers to turn it on, for all projects or for this one', async () => {
+  const everywhere = await view({ appMode: 'off', data: data({ written, parts: [part('a', 'part')] }) });
+  assert.match(everywhere, /Documentation is off<\/h2>/); assert.match(everywhere, /Turn on for all projects/); assert.deepEqual(actions(everywhere), ['on']); assert.doesNotMatch(everywhere, /Title of a/);
+  const here = await view({ project: project({ knowledgeMode: 'off' }) });
+  assert.match(here, /off for this project/); assert.match(here, /Turn on for this project/);
 });
-
-
-
-test('project knowledge omits legacy overview, progress and work history even with saved data', async () => {
-  const {render,escape}=await setup();
-  const html=render({project:{id:'p',name:'Project',goals:'OLD_GOALS',nextStep:'OLD_NEXT',lastProgress:{summary:'OLD_PROGRESS'},folders:[],plan:{revision:9}},tasks:[{id:'t',projectId:'p',title:'OLD_TASK',executionHistory:{id:'t'}}],mode:'off',escape});
-  assert.ok(html.includes('Project')); assert.ok(html.includes('data-project-back'));
-  assert.doesNotMatch(html,/OLD_GOALS|OLD_NEXT|OLD_PROGRESS|OLD_TASK|data-project-tab|Last progress|Saved goals|Saved next step|task-report/);
+test('nothing written: one form names who writes, what is left there and how long it can take', async () => {
+  const html = await view({ percent: () => 62.4 });
+  assert.match(html, /Claude, claude-sonnet-5-5, 62% left<\/option>/); assert.match(html, /qwen3 \(local\)<\/option>/); assert.match(html, /up to 20 minutes and counts toward the usage of this account/);
+  assert.doesNotMatch(html, /name="folderIndex"/, 'one folder needs no choice'); assert.deepEqual(actions(html), []);
+  const local = await view({ draft: { accountId: 'opencode:strata', wish: 'In <Hungarian>' }, data: data({ folders: [{ index: 0, label: 'Shop' }, { index: 1, label: 'Tools' }] }) });
+  assert.match(local, /up to 45 minutes\./); assert.match(local, /In &lt;Hungarian&gt;<\/textarea>/); assert.match(local, /name="folderIndex"/);
+  assert.match(await view({ data: data({ writers: [] }) }), /No agent can write now[\s\S]*data-page="agent-settings"/);
 });
-
-test('knowledge labels and project identity remain escaped', async () => {
-  const {render,escape}=await setup();const html=render({project:{id:'p',name:'<script>bad</script>'},mode:'read',knowledge:{items:[{id:'entry',title:'<img src=x onerror=bad()>',kind:'reference'}]},escape});
-  assert.ok(html.includes('&lt;script&gt;'));assert.ok(html.includes('&lt;img'));assert.ok(!html.includes('<img src=x'));assert.ok(html.includes('data-project-knowledge-read="entry"'));
+test('a written documentation is a table of contents in reading order, with the parts that need an update', async () => {
+  const parts = [part('server', 'part', { changed: true }), part('buy', 'flow'), part('overview', 'overview'), part('note:goal', 'goal'), part('note:x', 'note')], html = await view({ data: data({ written, parts }) });
+  assert.match(html, /26 December 2026, written by Claude/); assert.match(html, /One part describes code that changed since\./); assert.match(html, /Update with Claude/);
+  const order = ['Overview', 'Title of overview', 'How it works', 'Title of buy', 'Parts', 'Title of server', 'Goals', 'Title of note:goal', 'Notes from agents (1)', 'Title of note:x'].map(text => html.indexOf(`${text}`));
+  assert.ok(order.every((at, index) => at > (order[index - 1] ?? -1)), order.join());
+  assert.deepEqual([...new Set(actions(html))], ['save', 'open', 'update', 'read', 'delete']);
+  assert.doesNotMatch(await view({ data: data({ written, parts: [part('a', 'part')] }) }), /changed since/);
+  assert.match(await view({ data: data({ written, parts, writers: [] }) }), /changed since\.<\/p><p class="field-hint">To update it, sign in to an agent/);
+});
+test('a running, stopped or failed run says so, and nothing else can start meanwhile', async () => {
+  const run = { state: 'writing', update: true, startedAt: Date.now(), by: 'Claude', model: 'claude-sonnet-5-5', error: '' };
+  const writing = await view({ data: data({ written, parts: [part('a', 'part', { changed: true })], run }) });
+  assert.match(writing, /Claude is updating the documentation/); assert.ok(actions(writing).includes('stop')); assert.doesNotMatch(writing, /data-project-document-form|data-project-document="(update|delete)"/);
+  assert.doesNotMatch(await view({ data: data({ run }) }), /data-project-document-form/);
+  const failed = await view({ data: data({ run: { ...run, state: 'failed', error: 'The answer <could> not be used.' } }) });
+  assert.match(failed, /The answer &lt;could&gt; not be used\./); assert.match(failed, /data-project-document-form/);
+});
+test('notes from agents make a PDF of their own while nothing is written', async () => {
+  const html = await view({ data: data({ parts: [part('note:a', 'flow')], upkeep: 'This project had four attempts this hour.' }) });
+  assert.match(html, /Nothing is written yet/); assert.match(html, /Open notes as PDF/); assert.match(html, /automatic update is waiting: This project had four attempts this hour\./);
+});
+test('a project offers only the modes that work with the app setting', async () => {
+  const modes = async (appMode, knowledgeMode) => [...(await view({ appMode, project: project({ knowledgeMode }) })).matchAll(/<option value="(inherit|off|read|automatic)"( selected)?>([^<]*)/g)].map(match => `${match[1]}${match[2] ? '*' : ''} ${match[3]}`);
+  assert.deepEqual(await modes('read'), ['inherit* As in Settings: when I ask', 'off Off']);
+  assert.deepEqual(await modes('automatic', 'read'), ['inherit As in Settings: automatic', 'off Off', 'read* When I ask']);
+  assert.deepEqual(await modes('read', 'automatic'), ['inherit As in Settings: when I ask', 'off Off', 'automatic* Automatic when Settings allow it']);
+});
+test('names and texts from a project cannot add markup', async () => {
+  const bad = '<img src=x onerror=bad()>"', html = await view({ project: project({ name: bad }), data: data({ written: { ...written, by: bad }, parts: [part(bad, 'part', { title: bad, line: bad })], writers: [writer(bad, { label: bad, model: bad })] }) });
+  assert.doesNotMatch(html, /<img/); assert.match(html, /&lt;img/);
 });

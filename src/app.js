@@ -289,7 +289,6 @@ function receive(next, knownSlices) {
   setup?.receive();
   phone?.receive();
   updates?.sync();
-  projects?.observeKnowledgePolicy();
   if (view.page === 'projects') projects?.refreshCards();
   chooser.syncProviders();
   if ($('#workspace-error')) $('#workspace-error').textContent = state.workspaceError || '';

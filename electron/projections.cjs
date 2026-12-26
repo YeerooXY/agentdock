@@ -181,7 +181,7 @@ function slicesFromLegacy(raw, onError = (slice, error) => { throw error; }) {
     skills: () => (toCollection(raw.skills?.packs || [], { meta: { busy: raw.skills?.busy } })),
     usage: () => ({ limits: raw.limits, usageAccounts: raw.usageAccounts, usageChecks: raw.usageChecks, refreshing: raw.refreshing, lastRefresh: raw.lastRefresh, accountError: raw.accountError }),
     usageHistory: () => ({ recent: raw.recent, messages: raw.messages, ledger: raw.ledger, summary: raw.summary }),
-    imageJobs: () => (raw.workbench ? { results: workbench.results || [], previews: workbench.previews || [], ...(workbench.knowledgeEpoch !== undefined ? { knowledgeEpoch: workbench.knowledgeEpoch } : {}), concepts: workbench.concepts, conceptUsage: workbench.conceptUsage, meshyAuth: withoutCode(workbench.meshyAuth) } : null),
+    imageJobs: () => (raw.workbench ? { results: workbench.results || [], previews: workbench.previews || [], ...(workbench.knowledgeEpoch !== undefined ? { knowledgeEpoch: workbench.knowledgeEpoch } : {}), ...(workbench.documents ? { documents: workbench.documents } : {}), concepts: workbench.concepts, conceptUsage: workbench.conceptUsage, meshyAuth: withoutCode(workbench.meshyAuth) } : null),
     setupRequests: () => (toCollection(workbench.setupRequests || [])),
     tools: () => ({ shared: raw.shared, integrations: raw.integrations, toolCatalog: raw.toolCatalog, toolLimits: raw.toolLimits, localModel: raw.localModel }),
     keyMetadata: () => (raw.vault),

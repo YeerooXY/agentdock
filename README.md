@@ -37,7 +37,11 @@ The [user guide](docs/guide.md) explains every page.
 
 **Tasks.** An agent can give a task to another agent. Paddock can pick the account by its allowance, run the checks you name and have a second agent review the result. You see every running task, read its changes and can stop it.
 
-**Local models.** Small tasks can go to a model on your PC first, through Ollama, LM Studio, llama.cpp or Strata. They cost nothing and the code stays on your PC. See [local models](docs/local-models.md).
+**Local models.** Small tasks can go to a model on your PC first, through Ollama, LM Studio, llama.cpp or Strata. That work costs nothing and stays on your PC. A stronger model can plan it in small, exact steps. See [local models](docs/local-models.md).
+
+**Choices with pictures.** An agent can show mockups or ideas in its chat. You pick one on the PC or the phone, and the agent goes on with it.
+
+**Documentation of a project.** An agent reads your project and writes what it does and how it works, in words people understand. You read it part by part or as a PDF, and decide who gets a copy. See [documentation](docs/documentation.md).
 
 **Shared tools.** Set up an MCP server or an API once and every agent can use it. You choose which tools need your approval. Blender, Unity, Meshy AI and others are ready to connect.
 
@@ -56,8 +60,8 @@ Paddock has no server, no account and no telemetry. It connects to:
 - the providers of your agents, to read your allowances with the sign-in the agent saved on this PC,
 - GitHub and the npm registry, once a day, to look for new versions of Paddock and of your agents,
 - your phone, through your own Tailscale network,
+- Google, when the phone scans the pairing code: its scanner reports usage data. You can paste the code instead,
 - the tools, models and APIs you connect yourself.
-- Google, when the phone scans the pairing code: its scanner reports usage data. You can paste the code instead.
 
 The agents send your prompts and files to their providers, as they do in any terminal. API keys are encrypted with Windows, the macOS Keychain or your Linux keyring. Paddock's data is in `%APPDATA%\Paddock` on Windows. The [guide](docs/guide.md#your-data) lists what each file holds, and [SECURITY.md](SECURITY.md) explains how to report a problem.
 

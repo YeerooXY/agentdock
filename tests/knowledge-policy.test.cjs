@@ -126,11 +126,11 @@ test('knowledgeMode and assertKnowledgeRead: do not mutate supplied objects', ()
   const projectRead = Object.freeze({ knowledgeMode: 'read' });
 
   assert.equal(knowledgeMode(settingsOff, projectRead), 'off');
-  assert.throws(() => assertKnowledgeRead(settingsOff, projectRead), /Project knowledge is off\./);
+  assert.throws(() => assertKnowledgeRead(settingsOff, projectRead), /Documentation is off for this project\./);
 });
 
 test('assertKnowledgeRead: throws exact message when effective mode is off', () => {
-  const expectedError = { name: 'Error', message: 'Project knowledge is off.' };
+  const expectedError = { name: 'Error', message: 'Documentation is off for this project.' };
 
   assert.throws(() => assertKnowledgeRead(), expectedError);
   assert.throws(() => assertKnowledgeRead({}), expectedError);

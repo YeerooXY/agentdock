@@ -69,9 +69,15 @@ Your provider's terms apply to every account. OpenAI and Anthropic forbid gettin
 
 ## Projects
 
-A project groups consoles, tasks and folders under a name, a colour and a picture. Link a console with the folder button in its header, or choose the project when you open it. The project page shows its open consoles, its tasks and its knowledge. Deleting a project leaves its files and consoles alone.
+A project groups consoles, tasks and folders under a name, a colour and a picture. Link a console with the folder button in its header, or choose the project when you open it. Deleting a project leaves its files and consoles alone.
 
-**Project knowledge** is a map of the code that agents can look up instead of reading everything again. It has three choices: off, on demand, and automatic, which keeps it current with a local, free or included model. It is off until you turn it on. See [project knowledge](project-knowledge.md).
+**Documentation** is a text about your project that people can read: what it does, how it works and where things are. Press **Documentation** on the project's card, choose who writes it and add your wishes, for example the language or the reader. The agent reads the project and changes no files.
+
+- **Read it** part by part on the PC or on the phone, or open it as a PDF. With LaTeX on this PC the PDF is made with LaTeX. Without it Paddock makes the PDF itself.
+- **Keep it current.** Paddock marks the parts whose code changed. **Update** rewrites only those.
+- **Give it to somebody.** **Save a copy** on the PC and **Share a copy** on the phone let you choose the parts and whether names of code files are in it. Nothing is uploaded, and only you make copies.
+
+**Settings → Projects → Project documentation** has three choices. *Off* hides it everywhere. *When I ask* writes only when you press the button or ask an agent. *Automatic* also keeps the notes that agents write for each other current, with a local, free or included model. A project can have it off on its own page. [Documentation of a project](documentation.md) has the details, and [project knowledge](project-knowledge.md) describes the notes.
 
 ## Tasks
 

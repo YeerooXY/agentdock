@@ -10,7 +10,7 @@ const PAGES = [['consoles', 'Consoles', 'terminal'], ['projects', 'Projects', 'f
 // find a section by what is in it.
 const SETTINGS_WORDS = {
   'general-settings': 'notifications startup shortcuts updates quit', appearance: 'theme colour color lighting stars', 'console-settings': 'grid defaults permissions text size',
-  'agent-settings': 'accounts subscriptions sign in install update delegated tasks routing reviews plans free paid models', 'project-settings': 'tasks knowledge', devices: 'phone mobile ssh remote computer',
+  'agent-settings': 'accounts subscriptions sign in install update delegated tasks routing reviews plans free paid models', 'project-settings': 'tasks documentation notes knowledge pdf', devices: 'phone mobile ssh remote computer',
   tools: 'mcp skills integrations keys', 'api-settings': 'local models ollama lm studio llama strata api keys', instructions: 'guides rules', previews: 'images generator'
 };
 const SETTINGS_PAGES = settingsSections.map(([id, label]) => ({ kind: 'page', id, label, icon: 'settings', detail: 'Settings', search: SETTINGS_WORDS[id] }));

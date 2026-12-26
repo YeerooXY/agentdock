@@ -144,7 +144,7 @@ class KnowledgeUpkeep {
     try {
       for (const project of this.getProjects().list()) {
         if (!this.access.automatic(project.id)) continue;
-        if (this.budgetError || !this.budget.available(project.id)) { this.setStatus(project.id, this.budgetError || 'This project reached four documentation attempts this hour.'); continue; }
+        if (this.budgetError || !this.budget.available(project.id)) { this.setStatus(project.id, this.budgetError || 'Agents worked on these notes four times this hour, which is the limit.'); continue; }
         const worker = this.getSettings().knowledgeWorker;
         // A missing map, or one behind direct (lead) edits, is written before queued task upkeep.
         try {

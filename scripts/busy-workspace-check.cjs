@@ -7,6 +7,7 @@ const { chromium, webkit, devices } = require('playwright');
 const { slicesFromLegacy } = require('../electron/projections.cjs');
 const { busyState, busyCommands, terminalText, shownPreviews } = require('./fixtures/busy-state.cjs');
 const { samplePlan } = require('./fixtures/sample-plans.cjs');
+const { changeDocument, RUN } = require('./fixtures/sample-document.cjs');
 const root = path.resolve(__dirname, '..'), dist = path.join(root, 'dist'), out = path.join(root, 'artifacts/busy-workspace');
 const argument = name => process.argv.find(value => value.startsWith(`--${name}=`))?.slice(name.length + 3).split(',').filter(Boolean);
 
@@ -41,6 +42,12 @@ const SCREENS = {
   'plan-running': [[rail('projects')], ['[data-tasks-button]']],
   'plan-stopped': [[rail('projects')], ['[data-tasks-button]']],
   project: [[rail('projects')], ['[data-project-inspect]']],
+  'project-part': [[rail('projects')], ['[data-project-inspect]'], ['[data-part="order"]']],
+  'project-copy': [[rail('projects')], ['[data-project-inspect]'], ['[data-project-document=save]']],
+  'project-again': [[rail('projects')], ['[data-project-inspect]'], ['[data-project-document-section=again] > summary'], ['[data-project-document-section=notes] > summary']],
+  'project-new-document': [[rail('projects')], ['[data-project-inspect="p-game"]']],
+  'project-writing': [[rail('projects')], ['[data-project-inspect]']],
+  'project-off': [[rail('projects')], ['[data-project-inspect="p-notes"]']],
   'project-new': [[rail('projects')], ['.page-heading [data-project-new]']],
   'plan-message': [[rail('projects')], ['[data-tasks-button]'], ['[data-message-composer] summary']],
   'settings-general': settings('general-settings'),
@@ -60,7 +67,9 @@ const WITHOUT = { small: ['account-menu', 'more-tools'], side: ['account-menu', 
 // Screens that need another state than the busy one.
 const withPreviews = state => { state.workbench.previews = shownPreviews(state.sessions); };
 const withPlan = stage => state => { state.tasks = [samplePlan(stage), ...state.tasks]; };
+const documented = run => state => { state.settings.knowledgeMode = 'read'; if (run) changeDocument(state, 'p-shop', { run }); };
 const CHANGES = {
+  project: documented(), 'project-part': documented(), 'project-copy': documented(), 'project-again': documented(), 'project-new-document': documented(), 'project-off': documented(), 'project-writing': documented({ ...RUN, update: true }),
   'chat-previews': withPreviews, 'chat-preview': withPreviews, 'chat-preview-ideas': withPreviews,
   'plan-ready': withPlan('ready'), 'plan-running': withPlan('running'), 'plan-stopped': withPlan('stopped'),
   'first-run': state => { state.settings.setupComplete = false; },

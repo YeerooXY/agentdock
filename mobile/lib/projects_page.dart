@@ -9,7 +9,8 @@ import 'console_overview.dart';
 import 'dock_client.dart';
 import 'dock_style.dart';
 import 'tasks_page.dart';
-import 'features/projects/project_workspace.dart';
+import 'features/projects/documentation.dart';
+import 'features/projects/documentation_page.dart';
 
 bool canReadProjects(DockClient client) =>
     (client.state['capabilities'] as List? ?? []).contains('projects.read');
@@ -42,11 +43,9 @@ class _ProjectsPageState extends State<ProjectsPage> {
   List<dynamic>? projects;
   Map<String, dynamic>? detail;
   String? selected;
-  Map<String, dynamic>? knowledgeData;
-  int? knowledgeVersion;
   String error = '';
   bool loading = false;
-  int serial = 0, knowledgeSerial = 0, readSerial = 0;
+  int serial = 0;
   late String pairedPC;
   late int connectionGeneration;
   late bool wasConnected;
@@ -77,34 +76,8 @@ class _ProjectsPageState extends State<ProjectsPage> {
     pairedPC = client.activePC;
     connectionGeneration = client.generation;
     wasConnected = client.connected;
-    if (!pcChanged && selected != null && detail?['workspace'] == true) {
-      final live = (client.state['projects'] as List? ?? [])
-          .whereType<Map>()
-          .where((project) => project['id'] == selected)
-          .firstOrNull;
-      if (live != null &&
-          live['knowledgeMode'] is String &&
-          (live['knowledgeMode'] != knowledgeData?['mode'] ||
-              live['knowledgeVersion'] != knowledgeVersion)) {
-        knowledgeVersion = live['knowledgeVersion'] as int?;
-        knowledgeSerial++;
-        readSerial++;
-        setState(
-          () => knowledgeData = {
-            'mode': live['knowledgeMode'] ?? 'off',
-            'status': 'idle',
-            'items': [],
-          },
-        );
-        if (knowledgeData?['mode'] != 'off' && client.connected) {
-          unawaited(loadKnowledge());
-        }
-      }
-    }
     if (pcChanged) {
       serial++;
-      knowledgeSerial++;
-      readSerial++;
       setState(() {
         selected = null;
         projects = null;
@@ -116,30 +89,18 @@ class _ProjectsPageState extends State<ProjectsPage> {
     }
     if (generationChanged || disconnected) {
       serial++;
-      knowledgeSerial++;
-      readSerial++;
-      setState(() {
-        loading = false;
-        if (knowledgeData?['status'] == 'loading') {
-          knowledgeData = {...?knowledgeData, 'status': 'idle'};
-        }
-      });
+      setState(() => loading = false);
     }
     if (reconnected && canReadProjects(client)) load();
   }
 
   Future<void> load({bool opened = false}) async {
-    knowledgeSerial++;
-    readSerial++;
     final client = widget.client;
     final request = ++serial,
         pc = client.activePC,
         generation = client.generation;
     setState(() {
       loading = true;
-      if (knowledgeData?['status'] == 'loading') {
-        knowledgeData = {...?knowledgeData, 'status': 'idle'};
-      }
       error = '';
     });
     try {
@@ -156,15 +117,9 @@ class _ProjectsPageState extends State<ProjectsPage> {
           projects = value as List;
         } else {
           detail = Map<String, dynamic>.from(value as Map);
-          knowledgeData = detail!['knowledge'] is Map
-              ? Map<String, dynamic>.from(detail!['knowledge'] as Map)
-              : null;
         }
         loading = false;
       });
-      if (selected != null && detail?['workspace'] == true) {
-        await loadKnowledge();
-      }
     } catch (_) {
       if (!acceptResponse(request, pc, generation)) return;
       setState(() {
@@ -184,32 +139,11 @@ class _ProjectsPageState extends State<ProjectsPage> {
     return true;
   }
 
-  bool acceptContent(
-    int request,
-    bool knowledge,
-    String pc,
-    int generation,
-    String? id,
-  ) {
-    if (!mounted ||
-        selected != id ||
-        request != (knowledge ? knowledgeSerial : readSerial)) {
-      return false;
-    }
-    if (pc != widget.client.activePC ||
-        generation != widget.client.generation) {
-      connectionChanged();
-      return false;
-    }
-    return true;
-  }
-
   void back() {
     serial++;
     setState(() {
       selected = null;
       detail = null;
-      knowledgeData = null;
       error = '';
       loading = false;
     });
@@ -282,122 +216,12 @@ class _ProjectsPageState extends State<ProjectsPage> {
                 style: TextStyle(color: muted),
               ),
             for (final project in projects ?? []) projectCard(project as Map),
-          ] else if (detail != null) ...[
-            if (detail!['workspace'] == true) ...[
-              ...projectDetail(detail!),
-              ProjectWorkspace(
-                knowledge: knowledgeData,
-                onReadSection: readKnowledge,
-                onLoadMore: knowledgeData?['nextCursor'] != null
-                    ? () => loadKnowledge(more: true)
-                    : null,
-              ),
-            ] else
-              ...projectDetail(detail!),
-          ],
+          ] else if (detail != null)
+            ...projectDetail(detail!),
         ],
       ),
     ),
   );
-
-  Future<void> loadKnowledge({bool more = false}) async {
-    if (selected == null ||
-        !widget.client.connected ||
-        knowledgeData?['mode'] == 'off') {
-      return;
-    }
-    final id = selected,
-        request = ++knowledgeSerial,
-        pc = widget.client.activePC,
-        generation = widget.client.generation;
-    final previous = knowledgeData;
-    setState(
-      () =>
-          knowledgeData = {...?knowledgeData, 'status': 'loading', 'error': ''},
-    );
-    try {
-      final value = Map<String, dynamic>.from(
-        await widget.client.request('projects.knowledge', {
-          'id': id,
-          if (more) 'cursor': previous?['nextCursor'],
-        }) as Map,
-      );
-      if (!acceptContent(request, true, pc, generation, id) || selected != id) {
-        return;
-      }
-      setState(
-        () => knowledgeData = {
-          ...value,
-          'status': 'ready',
-          if (more && value['mode'] != 'off')
-            'items': [
-              ...previous?['items'] as List? ?? [],
-              ...value['items'] as List? ?? [],
-            ],
-        },
-      );
-    } catch (_) {
-      if (acceptContent(request, true, pc, generation, id) && selected == id) {
-        setState(
-          () => knowledgeData = {
-            ...?previous,
-            'status': 'error',
-            'error': 'Could not read knowledge. Refresh the project to retry.',
-          },
-        );
-      }
-    }
-  }
-
-  Future<void> readKnowledge(String id) async {
-    await readText('projects.knowledge.read', {
-      'id': selected,
-      'ids': [id],
-      'revision': knowledgeData?['revision'],
-    }, 'Project knowledge');
-  }
-
-  Future<void> readText(
-    String method,
-    Map<String, dynamic> payload,
-    String title,
-  ) async {
-    final id = selected,
-        request = ++readSerial,
-        pc = widget.client.activePC,
-        generation = widget.client.generation;
-    try {
-      final value = Map<String, dynamic>.from(
-        await widget.client.request(method, payload) as Map,
-      );
-      if (!acceptContent(request, false, pc, generation, id) ||
-          selected != id) {
-        return;
-      }
-      final text = (value['items'] as List? ?? []).isEmpty
-          ? 'This section is unavailable within the reading limit.'
-          : '${value['items'][0]['recorded']['summary']}\n\nStored interpretation. Source freshness and semantic claims are unverified.';
-      if (!mounted) return;
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => Scaffold(
-            appBar: AppBar(title: Text(title)),
-            body: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: SelectableText(text),
-            ),
-          ),
-        ),
-      );
-    } catch (_) {
-      if (acceptContent(request, false, pc, generation, id)) {
-        consoleError(
-          'Could not read this item. Check the connection and refresh the project.',
-        );
-      }
-    }
-  }
 
   Widget heading(String text) => Padding(
     padding: const EdgeInsets.only(top: 20, bottom: 8),
@@ -433,7 +257,6 @@ class _ProjectsPageState extends State<ProjectsPage> {
         setState(() {
           selected = project['id'] as String;
           detail = null;
-          knowledgeData = null;
         });
         load(opened: true);
       },
@@ -460,6 +283,10 @@ class _ProjectsPageState extends State<ProjectsPage> {
     return [
       projectTitle(project),
       Text(statuses[project['status']] ?? '${project['status']}'),
+      if (canReadDocumentation(client)) ...[
+        const SizedBox(height: 14),
+        documentationTile(project['id'] as String),
+      ],
       if (tasks.isNotEmpty) ...[
         heading('Tasks'),
         for (final task in tasks)
@@ -497,6 +324,28 @@ class _ProjectsPageState extends State<ProjectsPage> {
         ),
     ];
   }
+
+  Widget documentationTile(String id) => ListenableBuilder(
+    listenable: widget.client,
+    builder: (context, _) {
+      final live = liveProject(widget.client, id);
+      return tile(
+        leading: Icon(Icons.menu_book_outlined, color: blue),
+        title: 'Documentation',
+        state: live?['knowledgeMode'] == 'off'
+            ? const Text('Off', style: TextStyle(color: muted))
+            : live?['documentWriting'] == true
+            ? Text('Being written', style: TextStyle(color: blue))
+            : null,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => DocumentationPage(client: widget.client, id: id),
+          ),
+        ),
+      );
+    },
+  );
 
   Widget consoleTile(Map console) => ListenableBuilder(
     listenable: widget.client,

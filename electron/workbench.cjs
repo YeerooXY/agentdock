@@ -6,6 +6,8 @@ const { AlertEvents } = require('./alerts.cjs');
 const { Reviews, checklist } = require('./reviews.cjs');
 const { Concepts } = require('./concepts.cjs');
 const { ChatPreviews } = require('./chat-previews.cjs');
+const { ProjectDocuments } = require('./project-documents.cjs');
+const { FORMAT } = require('./project-guide.cjs');
 const { SetupRequests } = require('./setup-requests.cjs');
 const { ManagedDownloads } = require('./managed-downloads.cjs');
 const { completionNotice } = require('./completion-notice.cjs');
@@ -71,6 +73,7 @@ const nativeTools = [
   ['set_knowledge', 'Set Knowledge modes or the documentation worker when the owner asks. Sets the global mode (off, read, automatic), the worker {accountId, model, funding: included|free|local} and a project mode. Uses the same validation as Settings. Automatic upkeep spends the worker allowance. Not available to task workers.', schema({ knowledgeMode: { enum: ['off', 'read', 'automatic'] }, worker: schema({ accountId: { type: 'string', maxLength: 140 }, model: { type: 'string', maxLength: 120 }, funding: { enum: ['included', 'free', 'local'] } }, ['accountId', 'model', 'funding']), projectId: { type: 'string', maxLength: 100 }, projectMode: { enum: ['inherit', 'off', 'read', 'automatic'] } })],
   ['console_open', 'Open an agent console in a saved project folder. It uses the owner\'s default agent permissions; provider is the console type (for example claude, codex, antigravity); model and effort are optional. Not available to task workers.', schema({ projectId: { type: 'string', maxLength: 100 }, provider: { type: 'string', maxLength: 40 }, model: { type: 'string', maxLength: 200 }, effort: { enum: ['low', 'medium', 'high', 'xhigh', 'max'] }, name: { type: 'string', maxLength: 64 } }, ['projectId', 'provider'])],
   ['show_preview', 'Show the owner pictures or ideas in this chat, on the PC and, if they allow it, on their phone. Use it for design options, generated images, screenshots of a result, or plain ideas. Two or more items are a choice (A, B, C): end your turn after this call; the pick arrives as the next message. Set choice:false for several results without a question. Each item has a title plus a picture file (PNG or JPEG; an HTML or SVG mockup is drawn without network access), a saved resultId, or a short Markdown text. Returns the picture paths, so you can check a drawn mockup.', schema({ question: { type: 'string', maxLength: 300 }, choice: { type: 'boolean' }, items: { type: 'array', minItems: 1, maxItems: 6, items: schema({ title: { type: 'string', maxLength: 80 }, text: { type: 'string', maxLength: 1500 }, file: { type: 'string', maxLength: 1000 }, resultId: { type: 'string', maxLength: 64 }, width: { type: 'integer', minimum: 320, maximum: 1600 } }, ['title']) } }, ['question', 'items'])],
+  ['write_documentation', 'Write or update the documentation of this console\'s project when the owner asks for it. It is for people: what the application does, how it works and where things are, in plain words. The owner reads it on the project\'s page in Paddock and makes a PDF of it there. Send only the parts that are new or changed; the others stay. ' + FORMAT.replaceAll('\n', ' ¶ '), schema({ text: { type: 'string', minLength: 1, maxLength: 200000 }, folderIndex: screenFolder }, ['text'])],
   ['notify', 'Signal console status and send a live completion, question or error notification. No notification history is stored in Paddock.', schema({ title: string, message: string, kind: { enum: ['ready','question','error'] } })],
   ['review_page', 'Review an HTTP(S) interface across Chromium desktop, WebKit desktop, Android Chrome and iPhone WebKit emulation, with axe and deterministic unstyled hints. Reports missing engines; physical devices and native-shell checks remain manual. Returns an ID for review_details.', schema({ url: string, brief: string }, ['url'])],
   ['review_details', 'Get review findings, checklist and screenshot availability. Viewport page fields override report.commonPage. Set detail:true for the original full page data.', schema({ id: string, detail: { type: 'boolean' } }, ['id'])],
@@ -105,6 +108,8 @@ class Workbench {
       return hub.readSkill(args);
     };
     this.knowledgeAccess = new KnowledgeAccess({ store: this.knowledge, getSettings: () => this.getSettings(), getProjects: () => this.projects });
+    this.documents = new ProjectDocuments(root, { access: this.knowledgeAccess, getProjects: () => this.projects, getLoop: () => this.getTasks?.(), alerts: { send: item => this.alerts.send(item) },
+      country: () => electron.app?.getLocaleCountryCode?.() || '', print: electron.BrowserWindow ? (file, options) => require('./page-picture.cjs').printPage(electron, file, options) : null });
     this.downloads = new ManagedDownloads(root); this.testMode = testMode;
     this.electron = electron; this.getSessions = getSessions; this.getProject = getProject; this.getWindow = getWindow;
     this.getTasks = getTasks;
@@ -116,7 +121,7 @@ class Workbench {
     this.setup = new SetupRequests(root, { getHub, getAgents, onChange });
     this.previews = new ChatPreviews(root, { results: this.results, getSessions, getProject: id => this.projects?.get?.(id), alerts: this.alerts,
       drawPage: electron.BrowserWindow ? (file, options) => require('./page-picture.cjs').drawPage(electron, file, options) : null });
-    for (const service of [this.results, this.concepts, this.previews]) service.on('changed', onChange);
+    for (const service of [this.results, this.concepts, this.previews, this.documents]) service.on('changed', onChange);
   }
   // Screen targets live in a project folder: the console folder when it has a registry,
   // otherwise the linked project's saved folders (folderIndex picks one explicitly).
@@ -130,14 +135,14 @@ class Workbench {
     if (!candidates.length) throw new Error('Open a project folder first.');
     throw new Error('No screen targets in this project. Add .paddock/screens/targets.json to a project folder.');
   }
-  snapshot() { return { knowledgeEpoch: this.knowledgeAccess.upkeep?.epoch || 0, results: this.results.list().filter(viewable), previews: this.previews.list(), concepts: this.concepts.list(), conceptUsage: this.concepts.usage, meshyAuth: this.concepts.auth, setupRequests: this.setup.items }; }
+  snapshot() { return { knowledgeEpoch: this.knowledgeAccess.upkeep?.epoch || 0, documents: this.documents.snapshot(), results: this.results.list().filter(viewable), previews: this.previews.list(), concepts: this.concepts.list(), conceptUsage: this.concepts.usage, meshyAuth: this.concepts.auth, setupRequests: this.setup.items }; }
   // Cross-agent review tools are listed only while the user has them turned on.
   tools(owner) {
     const session = owner ? this.getSessions?.()?.items.get(owner) || this.turns?.session(owner) : null;
     // Project, console and Knowledge administration stays out of task worker tool lists.
-    const admin = ['dock/project_create', 'dock/console_open', 'dock/set_knowledge', 'dock/show_preview', ...coordinatorTools];
+    const admin = ['dock/project_create', 'dock/console_open', 'dock/set_knowledge', 'dock/show_preview', 'dock/write_documentation', ...coordinatorTools];
     return nativeTools.filter(tool => !(session?.taskId && admin.includes(tool.name)) && (!tool.name.startsWith('dock/delegat') || this.delegation?.getSettings()?.delegationEnabled === true) &&
-      (!tool.name.startsWith('dock/knowledge_') || (session ? this.knowledgeAccess?.enabled(session.projectId) === true : ['read', 'automatic'].includes(this.getSettings?.()?.knowledgeMode))));
+      (!/^dock\/(?:knowledge_|write_documentation$)/.test(tool.name) || (session ? this.knowledgeAccess?.enabled(session.projectId) === true : ['read', 'automatic'].includes(this.getSettings?.()?.knowledgeMode))));
   }
   async invoke(name, args, owner) {
     const session = owner ? this.getSessions().items.get(owner) || this.turns?.session(owner) : null;
@@ -152,7 +157,7 @@ class Workbench {
       case 'dock/check_website_copy': return checkWebsiteCopy(args.text);
       case 'dock/local_assist': return this.localAssist.run(args, context);
       case 'dock/skill_guide': {
-        if (args.id === 'project-documentation' && !this.knowledgeAccess.enabled(session?.projectId)) throw new Error('Project Knowledge is off or no project is linked.');
+        if (args.id === 'project-documentation' && !this.knowledgeAccess.enabled(session?.projectId)) throw new Error('Documentation is off for this project, or no project is linked.');
         return this.skillGuide(args);
       }
       case 'dock/knowledge_directory':
@@ -320,6 +325,11 @@ class Workbench {
             message: `${action === 'stop' ? 'Stop' : 'Interrupt'} ${name}?`, detail: 'An agent requested this action. Files are kept.'
           })).response === 1 }, args);
       case 'dock/show_preview': return this.previews.add(args, session, context);
+      case 'dock/write_documentation': {
+        if (session?.taskId) throw new Error('Task workers cannot write the documentation.');
+        if (!session?.projectId) throw new Error('Link this console to an existing project first.');
+        return this.documents.fromAgent(session.projectId, args, { label: session.name || session.provider, model: '' });
+      }
       case 'dock/notify': {
         const kind = args.kind || 'ready';
         args = { ...args, title: args.title || (kind === 'ready' ? 'Ready' : kind === 'question' ? 'Needs your input' : 'Needs attention') };
