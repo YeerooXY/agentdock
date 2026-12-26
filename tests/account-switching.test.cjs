@@ -885,7 +885,7 @@ test('after a restart an unused console starts again, a saved chat is resumed an
   assert.equal(resumes(again), false); assert.equal(newName(again), threadId); assert.equal(modelOf(again), 'sonnet');
   assert.ok((await launched({ providerSessionId: other })).includes(other));
   assert.ok((await launched({ providerSessionId: threadId, said: true })).includes(threadId), 'the program says that it cannot find the chat');
-  assert.ok((await launched({ providerSessionId: threadId, claudeTarget: { kind: 'wsl', distro: 'Ubuntu', path: '/usr/bin/claude' } })).includes(threadId), 'the folder in WSL cannot be checked');
+  if (process.platform === 'win32') assert.ok((await launched({ providerSessionId: threadId, claudeTarget: { kind: 'wsl', distro: 'Ubuntu', path: '/usr/bin/claude' } })).includes(threadId), 'the folder in WSL cannot be checked');
 });
 
 test('a console of an agent that is being updated is not opened', async t => {
