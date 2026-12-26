@@ -97,4 +97,4 @@ Website reviews and the Meshy tools also need `npm run prepare:runtime`. It down
 
 ## License
 
-This repository has no license yet. You may read the code; reusing it needs the owner's permission.
+Paddock is open source under the [MIT License](LICENSE). The logos of the agents and tools belong to [their owners](docs/provider-brand-assets.md), and the packages in the installer keep their own licenses.

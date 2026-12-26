@@ -2,7 +2,7 @@
 
 Which screens were looked at, how, and what is still open. Update this page when a screen changes.
 
-Last full round: 26 December 2026, for 0.6.0-preview.67.
+Last full round: 26 December 2026, for 0.6.0-preview.68.
 
 ## The window
 
@@ -10,14 +10,14 @@ Every screen below was drawn with invented data (`scripts/fixtures/busy-state.cj
 
 | Area | Screens |
 | --- | --- |
-| Consoles | grid, account menu, account switch in progress, More tools menu, console chooser, search |
+| Consoles | grid, account menu, account switch in progress, More tools menu, continue in another agent, console chooser, search |
 | Previews in a chat | the bar above the message box, pictures side by side, written ideas |
 | Usage | overview, add an account |
 | Projects | list, new project, plan form |
 | Tasks and plans | tasks, a plan that waits for approval, one that runs, one that stopped |
 | Documentation of a project | off, nothing written, being written, contents, one part, writing it again, saving a copy |
 | Settings | General, Appearance, Consoles, Agents, Projects, Devices, Tools & skills, Models and keys, Instructions, Previews |
-| First start | setup |
+| First start | setup, setup on a PC without Git and agents, an empty project list |
 
 | Profile | Engine and size | Kind |
 | --- | --- | --- |
@@ -31,12 +31,12 @@ The Mac and phone profiles test the markup in other engines and sizes. Paddock i
 
 | Check | What it looks for | Result |
 | --- | --- | --- |
-| `scripts/busy-workspace-check.cjs` | Sideways scroll, cut names, covered or small controls, overlaps, page errors on 36 screens and 7 profiles | No findings on the PC and Mac sizes. On touch profiles only the console header, see below |
+| `scripts/busy-workspace-check.cjs` | Sideways scroll, cut names, covered or small controls, overlaps, page errors on 39 screens and 7 profiles | No findings on the PC and Mac sizes. On touch profiles only the console header, see below |
 | `scripts/keyboard-press-check.cjs` | Where the focus is while an answer is on its way, after it arrived and when news redraws the screen | No findings. PC: 900 controls pressed, 901 watched. Mac: 932 and 929 |
 | `scripts/release-flow-check.cjs` | Eleven tasks by keyboard and mouse: first start, new project, writing a documentation, reading and copying one, plan form, a running plan, search, More tools, tool form, accounts for delegated tasks, phone setup | 44 of 44 on PC, Mac, Android and iPhone profiles |
-| Paddock's own interface rules and axe | Names, roles, contrast, heading order, spacing | axe: no findings on the 36 screens in PC and Android size. The rules left hints only, see below |
+| Paddock's own interface rules and axe | Names, roles, contrast, spacing | axe 4.14 with the WCAG A and AA rules, 39 screens in PC and Android size: contrast and roles without findings. Two kinds of hints are left, see below |
 
-Known hints that were left: the console grid has many controls on one screen, and resize handles are thinner than 24 px. In consoles narrower than 400 px the header buttons are smaller than 44 px on touch profiles.
+Known hints that were left: the console grid has many controls on one screen. Resize handles are thinner than 24 px and take 3 px from the button that ends a console. Four kinds of controls have a spoken name that says more than the visible text, for example "Consoles, 2 ready for you". In consoles narrower than 400 px the header buttons are smaller than 44 px on touch profiles.
 
 ## The real app
 
@@ -47,12 +47,18 @@ Known hints that were left: the console grid has many controls on one screen, an
 - The state of a console was watched in both programs after a reached limit, Escape, `/status`, a request for permission, a refusal and a question. It became free or asked for the person every time.
 - Requests for permission of Claude Code were read in consoles from 47 x 9 to 90 x 26 characters: commands of one and many lines, changed and new files, web pages, a tool of another program, two requests at once and those of a second agent. The text for the phone belonged to the question on the screen or was left out.
 - Questions of Claude Code itself (short and long answers, two questions, several answers) and its question about a plan were read in consoles from 47 x 9 to 47 x 14 characters, at every answer from the first to the last.
+- A chat went on in another agent with the installed Claude Code, Codex, Cline, OpenCode, Qwen Code, Copilot, Grok, Pi and Kimi Code. A small server answered instead of a model. Cursor, Kiro, Droid and Antigravity were checked up to their sign-in.
+- Codex and Claude Code showed every answer in full in low consoles, down to 5 rows.
+- GitHub's Windows machine ran the setup file, started the installed Paddock and removed it.
+- A restart from preview 65 into this version was rehearsed with test data, also with a version that does not start. Preview 65 came back and read the data.
 
 ## The Android app
 
 - Widget tests cover every page at 360 x 740, with 1.4 times larger text and at 780 x 360 on its side. They ran on a PC, without a phone.
 - Three checks ran with the release build of the app on an emulator with Android 15 and the real app on the PC. `scripts/phone-emulator-check.cjs`: pairing, documentation, PDF, sharing and choices with pictures. `scripts/phone-account-check.cjs`: what each account has left and three account switches, after which the chat goes on. `scripts/phone-question-check.cjs`, with the installed Claude Code and Codex: the chat while an agent works and afterwards, and requests, questions and plans that were read in full and answered.
 - An update from preview 66 kept the paired PC and the settings of the app.
+- On the emulator a chat went on in Codex from the phone, and **Close finished** cleared the list.
+- Preview 66 of the phone app found the PC again after the PC's restart into this version, without pairing.
 - With preview 65 on the PC the new app shows the terminal, and messages, questions, a new console, the account menu and the other pages work. A switch of accounts needs the new version on the PC as well.
 
 ## Not checked

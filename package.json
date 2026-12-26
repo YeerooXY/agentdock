@@ -1,7 +1,7 @@
 {
   "name": "paddock",
   "productName": "Paddock",
-  "version": "0.6.0-preview.67",
+  "version": "0.6.0-preview.68",
   "private": true,
   "description": "A local desktop home for agent sessions, usage and API calls.",
   "main": "electron/main.cjs",
@@ -72,6 +72,7 @@
     "yauzl": "3.4.0"
   },
   "author": "YeerooXY",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/YeerooXY/agentdock.git"

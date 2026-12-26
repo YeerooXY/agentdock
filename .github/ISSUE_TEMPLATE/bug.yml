@@ -14,7 +14,7 @@ body:
     attributes:
       label: Version
       description: On the PC and on the phone, under Settings, General.
-      placeholder: 0.6.0-preview.67
+      placeholder: 0.6.0-preview.68
     validations:
       required: true
   - type: dropdown
