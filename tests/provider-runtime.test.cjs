@@ -145,6 +145,7 @@ test('switch strategies preserve draft refusal, resume path, model and trust mes
   const ask = question => `${question}\n ❯ No, exit\n   Yes, I accept\n\n enter to confirm · esc to cancel`;
   assert.match(claude.stageFailure({ screen: ask('Trust this folder?'), targetLabel: 'Work' }), /^Work does not trust this project folder yet\..*"Set up Work"/);
   assert.match(claude.stageFailure({ screen: ask('WARNING: Claude Code running in Bypass Permissions mode'), targetLabel: 'Work' }), /^Work has not accepted working without permission questions yet/);
+  assert.match(claude.stageFailure({ screen: ask('WARNING: Claude Code running in Bypass\n Permissions mode').replace('confirm · esc', 'confirm ·\n esc'), targetLabel: 'Work' }), /^Work has not accepted/, 'a narrow console breaks the question');
   assert.equal(claude.stageFailure({ screen: ask('Trust this folder?') + '\n────\n❯ \n────', targetLabel: 'Work' }), null, 'a question quoted in the conversation is not an open one');
   assert.equal(launch.hasCodexFolderTrustPrompt(prompt), true, 'the launcher export remains available');
   assert.equal(launch.plainTerminalText('a\x1b[1mb\r'), 'ab\n');

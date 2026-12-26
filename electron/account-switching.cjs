@@ -9,6 +9,7 @@ const { hasClaudeEditorContext, validateDraftText } = require('./draft-policy.cj
 const { ordinaryConsole } = require('./worker-sessions.cjs');
 const { publicSession, plainTerminalText } = require('./session-launch.cjs');
 const { screenText } = require('./terminal-screen.cjs');
+const { cleanReplay } = require('./switch-replay.cjs');
 
 // How long the new CLI may take to open a conversation of hundreds of megabytes.
 const OPENING_MS = 90000;
@@ -131,6 +132,21 @@ class AccountSwitching {
     return second;
   }
 
+  // The new program gets the size of its console, and the drawings of the checks go. Output that cannot be tidied stays.
+  async tidyStage(session, before, size) {
+    const checked = session.buffer, stage = { cols: session.cols, rows: session.rows }, sequence = session.sequence;
+    const quietMs = Math.min(300, this.host.getDraftQuietMs());
+    session.buffer = '';
+    if (stage.cols !== size.cols || stage.rows !== size.rows) {
+      Object.assign(session, size); session.terminal.resize?.(size.cols, size.rows);
+      try { await this.waitForOutputIdle(session, { afterSequence: sequence, timeout: 5 * quietMs, quietMs }); }
+      catch (error) { if (!session.alive) throw error; }
+    }
+    const resized = session.buffer, tidy = await cleanReplay({ before, checked, resized, stage, size }).catch(() => null);
+    // Output that arrived while the copy was drawn follows it.
+    session.buffer = (tidy ?? checked + resized) + session.buffer.slice(resized.length);
+  }
+
   // Late-bound so a strategy always reaches this instance's current methods.
   resumeDependencies() {
     return {
@@ -231,7 +247,7 @@ class AccountSwitching {
         stageLaunchId = crypto.randomUUID();
         step('Opening the conversation');
         staged = await h.launcher.createOne(raw, {
-          resumeId: source.providerSessionId, resumePath, accountId: target.id, sessionId: source.id, launchId: stageLaunchId, stage: true, resumeModel, resumeEffort: selection?.effort ?? null,
+          resumeId: source.providerSessionId, resumePath, accountId: target.id, sessionId: source.id, launchId: stageLaunchId, stage: true, size: strategy.stageSize(source), resumeModel, resumeEffort: selection?.effort ?? null,
           cancelCheck: () => h.items.get(id) !== source || !source.alive || source.dismissed || !source.switching || source.launchId !== launchId
         });
         const stageSession = h.pendingStages.get(stageLaunchId);
@@ -246,6 +262,8 @@ class AccountSwitching {
           stageSession.launchEffort = selection.effort;
         }
         step('Checking the new console');
+        let unchecked = null;
+        if (opened?.draft == null) { await this.waitForOutputIdle(stageSession); unchecked = stageSession.buffer; }
         const targetDraft = opened?.draft ?? await this.captureNativeDraft(stageSession);
         strategy.checkDraft(targetDraft, 'target', { hasClaudeEditorContext });
         if (targetDraft !== '') throw new Error('The selected account opened with a draft already present. Keep the original console open.');
@@ -258,16 +276,18 @@ class AccountSwitching {
           const restored = await this.captureNativeDraft(stageSession);
           if (restored !== draft) throw new Error('The selected account could not confirm the exact unsent draft. Keep the original console open.');
         }
+        if (unchecked !== null) await this.tidyStage(stageSession, unchecked, { cols: source.cols || 110, rows: source.rows || 30 });
         if (h.items.get(id) !== source || !source.alive || source.dismissed || !source.switching || source.launchId !== launchId || source.state === 'active' || (source.state === 'attention' || h.isBusy(id))) throw new Error(`The console changed while Paddock was ${settingsSelection ? 'applying settings' : 'switching accounts'}. The original console is still running.`);
         const finalTarget = h.getAccounts().getAccount(target.id, source.provider);
         if (finalTarget.id !== liveTarget.id || finalTarget.provider !== source.provider || (finalTarget.profile && !finalTarget.loginCompletedAt)) throw new Error('The selected account changed. The original console is still running.');
+        const resized = stageSession.cols !== (source.cols || 110) || stageSession.rows !== (source.rows || 30);
         Object.assign(stageSession, {
           name: source.name, nameMode: source.nameMode, projectId: source.projectId,
           slot: source.slot, width: source.width || 1, height: source.height || 1,
           cols: source.cols || 110, rows: source.rows || 30, accountLabel: finalTarget.label
         });
         h.refreshContextFile(source);
-        stageSession.terminal.resize?.(stageSession.cols, stageSession.rows);
+        if (resized) stageSession.terminal.resize?.(stageSession.cols, stageSession.rows);
         h.getHub()?.revoke(id, source.launchId);
         h.getDraftBridge()?.unregister(id, source.launchId);
         stageSession.switching = false; delete stageSession.resumeAnswered;

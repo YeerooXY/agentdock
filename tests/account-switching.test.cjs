@@ -27,7 +27,7 @@ function restoreEnvironment(saved) { for (const [name, value] of Object.entries(
 
 const resumeDialog = '\x1b[1mResume this conversation?\x1b[22m\r\nThis conversation has been inactive for 7s and is 385.2k\r\ntokens long.\r\n\x1b[36m❯ 1. Resume\x1b[39m\r\n  2. Start a new conversation\r\n';
 
-async function fixture(t, { model = 'gpt-5.2-codex', failResumeTarget = false, failSameResume = false, failTrustTarget = false, holdStageReady = false, deferStageSetup = false, bridgeTimeout = 12000, onEditorExit = null, claudeResumeDialog = false } = {}) {
+async function fixture(t, { model = 'gpt-5.2-codex', failResumeTarget = false, failSameResume = false, failTrustTarget = false, holdStageReady = false, deferStageSetup = false, bridgeTimeout = 12000, onEditorExit = null, claudeResumeDialog = false, claudeLines = null } = {}) {
   const root = tempRoot('paddock-account-switch-'), workspace = path.join(root, 'project');
   fs.mkdirSync(workspace);
   const accounts = new AccountProfiles(root, { env: process.env, home: path.join(root, 'home') });
@@ -45,9 +45,9 @@ async function fixture(t, { model = 'gpt-5.2-codex', failResumeTarget = false, f
   const stageSetupStarted = new Promise(resolve => { markStageSetupStarted = resolve; });
 
   class FakeTerminal {
-    constructor(options, exitCode, { initialOutput = 'READY\r\n', holdReady = false, suppressEditor = false, dialog = false } = {}) {
+    constructor(options, exitCode, { initialOutput = 'READY\r\n', holdReady = false, suppressEditor = false, dialog = false, lines = null } = {}) {
       this.options = options; this.handlers = []; this.exits = []; this.draft = ''; this.writes = []; this.killed = false; this.exitCode = exitCode;
-      this.suppressEditor = suppressEditor; this.dialog = dialog;
+      this.suppressEditor = suppressEditor; this.dialog = dialog; this.lines = lines;
       if (!holdReady) setImmediate(() => { this.emitData(initialOutput); if (this.exitCode != null) this.emitExit(this.exitCode); });
     }
     onData(handler) { this.handlers.push(handler); }
@@ -97,7 +97,10 @@ async function fixture(t, { model = 'gpt-5.2-codex', failResumeTarget = false, f
       });
     }
     kill() { this.emitExit(0); }
-    resize(cols, rows) { this.cols = cols; this.rows = rows; }
+    resize(cols, rows) {
+      this.cols = cols; this.rows = rows;
+      if (this.lines) setImmediate(() => this.emitData(`\x1b[H\x1b[2J${this.lines.slice(-rows).join('\r\n')}`));
+    }
   }
 
   const sessions = new Sessions(root, {
@@ -130,7 +133,7 @@ async function fixture(t, { model = 'gpt-5.2-codex', failResumeTarget = false, f
         }));
         if (options.env.CLAUDE_CONFIG_DIR) {
           const dialog = claudeResumeDialog && args.includes('--resume');
-          const terminal = new FakeTerminal(options, null, { initialOutput: dialog ? resumeDialog : 'CLAUDE READY\r\n', dialog }); terminals.push(terminal); return terminal;
+          const terminal = new FakeTerminal(options, null, { initialOutput: dialog ? resumeDialog : claudeLines?.join('\r\n') || 'CLAUDE READY\r\n', dialog, lines: claudeLines }); terminals.push(terminal); return terminal;
         }
       }
       const env = { ...options.env };
@@ -635,6 +638,23 @@ test('an empty draft is not typed into the new console, and the steps are named 
   const replacement = f.sessions.items.get(source.id).terminal;
   assert.equal(replacement.writes.filter(keys => keys === '\x07').length, 2, 'only the double check of the empty composer');
   assert.equal(f.sessions.list().find(item => item.id === source.id).switchStep, undefined);
+});
+
+test('the new console starts in the size of the old one and shows the chat without the marks of the checks', async t => {
+  const lines = [...Array.from({ length: 50 }, (_, i) => `Chat line ${i + 1}.`), 'Message box', 'Model line', 'Mode line'];
+  const f = await fixture(t, { claudeLines: lines }); writeClaudeHistory(f.firstClaude.configDir, threadId);
+  const source = await f.sessions.create({ provider: 'claude', cwd: f.workspace, model: 'sonnet' }, { accountId: f.firstClaude.id, claudeTarget: { kind: 'native', path: process.execPath } });
+  await new Promise(resolve => setTimeout(resolve, 5)); f.sessions.scanEvents();
+  f.sessions.items.get(source.id).state = 'ready'; f.sessions.resize(source.id, 67, 17);
+  const outputs = []; f.sessions.on('output', output => outputs.push(output));
+  await f.sessions.switchAccount({ id: source.id, launchId: source.launchId, targetAccountId: f.secondClaude.id });
+  const current = f.sessions.items.get(source.id), { cols, rows } = current.terminal.options;
+  assert.deepEqual([cols, rows], [67, 40], 'the width of the console, and room for a question of the CLI');
+  assert.deepEqual([current.cols, current.rows, current.terminal.cols, current.terminal.rows], [67, 17, 67, 17]);
+  const first = outputs.find(output => output.reset).data, seen = new TerminalStream({ ...current, buffer: first }); t.after(() => seen.dispose());
+  await seen.ready;
+  const buffer = seen.term.buffer.normal, shown = Array.from({ length: buffer.length }, (_, row) => buffer.getLine(row).translateToString(true));
+  assert.deepEqual(shown, lines); assert.doesNotMatch(first, /PDK/);
 });
 
 test('the drawn screen joins letters that a program repaints one by one', async () => {

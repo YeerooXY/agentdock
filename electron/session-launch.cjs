@@ -48,7 +48,7 @@ function terminalEnvironment() {
 class SessionLauncher {
   constructor(host) { this.host = host; }
 
-  async createOne(raw, { resumeId = null, resumePath = null, claudeTarget = null, accountId = null, sessionId = null, launchId = null, stage = false, resumeModel = null, resumeEffort = null, purpose = 'agent', login = false, cancelCheck = null } = {}) {
+  async createOne(raw, { resumeId = null, resumePath = null, claudeTarget = null, accountId = null, sessionId = null, launchId = null, stage = false, resumeModel = null, resumeEffort = null, purpose = 'agent', login = false, cancelCheck = null, size = { cols: 110, rows: 30 } } = {}) {
     const h = this.host;
     resumeEffort ??= raw?.effort ?? null;
     if (h.isStopping()) throw new Error('Paddock is closing.');
@@ -151,13 +151,13 @@ class SessionLauncher {
     if (cancelCheck?.()) { h.getHub()?.revoke(id, launchId); h.getDraftBridge()?.unregister(id, launchId); throw new Error('The console changed before the selected account could open. The original console is still available.'); }
     if (h.isStopping()) { h.getHub()?.revoke(id, launchId); h.getDraftBridge()?.unregister(id, launchId); throw new Error('Paddock is closing.'); }
     let terminal;
-    try { terminal = h.pty.spawn(executable, args, { name: 'xterm-256color', cols: 110, rows: 30, cwd, env, useConpty: true }); }
+    try { terminal = h.pty.spawn(executable, args, { name: 'xterm-256color', ...size, cwd, env, useConpty: true }); }
     catch (error) { h.getHub()?.revoke(id, launchId); h.getDraftBridge()?.unregister(id, launchId); throw error; }
     try { if (!stage) h.commitLayout(opening.plan, opening.grid); }
     catch (error) { terminal.kill(); h.getHub()?.revoke(id, launchId); h.getDraftBridge()?.unregister(id, launchId); throw error; }
     if (!stage) for (const [oldId, old] of h.items) if (old.slot === slot && !old.alive) h.items.delete(oldId);
     const consoleKey = /^[a-f0-9-]{36}$/i.test(raw.consoleKey || '') ? raw.consoleKey : id;
-    const session = { id, consoleKey, projectId: raw.projectId || null, ...(cleanWorktree(raw.worktree) ? { worktree: cleanWorktree(raw.worktree) } : {}), slot, width, height, name, nameMode, cwd, provider: raw.provider, permissions, launchModel: resumeModel || model, command: raw.provider === 'custom' ? raw.command : '', accountId: selectedAccountId, accountLabel: account?.label || null, accountConfigDir: account?.configDir || null, launchId, purpose, switching: false, draftSupported: !!bridge, ...strategy.sessionFields({ install: claudeInstall, wsl: isWsl }), editorRoots, state: 'open', alive: true, cols: 110, rows: 30, createdAt: Date.now(), updatedAt: Date.now(), terminal, buffer: '', sequence: 0, usage: null, providerSessionId: resumeId };
+    const session = { id, consoleKey, projectId: raw.projectId || null, ...(cleanWorktree(raw.worktree) ? { worktree: cleanWorktree(raw.worktree) } : {}), slot, width, height, name, nameMode, cwd, provider: raw.provider, permissions, launchModel: resumeModel || model, command: raw.provider === 'custom' ? raw.command : '', accountId: selectedAccountId, accountLabel: account?.label || null, accountConfigDir: account?.configDir || null, launchId, purpose, switching: false, draftSupported: !!bridge, ...strategy.sessionFields({ install: claudeInstall, wsl: isWsl }), editorRoots, state: 'open', alive: true, ...size, createdAt: Date.now(), updatedAt: Date.now(), terminal, buffer: '', sequence: 0, usage: null, providerSessionId: resumeId };
     session.launchEffort = resumeEffort;
     if (raw.handoff) session.handoff = raw.handoff;
     if (resumeModel) { session.model = resumeModel; session.modelId = resumeModel; session.settingsAt = Date.now(); }

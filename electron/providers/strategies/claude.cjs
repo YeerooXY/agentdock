@@ -59,10 +59,14 @@ function claudeAdapter() {
     // Questions the other account must answer once. Paddock never answers them.
     // An open question ends the screen; a conversation may quote one further up.
     stageFailure({ screen, targetLabel }) {
-      if (!/enter to confirm\s*·\s*esc to cancel$/i.test(screen)) return null;
-      if (/Bypass Permissions mode/.test(screen) && /Yes, I accept/.test(screen)) return setupNeeded(targetLabel, 'has not accepted working without permission questions yet');
-      return /Trust this folder\?/i.test(screen) ? setupNeeded(targetLabel, 'does not trust this project folder yet') : null;
+      // A narrow console breaks a question into several lines.
+      const text = screen.replace(/\s+/g, ' ');
+      if (!/enter to confirm ?· ?esc to cancel ?$/i.test(text)) return null;
+      if (/Bypass Permissions mode/.test(text) && /Yes, I accept/.test(text)) return setupNeeded(targetLabel, 'has not accepted working without permission questions yet');
+      return /Trust this folder\?/i.test(text) ? setupNeeded(targetLabel, 'does not trust this project folder yet') : null;
     },
+    // The width of the console, so the chat keeps its line breaks. A question of the CLI must fit in completely.
+    stageSize: source => ({ cols: Math.max(source.cols || 110, 40), rows: Math.max(source.rows || 30, 40) }),
     resumePath: ({ target, history, selection }) => path.join(target.configDir, 'projects', selection ? history.relative : history.path),
     launchArgs(ctx) {
       const { resumeId, resumePath, resumeModel, resumeEffort, permissions, node, helper,

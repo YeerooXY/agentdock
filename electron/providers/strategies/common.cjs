@@ -33,6 +33,8 @@ const commonRuntime = Object.freeze({
   resumePromptAnswer: () => null,
   resumeModel: async ({ source }) => source.modelId || source.model || null,
   resumePath: () => null,
+  // The terminal in which a replacement starts and is checked, before it takes over the console.
+  stageSize: () => ({ cols: 110, rows: 30 }),
   // A clearer message for a failed replacement, or null to keep the original.
   stageFailure: () => null
 });
