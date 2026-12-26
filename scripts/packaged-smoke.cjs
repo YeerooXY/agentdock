@@ -41,10 +41,11 @@ async function eventually(predicate) {
   const findNode = windows ? spawnSync(path.join(systemRoot, 'System32', 'where.exe'), ['node'], { env, windowsHide: true }) : spawnSync('/bin/sh', ['-c', 'command -v node'], { env });
   assert.notEqual(findNode.status, 0, 'No system Node is available to the test app');
   const packaged = require('@electron/asar').listPackage(path.join(resources, 'app.asar')).map(file => file.replaceAll('\\', '/'));
-  const allowed = new Set(['assets', 'dist', 'electron', 'guides', 'node_modules', 'package.json', 'skills']);
+  const allowed = new Set(['LICENSE', 'assets', 'dist', 'electron', 'guides', 'node_modules', 'package.json', 'skills']);
   const unexpected = packaged.filter(file => !allowed.has(file.split('/').filter(Boolean)[0]));
   assert.deepEqual(unexpected.slice(0, 20), [], 'Only allowlisted app files and production dependencies are packaged');
   assert.ok(!packaged.some(file => /\/(vault|workspace|settings|ledger)\.json$/.test(file) || /\/(test-data|artifacts|\.git)(\/|$)/.test(file)), 'No user data or development artifacts');
+  assert.ok(packaged.includes('/LICENSE'), 'The license ships with the app');
   assert.ok(packaged.some(file => file.endsWith('/electron/pi-worker-runner.mjs')), 'The Pi worker runner ships with the app');
   assert.ok(packaged.some(file => file.endsWith('/node_modules/sharp/package.json')), 'sharp ships with the app, as screen capture requires it');
   assert.ok(fs.existsSync(path.join(resources, 'app.asar.unpacked', 'node_modules', 'sharp')), 'sharp native files are unpacked beside the archive');

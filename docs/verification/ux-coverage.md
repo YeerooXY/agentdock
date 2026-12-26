@@ -32,7 +32,7 @@ The Mac and phone profiles test the markup in other engines and sizes. Paddock i
 | Check | What it looks for | Result |
 | --- | --- | --- |
 | `scripts/busy-workspace-check.cjs` | Sideways scroll, cut names, covered or small controls, overlaps, page errors on 39 screens and 7 profiles | No findings on the PC and Mac sizes. On touch profiles only the console header, see below |
-| `scripts/keyboard-press-check.cjs` | Where the focus is while an answer is on its way, after it arrived and when news redraws the screen | No findings. PC: 900 controls pressed, 901 watched. Mac: 932 and 929 |
+| `scripts/keyboard-press-check.cjs` | Where the focus is while an answer is on its way, after it arrived and when news redraws the screen | No findings. PC: 941 controls pressed, 937 watched. Mac: 953 and 950 |
 | `scripts/release-flow-check.cjs` | Eleven tasks by keyboard and mouse: first start, new project, writing a documentation, reading and copying one, plan form, a running plan, search, More tools, tool form, accounts for delegated tasks, phone setup | 44 of 44 on PC, Mac, Android and iPhone profiles |
 | Paddock's own interface rules and axe | Names, roles, contrast, spacing | axe 4.14 with the WCAG A and AA rules, 39 screens in PC and Android size: contrast and roles without findings. Two kinds of hints are left, see below |
 
