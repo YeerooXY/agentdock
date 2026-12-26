@@ -43,11 +43,16 @@ Known hints that were left: the console grid has many controls on one screen, an
 - The desktop suites (`setup`, `skill-policy`, `project-workspace`, `task-loop`, `workbench`, `layout` and `smoke`) ran in the real app on Windows 11, on an invisible desktop, with test data.
 - `scripts/agent-programs-check.cjs` ran with the installed Claude Code 2.1.358, Codex 0.179 and OpenCode 1.19.6. A small server answered instead of a model.
 - Account switches ran with the installed Claude Code and Codex and invented accounts, with consoles from 48 x 8 to 200 x 50 characters, a draft in the message box and several switches in a row. In consoles narrower than 40 characters some lines stay doubled after a switch.
+- The state of a console was watched in both programs after a reached limit, Escape, `/status`, a request for permission, a refusal and a question. It became free or asked for the person every time.
+- Requests for permission of Claude Code were read in consoles from 47 x 9 to 90 x 26 characters: commands of one and many lines, changed and new files, web pages, a tool of another program, two requests at once and those of a second agent. The text for the phone belonged to the question on the screen or was left out.
+- Questions of Claude Code itself (short and long answers, two questions, several answers) and its question about a plan were read in consoles from 47 x 9 to 47 x 14 characters, at every answer from the first to the last.
 
 ## The Android app
 
 - Widget tests cover every page at 360 x 740, with 1.4 times larger text and at 780 x 360 on its side. They ran on a PC, without a phone.
-- `scripts/phone-emulator-check.cjs` and `scripts/phone-account-check.cjs` ran with the release build of the app on an emulator with Android 15 and the real app on the PC: pairing, documentation, PDF, sharing, choices with pictures, what each account has left, and three account switches.
+- Three checks ran with the release build of the app on an emulator with Android 15 and the real app on the PC. `scripts/phone-emulator-check.cjs`: pairing, documentation, PDF, sharing and choices with pictures. `scripts/phone-account-check.cjs`: what each account has left and three account switches, after which the chat goes on. `scripts/phone-question-check.cjs`, with the installed Claude Code and Codex: the chat while an agent works and afterwards, and requests, questions and plans that were read in full and answered.
+- An update from preview 66 kept the paired PC and the settings of the app.
+- With preview 65 on the PC the new app shows the terminal, and messages, questions, a new console, the account menu and the other pages work. A switch of accounts needs the new version on the PC as well.
 
 ## Not checked
 
