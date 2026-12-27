@@ -62,7 +62,7 @@ test('a new message and an earlier launch end open steps, and a compaction gives
 
 test('only the record of this conversation is read', async t => {
   const f = fixture(t, [user('Hello')]);
-  assert.equal(await antigravityRecord(f.home, f.id), fs.realpathSync(f.file));
+  assert.equal(await antigravityRecord(f.home, f.id), fs.realpathSync.native(f.file));
   await assert.rejects(antigravityRecord(f.home, crypto.randomUUID()));
   assert.equal(chatAvailable(f.session), true);
   for (const change of [{ purpose: 'login' }, { purpose: 'setup' }, { remote: true }]) assert.equal(chatAvailable({ ...f.session, ...change }), false);
