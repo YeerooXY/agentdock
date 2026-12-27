@@ -36,6 +36,7 @@
     },
     "draftSupported": true,
     "chat": true,
+    "said": true,
     "request": "9f8e7d6c5b4a",
     "cwd": "C:/Users/me/Projects/x",
     "env": {
@@ -87,6 +88,7 @@
     "steeringState": null,
     "steeringSupported": false,
     "chat": true,
+    "said": true,
     "consoleCapabilities": {
       "input": true,
       "stop": true

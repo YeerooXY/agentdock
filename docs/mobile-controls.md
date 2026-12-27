@@ -43,6 +43,8 @@ The **More options (⋮)** menu itself lists the accounts of the console and:
 - **Close console:** asks before stopping that console.
 - **App & connection:** previews, app updates and **Reconnect**. This menu is on every page except Settings.
 
+The menu at the console's name shows the state of every console: **Working**, **Ready** (an answer you have not opened), **Seen**, **New** (nothing written yet), **Needs you**, **Limit reached** (the account is used up), **Failed** or **Ended**.
+
 In the reply box, **+ → Files** inserts a relative path into the draft. It does not upload the file. **+ → Image** opens Android's image picker, uploads the selected image to the local console's project and inserts its path. Send submits the draft. The thumbnail shortcut attaches the latest image accessible through Android photo permissions, regardless of folder or age. Photo access is requested only after tapping it; denied access opens the image picker. Nothing is uploaded automatically. Upload limits and SSH restrictions remain unchanged.
 
 ## Model and effort

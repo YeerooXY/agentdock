@@ -34,8 +34,7 @@ class _LowUsageCardState extends State<LowUsageCard> {
   @override
   Widget build(BuildContext context) {
     final c = widget.client, session = widget.session;
-    final account =
-        '${session['accountId'] ?? '${session['provider']}:default'}';
+    final account = consoleAccount(session);
     final usage = c.state['usage'], now = DateTime.now();
     final allowance = accountAllowance(usage, account, now);
     final left = allowance.left;

@@ -73,6 +73,7 @@ class BusyDock extends FakeDock {
       'name': name,
       'provider': provider,
       'state': status,
+      'said': true,
       'alive': true,
       'projectId': project,
       'accountId': account,

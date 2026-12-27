@@ -2,29 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:xterm/xterm.dart';
 
 import 'agent_identity.dart';
+import 'console_state.dart';
 import 'dock_client.dart';
 import 'dock_style.dart';
 import 'worktree_badge.dart';
-
-String consoleOverviewState(Map<String, dynamic> session) {
-  if (session['alive'] == false) {
-    return '${session['restoreError'] ?? ''}'.isNotEmpty ? 'error' : 'ended';
-  }
-  return session['state'] as String? ?? 'unknown';
-}
-
-/// The state in words and its colour.
-(String, Color) consoleStateLabel(Map<String, dynamic>? session) =>
-    switch (session == null ? 'closed' : consoleOverviewState(session)) {
-      'working' || 'active' => ('Working', blue),
-      'ready' => ('Ready', const Color(0xff74c69a)),
-      'open' => ('Open', muted),
-      'idle' => ('Idle', muted),
-      'attention' => ('Needs you', const Color(0xffffcd75)),
-      'error' => ('Error', const Color(0xffff8a94)),
-      'ended' || 'closed' => ('Ended', muted),
-      _ => ('Unknown', muted),
-    };
 
 /// Read parsed cells from the tail, without serializing the whole scrollback.
 String consoleLastLine(Terminal terminal) {
@@ -166,7 +147,6 @@ class _ConsoleOverviewState extends State<ConsoleOverview> {
                     .where((p) => p['id'] == session['projectId'])
                     .firstOrNull;
                 final color = projectColor(project?['color']);
-                final (label, statusColor) = consoleStateLabel(session);
                 final details = [
                   session['modelName'] ?? session['model'],
                   session['accountLabel'],
@@ -216,7 +196,7 @@ class _ConsoleOverviewState extends State<ConsoleOverview> {
                                         ),
                                       ),
                                     const SizedBox(height: 4),
-                                    Text(label, style: TextStyle(color: statusColor)),
+                                    ConsoleStateLine(client: client, id: id),
                                     if (details.isNotEmpty)
                                       Text(details, maxLines: 2, overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(color: muted, fontSize: 12)),

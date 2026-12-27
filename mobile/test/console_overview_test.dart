@@ -104,7 +104,7 @@ void main() {
       for (final (id, status) in [
         ('one', 'Ended'),
         ('four', 'Ended'),
-        ('six', 'Error'),
+        ('six', 'Failed'),
         ('seven', 'Open'),
       ]) {
         final card = find.byKey(ValueKey('console-card-$id'));
@@ -431,7 +431,7 @@ void main() {
       for (final (id, status) in [
         ('one', 'Ready'),
         ('two', 'Needs you'),
-        ('three', 'Error'),
+        ('three', 'Failed'),
         ('four', 'Working'),
         ('five', 'Ended'),
         ('six', 'Working'),
@@ -687,6 +687,7 @@ void main() {
           data: const MediaQueryData(
             size: Size(320, 800),
             textScaler: TextScaler.linear(2),
+            disableAnimations: true,
           ),
           child: Scaffold(
             body: ConsoleOverview(

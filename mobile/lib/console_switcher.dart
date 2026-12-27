@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import 'agent_identity.dart';
+import 'console_state.dart';
 import 'dock_client.dart';
 import 'dock_style.dart';
 import 'worktree_badge.dart';
@@ -136,6 +137,11 @@ class _ConsoleSwitcherState extends State<ConsoleSwitcher> {
                         session['name'] as String,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
+                      ),
+                      ConsoleStateLine(
+                        client: widget.client,
+                        id: session['id'],
+                        fontSize: 12,
                       ),
                       if (session['worktree'] != null) WorktreeBadge(session: session),
                       if (session['projectId'] != null) projectLabel(session),

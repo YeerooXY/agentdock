@@ -6,20 +6,49 @@ import '../../agent_identity.dart';
 import '../../dock_style.dart';
 
 /// The agent's logo and three moving dots, for as long as it works.
-class ChatAnswering extends StatefulWidget {
+class ChatAnswering extends StatelessWidget {
   const ChatAnswering({super.key, required this.provider});
   final String provider;
 
   @override
-  State<ChatAnswering> createState() => _ChatAnsweringState();
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    label: '${AgentIdentity.of(provider).name} is answering',
+    excludeSemantics: true,
+    child: Row(
+      children: [
+        AgentMark(provider, size: 26),
+        const SizedBox(width: 10),
+        Container(
+          height: 38,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: const Color(0x1fffffff),
+            borderRadius: BorderRadius.circular(DockRadius.control),
+          ),
+          child: const AnsweringDots(size: 8),
+        ),
+      ],
+    ),
+  );
 }
 
-class _ChatAnsweringState extends State<ChatAnswering>
+/// Three dots that rise one after the other. They stand still with reduced
+/// motion.
+class AnsweringDots extends StatefulWidget {
+  const AnsweringDots({super.key, required this.size});
+  final double size;
+
+  @override
+  State<AnsweringDots> createState() => _AnsweringDotsState();
+}
+
+class _AnsweringDotsState extends State<AnsweringDots>
     with SingleTickerProviderStateMixin {
   static const _round = 1300;
 
   /// It begins where the clock is, so the dots go on evenly when a new message
-  /// moves this row and it is built again.
+  /// moves them and they are built again.
   late final _wave = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: _round),
@@ -37,32 +66,13 @@ class _ChatAnsweringState extends State<ChatAnswering>
     final moves = !MediaQuery.disableAnimationsOf(context);
     if (moves && !_wave.isAnimating) _wave.repeat();
     if (!moves && _wave.isAnimating) _wave.stop();
-    return Semantics(
-      container: true,
-      label: '${AgentIdentity.of(widget.provider).name} is answering',
-      excludeSemantics: true,
-      child: Row(
+    return AnimatedBuilder(
+      animation: _wave,
+      builder: (_, _) => Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: widget.size * .6,
         children: [
-          AgentMark(widget.provider, size: 26),
-          const SizedBox(width: 10),
-          Container(
-            height: 38,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(
-              color: const Color(0x1fffffff),
-              borderRadius: BorderRadius.circular(DockRadius.control),
-            ),
-            child: AnimatedBuilder(
-              animation: _wave,
-              builder: (_, _) => Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 5,
-                children: [
-                  for (var i = 0; i < 3; i++) _dot(moves ? _lift(i) : .5, moves),
-                ],
-              ),
-            ),
-          ),
+          for (var i = 0; i < 3; i++) _dot(moves ? _lift(i) : .5, moves),
         ],
       ),
     );
@@ -75,10 +85,10 @@ class _ChatAnsweringState extends State<ChatAnswering>
   }
 
   Widget _dot(double lift, bool moves) => Transform.translate(
-    offset: Offset(0, moves ? -4 * lift : 0),
+    offset: Offset(0, moves ? -widget.size / 2 * lift : 0),
     child: Container(
-      width: 8,
-      height: 8,
+      width: widget.size,
+      height: widget.size,
       decoration: BoxDecoration(
         color: Color.lerp(muted, blue, lift)!
             .withValues(alpha: .55 + .45 * lift),

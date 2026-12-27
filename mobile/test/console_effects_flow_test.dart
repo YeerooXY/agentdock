@@ -51,8 +51,6 @@ void main() {
   testWidgets(
     'phone history checkpoints never replay output or completion effects',
     (tester) async {
-      tester.platformDispatcher.accessibilityFeaturesTestValue =
-          const FakeAccessibilityFeatures();
       addTearDown(
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
       );
@@ -65,6 +63,10 @@ void main() {
       statePacket(client, 'active');
       await tester.pumpWidget(DockApp(client: client));
       await enterChat(tester);
+      // The dots of a working console never settle, so motion begins here.
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures();
+      await tester.pump();
       expect(reactionPainter(tester).reaction.value, 1);
 
       terminalPacket(client, 0, reset: true);

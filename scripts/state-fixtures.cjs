@@ -139,7 +139,7 @@ write('sequences.json', sequences);
 const sessionIn = { id: 's1', slot: 2, name: 'Codex', provider: 'codex', alive: true, state: 'active', cols: 120, rows: 30, consoleKey: 'k1', projectId: 'p1',
   remote: null, updatedAt: 1762000000000, providerSessionId: 'thread-1', model: 'GPT-6', modelId: 'gpt-6', effort: 'high', settingsAt: 1762000000000,
   launchId: 'l1', accountId: 'codex:default', accountLabel: 'Codex', switchTargets: [{ id: 'codex:work', label: 'Work', ready: true }], switching: false,
-  purpose: 'agent', taskId: null, consoleCapabilities: { input: true, stop: true }, draftSupported: true, chat: true, request: '9f8e7d6c5b4a', cwd: 'C:/Users/me/Projects/x',
+  purpose: 'agent', taskId: null, consoleCapabilities: { input: true, stop: true }, draftSupported: true, chat: true, said: true, request: '9f8e7d6c5b4a', cwd: 'C:/Users/me/Projects/x',
   env: { OPENAI_API_KEY: 'sk-test' }, worktree: { branch: 'feature', path: 'C:/w/feature', secretRoot: 'x' } };
 const taskIn = { id: 't1', parentId: null, projectId: 'p1', title: 'Fix tests', state: 'reviewing', workflow: 'current', startedAt: 1762000000000, finishedAt: null,
   rounds: [{}, {}], maxRounds: 3, implementer: { accountId: 'codex:default', provider: 'codex', label: 'Codex', model: 'gpt-6', env: { X: '1' } },

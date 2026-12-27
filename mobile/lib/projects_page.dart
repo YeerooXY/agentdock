@@ -5,7 +5,7 @@ import 'build_counts.dart';
 import 'package:flutter/material.dart';
 
 import 'agent_identity.dart';
-import 'console_overview.dart';
+import 'console_state.dart';
 import 'dock_client.dart';
 import 'dock_style.dart';
 import 'tasks_page.dart';
@@ -353,7 +353,6 @@ class _ProjectsPageState extends State<ProjectsPage> {
       final session = widget.client.sessions
           .where((s) => s['id'] == console['id'])
           .firstOrNull;
-      final (label, color) = consoleStateLabel(session);
       return tile(
         leading: session == null
             ? Icon(Icons.terminal, color: blue)
@@ -361,7 +360,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
         title: '${console['name']}',
         state: session == null
             ? null
-            : Text(label, style: TextStyle(color: color)),
+            : ConsoleStateLine(client: widget.client, id: session['id']),
         onTap: () => openConsole(console['id'] as String),
       );
     },

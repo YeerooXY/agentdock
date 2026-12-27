@@ -157,6 +157,16 @@ List<Map> switchTargets(
     ..sort((a, b) => left(b).compareTo(left(a)));
 }
 
+/// The account of a console. One without a name of its own uses the default.
+String consoleAccount(Map<String, dynamic> session) =>
+    '${session['accountId'] ?? '${session['provider']}:default'}';
+
+({double? left, String text}) consoleAllowance(
+  Map<String, dynamic> session,
+  Object? usage,
+  DateTime now,
+) => accountAllowance(usage, consoleAccount(session), now);
+
 /// What an account has left, in the words of the PC's switch menu
 /// (src/account-allowance.js). `left` is null while it is unknown.
 ({double? left, String text}) accountAllowance(

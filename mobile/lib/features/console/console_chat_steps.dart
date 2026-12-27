@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../console_overview.dart';
+import '../../console_state.dart';
 import '../../dock_style.dart';
 import 'console_chat_items.dart';
 
