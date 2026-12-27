@@ -27,10 +27,10 @@ let app, server;
   const only = async () => (await call('state')).sessions.find(item => !item.dismissed);
   await pair(phone, call);
 
-  await phone.tap('New console'); await phone.see(/^First\n/); await wait(800); phone.picture('new-console');
-  await phone.see(/^First\n[\s\S]*\b6% left/); await phone.see(/^Second\n[\s\S]*\b62% left/);
+  await phone.tap('New console'); await phone.see(/^Claude\nFirst\n/); await wait(800); phone.picture('new-console');
+  await phone.see(/^Claude\nFirst\n[\s\S]*\b6% left/); await phone.see(/^Claude\nSecond\n[\s\S]*\b62% left/);
   console.log('PASS a new console lists both accounts with what they have left');
-  await phone.tap(/^First\n/);
+  await phone.tap(/^Claude\nFirst\n/);
   let console1; for (let i = 0; i < 60 && !console1?.draftSupported; i++) { await wait(500); console1 = await only(); }
   assert.equal(console1?.accountId, made[0]); await wait(4000);
   const asked = await offered(), before = server.requests.length;
