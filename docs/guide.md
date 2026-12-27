@@ -135,7 +135,7 @@ Paddock looks for a new version once a day and shows a number on **Settings**. *
 
 Agents have their own setting under **Settings → Agents**: ask, update by itself when no console or task uses it, or stay on one version. If a shutdown cuts such an update off, the next start brings the old version back.
 
-On the phone, open **Settings → General → Updates**.
+On the phone, open **Settings → App update**.
 
 ## Your data
 

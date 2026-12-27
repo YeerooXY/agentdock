@@ -1,476 +1,299 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
-import 'account_usage.dart';
+import 'devices_page.dart';
 import 'dock_client.dart';
 import 'dock_style.dart';
 import 'help_link.dart';
-import 'update_panel.dart';
-import 'connection_panel.dart';
-import 'devices_page.dart';
-import 'core/format.dart';
 import 'pc_settings_page.dart';
-import 'console_appearance_controls.dart';
+import 'settings_rows.dart';
+import 'settings_sections.dart';
+import 'update_panel.dart';
 
+/// All settings in one list. Each row shows what is chosen and opens its page.
 class SettingsPage extends StatefulWidget {
   final DockClient client;
-  final bool usageOnly;
-  const SettingsPage({super.key, required this.client, this.usageOnly = false});
+  const SettingsPage({super.key, required this.client});
   @override
   State<SettingsPage> createState() => _SettingsPageState();
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  String category = 'General';
-  Map<String, dynamic>? usage;
-  String usageError = '', message = '';
-  bool loading = false, busy = false;
-  bool wasConnected = false, refreshPending = false;
-  double textScale = 1.0;
-  Timer? usageTimer;
+  /// What the PC says about its own settings, for the values in the list.
+  Map? _summary;
+  late var _source = _now;
+  int _request = 0;
+  DockClient get c => widget.client;
+  (String?, int, bool) get _now => (c.activePC, c.generation, c.connected);
 
   @override
   void initState() {
     super.initState();
-    wasConnected = widget.client.connected;
-    textScale = widget.client.textScale;
-    widget.client.addListener(connectionChanged);
-    if (widget.usageOnly) loadUsage();
-    usageTimer = Timer.periodic(const Duration(minutes: 2), (_) {
-      if (mounted && widget.usageOnly && widget.client.connected) loadUsage();
-    });
-  }
-
-  void connectionChanged() {
-    final connected = widget.client.connected;
-    if (connected && !wasConnected) {
-      if (loading) {
-        refreshPending = true;
-      } else {
-        loadUsage();
-      }
+    c.addListener(_changed);
+    if (AppUpdates.instance.version.isEmpty) {
+      unawaited(AppUpdates.instance.loadVersion());
     }
-    wasConnected = connected;
+    unawaited(_load());
   }
 
   @override
   void dispose() {
-    usageTimer?.cancel();
-    widget.client.removeListener(connectionChanged);
+    c.removeListener(_changed);
     super.dispose();
   }
 
-  Future<void> loadUsage() async {
-    if (loading) return;
-    setState(() {
-      loading = true;
-      usageError = '';
-    });
+  void _changed() {
+    if (_now == _source) return;
+    if (c.activePC != _source.$1) _summary = null;
+    _source = _now;
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    if (!c.connected) return;
+    final request = ++_request;
     try {
-      var next = await widget.client.request('usage', {
-        'refresh': true,
-      }) as Map<String, dynamic>;
-      if (mounted) setState(() => usage = next);
-      final deadline = DateTime.now().add(const Duration(seconds: 70));
-      while (mounted &&
-          next['refreshing'] == true &&
-          DateTime.now().isBefore(deadline)) {
-        await Future<void>.delayed(const Duration(seconds: 1));
-        if (!mounted) return;
-        next = await widget.client.request('usage') as Map<String, dynamic>;
-        if (mounted) setState(() => usage = next);
-      }
-      if (mounted && next['refreshing'] == true) {
-        setState(
-          () => usageError =
-              'Some accounts are still being checked. Refresh again shortly.',
-        );
+      final value = await c.request('settings.summary');
+      if (mounted && request == _request && value is Map) {
+        setState(() => _summary = value);
       }
     } catch (_) {
-      if (mounted) {
-        setState(
-          () => usageError = widget.client.connected
-              ? 'Could not refresh usage. Try again.'
-              : 'Connect to your PC to refresh usage.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => loading = false);
-      if (mounted && refreshPending && widget.client.connected) {
-        refreshPending = false;
-        loadUsage();
-      }
+      // The rows work without a value, and their pages say what went wrong.
     }
   }
 
-  Future<void> action(Future<String?> Function() fn) async {
-    if (busy) return;
-    setState(() {
-      busy = true;
-      message = '';
-    });
-    try {
-      final next = await fn();
-      if (mounted) setState(() => message = next ?? '');
-    } catch (e) {
-      if (mounted) {
-        setState(
-          () => message = e is PlatformException
-              ? e.message ?? 'This action is unavailable.'
-              : e.toString().replaceFirst('Bad state: ', ''),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
+  void _open(Widget page) => unawaited(
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => page))
+        .then((_) => mounted ? _load() : null),
+  );
 
-  Widget panel(Widget child) => Padding(
-    padding: const EdgeInsets.only(top: 14),
-    child: DockFrame(
-      child: Padding(padding: const EdgeInsets.all(18), child: child),
+  void _openPC(String title, String category) => _open(
+    Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: SafeArea(
+        child: PCSettingsPage(client: c, category: category),
+      ),
     ),
   );
 
+  String _count(String key) {
+    final list = _summary?[key];
+    return list is List && list.isNotEmpty ? '${list.length}' : '';
+  }
+
+  /// The PC sends the number of keys as "Saved keys: 3", never their names.
+  String get _keys {
+    final list = _summary?['keys'];
+    final text = list is List && list.isNotEmpty && list.first is Map
+        ? '${(list.first as Map)['name']}'
+        : '';
+    return RegExp(r'(\d+)$').firstMatch(text)?[1] ?? '';
+  }
+
+  int get _requests {
+    final list = _summary?['setupRequests'];
+    return list is List ? list.length : 0;
+  }
+
   @override
-  Widget build(BuildContext context) {
-    final c = widget.client;
-    // The PC marks subscriptions that are not set up (or hidden) visible: false.
-    final limits = (usage?['limits'] is List ? usage!['limits'] as List : [])
-        .whereType<Map>()
-        .where((x) => x['visible'] != false);
-    final accounts =
-        (usage?['accounts'] is List ? usage!['accounts'] as List : [])
-            .whereType<Map>()
-            .where((x) => x['visible'] != false);
-    final usagePanels = <Widget>[
-      Row(
-        children: [
-          const Expanded(
-            child: Text(
-              'Each account shares its limits across all your consoles.',
-              style: TextStyle(color: muted, fontSize: 12),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Refresh usage',
-            onPressed: loading || !c.connected ? null : loadUsage,
-            icon: loading
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      semanticsLabel: 'Loading account usage',
-                    ),
-                  )
-                : Icon(Icons.refresh, color: blue),
-          ),
-        ],
-      ),
-      if (usageError.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.only(top: 16),
-          child: Semantics(
-            liveRegion: true,
-            child: Text(
-              '$usageError${usage == null ? '' : ' Showing previous data.'}',
-              style: TextStyle(color: pink),
-            ),
-          ),
-        ),
-      if (!loading && usage != null && accounts.isEmpty && limits.isEmpty)
-        panel(
-          const Text(
-            'No account limits reported yet. Open your agent on the PC, then refresh.',
-            style: TextStyle(color: muted, height: 1.5),
-          ),
-        ),
-      if (accounts.isNotEmpty)
-        for (final account in accounts)
-          for (final limit in limits.where(
-            (value) =>
-                '${value['accountId'] ?? (value['provider'] == 'codex'
-                        ? 'codex:default'
-                        : value['id'] == 'claude:account'
-                        ? 'claude:default'
-                        : '')}' ==
-                '${account['id']}',
-          ))
-            Padding(
-              padding: const EdgeInsets.only(top: 14),
-              child: AccountUsageCard(
-                account: {
-                  ...limit,
-                  'accountLabel': account['label'],
-                  'usageCheck': account['usageCheck'],
-                },
-              ),
-            ),
-      if (accounts.isNotEmpty)
-        for (final account in accounts)
-          if (!limits.any(
-            (value) =>
-                '${value['accountId'] ?? (value['provider'] == 'codex'
-                        ? 'codex:default'
-                        : value['id'] == 'claude:account'
-                        ? 'claude:default'
-                        : '')}' ==
-                '${account['id']}',
-          ))
-            Padding(
-              padding: const EdgeInsets.only(top: 14),
-              child: AccountUsageCard(
-                account: {
-                  'provider': account['provider'],
-                  'accountLabel': account['label'],
-                  'name': account['label'],
-                  'observedAt': null,
-                  'windows': const [],
-                  'usageCheck': account['usageCheck'],
-                },
-              ),
-            ),
-      for (final limit in limits.where(
-        (value) => !accounts.any(
-          (account) =>
-              '${value['accountId'] ?? (value['provider'] == 'codex'
-                      ? 'codex:default'
-                      : value['id'] == 'claude:account'
-                      ? 'claude:default'
-                      : '')}' ==
-              '${account['id']}',
-        ),
-      ))
-        Padding(
-          padding: const EdgeInsets.only(top: 14),
-          child: AccountUsageCard(
-            account: {
-              ...limit,
-              'accountLabel': limit['name'] ?? limit['provider'] ?? 'Account',
-            },
-          ),
-        ),
-      if (usage != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: panel(
-            const Text(
-              "Use subscriptions within provider terms. Switching accounts must respect each provider's rate limits and restrictions.",
-              style: TextStyle(color: muted, height: 1.45),
-            ),
-          ),
-        ),
-    ];
-    final generalPanels = <Widget>[
-      panel(const UpdatePanel()),
-      panel(
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([c, c.appearanceSignal, AppUpdates.instance]),
+    builder: (context, _) {
+      final updates = AppUpdates.instance;
+      return RefreshIndicator(
+        onRefresh: _load,
+        color: pink,
+        child: ListView(
+          key: const PageStorageKey('mobile-settings'),
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
-            Text('Mobile data', style: TextStyle(fontSize: 18, color: blue)),
-            const SizedBox(height: 8),
-            Text(
-              '${formatBytes(c.received + c.sent)} this app session',
-              style: TextStyle(fontSize: 22, color: pink),
+            _PCCard(
+              client: c,
+              onTap: () => _open(DevicesPage(client: c)),
             ),
-            const Text(
-              'App traffic only. Excludes updates, TLS, VPN and push overhead.',
-              style: TextStyle(color: muted, fontSize: 12, height: 1.5),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Data saver'),
-              subtitle: const Text(
-                'Batch terminal updates. Load images on demand.',
-              ),
-              value: c.dataSaver,
-              onChanged: busy
-                  ? null
-                  : (value) => action(() async {
-                      await c.setSaver(value);
-                      return null;
-                    }),
-            ),
-          ],
-        ),
-      ),
-      panel(
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Notifications', style: TextStyle(fontSize: 18, color: blue)),
-            const SizedBox(height: 10),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Stay connected'),
-              subtitle: const Text(
-                'Alerts come straight from the selected PC. Uses extra battery and data; Android may delay alerts in power-saving mode.',
-              ),
-              value: c.stayConnected,
-              onChanged: busy
-                  ? null
-                  : (value) => action(() async {
-                      await c.setStayConnected(value);
-                      return value
-                          ? 'Direct alerts enabled. Keep the PC running.'
-                          : 'Direct alerts disabled.';
-                    }),
-            ),
-            TextButton(
-              onPressed: () => action(() async {
-                await DockClient.background.invokeMethod('settings');
-                return null;
-              }),
-              child: const Text('Android notification & battery settings'),
-            ),
-          ],
-        ),
-      ),
-      if (message.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: Semantics(
-            liveRegion: true,
-            child: Text(message, style: TextStyle(color: pink)),
-          ),
-        ),
-      const SizedBox(height: 12),
-      const HelpLink(),
-      TextButton(
-        onPressed: () => showLicensePage(
-          context: context,
-          applicationName: 'Paddock',
-          applicationVersion: '0.6 preview',
-        ),
-        child: const Text('Open-source licenses'),
-      ),
-    ];
-    final appearancePanels = <Widget>[
-      panel(ConsoleAppearanceControls(client: c)),
-      panel(
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Text size', style: TextStyle(fontSize: 18, color: blue)),
-            Text(
-              '${(textScale * 100).round()}% for menus and controls',
-              style: const TextStyle(color: muted, fontSize: 12),
-            ),
-            Slider(
-              value: textScale,
-              min: .85,
-              max: 1.15,
-              divisions: 6,
-              label: '${(textScale * 100).round()}%',
-              onChanged: (value) => setState(() => textScale = value),
-              onChangeEnd: (value) => action(() async {
-                await c.setTextScale(value);
-                return null;
-              }),
-            ),
-            const Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              runSpacing: 4,
+            SettingsGroup(
+              indent: 66,
+              title: 'This phone',
               children: [
-                Text('Smaller', style: TextStyle(color: muted, fontSize: 12)),
-                Text('Larger', style: TextStyle(color: muted, fontSize: 12)),
+                SettingsRow(
+                  icon: Icons.palette,
+                  title: 'Appearance',
+                  value: c.appearance.theme.label,
+                  onTap: () => _open(AppearanceSettings(client: c)),
+                ),
+                SettingsRow(
+                  icon: Icons.notifications,
+                  title: 'Notifications',
+                  value: c.stayConnected ? 'On' : 'Off',
+                  tint: 1,
+                  onTap: () => _open(NotificationSettings(client: c)),
+                ),
+                SettingsRow(
+                  icon: Icons.data_usage,
+                  title: 'Mobile data',
+                  value: c.dataSaver ? 'Saver on' : 'Saver off',
+                  tint: .35,
+                  onTap: () => _open(DataSettings(client: c)),
+                ),
+                SettingsRow(
+                  icon: Icons.system_update,
+                  title: 'App update',
+                  value: updates.available
+                      ? 'New version'
+                      : shortVersion(updates.version),
+                  attention: updates.available,
+                  tint: .7,
+                  onTap: () => _open(const UpdatesPage()),
+                ),
+              ],
+            ),
+            SettingsGroup(
+              indent: 66,
+              title: 'On your PC',
+              children: [
+                SettingsRow(
+                  icon: Icons.handyman,
+                  title: 'Tools',
+                  value: switch (_requests) {
+                    0 => _count('tools'),
+                    1 => '1 needs you',
+                    final n => '$n need you',
+                  },
+                  attention: _requests > 0,
+                  onTap: () => _openPC('Tools', 'Tools'),
+                ),
+                SettingsRow(
+                  icon: Icons.memory,
+                  title: 'Models',
+                  value: _count('apis'),
+                  tint: 1,
+                  onTap: () => _openPC('Models', 'API'),
+                ),
+                SettingsRow(
+                  icon: Icons.key,
+                  title: 'Saved keys',
+                  value: _keys,
+                  tint: .35,
+                  onTap: () => _openPC('Saved keys', 'Keys'),
+                ),
+                SettingsRow(
+                  icon: Icons.description,
+                  title: 'Instructions',
+                  tint: .7,
+                  onTap: () => _openPC('Instructions', 'Instructions'),
+                ),
+              ],
+            ),
+            SettingsGroup(
+              indent: 66,
+              title: 'About',
+              children: [
+                SettingsRow(
+                  icon: Icons.help_outline,
+                  title: 'Privacy & setup guide',
+                  onTap: () => unawaited(openHelp(context)),
+                ),
+                SettingsRow(
+                  icon: Icons.article_outlined,
+                  title: 'Open-source licenses',
+                  tint: 1,
+                  onTap: () => showLicensePage(
+                    context: context,
+                    applicationName: 'Paddock',
+                    applicationVersion: updates.version,
+                  ),
+                ),
               ],
             ),
           ],
         ),
-      ),
-    ];
-    final devicePanels = <Widget>[
-      panel(
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(c.pcName, style: TextStyle(color: blue, fontSize: 18)),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: () => openConnection(context, c),
-              child: const Text('Connection settings'),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: () => openDevices(context, c),
-              child: const Text('Manage devices'),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'Your consoles stay on the PC. To end this phone’s access, remove it on the PC under Settings, Devices.',
-              style: TextStyle(color: muted, fontSize: 12, height: 1.5),
-            ),
-          ],
-        ),
-      ),
-    ];
-    if (!widget.usageOnly &&
-        ['API', 'Keys', 'Tools', 'Instructions'].contains(category)) {
-      return Column(
-        children: [
-          categoryNavigation(),
-          Expanded(
-            child: PCSettingsPage(client: c, category: category),
-          ),
-        ],
       );
-    }
-    final panels = widget.usageOnly
-        ? usagePanels
-        : category == 'Appearance'
-        ? appearancePanels
-        : category == 'Devices'
-        ? devicePanels
-        : generalPanels;
-    return Column(
-      children: [
-        if (!widget.usageOnly) categoryNavigation(),
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: widget.usageOnly ? loadUsage : () async {},
-            color: pink,
-            child: ListView(
-              key: PageStorageKey(
-                'mobile-settings-$category-${widget.usageOnly}',
+    },
+  );
+}
+
+/// The PC this phone controls, and whether it answers.
+class _PCCard extends StatelessWidget {
+  const _PCCard({required this.client, required this.onTap});
+  final DockClient client;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final connected = client.connected;
+    final color = connected ? const Color(0xff83d3a4) : muted;
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: Material(
+          color: settingsSurface,
+          borderRadius: BorderRadius.circular(DockRadius.panel),
+          clipBehavior: Clip.antiAlias,
+          child: Ink(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [blue.withValues(alpha: .2), blue.withValues(alpha: 0)],
               ),
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-              children: panels,
+            ),
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+                child: Row(
+                  children: [
+                    ExcludeSemantics(
+                      child: Opacity(
+                        opacity: connected ? 1 : .45,
+                        // The picture is grey and takes the theme's colors.
+                        child: ShaderMask(
+                          blendMode: BlendMode.modulate,
+                          shaderCallback: (bounds) => LinearGradient(
+                            colors: [
+                              Color.lerp(blue, Colors.white, .25)!,
+                              Color.lerp(pink, Colors.white, .1)!,
+                            ],
+                          ).createShader(bounds),
+                          child: Image.asset(
+                            'assets/settings-pc.webp',
+                            width: 100,
+                            height: 84,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            client.pcName,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            connected ? 'Connected' : 'Not connected',
+                            style: TextStyle(color: color),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right, color: muted, size: 22),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
-      ],
+      ),
     );
   }
-
-  Widget categoryNavigation() => Padding(
-    padding: const EdgeInsets.all(12),
-    child: SizedBox(width: double.infinity, child: Wrap(
-      spacing: 8,
-      runSpacing: 4,
-      children:
-          [
-                'General',
-                'Appearance',
-                'Devices',
-                'API',
-                'Keys',
-                'Tools',
-                'Instructions',
-              ]
-              .map(
-                (name) => ChoiceChip(
-                  showCheckmark: false,
-                  label: Text(name),
-                  selected: category == name,
-                  onSelected: (_) => setState(() => category = name),
-                ),
-              )
-              .toList(),
-    )),
-  );
 }

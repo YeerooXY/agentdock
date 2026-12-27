@@ -72,7 +72,8 @@ void main() {
       expect(find.text('Meshy'), findsOneWidget);
       expect(
         find.text('On your PC: Open Settings → Tools & skills and review Meshy.'),
-        findsOneWidget,
+        // Nothing is left to do for a connected tool.
+        status == 'Connected' ? findsNothing : findsOneWidget,
       );
       expect(
         find.text('Connection refused'),
@@ -154,7 +155,8 @@ void main() {
       final c = SettingsDock();
       addTearDown(c.dispose);
       await showTools(tester, c, {'tools': <dynamic>[]});
-      expect(find.text('Tools'), findsOneWidget);
+      // The page around it carries the title.
+      expect(find.text('Tools'), findsNothing);
       expect(find.text('None configured.'), findsOneWidget);
       expect(find.text('Waiting for you'), findsNothing);
       expect(

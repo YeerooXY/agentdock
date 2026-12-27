@@ -54,6 +54,7 @@ Known hints that were left: the console grid has many controls on one screen. Re
 
 ## The Android app
 
+- 27 December 2026: Settings became one list, and each row opens its own page. The list and its nine pages were drawn at 360 x 740, with 1.4 times larger text and at 780 x 360, the list also in Inferno, Arctic, Redline and Void. `mobile/test/settings_page_test.dart` opens every page at 320 x 640, with text twice as large and on its side, and goes through the list with Tab and Enter. This version of Settings has not run on an emulator or a phone yet.
 - Widget tests cover every page at 360 x 740, with 1.4 times larger text and at 780 x 360 on its side. They ran on a PC, without a phone.
 - Three checks ran with the release build of the app on an emulator with Android 15 and the real app on the PC. `scripts/phone-emulator-check.cjs`: pairing, documentation, PDF, sharing and choices with pictures. `scripts/phone-account-check.cjs`: what each account has left and three account switches, after which the chat goes on. `scripts/phone-question-check.cjs`, with the installed Claude Code and Codex: the chat while an agent works and afterwards, and requests, questions and plans that were read in full and answered.
 - An update from preview 66 kept the paired PC and the settings of the app.

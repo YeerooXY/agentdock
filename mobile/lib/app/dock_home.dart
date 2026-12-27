@@ -33,6 +33,7 @@ import '../features/previews/chat_preview_page.dart';
 import '../pair_page.dart';
 import '../projects_page.dart';
 import '../settings_page.dart';
+import '../usage_page.dart';
 import '../terminal_keys.dart';
 import 'home_chrome.dart';
 import '../update_panel.dart';
@@ -338,7 +339,7 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
       builder: (ctx) => AlertDialog(
         title: const Text('Turn on alerts?'),
         content: const Text(
-          'Get a notification when a console is ready or needs you. Your phone stays connected to this PC, which uses extra battery. Change this later in Settings → Stay connected.',
+          'Get a notification when a console is ready or needs you. Your phone stays connected to this PC, which uses extra battery. Change this later in Settings → Notifications.',
         ),
         actions: [
           TextButton(
@@ -409,7 +410,8 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
               if (c.supports('tasks.actions') ||
                   (c.state['tasks'] as List? ?? const []).isNotEmpty)
                 TasksButton(client: c),
-              ConsoleMoreMenu(
+              // Previews and Reconnect are in this menu on every other page.
+              if (page != HomePages.settings) ConsoleMoreMenu(
                 client: c,
                 consoleItems: page == HomePages.console && !overviewShown,
                 current: overviewShown ? null : current,
@@ -463,10 +465,9 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
                             unawaited(run(() => c.setStreaming(true)));
                           },
                         )
-                      : SettingsPage(
-                          client: c,
-                          usageOnly: page == HomePages.usage,
-                        ),
+                      : page == HomePages.usage
+                      ? UsagePage(client: c)
+                      : SettingsPage(client: c),
                 ),
               ],
             ),

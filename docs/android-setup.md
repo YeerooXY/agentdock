@@ -19,13 +19,13 @@ The phone stays paired through restarts and updates. It must be paired again whe
 
 ## Several PCs and phones
 
-- **Add a PC:** on the phone, **Settings → Devices → Add computer**, then scan that PC's code. Switch between them in the same place. Each one keeps working while you look at another.
+- **Add a PC:** on the phone, tap the PC at the top of **Settings**, then **Add computer**, then scan that PC's code. Switch between them in the same place. Each one keeps working while you look at another.
 - **Rename:** the PC's name is on the first page of **Connect a phone**. The pencil beside **This phone** changes the phone's name.
 - **Forget a PC:** its menu on the phone. Also remove the phone on that PC.
 
 ## Alerts
 
-After pairing, the app asks whether to turn alerts on. Later, use **Settings → General → Stay connected**. The app then keeps one connection to the selected PC and shows a permanent notification with **Stop alerts**. Alerts come straight from your PC, without a cloud service.
+After pairing, the app asks whether to turn alerts on. Later, use **Settings → Notifications → Stay connected**. The app then keeps one connection to the selected PC and shows a permanent notification with **Stop alerts**. Alerts come straight from your PC, without a cloud service.
 
 Android can delay them to save battery. If alerts arrive late, exclude Paddock from battery saving in Android's settings.
 
@@ -37,7 +37,7 @@ An older setup over Wi-Fi or a router port turns itself off and says so in the p
 
 ## Update
 
-On the phone, open **Settings → General → Updates**. The app compares the download with the checksum in the release and then opens Android's installer. Do not uninstall the old version first, or you have to pair again.
+On the phone, open **Settings → App update**. The app compares the download with the checksum in the release and then opens Android's installer. Do not uninstall the old version first, or you have to pair again.
 
 ## Your data
 

@@ -41,7 +41,7 @@ The **More options (⋮)** menu itself lists the accounts of the console and:
 - **Show terminal** or **Show chat**.
 - **Type directly in terminal:** explicitly opens the keyboard for terminal interaction. Touching or scrolling output dismisses it; scrolling never requests keyboard focus.
 - **Close console:** asks before stopping that console.
-- **App & connection:** previews, app updates and **Reconnect**.
+- **App & connection:** previews, app updates and **Reconnect**. This menu is on every page except Settings.
 
 In the reply box, **+ → Files** inserts a relative path into the draft. It does not upload the file. **+ → Image** opens Android's image picker, uploads the selected image to the local console's project and inserts its path. Send submits the draft. The thumbnail shortcut attaches the latest image accessible through Android photo permissions, regardless of folder or age. Photo access is requested only after tapping it; denied access opens the image picker. Nothing is uploaded automatically. Upload limits and SSH restrictions remain unchanged.
 
@@ -87,7 +87,7 @@ Each action sends one input to the original console. Controls stop after switchi
 
 Usage shows remaining allowance separately for each account window, with provider icons/colors, reset times and refresh. Missing values remain Unknown and stale readings stay marked. Once the account of a console has 10% or less left, a card above the message box offers **Switch to** another account and **Use another agent**. It can be closed and comes back when the account is used up. A reset time alone never refills the meter. Claude supplies subscription usage through its status-line callback, normally after a response; signing in alone does not produce usage percentages. API amounts remain estimated spending.
 
-**Usage** shows account allowances and API estimates. **Settings → Devices** manages computers and phone names. **Settings → General → Stay connected** turns on alerts and shows a permanent Android notification. Power saving can delay them. **Settings → Appearance** controls text size. The API, Keys, Tools and Instructions categories show the selected PC's configuration; edit those settings on the PC. Key values and connection bindings stay on the PC. [Android setup](android-setup.md).
+**Usage** shows account allowances and API estimates. The PC at the top of **Settings** opens the computers and the phone's name. **Settings → Notifications → Stay connected** turns on alerts and shows a permanent Android notification. Power saving can delay them. **Settings → Appearance** controls text size. Tools, Models, Saved keys and Instructions show the selected PC's configuration; edit those settings on the PC. Key values and connection bindings stay on the PC. [Android setup](android-setup.md).
 
 ## Verification
 

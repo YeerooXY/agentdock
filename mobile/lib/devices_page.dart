@@ -1,15 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'connection_panel.dart';
 import 'dock_client.dart';
 import 'dock_style.dart';
 import 'saved_devices.dart';
 import 'pair_page.dart';
-
-Future<void> openDevices(BuildContext context, DockClient client) =>
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => DevicesPage(client: client)),
-    );
 
 class DevicesPage extends StatefulWidget {
   final DockClient client;
@@ -185,6 +180,15 @@ class _DevicesPageState extends State<DevicesPage> {
                 ),
               );
             }),
+            if (c.pairing != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: OutlinedButton.icon(
+                  onPressed: () => openConnection(context, c),
+                  icon: const Icon(Icons.link),
+                  label: const Text('PC address'),
+                ),
+              ),
             FilledButton.icon(
               onPressed: busy
                   ? null
@@ -196,6 +200,13 @@ class _DevicesPageState extends State<DevicesPage> {
                     ),
               icon: const Icon(Icons.add),
               label: const Text('Add computer'),
+            ),
+            const Padding(
+              padding: EdgeInsets.only(top: 20),
+              child: Text(
+                'To end this phone’s access, remove it on the PC under Settings, Devices.',
+                style: TextStyle(color: muted, height: 1.5),
+              ),
             ),
             if (error.isNotEmpty)
               Padding(

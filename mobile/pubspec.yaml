@@ -25,6 +25,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/textures/
+    - assets/settings-pc.webp
     - assets/providers/openai.png
     - assets/providers/claude.png
     - assets/providers/cursor.png

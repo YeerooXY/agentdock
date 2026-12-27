@@ -19,6 +19,12 @@ List<int>? versionParts(String value) {
   ];
 }
 
+/// "Preview 68" for 0.6.0-preview.68. Any other version stays as it is.
+String shortVersion(String version) {
+  final preview = RegExp(r'-preview\.(\d+)$').firstMatch(version);
+  return preview == null ? version : 'Preview ${preview[1]}';
+}
+
 bool isNewer(String a, String b) {
   final x = versionParts(a), y = versionParts(b);
   if (x == null || y == null) return false;
@@ -342,7 +348,7 @@ class UpdatesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('App updates')),
+    appBar: AppBar(title: const Text('App update')),
     body: const SafeArea(
       child: SingleChildScrollView(
         padding: EdgeInsets.all(24),
@@ -411,10 +417,6 @@ class _UpdatePanelState extends State<UpdatePanel> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Updates',
-            style: TextStyle(fontSize: 18, color: Color(0xff9cbfff)),
-          ),
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 10),
             child: Text(

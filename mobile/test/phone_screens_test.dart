@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:agent_dock_mobile/console_drafts.dart';
+import 'package:agent_dock_mobile/console_theme.dart';
 import 'package:agent_dock_mobile/main.dart';
 
 import 'preview_pictures.dart';
@@ -580,11 +581,31 @@ void main() {
       await page(Icons.bar_chart_rounded);
       await shot('usage');
       await page(Icons.settings_outlined);
+      await pictures();
       await shot('settings');
-      for (final category in ['Appearance', 'Devices', 'API', 'Keys', 'Tools', 'Instructions']) {
-        await tester.tap(find.widgetWithText(ChoiceChip, category));
-        await shot('settings-${category.toLowerCase()}');
+      for (final theme in ['fiery', 'icy', 'redline', 'void']) {
+        await busy.setConsoleAppearance(busy.appearance.copyWith(themeId: theme));
+        expect(busy.appearance.theme.id, theme);
+        await tester.pumpAndSettle();
+        await shot('settings-$theme');
       }
+      await busy.setConsoleAppearance(const ConsoleAppearance());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Connected'));
+      await shot('settings-devices');
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      for (final row in ['Appearance', 'Notifications', 'Mobile data', 'App update', 'Tools', 'Models', 'Saved keys', 'Instructions']) {
+        await tester.scrollUntilVisible(find.text(row), 120, scrollable: find.byType(Scrollable).first);
+        await tester.ensureVisible(find.text(row));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(row));
+        await shot('settings-${row.toLowerCase().replaceAll(' ', '-')}');
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+      }
+      await tester.drag(find.byType(ListView), const Offset(0, -2000));
+      await shot('settings-end');
       busy.connected = false;
       busy.status = 'PC is offline. Trying again.';
       busy.notifyListeners();

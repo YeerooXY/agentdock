@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:agent_dock_mobile/account_usage.dart';
 import 'package:agent_dock_mobile/dock_client.dart';
-import 'package:agent_dock_mobile/settings_page.dart';
+import 'package:agent_dock_mobile/usage_page.dart';
 
 class UsageClient extends DockClient {
   Map<String, dynamic> usage = {
@@ -64,7 +64,7 @@ Future<void> showUsage(
       theme: ThemeData.dark(),
       home: MediaQuery(
         data: MediaQueryData(textScaler: TextScaler.linear(scale)),
-        child: Scaffold(body: SettingsPage(client: client, usageOnly: true)),
+        child: Scaffold(body: UsagePage(client: client)),
       ),
     ),
   );

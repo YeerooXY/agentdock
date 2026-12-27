@@ -96,7 +96,7 @@ ThemeData buildDockTheme() {
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: const Color(0xff090a11),
-      indicatorColor: const Color(0xff2b2847),
+      indicatorColor: blue.withValues(alpha: .24),
       indicatorShape: control,
     ),
     badgeTheme: const BadgeThemeData(
