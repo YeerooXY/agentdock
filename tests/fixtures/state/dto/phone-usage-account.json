@@ -106,6 +106,7 @@
     "label": "Claude",
     "hasUsage": true,
     "inUse": true,
+    "plan": "Max",
     "check": {
       "status": "stale",
       "stale": true,

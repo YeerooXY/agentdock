@@ -43,25 +43,27 @@ class ConsoleCommands {
         ),
       );
 
-  /// Opens the new-console sheet and creates the console on the same PC and
+  /// Opens the new-console page and creates the console on the same PC and
   /// connection. [onCreated] receives the new console's ID.
   Future<void> create(
     BuildContext context, {
     String? projectId,
     required Future<void> Function(String id, bool chooseModel) onCreated,
   }) async {
-    final pc = client.activePC, generation = client.generation;
+    final pc = client.activePC;
+    releaseInput();
+    final value = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => NewConsolePage(client: client, projectId: projectId),
+      ),
+    );
+    // The page reads its lists again after each reconnect to the same PC.
+    final generation = client.generation;
     bool sameConnection() =>
         client.connected &&
         client.activePC == pc &&
         client.generation == generation;
-    releaseInput();
-    final value = await showModalBottomSheet<Map<String, dynamic>>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (_) => NewConsoleSheet(client: client, projectId: projectId),
-    );
     if (value == null || !context.mounted || !sameConnection()) return;
     await run(() async {
       final session = await client.request('console.create', value);

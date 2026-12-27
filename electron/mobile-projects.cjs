@@ -17,6 +17,7 @@ function readProjects(sessions, id, detail = false) {
   if (!detail) return store.list().filter(p => p.status !== 'archived').map(p => summary(p, sessions));
   const project = typeof id === 'string' ? store.get(id) : null;
   if (!project || project.status === 'archived') throw new Error('Project not found or archived.');
-  return summary(project, sessions);
+  const { picture, banner } = project;
+  return { ...summary(project, sessions), ...(picture ? { picture } : {}), ...(banner ? { banner } : {}) };
 }
 module.exports = { available, readProjects };

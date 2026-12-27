@@ -49,7 +49,10 @@ function mobileConsoleCommands(h) {
         await prepareWorktree(launch, worktrees, h.defaults().cwd);
       }
       const { accountId, ...options } = launch;
-      return h.sessions.create(options, accountId ? { accountId } : undefined);
+      const session = await h.sessions.create(options, accountId ? { accountId } : undefined);
+      // The project list starts with the project opened last.
+      if (options.projectId) h.sessions.projects.markOpened?.(options.projectId);
+      return session;
     },
     'console.continue': async (client, payload) => {
       const session = currentManagedSession(h, client, payload);

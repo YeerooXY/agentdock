@@ -15,6 +15,23 @@ function projectPicture(value) {
     png.readUInt32BE(16) !== 128 || png.readUInt32BE(20) !== 128) throw new Error('Choose a valid project picture.');
   return value;
 }
+// The image behind a project's row on the phone: a JPEG of exactly 960 x 180.
+const jpegPrefix = 'data:image/jpeg;base64,';
+function jpegSize(bytes) {
+  for (let at = 2; at + 9 < bytes.length && bytes[at] === 0xff;) {
+    const marker = bytes[at + 1];
+    if (marker >= 0xc0 && marker <= 0xc2) return [bytes.readUInt16BE(at + 7), bytes.readUInt16BE(at + 5)];
+    at += 2 + bytes.readUInt16BE(at + 2);
+  }
+  return [];
+}
+function projectBanner(value) {
+  if (value === '') return '';
+  if (typeof value !== 'string' || value.length > 60_000 || !value.startsWith(jpegPrefix)) throw new Error('Choose a valid row image.');
+  const encoded = value.slice(jpegPrefix.length), jpeg = Buffer.from(encoded, 'base64'), [width, height] = jpegSize(jpeg);
+  if (jpeg.toString('base64') !== encoded || jpeg[0] !== 0xff || jpeg[1] !== 0xd8 || width !== 960 || height !== 180) throw new Error('Choose a valid row image.');
+  return value;
+}
 function projectColor(color, id) {
   const saved = normalizedColor(color);
   if (saved) return saved;
@@ -53,7 +70,7 @@ class Projects extends EventEmitter {
       ...project, colorMigrated: true, ...(replacements.has(project.id) ? { color: replacements.get(project.id) } : {})
     }));
   }
-  list({ pictures = false } = {}) { return this.items.map(item => this.brief(item.id, { picture: pictures })).sort(compareProjects); }
+  list({ pictures = false, banners = false } = {}) { return this.items.map(item => this.brief(item.id, { picture: pictures, banner: banners })).sort(compareProjects); }
   get(id) { return this.items.find(x => x.id === id); }
   forFolder(folderPath) {
     if (!folderPath) return null;
@@ -66,6 +83,20 @@ class Projects extends EventEmitter {
   markOpened(id) {
     const project = this.get(id);
     if (project) this.commit([{ ...project, lastOpenedAt: Date.now() }, ...this.items.filter(item => item !== project)]);
+  }
+  star(id, starred) {
+    const project = this.get(id); if (!project) throw new Error('Project not found.');
+    if (typeof starred !== 'boolean') throw new Error('Choose whether the project is a favourite.');
+    this.commit(this.items.map(item => item === project ? { ...item, starred } : item));
+  }
+  /** Pictures change from the phone without moving the project in the list. */
+  look(id, { picture, banner }) {
+    const project = this.get(id); if (!project) throw new Error('Project not found.');
+    const next = { ...project };
+    if (picture !== undefined) next.picture = projectPicture(picture);
+    if (banner !== undefined) next.banner = projectBanner(banner);
+    for (const key of ['picture', 'banner']) if (!next[key]) delete next[key];
+    this.commit(this.items.map(item => item === project ? next : item));
   }
   save(raw) {
     const before = raw.id ? this.get(raw.id) : null;
@@ -101,12 +132,14 @@ class Projects extends EventEmitter {
     return this.store({ ...project, knowledgeMode: mode, updatedAt: Date.now() });
   }
   remove(id) { if (!this.get(id)) throw new Error('Project not found.'); this.commit(this.items.filter(x => x.id !== id)); }
-  brief(id, { picture = false } = {}) {
+  brief(id, { picture = false, banner = false } = {}) {
     const item = this.get(id); if (!item) return null;
     return { id: item.id, name: item.name, category: item.category || '', color: projectColor(item.color, item.id), status: item.status || 'active',
       folders: item.folders, knowledgeMode: item.knowledgeMode || 'inherit', createdAt: item.createdAt, updatedAt: item.updatedAt,
+      ...(item.starred ? { starred: true } : {}),
       ...(item.lastOpenedAt != null ? { lastOpenedAt: item.lastOpenedAt } : {}),
-      ...(picture && item.picture ? { picture: item.picture } : {}) };
+      ...(picture && item.picture ? { picture: item.picture } : {}),
+      ...(banner && item.banner ? { banner: item.banner } : {}) };
   }
   launch(raw) {
     if (!raw?.projectId) return { ...raw, projectId: null };

@@ -24,7 +24,11 @@ The header contains the harness icon, chat name and dropdown, status dot, monito
 
 The compact message pill stays open beneath the terminal and grows within the existing height limit. Terminal keys, attachments, model/effort and dictation sit beside it. The latest-image shortcut sits inside its right edge, with Send beside the pill. Switching consoles restores that console’s draft, caret and reading position without opening the keyboard.
 
-Tap the chat name to switch consoles or choose **New console**. New consoles can use a saved project, project subfolder and installed harness. Project selection needs a PC version that advertises that capability; older hosts explain the required update.
+Tap the chat name to switch consoles or choose **New console**. It shows every signed-in account with its plan and limits. Tap an account, then a project. Paddock names the console after its work.
+
+- Favourite projects come first, then the ones opened last. The star needs the same version on the PC.
+- Hold a project to change its picture and the image behind its row. The project's own page has a button for this too.
+- **Options**, at the top right of the project list, holds the model and an isolated worktree.
 
 ## Text, files and links
 

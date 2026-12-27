@@ -34,26 +34,36 @@ class WorktreeDock extends FakeDock {
 }
 
 void main() {
-  testWidgets('worktree switch follows the selected repository root and resets', (tester) async {
+  testWidgets('a worktree opens only in a repository root', (tester) async {
     final client = WorktreeDock();
     addTearDown(client.dispose);
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: NewConsoleSheet(client: client))));
+    Map<String, dynamic>? result;
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) => FilledButton(
+      onPressed: () async => result = await Navigator.push(context, MaterialPageRoute(builder: (_) => NewConsolePage(client: client))),
+      child: const Text('New'),
+    ))));
+    await tester.tap(find.text('New'));
     await tester.pumpAndSettle();
-    expect(find.text('Isolated worktree'), findsOneWidget);
-    expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isFalse);
+    await tester.tap(find.text('PC default'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Options'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Isolated worktree'));
     await tester.pumpAndSettle();
     expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isTrue);
-    await tester.tap(find.text('No project (default folder)'));
+    await tester.tapAt(const Offset(4, 4));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Project').last);
+    await tester.tap(find.text('Project'));
     await tester.pumpAndSettle();
-    expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isFalse);
+    await tester.tap(find.text('Subfolder'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Project is not a Git repository'), findsOneWidget);
+    expect(result, isNull);
+    await tester.tap(find.text('Project'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Root'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Subfolder').last);
-    await tester.pumpAndSettle();
-    expect(find.text('Isolated worktree'), findsNothing);
+    expect(result, {'name': '', 'projectId': 'p', 'folderIndex': 0, 'chooseModel': false, 'worktree': true});
   });
 
   testWidgets('worktree badge appears in overview, switcher and selected header', (tester) async {

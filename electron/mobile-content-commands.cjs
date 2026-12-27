@@ -22,6 +22,16 @@ function mobileContentCommands(h) {
       if (payload.opened === true) h.sessions.projects.markOpened?.(payload.id);
       return h.knowledge ? { ...value, workspace: true, knowledge: { mode: h.knowledge.enabled(payload.id) ? h.knowledge.automatic(payload.id) ? 'automatic' : 'read' : 'off', ...(h.knowledge.enabled(payload.id) && typeof h.knowledge.state === 'function' ? { application: h.knowledge.state(payload.id) } : {}), items: [], status: 'idle' } } : value;
     },
+    'projects.look': async (_client, payload) => {
+      mobileProjects.readProjects(h.sessions, payload.id, true);
+      if (typeof h.sessions.projects.look !== 'function') throw new Error('Update Paddock on your PC to change project pictures.');
+      h.sessions.projects.look(payload.id, { picture: payload.picture, banner: payload.banner }); return true;
+    },
+    'projects.star': async (_client, payload) => {
+      mobileProjects.readProjects(h.sessions, payload.id, true);
+      if (typeof h.sessions.projects.star !== 'function') throw new Error('Update Paddock on your PC to keep favourites.');
+      h.sessions.projects.star(payload.id, payload.starred); return true;
+    },
     ...workspace.documentCommands(h),
     'projects.knowledge': async (_client, payload) => workspace.knowledge(h, payload.id, payload),
     'projects.knowledge.read': async (_client, payload) => { workspace.project(h, payload.id); if (!h.knowledge?.enabled(payload.id)) throw Error('Documentation is off for this project.'); return h.knowledge.read(payload.id, { ids: payload.ids, revision: payload.revision, maxBytes: 64000 }); },

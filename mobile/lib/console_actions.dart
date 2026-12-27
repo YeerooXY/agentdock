@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'dock_client.dart';
 import 'dock_style.dart';
 
-export 'features/console/new_console_sheet.dart';
+export 'features/console/new_console_page.dart';
 
 class ConsoleFilesSheet extends StatefulWidget {
   final DockClient client;

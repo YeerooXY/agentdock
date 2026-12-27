@@ -13,8 +13,8 @@ function consoleChoices(sessions, defaults) {
     defaultProvider: defaults.provider || '',
     defaultFolder: defaults.cwd || '',
     agents: catalog.map(({ id, name }) => ({ id, name, installed: installed.has(id), consoleFeatures: consoleFeaturesFor(id), accounts: readyAccounts(sessions, id).map(({ id, label }) => ({ id, label })) })),
-    projects: (sessions.projects?.list() || []).filter(x => x.status !== 'archived')
-      .map(({ id, name, color, folders }) => ({ id, name, color, folders: folders.map(({ label, path }) => ({ label, path })) })),
+    projects: (sessions.projects?.list({ pictures: true, banners: true }) || []).filter(x => x.status !== 'archived')
+      .map(({ id, name, color, picture, banner, starred, lastOpenedAt, updatedAt, folders }) => ({ id, name, color, ...(picture ? { picture } : {}), ...(banner ? { banner } : {}), starred: starred === true, openedAt: lastOpenedAt ?? updatedAt ?? null, folders: folders.map(({ label, path }) => ({ label, path })) })),
     hosts: sessions.ssh?.listMobile() || [],
   };
 }

@@ -335,16 +335,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('New console'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('No project (default folder)'));
+    await tester.tap(find.text('Claude Code').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Game project').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Client'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Server').last);
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Open'));
-    await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
     final created = c.actions.singleWhere(
       (x) => x['method'] == 'console.create',

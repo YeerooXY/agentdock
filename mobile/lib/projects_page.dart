@@ -8,6 +8,8 @@ import 'agent_identity.dart';
 import 'console_state.dart';
 import 'dock_client.dart';
 import 'dock_style.dart';
+import 'features/console/project_choice.dart';
+import 'features/console/project_look.dart';
 import 'tasks_page.dart';
 import 'features/projects/documentation.dart';
 import 'features/projects/documentation_page.dart';
@@ -19,7 +21,7 @@ class ProjectsPage extends StatefulWidget {
   final DockClient client;
   final VoidCallback onConsoleSelected;
 
-  /// Opens the new-console sheet for a project.
+  /// Opens the new-console page for a project.
   final ValueChanged<String>? onNewConsole;
   const ProjectsPage({
     super.key,
@@ -281,7 +283,24 @@ class _ProjectsPageState extends State<ProjectsPage> {
         .where((task) => taskRunning(task) || taskNeedsAttention(task))
         .toList();
     return [
-      projectTitle(project),
+      Row(
+        children: [
+          Expanded(child: projectTitle(project)),
+          if (client.supports('projects.look'))
+            IconButton(
+              tooltip: 'Change the pictures of ${project['name']}',
+              onPressed: client.connected
+                  ? () => showProjectLook(
+                      context,
+                      client,
+                      ProjectChoice(Map<String, dynamic>.from(project)),
+                      onChanged: load,
+                    )
+                  : null,
+              icon: const Icon(Icons.image_outlined),
+            ),
+        ],
+      ),
       Text(statuses[project['status']] ?? '${project['status']}'),
       if (canReadDocumentation(client)) ...[
         const SizedBox(height: 14),

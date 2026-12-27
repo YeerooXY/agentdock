@@ -83,6 +83,7 @@ function phoneUsageAccounts(usage) {
       : limits.filter(row => (row.accountId || `${row.provider}:default`) === account.id);
     return {
       id: account.id, provider: account.provider || '', label: account.label || '', hasUsage: !!account.hasUsage, inUse: !!account.inUse,
+      plan: text(readings.find(row => row.plan)?.plan),
       check: check ? { status: 'unchecked', stale: false, staleReason: null, message: '', observedAt: null, ...pick(check, checkFields) } : null,
       windows: readings.flatMap(row => (row.windows || []).map(window => ({ usedPercent: null, resetsAt: null, ...pick(window, windowFields), observedAt: row.observedAt ?? null }))),
     };

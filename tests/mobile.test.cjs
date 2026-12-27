@@ -386,6 +386,70 @@ test('mobile launch chooses an installed agent once without changing PC defaults
   assert.equal(created.length, 1);
 });
 
+test('phone keeps favourites and a new console moves its project to the front', async t => {
+  const f = await fixture(t), paired = (await f.pair()).data;
+  const c = client(f, paired.token); await once(c.ws, 'open');
+  t.after(() => c.ws.close());
+  const { Projects } = require('../electron/projects.cjs'), store = new Projects(f.root);
+  const picture = 'data:image/png;base64,AAAA';
+  store.items = [
+    { id: 'new', name: 'New', color: '#89b4ff', status: 'active', folders: [{ path: f.root }], updatedAt: 20 },
+    { id: 'old', name: 'Old', color: '#f19cda', status: 'active', folders: [{ path: f.root }], updatedAt: 10, picture },
+    { id: 'gone', name: 'Gone', color: '#8bd6b0', status: 'archived', folders: [{ path: f.root }], updatedAt: 5 },
+  ];
+  f.sessions.projects = store;
+  f.sessions.cliSetup = { snapshot: () => [{ id: 'claude', installed: true }] };
+  f.m.getDefaults = () => ({ provider: 'claude', cwd: f.root });
+  f.sessions.create = () => ({ id: 'made' });
+  const listed = async () => (await c.call('console.agents')).projects.map(({ id, starred, openedAt }) => ({ id, starred, openedAt }));
+  assert.ok((await c.call('state')).capabilities.includes('projects.star'));
+  assert.deepEqual(await listed(), [{ id: 'new', starred: false, openedAt: 20 }, { id: 'old', starred: false, openedAt: 10 }]);
+  assert.equal((await c.call('console.agents')).projects[1].picture, picture);
+  await c.call('projects.star', { id: 'old', starred: true });
+  assert.deepEqual((await listed()).map(x => [x.id, x.starred]), [['new', false], ['old', true]], 'a favourite keeps its date and place');
+  assert.equal(new Projects(f.root).get('old').starred, true, 'saved on disk');
+  await c.call('projects.star', { id: 'old', starred: false });
+  assert.equal((await listed())[1].starred, false);
+  for (const payload of [{ id: 'gone', starred: true }, { id: 'missing', starred: true }, { id: 'old', starred: 'yes' }]) await assert.rejects(c.call('projects.star', payload));
+  await c.call('console.create', { agent: 'claude', projectId: 'old' });
+  assert.equal((await listed())[0].id, 'old');
+  await c.call('console.create', { agent: 'claude' });
+});
+
+test('phone changes a project picture and row image without moving the project', async t => {
+  const f = await fixture(t), paired = (await f.pair()).data;
+  const c = client(f, paired.token); await once(c.ws, 'open');
+  t.after(() => c.ws.close());
+  const { Projects } = require('../electron/projects.cjs'), store = new Projects(f.root);
+  store.items = [
+    { id: 'new', name: 'New', color: '#89b4ff', status: 'active', folders: [{ path: f.root }], updatedAt: 20 },
+    { id: 'old', name: 'Old', color: '#f19cda', status: 'active', folders: [{ path: f.root }], updatedAt: 10 },
+  ];
+  f.sessions.projects = store;
+  f.m.getDefaults = () => ({ provider: 'claude', cwd: f.root });
+  const jpeg = (width, height) => {
+    const bytes = Buffer.from('ffd8ffe000040000ffc0000b080000000001011100ffd9', 'hex');
+    bytes.writeUInt16BE(height, 13); bytes.writeUInt16BE(width, 15);
+    return 'data:image/jpeg;base64,' + bytes.toString('base64');
+  };
+  const png = Buffer.alloc(33); Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex').copy(png); png.writeUInt32BE(128, 16); png.writeUInt32BE(128, 20);
+  const picture = 'data:image/png;base64,' + png.toString('base64'), banner = jpeg(960, 180);
+  assert.ok((await c.call('state')).capabilities.includes('projects.look'));
+  await c.call('projects.look', { id: 'old', banner });
+  await c.call('projects.look', { id: 'old', picture });
+  const listed = (await c.call('console.agents')).projects;
+  assert.deepEqual(listed.map(x => x.id), ['new', 'old']);
+  assert.equal(listed[1].banner, banner); assert.equal(listed[1].picture, picture);
+  assert.equal((await c.call('projects.detail', { id: 'old' })).banner, banner);
+  assert.equal(store.list({ pictures: true })[1].banner, undefined, 'the desktop state stays small');
+  assert.doesNotMatch(store.summary('old'), /base64/);
+  for (const bad of [jpeg(961, 180), jpeg(180, 960), 'data:image/svg+xml;base64,AAAA', 'data:image/jpeg;base64,AAAA', banner + ' ', 7]) await assert.rejects(c.call('projects.look', { id: 'old', banner: bad }), /row image/);
+  await assert.rejects(c.call('projects.look', { id: 'missing', banner }));
+  await c.call('projects.look', { id: 'old', banner: '' });
+  assert.equal(new Projects(f.root).get('old').banner, undefined);
+  assert.equal(new Projects(f.root).get('old').picture, picture);
+});
+
 test('mobile launch starts an agent with a chosen signed-in account', async t => {
   const f = await fixture(t), paired = (await f.pair()).data;
   const c = client(f, paired.token); await once(c.ws, 'open');

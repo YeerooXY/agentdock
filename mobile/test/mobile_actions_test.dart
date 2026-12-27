@@ -240,11 +240,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('New console'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(DropdownButtonFormField<String>).first);
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Claude Code').last);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
       expect(c.actions.where((x) => x['method'] == 'console.create').single, {
         'method': 'console.create',

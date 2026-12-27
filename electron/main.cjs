@@ -720,7 +720,9 @@ app.whenReady().then(() => guardStartup(async () => {
   sessions.on('output', data => { if (window && !window.isDestroyed()) window.webContents.send('dock:output', data); });
   sessions.on('limits', value => {
     const id = limitAccountId(value);
-    if (id) saveUsage({ id }, [{ ...value, accountId: id }]);
+    // A console's own reading has no plan name; keep the one from the account service.
+    const plan = value.plan || limits.find(item => limitAccountId(item) === id)?.plan;
+    if (id) saveUsage({ id }, [{ ...value, accountId: id, ...(plan ? { plan } : {}) }]);
   });
   sessions.on('owner-message', item => workbench.previews.answered(item.consoleKey || item.id));
   sessions.on('attention', session => {

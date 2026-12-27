@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -36,6 +37,8 @@ const _accounts = [
   ('codex:default', 'codex', 'Codex'),
   ('kiro:default', 'kiro', 'Kiro'),
 ];
+
+String _banner(String name) => 'data:image/jpeg;base64,${base64Encode(File('assets/cards/$name.webp').readAsBytesSync())}';
 
 /// A PC with projects, tasks, several accounts and consoles in every state.
 class BusyDock extends FakeDock {
@@ -103,7 +106,7 @@ class BusyDock extends FakeDock {
     state = {
       'capabilities': [
         'devices.manage',
-        'projects.read', 'projects.documents', 'console.agents', 'console.manage', 'console.files', 'console.chat.v2',
+        'projects.read', 'projects.star', 'projects.look', 'projects.documents', 'console.agents', 'console.manage', 'console.files', 'console.chat.v2',
         'console.models', 'console.settings', 'console.continue', 'console.attachments', 'console.skills', 'console.question', 'code.read', 'tools.status',
         'tasks.actions', 'tasks.plan', 'tasks.stop', 'tasks.continue', 'prompts', 'image.jobs',
       ],
@@ -121,6 +124,7 @@ class BusyDock extends FakeDock {
             'id': id,
             'provider': provider,
             'label': label,
+            'plan': {'claude:default': 'max', 'claude-work': 'pro', 'claude-side': 'pro', 'codex:default': 'plus'}[id],
             'check': {'status': windows[id] == null ? 'sign-in' : 'current'},
             'windows': windows[id] ?? [],
           },
@@ -271,7 +275,7 @@ class BusyDock extends FakeDock {
       'defaultProvider': 'claude',
       'defaultFolder': r'C:\Projects\corner-shop',
       'projects': [
-        for (final p in projects) {...p, 'folders': [{'label': '', 'path': r'C:\Projects\corner-shop'}]},
+        for (final p in projects) {...p, 'folders': [{'label': '', 'path': r'C:\Projects\corner-shop'}], 'starred': p['id'] == 'game', 'openedAt': DateTime.now().millisecondsSinceEpoch - 86400000, if (p['id'] != 'shop') 'banner': _banner(p['id'] == 'game' ? 'sapphire' : 'ember')},
       ],
       'agents': [
         {
@@ -284,7 +288,7 @@ class BusyDock extends FakeDock {
           ],
         },
         {'id': 'codex', 'name': 'Codex', 'installed': true},
-        {'id': 'antigravity', 'name': 'Google Antigravity', 'installed': true},
+        {'id': 'antigravity', 'name': 'Antigravity', 'installed': true},
         {'id': 'kiro', 'name': 'Kiro', 'installed': true, 'accounts': [{'id': 'kiro:default', 'label': 'Kiro'}]},
         {'id': 'cursor', 'name': 'Cursor', 'installed': false},
       ],
@@ -563,8 +567,36 @@ void main() {
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('New console').last);
       await tester.tap(find.text('New console').last);
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        for (final element in find.byType(Image).evaluate().toList()) {
+          await precacheImage((element.widget as Image).image, element);
+        }
+      });
       await shot('new-console');
+      await tester.scrollUntilVisible(find.text('Antigravity'), 300, scrollable: find.byType(Scrollable).last);
+      await shot('new-console-end');
+      await tester.scrollUntilVisible(find.text('Work'), -300, scrollable: find.byType(Scrollable).last);
+      await tester.ensureVisible(find.text('Work'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Work'));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        for (final element in find.byType(Image).evaluate().toList()) {
+          await precacheImage((element.widget as Image).image, element);
+        }
+      });
+      await shot('new-console-project');
+      await tester.longPress(find.text('Harbour game'));
+      await shot('project-look');
       await dismiss();
+      await tester.tap(find.byTooltip('Options'));
+      await shot('new-console-options');
+      await dismiss();
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
       await page(Icons.folder_outlined);
       await shot('projects');
       await tester.tap(find.text('Corner shop'));
