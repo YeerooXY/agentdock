@@ -33,6 +33,8 @@ const commonRuntime = Object.freeze({
   resumePromptAnswer: () => null,
   resumeModel: async ({ source }) => source.modelId || source.model || null,
   resumePath: () => null,
+  // Whether the open question is about this chat, so a setup console would never show it.
+  asksPerChat: () => false,
   // The model that the screen of a running console names, as one of the listed models, or null.
   currentModel: () => null,
   // The terminal in which a replacement starts and is checked, before it takes over the console.

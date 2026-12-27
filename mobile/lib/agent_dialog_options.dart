@@ -219,7 +219,11 @@ bool _goesOn(AgentScreen screen, int row, int column, int? labelStyle) =>
     screen.wrapsAbove(row) &&
     screen.styleAt(row, column) == labelStyle &&
     !screen.rows[row - 1].trimRight().endsWith('…') &&
-    _lowerCase.hasMatch(screen.rows[row].trim());
+    (_lowerCase.hasMatch(screen.rows[row].trim()) ||
+        // "Exit Claude Code" and "Copy to A.Person@example.com and continue".
+        _claude.hasMatch(screen.rows[row - 1].trimRight()) &&
+            _code.hasMatch(screen.rows[row].trim()) ||
+        _address.hasMatch(screen.rows[row].trim()));
 
 /// The options in [block]; empty for check boxes Paddock cannot drive, null
 /// when the rows are not a list of choices.

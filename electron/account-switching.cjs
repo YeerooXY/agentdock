@@ -285,8 +285,9 @@ class AccountSwitching {
         const targetDraft = opened?.draft ?? await this.captureStagedDraft(stageSession);
         if (targetDraft === null) {
           // The console opens with the question, unless a draft has to go into the message box behind it.
-          if (draft !== '' || strategy.stageFailure({ screen: await screenText(stageSession), targetLabel: target.label })) {
-            throw new Error(settingsSelection ? `${strategy.label} asks a question first. Send or clear your draft, then try again.` : setupNeeded(target.label, 'asks a question first'));
+          const screen = await screenText(stageSession);
+          if (draft !== '' || strategy.stageFailure({ screen, targetLabel: target.label })) {
+            throw new Error(settingsSelection || strategy.asksPerChat(screen) ? `${settingsSelection ? strategy.label : target.label} asks a question first. Send or clear your draft, then try again.` : setupNeeded(target.label, 'asks a question first'));
           }
         } else {
           strategy.checkDraft(targetDraft, 'target', { hasClaudeEditorContext });
@@ -320,7 +321,8 @@ class AccountSwitching {
         h.emit('changed');
         h.emit('output', { id, launchId: stageSession.launchId, data: stageSession.buffer, sequence: stageSession.sequence, reset: true });
         try { source.terminal.kill(); } catch {}
-        staged = publicSession(stageSession);
+        // The console opened with a question, so the chat goes on only after its answer.
+        staged = { ...publicSession(stageSession), ...(targetDraft === null ? { asks: true } : {}) };
       } catch (error) {
         const stageSession = stageLaunchId && h.pendingStages.get(stageLaunchId);
         // Nobody can close a menu or answer a question in the hidden new console.

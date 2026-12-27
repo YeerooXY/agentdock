@@ -58,6 +58,8 @@ function claudeAdapter() {
     // dialog whose default choice is Resume. The composer ignores keys until it is
     // answered, so the replacement console cannot capture a draft behind it.
     resumePromptAnswer: text => /Resume\s*this\s*conversation\?/.test(text) && /[❯>]\s*1\.\s*Resume/.test(text) ? '\r' : null,
+    // Continuing shares the history with the other account. Claude Code asks for every chat, and the person decides.
+    asksPerChat: screen => /This session belongs to another account/.test(screen.replace(/\s+/g, ' ')),
     // Questions the other account must answer once. Paddock never answers them.
     // An open question ends the screen; a conversation may quote one further up.
     stageFailure({ screen, targetLabel }) {

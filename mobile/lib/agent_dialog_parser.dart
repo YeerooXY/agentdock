@@ -108,6 +108,9 @@ final _no = RegExp(r'^No\b');
 
 /// The start of a row that goes on with a sentence.
 final _lowerCase = RegExp(r'^\p{Ll}', unicode: true);
+final _claude = RegExp(r'\bClaude$');
+final _code = RegExp(r'^Code\b');
+final _address = RegExp(r'^\S+@');
 
 /// "shift+tab to approve with this feedback" under a choice.
 final _keyHint = RegExp(r'^(shift|ctrl|alt)\+\S+ to ');

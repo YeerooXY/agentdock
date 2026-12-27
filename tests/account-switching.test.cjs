@@ -28,6 +28,8 @@ function restoreEnvironment(saved) { for (const [name, value] of Object.entries(
 const startQuestion = '\x1b[1mMake auto mode your default permission mode?\x1b[22m\r\n\r\n\x1b[36m❯ Yes, set auto mode as my default permission mode\x1b[39m\r\n  No, keep manual mode\r\n\r\nenter to confirm · esc to decline\r\n';
 const resumeDialog = '\x1b[1mResume this conversation?\x1b[22m\r\nThis conversation has been inactive for 7s and is 385.2k\r\ntokens long.\r\n\x1b[36m❯ 1. Resume\x1b[39m\r\n  2. Start a new conversation\r\n';
 
+const otherAccount = 'This session belongs to another account\r\n\r\nStarted as    another account\r\nLogged in as  second@example.com\r\n\r\n\x1b[36m❯ Exit Claude Code\x1b[39m\r\n  Change login\r\n  Copy to second@example.com and continue\r\n\r\nenter to confirm · esc to exit\r\n';
+
 async function fixture(t, { model = 'gpt-5.2-codex', codexUnused = false, failResumeTarget = false, failSameResume = false, failTrustTarget = false, holdStageReady = false, deferStageSetup = false, bridgeTimeout = 12000, onEditorExit = null, claudeResumeDialog = false, claudeStartQuestion = null, claudeLines = null } = {}) {
   const root = tempRoot('paddock-account-switch-'), workspace = path.join(root, 'project');
   fs.mkdirSync(workspace);
@@ -135,7 +137,7 @@ async function fixture(t, { model = 'gpt-5.2-codex', codexUnused = false, failRe
           accountId: options.env.PADDOCK_ACCOUNT_ID, providerSessionId: threadId, model: 'claude-sonnet-4-5'
         }));
         if (options.env.CLAUDE_CONFIG_DIR) {
-          const resumed = args.includes('--resume'), question = resumed && claudeResumeDialog ? resumeDialog : resumed && claudeStartQuestion === 'at once' ? startQuestion : null;
+          const resumed = args.includes('--resume'), question = resumed && claudeResumeDialog ? resumeDialog : resumed && claudeStartQuestion === 'at once' ? startQuestion : resumed && claudeStartQuestion === 'other account' ? otherAccount : null;
           const terminal = new FakeTerminal(options, null, { initialOutput: question || claudeLines?.join('\r\n') || 'CLAUDE READY\r\n', dialog: !!question, lateDialog: resumed && claudeStartQuestion === 'late' ? startQuestion : null, lines: claudeLines }); terminals.push(terminal); return terminal;
         }
       }
@@ -935,6 +937,7 @@ test('a question the program asks at its start opens with the console and waits 
     const result = await switchTo(), current = f.sessions.items.get(result.id);
     assert.equal(result.accountId, f.secondClaude.id); assert.equal(original.terminal.killed, true);
     assert.equal(current.terminal.dialog, true, 'the question is still open');
+    assert.equal(result.asks, true, 'the notice does not say that the switch is done');
     assert.deepEqual(current.terminal.writes, claudeStartQuestion === 'late' ? ['\x07'] : [], 'no answer was typed');
     assert.match(current.buffer, /Make auto mode your default permission mode\?/);
     assert.equal(f.sessions.list().find(item => item.id === result.id).switching, false);
@@ -956,6 +959,15 @@ test('a start question keeps the console with a draft, and the message says wher
   await assert.rejects(apply(), { message: 'Claude Code asks a question first. Send or clear your draft, then try again.' });
   assert.equal(f.sessions.items.get(original.id), original); assert.equal(original.terminal.killed, false); assert.equal(original.terminal.draft, 'Claude draft');
   assert.equal(f.terminals.filter(terminal => !terminal.killed).length, 1, 'the consoles that were not used are closed');
+});
+
+test('the question whether a chat goes on in the other account is left to the person', async t => {
+  const f = await fixture(t, { claudeStartQuestion: 'other account' }), { switchTo } = await openClaude(f);
+  const result = await switchTo(), current = f.sessions.items.get(result.id);
+  assert.equal(result.asks, true); assert.deepEqual(current.terminal.writes, [], 'no answer was typed');
+  const g = await fixture(t, { claudeStartQuestion: 'other account' }), kept = await openClaude(g, 'Claude draft');
+  await assert.rejects(kept.switchTo(), { message: 'Claude Backup asks a question first. Send or clear your draft, then try again.' });
+  assert.equal(kept.original.terminal.draft, 'Claude draft'); assert.equal(kept.original.terminal.killed, false);
 });
 
 test('a new console without a message box never asks for keys in a console nobody can see', async t => {

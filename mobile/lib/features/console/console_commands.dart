@@ -340,11 +340,13 @@ class ConsoleCommands {
       return;
     }
     try {
-      await client.request(
+      final result = await client.request(
         'console.switch',
         _accountPayload(target, accountId),
       );
-      if (!context.mounted) return;
+      // The question of the other account is on the screen. A notice would
+      // cover its answers.
+      if (!context.mounted || result is Map && result['asks'] == true) return;
       final label = target.launch.switchTargets
           .where((item) => item.id == accountId)
           .firstOrNull

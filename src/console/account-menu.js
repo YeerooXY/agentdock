@@ -181,10 +181,10 @@ export function installAccountMenus({ call, toast }) {
   }, true);
   return {
     async 'account-switch'(button) {
-      const label = button.dataset.label; setBusy(button);
-      try { await call('session.switch', { id: button.dataset.id, launchId: button.dataset.launchId, targetAccountId: button.dataset.targetAccountId }); }
+      const label = button.dataset.label; let switched; setBusy(button);
+      try { switched = await call('session.switch', { id: button.dataset.id, launchId: button.dataset.launchId, targetAccountId: button.dataset.targetAccountId }); }
       finally { setBusy(button, false); }
-      toast(`Switched to ${label}.`);
+      toast(switched?.asks ? `${label} asks a question. Answer it in the console to continue.` : `Switched to ${label}.`);
     },
     async 'account-setup'(button) {
       const setup = await call('accounts.setup', { id: button.dataset.id, launchId: button.dataset.launchId, targetAccountId: button.dataset.targetAccountId });
