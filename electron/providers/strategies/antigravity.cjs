@@ -28,7 +28,9 @@ function antigravityAdapter(settings) {
     // Ctrl+G hands the draft over in a file of the temporary folder.
     prepareEditor({ purpose, node, draftBridge }) {
       if (purpose !== 'agent' || !node || !draftBridge) return { editorRoots: [], tempRoot: null };
-      try { return { editorRoots: [fs.realpathSync.native(os.tmpdir())], tempRoot: null }; } catch { return { editorRoots: [], tempRoot: null }; }
+      // Windows can name that folder in a short form such as RUNNER~1. The file arrives in either form.
+      try { return { editorRoots: [...new Set([fs.realpathSync(os.tmpdir()), fs.realpathSync.native(os.tmpdir())])], tempRoot: null }; }
+      catch { return { editorRoots: [], tempRoot: null }; }
     },
     findHistory({ home = os.homedir(), sessionId }) {
       const file = path.join(home, '.gemini/antigravity-cli/conversations', `${sessionId}.db`);
