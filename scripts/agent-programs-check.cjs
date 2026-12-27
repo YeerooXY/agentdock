@@ -2,7 +2,7 @@
 // The installed Claude Code, Codex and OpenCode with Paddock. A small server on this PC answers instead of a
 // model: no account, no cost. Run it after one of these programs was updated.
 // 1. Each of them reads a project, writes its documentation, corrects and updates it, and cannot change a file.
-// 2. Claude Code shows two ideas in a chat of the real app, and the choice arrives in the chat.
+// 2. Claude Code names its chat, shows two ideas in a chat of the real app, and the choice arrives in the chat.
 // How to start it: docs/release-check.md. Usage: node scripts/agent-programs-check.cjs <paths of claude, codex and opencode>
 const fs = require('node:fs'), path = require('node:path');
 const { AccountProfiles } = require('../electron/account-profiles.cjs'), { KnowledgeAccess } = require('../electron/knowledge-access.cjs'), { ProjectDocuments } = require('../electron/project-documents.cjs');
@@ -28,6 +28,8 @@ const TOOLS = {
 function answer({ agent, tools, text, last, results }) {
   if (text.includes('Update the documentation of the project')) return '@@ flow | buy | From the basket to the order\nfiles: main.py\n\n1. The page sends the basket.\n2. The server checks it first.\n\n@@ end';
   if (text.includes('Write the documentation of the project')) return text.includes('cannot be used yet') ? guide(true) : results < 2 ? TOOLS[agent](results === 1) : guide(false);
+  // The tool must be there without a search, so a small model finds it too.
+  if (last.includes('fix the login page') && !last.includes('tool_result')) return tools.includes('mcp__paddock__name_chat') ? { tool: 'mcp__paddock__name_chat', input: { title: 'Fix the login page' } } : 'The tool is missing.';
   if (!text.includes('show me two')) return 'ok';
   if (/"text":"I choose/.test(last)) return 'Then I build that one.';
   if (last.includes('tool_result') && last.includes('shown')) return 'Which one do you like?';
@@ -68,10 +70,12 @@ async function preview(server) {
     fs.copyFileSync(path.join(__dirname, '../assets/icon.png'), path.join(repo, 'start.png'));
     const project = new Projects(profile).save({ name: 'Bakery', folders: [{ path: repo }] }), account = testAccount(new AccountProfiles(profile), 'claude', 'Baker', server.url, repo);
     const started = await startApp(profile, { ...process.env, PATH: `${path.dirname(programs.claude)}${path.delimiter}${process.env.PATH}` }), { call } = started; app = started.app;
-    const { id } = await call('session.create', { provider: 'claude', cwd: repo, name: 'Baker', projectId: project.id, accountId: account, permissions: 'default' });
+    const { id } = await call('session.create', { provider: 'claude', cwd: repo, name: '', projectId: project.id, accountId: account, permissions: 'default' });
     const until = async (seconds, test) => { for (let i = 0; i < seconds * 2; i++) { const value = await test(); if (value) return value; await wait(500); } return null; };
     const send = async text => { await call('session.input', { id, data: text }); await wait(600); await call('session.input', { id, data: '\r' }); };
-    await until(30, async () => (await call('state')).sessions.find(item => item.id === id)?.draftSupported); await wait(3000); await send('show me two start pages');
+    await until(30, async () => (await call('state')).sessions.find(item => item.id === id)?.draftSupported); await wait(3000); await send('fix the login page');
+    const name = async () => (await call('state')).sessions.find(item => item.id === id)?.name;
+    check(await until(30, async () => await name() === 'Fix the login page'), 'claude names its chat without a question', await name()); await wait(3000); await send('show me two start pages');
     // Claude Code asks before it uses the tool. The first choice is "Yes"; it ignores a key that arrives with the question.
     const asked = () => server.requests.some(request => request.agent === 'claude' && request.tools.includes('mcp__paddock__dock_call'));
     check(await until(30, asked), 'claude finds the tools of Paddock in a chat'); await wait(3000); await call('session.input', { id, data: '\r' });

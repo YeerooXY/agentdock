@@ -12,6 +12,7 @@ const { envValue, plainTerminalText, hasCodexFolderTrustPrompt } = require('./pr
 const { defaultId, inside } = require('./account-profiles.cjs');
 const { shQuote, quote, shellLaunch, programLaunch, customLaunch } = require('./platform.cjs');
 const { cleanWorktree } = require('./worktrees.cjs');
+const { clean } = require('./chat-title.cjs');
 const { stripInheritedSessionEnv } = require('./agent-env.cjs');
 const { takenOver, firstMessage, typeFirstMessage } = require('./console-handoff.cjs');
 
@@ -165,6 +166,7 @@ class SessionLauncher {
     const session = { id, consoleKey, projectId: raw.projectId || null, ...(cleanWorktree(raw.worktree) ? { worktree: cleanWorktree(raw.worktree) } : {}), slot, width, height, name, nameMode, cwd, provider: raw.provider, permissions, launchModel: resumeModel || model, command: raw.provider === 'custom' ? raw.command : '', accountId: selectedAccountId, accountLabel: account?.label || null, accountConfigDir: account?.configDir || null, launchId, purpose, switching: false, draftSupported: !!bridge, ...strategy.sessionFields({ install: claudeInstall, wsl: isWsl }), editorRoots, state: 'open', alive: true, ...size, createdAt: Date.now(), updatedAt: Date.now(), terminal, buffer: '', sequence: 0, usage: null, providerSessionId: resumeId };
     session.launchEffort = resumeEffort;
     if (resumeId && !fresh) session.said = true;
+    if (clean(raw.title)) session.title = clean(raw.title);
     if (raw.handoff) session.handoff = raw.handoff;
     if (raw.continues) session.continues = raw.continues;
     if (resumeModel) { session.model = resumeModel; session.modelId = resumeModel; session.settingsAt = Date.now(); }

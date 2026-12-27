@@ -32,12 +32,14 @@ async function endSession(id, { sessions, getSettings, persistSettings, dialog, 
 
   const item = sessions.list().find(session => session.id === id && open(session));
   if (!item || !sameLaunch(item) || !!item.alive !== !!target.alive) return false;
+  // The slot keeps the console's own name, and the lists may show the title its agent gave it.
+  const ownName = sessions.items?.get(id)?.name;
   await sessions.end(id);
   const after = sessions.list();
   // A remote stop can finish after a move or another launch. Resolve the
   // stopped launch's final slot and preserve any console now occupying it.
   const stopped = after.find(session => session.id === id && sameLaunch(session) && !open(session));
-  const freedSlot = stopped?.slot ?? item.slot, freedName = stopped?.name ?? item.name;
+  const freedSlot = stopped?.slot ?? item.slot, freedName = ownName ?? stopped?.name ?? item.name;
   const replacement = after.some(session => open(session) && session.slot === freedSlot);
   const latest = getSettings(), slotNames = { ...(latest.slotNames || {}) };
   if (!replacement && slotNames[freedSlot] === freedName) {

@@ -49,6 +49,10 @@ After a restart Paddock opens your consoles again. Claude Code, Codex and Antigr
 
 Consoles can also run on a Linux computer over SSH. See [Linux hosts](ssh-hosts.md).
 
+### Chat names
+
+An agent names its chat after the task it works on and changes the name when you move on to another task. Your own name always stays. Empty the name in the header to let the agent choose again. Agents that use Paddock's tools can do this, also with a local model. They do it with the tool `name_chat`.
+
 ### Continue in another agent
 
 Any agent can go on with the chat of any other. The list shows each agent and account on this PC with what it has left. Your choice opens as a new console in the same folder and project, reads the chat and goes on where it stopped. The old console stays open. Stop it first if it is still working, or both change the same files. Consoles over SSH do not offer it.

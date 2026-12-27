@@ -5,7 +5,7 @@ const fs = require('node:fs'), path = require('node:path'), os = require('node:o
 const { CliSetup, installEnvironment, runInstaller, verifyExecutable, sanitizeDiagnostic } = require('../electron/cli-setup.cjs');
 const { catalog } = require('../electron/cli-catalog.cjs');
 const { findProgram, findClaude } = require('../electron/adapters.cjs');
-const { READ_ONLY_TOOLS } = require('../electron/providers/strategies/claude.cjs');
+const { NO_QUESTION_TOOLS } = require('../electron/providers/strategies/claude.cjs');
 const { prepareCli, saveManagedMcp } = require('../electron/cli-launch.cjs');
 const { Sessions, validateConsoleDefaults } = require('../electron/sessions.cjs');
 const { SetupRequests } = require('../electron/setup-requests.cjs');
@@ -204,9 +204,9 @@ test('every catalog launch preserves the project, supplies shared context and ne
 
 test('reading the shared context needs no question, and calling a shared tool still does', t => {
   const { root, runtime } = fixture(t), launch = id => { const directory = path.join(root, id); fs.mkdirSync(directory); return prepareCli(id, { directory, runtime, summary: '', summaryPath: path.join(directory, 'PADDOCK.md'), home: root }).args; };
-  assert.deepEqual(launch('copilot').filter(arg => arg.startsWith('--allow')), ['--allow-tool=paddock(dock_context)', '--allow-tool=paddock(dock_tools)']);
-  const grok = launch('grok'); assert.deepEqual(grok.filter((_, index) => grok[index - 1] === '--allow'), ['MCPTool(paddock__dock_context)', 'MCPTool(paddock__dock_tools)']);
-  assert.deepEqual(READ_ONLY_TOOLS, ['mcp__paddock__dock_context', 'mcp__paddock__dock_tools']);
+  assert.deepEqual(launch('copilot').filter(arg => arg.startsWith('--allow')), ['--allow-tool=paddock(dock_context)', '--allow-tool=paddock(dock_tools)', '--allow-tool=paddock(name_chat)']);
+  const grok = launch('grok'); assert.deepEqual(grok.filter((_, index) => grok[index - 1] === '--allow'), ['MCPTool(paddock__dock_context)', 'MCPTool(paddock__dock_tools)', 'MCPTool(paddock__name_chat)']);
+  assert.deepEqual(NO_QUESTION_TOOLS, ['mcp__paddock__dock_context', 'mcp__paddock__dock_tools', 'mcp__paddock__name_chat']);
   launch('pi'); assert.equal(JSON.parse(fs.readFileSync(path.join(root, '.pi/agent/mcp.json'), 'utf8')).mcpServers.paddock.exposure, 'direct', 'Pi names these tools to its model');
 });
 
@@ -238,7 +238,7 @@ test('Kiro trusts exact Paddock action IDs while retaining file permissions chos
     const launch = prepareCli('kiro', { directory, runtime, summary: 'Local first.', summaryPath: path.join(directory, 'PADDOCK.md'), home, permissions });
     const flags = launch.args.filter(arg => arg.startsWith('--trust-tools=')); assert.equal(flags.length, 1);
     const trusted = flags[0].slice('--trust-tools='.length).split(',');
-    assert.ok(['mcp_paddock_dock_context', 'mcp_paddock_dock_tools', 'mcp_paddock_dock_call'].every(tool => trusted.includes(tool)));
+    assert.ok(['mcp_paddock_dock_context', 'mcp_paddock_dock_tools', 'mcp_paddock_dock_call', 'mcp_paddock_name_chat'].every(tool => trusted.includes(tool)));
     assert.equal(trusted.includes('fs_read'), permissions === 'unrestricted');
     assert.equal(trusted.includes('fs_write'), permissions === 'unrestricted');
     assert.ok(!trusted.some(tool => /\*|bash|shell/.test(tool)));

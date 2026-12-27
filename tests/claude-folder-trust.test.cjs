@@ -4,7 +4,7 @@ const fs = require('node:fs'), os = require('node:os'), path = require('node:pat
 const { Projects } = require('../electron/projects.cjs');
 const { Sessions } = require('../electron/sessions.cjs');
 const { savedProjectFolder } = require('../electron/session-launch.cjs');
-const { claudeAdapter, READ_ONLY_TOOLS } = require('../electron/providers/strategies/claude.cjs');
+const { claudeAdapter, NO_QUESTION_TOOLS } = require('../electron/providers/strategies/claude.cjs');
 const { trustClaudeFolder } = require('../electron/claude-folder-trust.cjs');
 const { atomicJson } = require('../electron/storage.cjs');
 const { programLaunch } = require('../electron/platform.cjs');
@@ -58,14 +58,14 @@ test('the strategy trusts nothing without a saved folder, outside agent consoles
   assert.equal(JSON.parse(fs.readFileSync(f.file, 'utf8')).projects[configKey(f.saved)].hasTrustDialogAccepted, true);
 });
 
-test('launch settings allow only the read-only Paddock context tools', t => {
+test('launch settings allow only the Paddock tools that read or name the chat', t => {
   const f = fixture(t), dir = path.join(f.root, 'session');
   fs.mkdirSync(dir);
   claudeAdapter().launchArgs({ purpose: 'agent', node: process.execPath, helper: 'agent-event.cjs', dir, hub: true, permissions: 'default', resumeEffort: null,
     summaryPath: path.join(dir, 'PADDOCK.md'), mcpConfig: path.join(dir, 'mcp.json'), claudeInstall: { kind: 'native', path: 'claude.exe' }, programLaunch, atomicJson });
   const allow = JSON.parse(fs.readFileSync(path.join(dir, 'claude-settings.json'), 'utf8')).permissions.allow;
-  assert.deepEqual(allow, READ_ONLY_TOOLS);
-  assert.deepEqual(allow, ['mcp__paddock__dock_context', 'mcp__paddock__dock_tools']);
+  assert.deepEqual(allow, NO_QUESTION_TOOLS);
+  assert.deepEqual(allow, ['mcp__paddock__dock_context', 'mcp__paddock__dock_tools', 'mcp__paddock__name_chat']);
   for (const tool of allow) assert.doesNotMatch(tool, /dock_call|Bash|Edit|Write|\*/);
 });
 

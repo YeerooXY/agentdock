@@ -69,11 +69,11 @@ test('private bridge requires its session token, rejects browser origins, and re
   const client = new Client({ name: 'bridge-test', version: '1' });
   await client.connect(new StdioClientTransport({ command: process.execPath, args: [path.resolve(__dirname, '../electron/agent-tools.cjs')], env, stderr: 'pipe' }));
   t.after(() => client.close());
-  assert.equal((await client.listTools()).tools.length, 3);
+  assert.equal((await client.listTools()).tools.length, 4);
   // Connected tools are named in the listed descriptions and the instructions.
   hub.config.connections.push({ id: 'meshy', name: 'Meshy AI', enabled: true, description: 'Generate, texture, rig and download 3D assets.' });
   const listed = (await client.listTools()).tools;
-  assert.equal(listed.length, 3);
+  assert.equal(listed.length, 4);
   assert.match(listed.find(x => x.name === 'dock_call').description, /meshy \(Generate, texture, rig and download 3D assets\.\)/);
   assert.match(hub.summary(), /Use a connected tool whenever the task fits[^]*\n- meshy: Generate, texture, rig and download 3D assets\./);
   hub.config.connections.pop();

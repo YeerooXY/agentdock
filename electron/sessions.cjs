@@ -19,6 +19,7 @@ const { ordinaryConsole } = require('./worker-sessions.cjs');
 const { consoleCapabilities } = require('./worker-placement.cjs');
 const { studyContext, playtimeDirectory } = require('./study-context.cjs');
 const { SessionLauncher, publicSession } = require('./session-launch.cjs');
+const { shownName } = require('./chat-title.cjs');
 const { SessionEventRuntime } = require('./session-runtime.cjs');
 const { AccountSwitching, switchBlock } = require('./account-switching.cjs');
 const { sessionPolicy } = require('./providers/index.cjs');
@@ -122,6 +123,7 @@ class Sessions extends EventEmitter {
   layoutItems() { return [...this.items.values()].filter(item => !item.hidden); }
   list() { return [...this.items.values()].filter(item => !isPanel(item)).map(item => ({
     ...publicSession(item),
+    name: shownName(item),
     consoleCapabilities: consoleCapabilities(item, this.ownerConsoles, !!this.workerBridge),
     switchMethod: item.remote || item.taskId ? 'none' : settingsAdapter(item.provider).switchMethod,
     // Only here is the account's folder known. It never leaves this list.
@@ -180,7 +182,8 @@ class Sessions extends EventEmitter {
       ...(x.playtimeDataDir ? { playtimeDataDir: x.playtimeDataDir } : {}),
       ...(x.handoff ? { handoff: x.handoff } : {}),
       ...(selectedModel(x) ? { selection: selectedModel(x) } : {}),
-      ...(x.said ? { said: true } : {})
+      ...(x.said ? { said: true } : {}),
+      ...(x.title ? { title: x.title } : {})
     })).sort((a, b) => a.slot - b.slot);
   }
   // A conversation without a message was never saved, so resuming it would fail.
@@ -337,6 +340,7 @@ class Sessions extends EventEmitter {
     const item = this.items.get(id);
     ordinaryConsole(item);
     if (!item || (!item.alive && !item.restoreError)) throw new Error('This console is no longer open.');
+    delete item.title;
     item.nameMode = name ? 'custom' : item.projectId ? 'project' : 'folder';
     item.name = name || this.projects?.get(item.projectId)?.name || path.basename(item.cwd) || `Console ${item.slot}`;
     if (item.alive) this.refreshContextFile(item);

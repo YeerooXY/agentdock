@@ -4,7 +4,7 @@ const { byId } = require('./cli-catalog.cjs');
 const { atomicJson, readJson } = require('./storage.cjs');
 const { moveFile } = require('./move-file.cjs');
 const { STRATA_MODEL, strataConfig } = require('./local-models.cjs');
-const { READ_ONLY } = require('./tool-contract.cjs');
+const { NO_QUESTION } = require('./tool-contract.cjs');
 const bridgeVariables = ['PADDOCK_BRIDGE_URL', 'PADDOCK_BRIDGE_TOKEN', 'PADDOCK_INSTRUCTIONS'];
 function bridgeConfig(runtime, syntax = 'shell') {
   const config = { command: runtime.node, args: [runtime.tools] };
@@ -75,7 +75,7 @@ function prepareCli(id, { directory, runtime, summary, summaryPath, home = os.ho
     atomicJson(mcpFile, { mcpServers: { paddock: { type: 'local', ...bridgeConfig(runtime), tools: ['*'] } } });
     fs.writeFileSync(path.join(directory, 'AGENTS.md'), summary, { mode: 0o600 });
     env.COPILOT_CUSTOM_INSTRUCTIONS_DIRS = [process.env.COPILOT_CUSTOM_INSTRUCTIONS_DIRS, directory].filter(Boolean).join(',');
-    args.push('--additional-mcp-config', '@' + mcpFile, ...READ_ONLY.map(tool => `--allow-tool=paddock(${tool})`));
+    args.push('--additional-mcp-config', '@' + mcpFile, ...NO_QUESTION.map(tool => `--allow-tool=paddock(${tool})`));
   } else if (id === 'cline') {
     // A shared Cline hub retains the environment of its first console. Keep
     // this launch local so its MCP child inherits this console's bridge grant.
@@ -102,12 +102,12 @@ function prepareCli(id, { directory, runtime, summary, summaryPath, home = os.ho
       // It reports whether it works, asks or is done. Without this it first checks for a terminal that shows it.
       env.AGY_CLI_OSC7501 = 'on'; env.AGY_CLI_OSC7501_MESSAGES = 'brief';
     }
-    if (id === 'grok') args.push(...READ_ONLY.flatMap(tool => ['--allow', `MCPTool(paddock__${tool})`]), '--rules', `Before each task, call paddock dock_context for shared instructions and tools. Shared instructions are also in ${summaryPath}.`);
+    if (id === 'grok') args.push(...NO_QUESTION.flatMap(tool => ['--allow', `MCPTool(paddock__${tool})`]), '--rules', `Before each task, call paddock dock_context for shared instructions and tools. Shared instructions are also in ${summaryPath}.`);
     if (id === 'kiro') {
       // Kiro V3's headless permission matcher uses action IDs, not the
-      // display selectors (@paddock/tool). Grant only our three bridge tools;
+      // display selectors (@paddock/tool). Grant only our four bridge tools;
       // Paddock continues enforcing the called tool's own permissions.
-      const bridgeTools = ['mcp_paddock_dock_context', 'mcp_paddock_dock_tools', 'mcp_paddock_dock_call'];
+      const bridgeTools = ['mcp_paddock_dock_context', 'mcp_paddock_dock_tools', 'mcp_paddock_dock_call', 'mcp_paddock_name_chat'];
       const trustIndex = args.findIndex(arg => arg.startsWith('--trust-tools='));
       const alreadyTrusted = trustIndex < 0 ? [] : args[trustIndex].slice('--trust-tools='.length).split(',').filter(Boolean);
       const trust = '--trust-tools=' + [...new Set([...alreadyTrusted, ...bridgeTools])].join(',');

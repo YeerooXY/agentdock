@@ -80,7 +80,7 @@ function desktopToolCommands(h) {
       setApiBusy(true); updatePower();
       const apiOwner = 'api:' + crypto.randomUUID();
       turns.virtual.set(apiOwner, { id: apiOwner, consoleKey: 'api:' + profile.id, projectId: project.projectId || null, name: profile.name, cwd: project.cwd || getSettings().consoleDefaults.cwd, alive: true });
-      const apiHub = { summary: () => hub.summary({ knowledgeEnabled: workbench.knowledgeAccess.enabled(project.projectId) }) + projects.chatSummary(turns.virtual.get(apiOwner)), invoke: (name, args) => hub.invoke(name, args, apiOwner) };
+      const apiHub = { summary: () => hub.summary({ namesChat: false, knowledgeEnabled: workbench.knowledgeAccess.enabled(project.projectId) }) + projects.chatSummary(turns.virtual.get(apiOwner)), invoke: (name, args) => hub.invoke(name, args, apiOwner) };
       let result;
       try {
         await turns.begin(apiOwner);

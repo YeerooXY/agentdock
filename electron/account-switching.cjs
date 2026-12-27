@@ -259,7 +259,7 @@ class AccountSwitching {
         if (!resumeModel && !unused) throw new Error(`${strategy.label} has not confirmed the current conversation model. Keep the current console open.`);
         if (h.items.get(id) !== source || !source.alive || source.dismissed || !source.switching || source.launchId !== launchId) throw new Error('The original console was closed while Paddock checked its model.');
         const resumePath = unused ? null : strategy.resumePath({ target: liveTarget, history, selection });
-        const raw = { provider: source.provider, cwd: source.cwd, name: source.name, nameMode: source.nameMode, projectId: source.projectId, slot: source.slot, width: source.width, height: source.height, consoleKey: source.consoleKey, permissions: source.permissions, model: source.launchModel,
+        const raw = { provider: source.provider, cwd: source.cwd, name: source.name, nameMode: source.nameMode, title: source.title, projectId: source.projectId, slot: source.slot, width: source.width, height: source.height, consoleKey: source.consoleKey, permissions: source.permissions, model: source.launchModel,
           ...(selection ? {} : { effort: source.launchEffort ?? null }), worktree: source.worktree, ...(source.handoff ? { handoff: source.handoff } : {}) };
         stageLaunchId = crypto.randomUUID();
         step(unused ? 'Opening the console' : 'Opening the conversation');
@@ -307,7 +307,7 @@ class AccountSwitching {
         if (finalTarget.id !== liveTarget.id || finalTarget.provider !== source.provider || (finalTarget.profile && !finalTarget.loginCompletedAt)) throw new Error('The selected account changed. The original console is still running.');
         const resized = stageSession.cols !== (source.cols || 110) || stageSession.rows !== (source.rows || 30);
         Object.assign(stageSession, {
-          name: source.name, nameMode: source.nameMode, projectId: source.projectId,
+          name: source.name, nameMode: source.nameMode, title: source.title, projectId: source.projectId,
           slot: source.slot, width: source.width || 1, height: source.height || 1,
           cols: source.cols || 110, rows: source.rows || 30, accountLabel: finalTarget.label
         });

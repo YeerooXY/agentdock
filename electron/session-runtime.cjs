@@ -164,7 +164,7 @@ class SessionEventRuntime {
     }
     if (kind === 'identity') return changed;
     // `said`: the conversation of this console has a message, so it must be there after a restart or a switch.
-    if (event.cleared) delete item.said;
+    if (event.cleared) { delete item.said; delete item.title; }
     if (event.usage) { item.usage = event.usage; if (event.usage.total > 0) item.said = true; changed = true; }
     if (event.messageUsage) h.emit('message-usage', { session: item, messages: [event.messageUsage] });
     if (event.model) {

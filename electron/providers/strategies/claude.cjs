@@ -1,8 +1,8 @@
 'use strict';
 const path = require('node:path');
 const { commonRuntime, envValue, setupNeeded } = require('./common.cjs');
-// Exact read-only Paddock tools. dock_call can reach mutation tools, so it keeps its prompt.
-const READ_ONLY_TOOLS = ['mcp__paddock__dock_context', 'mcp__paddock__dock_tools'];
+// The Paddock tools that read or only name the chat. dock_call can reach mutation tools, so it keeps its prompt.
+const NO_QUESTION_TOOLS = ['mcp__paddock__dock_context', 'mcp__paddock__dock_tools', 'mcp__paddock__name_chat'];
 const WSL_AGENT_VARIABLES = ['PADDOCK_DATA_DIR', 'PADDOCK_SESSION_ID', 'PADDOCK_LAUNCH_ID', 'PADDOCK_ACCOUNT_ID', 'PADDOCK_BRIDGE_URL', 'PADDOCK_BRIDGE_TOKEN', 'PADDOCK_INSTRUCTIONS/p', 'PADDOCK_MCP_CONFIG/p', 'CLAUDE_CODE_NO_FLICKER'];
 function claudeAdapter() {
   return {
@@ -91,7 +91,7 @@ function claudeAdapter() {
           hooks[type] = [{ hooks: [{ type: 'command', command: command(type), timeout: 15 }] }];
         }
         const settings = path.join(dir, 'claude-settings.json');
-        atomicJson(settings, { hooks, statusLine: { type: 'command', command: command('statusline') }, ...(hub ? { permissions: { allow: READ_ONLY_TOOLS } } : {}) });
+        atomicJson(settings, { hooks, statusLine: { type: 'command', command: command('statusline') }, ...(hub ? { permissions: { allow: NO_QUESTION_TOOLS } } : {}) });
         claudeArgs.push('--settings', isWsl ? wslPath(settings) : settings);
       }
 
@@ -122,4 +122,4 @@ function claudeAdapter() {
 }
 
 
-module.exports = { claudeAdapter, READ_ONLY_TOOLS };
+module.exports = { claudeAdapter, NO_QUESTION_TOOLS };

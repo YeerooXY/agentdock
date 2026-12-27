@@ -20,7 +20,7 @@ function openAgent(sessions, { id, launchId } = {}) {
   return item;
 }
 // Agents without a choice of permissions report "system", which is no choice for a new console.
-const place = item => ({ projectId: item.projectId, cwd: item.cwd, name: item.name, nameMode: item.nameMode,
+const place = item => ({ projectId: item.projectId, cwd: item.cwd, name: item.name, nameMode: item.nameMode, title: item.title,
   permissions: item.permissions === 'unrestricted' ? 'unrestricted' : 'default', ...(item.worktree ? { worktree: item.worktree } : {}) });
 
 async function freshSession(sessions, { id, launchId, handoff } = {}) {

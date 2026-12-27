@@ -66,6 +66,7 @@ Known hints that were left: the console grid has many controls on one screen. Re
 
 ## Not checked
 
+- Names that agents give their chats, on an emulator or a real phone. The installed Claude Code set one in the real desktop app; other agents and a real local model were not tried.
 - A real phone, Mac or iPhone with this version.
 - The desktop app on macOS and Linux beyond the automatic builds.
 - A screen reader. Names and roles were checked by axe only.
