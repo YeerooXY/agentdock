@@ -14,7 +14,7 @@ body:
     attributes:
       label: Version
       description: On the PC under Settings, General. On the phone under Settings, App update.
-      placeholder: 0.6.0-preview.72
+      placeholder: 0.6.0-preview.73
     validations:
       required: true
   - type: dropdown
