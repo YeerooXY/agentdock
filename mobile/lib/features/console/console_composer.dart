@@ -152,17 +152,17 @@ class ConsoleChatPanel extends StatelessWidget {
 }
 
 /// Whether the PC can apply a model or effort change to this console by
-/// resuming it (switchMethod 'resume'); older PCs omit the field.
+/// resuming it (switchMethod 'resume' or 'model'); older PCs omit the field.
 bool _canSwitchModel(Map<String, dynamic> session) {
   final provider = (session['provider'] as String).toLowerCase();
   final method =
       session['switchMethod'] as String? ??
       (['claude', 'codex'].contains(provider) ? 'resume' : 'none');
-  return method == 'resume' && session['taskId'] == null;
+  return ['resume', 'model'].contains(method) && session['taskId'] == null;
 }
 
 /// The command that opens the agent's own list of models in its terminal, for
-/// an agent whose model the PC cannot change yet.
+/// an agent whose model this version of the PC cannot change.
 String? modelCommand(Map<String, dynamic> session) =>
     !_canSwitchModel(session) &&
         session['provider'] == 'antigravity' &&

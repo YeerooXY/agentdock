@@ -22,7 +22,7 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
   late final pc = c.activePC, id = c.selected, generation = c.generation;
   late final String initialProvider;
   late final dynamic chat, launch, account, consoleKey;
-  late final AgentSelection initial;
+  late AgentSelection initial;
   List<Map<String, dynamic>> models = [];
   String? model, effort;
   String error = '';
@@ -106,6 +106,16 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
         throw StateError(
           'Model choices are unavailable. Retry loading choices.',
         );
+      }
+      // The PC read the model from the agent's own screen.
+      if (result['current'] case {'model': final String now} && final Map shown
+          when model == initial.model && effort == initial.effort) {
+        initial = AgentSelection(
+          model: now,
+          effort: shown['effort'] as String?,
+        );
+        model = now;
+        effort = initial.effort;
       }
       if (chosen == null) {
         final matching = models

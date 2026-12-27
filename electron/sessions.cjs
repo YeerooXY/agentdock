@@ -6,7 +6,7 @@ const { EventEmitter } = require('node:events');
 const { findProgram, nativeCodex } = require('./adapters.cjs');
 const { planLayout, planOpening, planGrid, gridSize, occupied } = require('./console-layout.cjs');
 const { providers, byId: cliAgents } = require('./cli-catalog.cjs');
-const { settingsAdapter } = require('./provider-settings.cjs');
+const { settingsAdapter, changesModel } = require('./provider-settings.cjs');
 const { cachedAntigravityConversation } = require('./antigravity-session.cjs');
 const { prepareCodexSession } = require('./codex-session.cjs');
 const { defaultId } = require('./account-profiles.cjs');
@@ -35,7 +35,7 @@ const lastTypingInteraction = new WeakMap();
 // until the provider reports a different one (an in-CLI change or a fallback).
 function selectedModel(item) {
   const chosen = item.requestedSettings;
-  if (!item.providerSessionId || item.remote || item.remoteHostId || settingsAdapter(item.provider).switchMethod !== 'resume' || !MODEL_ID.test(chosen?.model || '')) return null;
+  if (!item.providerSessionId || item.remote || item.remoteHostId || !changesModel(item.provider) || !MODEL_ID.test(chosen?.model || '')) return null;
   const reported = item.modelId || item.model;
   if (reported && item.settingsAt > chosen.at && ![chosen.model, chosen.resolvedModel].includes(reported)) return null;
   return { model: chosen.model, resolvedModel: MODEL_ID.test(chosen.resolvedModel || '') ? chosen.resolvedModel : chosen.model };
@@ -109,7 +109,7 @@ class Sessions extends EventEmitter {
       root: this.root, get items() { return facade.items; }, pendingStages: this.pendingStages, switchOperations: this.switchOperations,
       loginAccounts: this.loginAccounts, setupAccounts: this.setupAccounts, launcher: this.launcher,
       getAccounts: () => this.accounts, getHub: () => this.hub, getDraftBridge: () => this.draftBridge,
-      getModels: (...args) => this.getModels(...args), getThreadModel: (...args) => this.getThreadModel(...args), isBusy: id => this.isBusy(id),
+      agentHome: this.agentHome, getModels: (...args) => this.getModels(...args), getThreadModel: (...args) => this.getThreadModel(...args), isBusy: id => this.isBusy(id),
       getDraftQuietMs: () => this.draftQuietMs, emit: (...args) => this.emit(...args), refreshContextFile: item => this.refreshContextFile(item)
     };
   }

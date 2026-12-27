@@ -10,6 +10,7 @@ import 'widget_test.dart' show FakeDock;
 class SettingsDock extends FakeDock {
   bool settingsSupported = true;
   List<Map<String, dynamic>>? choices;
+  Map<String, dynamic>? shown;
   @override
   Future<dynamic> request(
     String method, [
@@ -21,6 +22,7 @@ class SettingsDock extends FakeDock {
         ...(value as Map),
         'settingsSupported': settingsSupported,
         if (choices != null) 'models': choices,
+        'current': ?shown,
       };
     }
     if (method == 'console.settings') {
@@ -257,6 +259,19 @@ void main() {
       expect(c.inputs, isEmpty);
     },
   );
+  testWidgets('the model that the PC reads from the screen is the current one', (
+    tester,
+  ) async {
+    final c = SettingsDock()
+      ..shown = {'model': 'test-model-a', 'effort': 'high'};
+    addTearDown(c.dispose);
+    await open(tester, c);
+    expect(find.text('Done'), findsOneWidget);
+    expect(
+      tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'High')).selected,
+      isTrue,
+    );
+  });
   testWidgets('one tap on a model and one on the button change it', (tester) async {
     final c = SettingsDock()
       ..choices = [

@@ -1,7 +1,8 @@
 'use strict';
 module.exports = {
   id: 'antigravity',
-  settings: { strategy: 'cli', resumeFlag: '--conversation' },
+  settings: { strategy: 'antigravity', resumeFlag: '--conversation' },
+  console: { modelChoices: true, mobileModelChoices: true },
   session: { identityEvents: 'tagged-uuid', persistConversation: true, statusReports: true },
   catalog: {
     name: 'Google Antigravity',

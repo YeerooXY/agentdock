@@ -81,6 +81,28 @@ void main() {
     expect(find.byType(LiveAgentControls), findsNothing);
     expect(find.byKey(const ValueKey('terminal-keys')), findsOneWidget);
   });
+  testWidgets('a PC that can change the model of Antigravity gets the list', (
+    tester,
+  ) async {
+    final c = FakeDock();
+    addTearDown(c.dispose);
+    c.state['sessions'] = [
+      <String, dynamic>{
+        ...c.state['sessions'][0] as Map,
+        'provider': 'antigravity',
+        'switchMethod': 'model',
+        'purpose': 'agent',
+        'model': 'gemini-4-neon',
+        'effort': 'high',
+      },
+    ];
+    await tester.pumpWidget(DockApp(client: c));
+    await tester.pumpAndSettle();
+    expect(find.text('Gemini Neon High'), findsOneWidget);
+    await openModels(tester);
+    expect(find.byType(LiveAgentControls), findsOneWidget);
+    expect(c.inputs, isEmpty);
+  });
   testWidgets('without height the model stays under +', (tester) async {
     tester.view.physicalSize = const Size(780, 360);
     tester.view.devicePixelRatio = 1;

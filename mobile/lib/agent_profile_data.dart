@@ -89,9 +89,9 @@ const consoleFeaturesJson = r'''
     "permissions": true
   },
   "antigravity": {
-    "model": false,
-    "modelChoices": false,
-    "mobileModelChoices": false,
+    "model": true,
+    "modelChoices": true,
+    "mobileModelChoices": true,
     "liveModelMenu": false,
     "permissions": true
   },

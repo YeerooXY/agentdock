@@ -66,7 +66,7 @@ Known hints that were left: the console grid has many controls on one screen. Re
 
 ## Not checked
 
-- The model button on a real phone. The box and the list were checked in pictures at phone size, with large text and on its side. Antigravity's own list was not opened by the button on a signed-in account.
+- The model button on a real phone. The box and the list were checked in pictures at phone size, with large text and on its side. For Antigravity 1.6.4 the PC changed the model of a real chat twice, with an unsent draft; an answer of the new model was not seen, because the allowance was used up.
 - The faster reconnect and the list of phones on a real phone. On the emulator the app connected 0.8 s after it was opened, and about 0.7 s after a pause of 3.5 s in the network ended; before it took up to 4.4 s more. A second phone was only simulated in tests.
 - Names that agents give their chats, on an emulator or a real phone. The installed Claude Code set one in the real desktop app; other agents and a real local model were not tried.
 - A real phone, Mac or iPhone with this version.

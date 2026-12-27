@@ -102,8 +102,8 @@ test('console choices carry registry flags and steering uses one provider policy
   }
   assert.equal(registry.consoleFeaturesFor('__proto__').permissions, false);
   assert.equal(Object.isFrozen(registry.consoleFeaturesFor('codex')), true);
-  assert.deepEqual(registry.ids.filter(id => registry.consoleFeaturesFor(id).modelChoices), ['codex', 'claude', 'opencode']);
-  assert.deepEqual(registry.ids.filter(id => registry.consoleFeaturesFor(id).mobileModelChoices), ['codex', 'claude']);
+  assert.deepEqual(registry.ids.filter(id => registry.consoleFeaturesFor(id).modelChoices), ['codex', 'claude', 'antigravity', 'opencode']);
+  assert.deepEqual(registry.ids.filter(id => registry.consoleFeaturesFor(id).mobileModelChoices), ['codex', 'claude', 'antigravity']);
   assert.deepEqual(registry.ids.filter(id => registry.consoleFeaturesFor(id).liveModelMenu), ['codex', 'claude', 'opencode']);
   assert.deepEqual(registry.ids.filter(id => registry.sessionPolicy(id).steering), ['codex', 'claude', 'kiro']);
 });

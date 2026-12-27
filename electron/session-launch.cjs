@@ -122,7 +122,7 @@ class SessionLauncher {
     const editorCommand = envValue(baseEnv, 'VISUAL') || envValue(baseEnv, 'EDITOR') || '';
     const { editorRoots, tempRoot } = strategy.prepareEditor({ id, launchId, account, purpose, node, draftBridge: h.getDraftBridge(), wsl: isWsl, root: h.root, ensureOwnedDirectory });
     let bridge = null;
-    if (strategy.switchMethod === 'resume' && purpose === 'agent' && node && h.getDraftBridge() && !isWsl) {
+    if (strategy.switchMethod !== 'none' && purpose === 'agent' && node && h.getDraftBridge() && !isWsl) {
       try { bridge = h.getDraftBridge().register(id, launchId, { node, helper: h.getRuntime()?.draftEditor || path.join(__dirname, 'draft-editor.cjs'), editorCommand, editorRoots, provider: raw.provider }); }
       catch { bridge = null; }
     }

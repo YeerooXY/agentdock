@@ -2,7 +2,7 @@
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { readJson } = require('./storage.cjs');
-const { settingsAdapter } = require('./provider-settings.cjs');
+const { settingsAdapter, changesModel } = require('./provider-settings.cjs');
 const { copyConversation, findConversation, hasConversation } = require('./account-history.cjs');
 const { resolveSelection } = require('./model-selection.cjs');
 const { hasClaudeEditorContext, validateDraftText } = require('./draft-policy.cjs');
@@ -208,7 +208,7 @@ class AccountSwitching {
   async switchSettings({ id, launchId, model, effort, confirmConversationReload } = {}) {
     if (confirmConversationReload !== true) throw new Error('Confirm reloading the saved conversation before applying these settings.');
     const source = this.host.items.get(id);
-    if (source?.remote || source?.taskId || settingsAdapter(source?.provider).switchMethod !== 'resume') throw new Error('Model switching is unavailable for this console.');
+    if (source?.remote || source?.taskId || !changesModel(source?.provider)) throw new Error('Model switching is unavailable for this console.');
     return this.switchAccount({ id, launchId, targetAccountId: source.accountId }, { model, effort });
   }
 
@@ -217,7 +217,7 @@ class AccountSwitching {
     ordinaryConsole(h.items.get(id));
     const source = h.items.get(id);
     if (!source?.alive || source.dismissed || source.purpose !== 'agent' || source.launchId !== launchId) throw new Error('This console has changed. Select it again before switching.');
-    if (settingsAdapter(source.provider).switchMethod !== 'resume' || !h.getAccounts()) throw new Error('Account switching is unavailable for this console.');
+    if (!(settingsSelection ? changesModel(source.provider) : settingsAdapter(source.provider).switchMethod === 'resume') || !h.getAccounts()) throw new Error('Account switching is unavailable for this console.');
     if (h.switchOperations.has(id)) throw new Error('An account switch is already in progress.');
     const blocked = switchBlock(source, h.isBusy(id));
     if (blocked) throw new Error(blocked);
@@ -250,7 +250,7 @@ class AccountSwitching {
         if (liveTarget.id !== target.id || liveTarget.provider !== source.provider || (liveTarget.profile && !liveTarget.loginCompletedAt)) throw new Error('The selected account changed or needs sign-in. The original console is still running.');
         // Nothing was said yet, so there is nothing to take along. The console starts again with the new choice.
         const unused = !source.said && (!source.providerSessionId || !!strategy.namesUnused && !await hasConversation(source.accountConfigDir, source.provider, source.providerSessionId));
-        const history = unused ? null : selection ? await findConversation(source.accountConfigDir, source.provider, source.providerSessionId) : await copyConversation({
+        const history = unused ? null : strategy.findHistory ? strategy.findHistory({ home: h.agentHome, sessionId: source.providerSessionId }) : selection ? await findConversation(source.accountConfigDir, source.provider, source.providerSessionId) : await copyConversation({
           sourceConfig: source.accountConfigDir, targetConfig: liveTarget.configDir, provider: source.provider, sessionId: source.providerSessionId,
           isTargetInUse: () => [...h.items.values()].some(item => item !== source && item.alive && item.provider === source.provider && item.accountId === target.id && item.providerSessionId === source.providerSessionId)
         });

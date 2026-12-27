@@ -16,5 +16,7 @@ function cliAdapter() {
     return strategies.cliAdapter(registry.byId(ctx.provider)?.settings).launchArgs(ctx);
   } };
 }
-module.exports = { settingsAdapter, codexAdapter: strategies.codexAdapter,
+// Whether a running chat can go on with another model. 'model' changes only that, 'resume' the account as well.
+const changesModel = provider => ['resume', 'model'].includes(settingsAdapter(provider).switchMethod);
+module.exports = { settingsAdapter, changesModel, codexAdapter: strategies.codexAdapter,
   claudeAdapter: strategies.claudeAdapter, cliAdapter };

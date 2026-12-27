@@ -62,6 +62,7 @@ const { AccountProfiles, defaultId } = require('./account-profiles.cjs');
 const { CredentialSwitch } = require('./credential-switch.cjs');
 const { DraftBridge } = require('./draft-bridge.cjs');
 const { accountIdForLimit, isDefaultAccountLimit, limitsForProfiles } = require('./account-switching-policy.cjs');
+const { readAntigravityModels, groupAntigravityModels } = require('./antigravity-usage.cjs');
 const { SubscriptionUsage, readClaudeModels, usageEnvironment, stopUsageReaders } = require('./subscription-usage.cjs');
 const { buildUsageReaders } = require('./usage-readers.cjs');
 const { createTaskAccounts } = require('./task-accounts.cjs');
@@ -657,6 +658,9 @@ app.whenReady().then(() => guardStartup(async () => {
     if (provider === 'codex') return getCodexAccount(accountId).models();
     if (provider === 'claude') return readClaudeModels({ executable: cliSetup.executable('claude'), cwd: usageDirectory,
       env: accounts.environment(accountId, 'claude', { baseEnv: process.env }) });
+    // Its list belongs to the account that is signed in at the moment.
+    if (provider === 'antigravity') return groupAntigravityModels(await readAntigravityModels({ executable: cliSetup.executable('antigravity'), cwd: usageDirectory,
+      env: accounts.environment(accountId, 'antigravity', { baseEnv: process.env }) }));
     return [];
   };
   sessions = new Sessions(root, { ssh, hub, claude, runtime, cliSetup, projects, accounts, credentialSwitch, draftBridge, grid: settings.grid, codexScrollback: () => settings.codexScrollback !== false,

@@ -3,6 +3,8 @@ const { consoleChoices, mobileLaunch, consoleFiles, worktreeRoot } = require('./
 const { prepareWorktree } = require('./worktrees.cjs');
 const { consoleFeaturesFor } = require('./providers/index.cjs');
 const { consoleSkills } = require('./console-skills.cjs');
+const { settingsAdapter } = require('./provider-settings.cjs');
+const { readScreen } = require('./terminal-screen.cjs');
 const { continueChat } = require('./console-handoff.cjs');
 
 // Console and worker mutations. Selection, launch/account identity and phone
@@ -106,7 +108,9 @@ function mobileConsoleCommands(h) {
       if (session && (client.selected !== payload.id || h.sessions.items.get(payload.id) !== session || session.launchId !== payload.launchId || !session.alive)) throw new Error('This console changed. Reopen the model choices.');
       h.sessions.mobileModels ||= new Map();
       h.sessions.mobileModels.set(payload.provider, new Set(models.map(x => x.id)));
-      return { models, livePicker: true, settingsSupported: typeof h.sessions.switchSettings === 'function', reloadsConversation: true };
+      const shown = session && settingsAdapter(session.provider).currentModel((await readScreen(session)).text, models);
+      if (shown) Object.assign(session, { model: shown.model, modelId: shown.model, effort: shown.effort, settingsAt: Date.now() });
+      return { models, ...(shown ? { current: shown } : {}), livePicker: true, settingsSupported: typeof h.sessions.switchSettings === 'function', reloadsConversation: true };
     },
     'console.files': async (client, payload) => {
       const session = h.sessions.items.get(payload.id);

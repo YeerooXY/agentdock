@@ -64,10 +64,10 @@ function ctx(overrides = {}) {
 
 // switchMethod checks
 
-test('codex and claude adapters have switchMethod resume; all others have none', () => {
+test('codex and claude adapters have switchMethod resume, antigravity changes only the model', () => {
   assert.equal(settingsAdapter('codex').switchMethod, 'resume');
   assert.equal(settingsAdapter('claude').switchMethod, 'resume');
-  assert.equal(settingsAdapter('antigravity').switchMethod, 'none');
+  assert.equal(settingsAdapter('antigravity').switchMethod, 'model');
   assert.equal(settingsAdapter('grok').switchMethod, 'none');
   assert.equal(settingsAdapter('opencode').switchMethod, 'none');
   assert.equal(settingsAdapter('shell').switchMethod, 'none');

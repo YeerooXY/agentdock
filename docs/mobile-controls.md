@@ -55,7 +55,7 @@ The message box shows the model of the chat. Tap it for the list, tap a model an
 
 Models and effort levels come from the PC. The PC opens the saved conversation again with the new model and keeps the unsent draft. The agent then reads the earlier messages again, which can use extra tokens. A change waits until the agent is done and its question is answered. If it fails, the console goes on as it was.
 
-This works for Claude Code and Codex. For Antigravity the button sends `/model` and shows Antigravity's own list in the terminal, with the keys to choose. Antigravity keeps that choice for new chats too.
+This works for Claude Code, Codex and Antigravity. Antigravity has one signed-in account at a time, so its chats change the model but not the account. With a PC before 0.6.0-preview.72 the button opens Antigravity's own list in the terminal instead.
 
 ## Tap to choose in CLI dialogs
 

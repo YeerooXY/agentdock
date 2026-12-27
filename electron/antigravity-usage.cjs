@@ -15,6 +15,19 @@ async function readAntigravityModels({ executable, cwd, env, run, timeoutMs, now
   return models;
 }
 
+// Every effort level is a model of its own in that list. People choose the model first, then its effort.
+function groupAntigravityModels(list) {
+  const groups = new Map();
+  for (const { id, name } of list) {
+    const variant = /^(.+)-(none|low|medium|high|xhigh|max)$/.exec(id), title = /^(.+?) \((?:None|Low|Medium|High|XHigh|Max)\)$/i.exec(name);
+    const key = variant && title ? variant[1] : id;
+    if (!groups.has(key)) groups.set(key, { id: key, name: variant && title ? title[1] : name, resolvedModel: key, efforts: [] });
+    if (variant && title) groups.get(key).efforts.push(variant[2]);
+  }
+  const order = ['none', 'low', 'medium', 'high', 'xhigh', 'max'];
+  return [...groups.values()].map(model => ({ ...model, efforts: model.efforts.sort((a, b) => order.indexOf(a) - order.indexOf(b)) }));
+}
+
 // /usage is a native TUI command, not a model prompt. Keep each shared model
 // group's weekly and five-hour windows separate; never sum their percentages.
 function antigravityReading(screen, accountId = 'antigravity:default', at = Date.now()) {
@@ -145,4 +158,4 @@ async function readAntigravityUsage({ executable, accountId = 'antigravity:defau
   });
 }
 
-module.exports = { antigravityReading, readAntigravityUsage, readAntigravityModels };
+module.exports = { antigravityReading, readAntigravityUsage, readAntigravityModels, groupAntigravityModels };

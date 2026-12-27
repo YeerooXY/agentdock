@@ -28,6 +28,8 @@ String modelLabel(String value) {
   final gpt = RegExp(r'^gpt-(\d+(?:\.\d+)?)-(sol|terra|astra|luna)$')
       .firstMatch(value);
   if (gpt != null) return '${gpt[1]} ${effortLabel(gpt[2]!)}';
+  final gemini = RegExp(r'^gemini-(?:[\d.]+-)?([a-z]+)$').firstMatch(value);
+  if (gemini != null) return 'Gemini ${effortLabel(gemini[1]!)}';
   final claude = RegExp(r'^claude-([a-z]+)-(\d+)-(\d+)$').firstMatch(value);
   return claude == null
       ? value
