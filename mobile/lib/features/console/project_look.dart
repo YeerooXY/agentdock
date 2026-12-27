@@ -233,7 +233,13 @@ class _CropPageState extends State<CropPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.part.label), centerTitle: true),
+    appBar: AppBar(
+      title: Text(
+        widget.part.label,
+        style: const TextStyle(color: Colors.white),
+      ),
+      centerTitle: true,
+    ),
     body: SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(16),

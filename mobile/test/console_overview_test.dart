@@ -295,7 +295,6 @@ void main() {
         'Close console',
         'View options',
         'Copy text',
-        'Type directly in terminal',
         'Rename',
         'Project',
         'Code',

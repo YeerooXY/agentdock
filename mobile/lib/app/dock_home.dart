@@ -26,7 +26,6 @@ import '../features/console/console_workspace.dart';
 import '../features/console/low_usage_card.dart';
 import '../features/console/prompt_suggestion_chip.dart';
 import '../features/console/switch_cover.dart';
-import '../features/console/terminal_typing.dart';
 import '../features/previews/chat_preview.dart';
 import '../features/previews/chat_preview_card.dart';
 import '../features/previews/chat_preview_page.dart';
@@ -62,9 +61,11 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
   void showForNow(ConsoleView view) =>
       setState(() => viewForNow[c.selected] = view);
   bool showConsoleOverview = false,
-      keyboardWasVisible = false,
       terminalKeyboard = false;
-  final typing = TerminalTyping();
+
+  /// xterm asks for focus on touch-down, before it can tell a scroll. Typing
+  /// goes through the message box and the terminal keys.
+  final terminalFocus = FocusNode(canRequestFocus: false, skipTraversal: true);
   late final ComposerController composer;
   late final AttachmentController attachments;
   late final ConsoleSheets sheets;
@@ -79,7 +80,7 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     unawaited(AppUpdates.instance.checkQuietly());
-    composer = ComposerController(c, releaseTerminal: typing.stop);
+    composer = ComposerController(c);
     attachments = AttachmentController(
       c,
       composer,
@@ -113,12 +114,11 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
     c.removeListener(syncProjectAccess);
     attachments.dispose();
     composer.dispose();
-    typing.dispose();
+    terminalFocus.dispose();
     super.dispose();
   }
 
   void releaseInput() {
-    typing.stop();
     composer.focus.unfocus();
   }
 
@@ -143,7 +143,6 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
   /// Back to the message box with the phone keyboard showing, for example to
   /// type an answer the CLI is waiting for.
   void showMessageBox() {
-    typing.stop();
     setState(() => terminalKeyboard = false);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -163,13 +162,6 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
   }
 
   @override
-  void didChangeMetrics() {
-    final visible = View.of(context).viewInsets.bottom > 0;
-    if (keyboardWasVisible && !visible) typing.stop();
-    keyboardWasVisible = visible;
-  }
-
-  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       c.setForeground(true);
@@ -181,7 +173,6 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
       AppLifecycleState.hidden,
       AppLifecycleState.detached,
     ].contains(state)) {
-      typing.stop();
       unawaited(c.drafts.flush());
       c.setForeground(false);
     }
@@ -274,25 +265,12 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
     ),
   );
 
-  void startTerminalTyping() {
-    if (!fitWidth) {
-      showForNow(ConsoleView.grid);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) startTerminalTyping();
-      });
-      return;
-    }
-    typing.start();
-  }
-
   void consoleAction(String action, Map<String, dynamic> session) {
     switch (action) {
       case 'copy':
         unawaited(sheets.copy(context));
       case 'links':
         unawaited(sheets.links(context, session));
-      case 'keyboard':
-        startTerminalTyping();
       case 'chat':
         showForNow(ConsoleView.chat);
       case 'terminal':
@@ -439,13 +417,11 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
                 onCode: openCode,
                 onManage: (action, target) =>
                     commands.manage(context, action, target),
-                onSwitchAccount: (target, account) =>
-                    commands.switchAccount(context, target, account),
-                onSetupAccount: (target, account) => commands.setupAccount(
+                onSwitchAccount: (target, account) => commands.switchAccount(
                   context,
                   target,
                   account,
-                  onOpened: (id) => unawaited(run(() => c.select(id))),
+                  onSetup: (id) => unawaited(run(() => c.select(id))),
                 ),
                 onContinue: continueElsewhere,
                 onApp: () => showAppOptions(context, c, run),
@@ -561,7 +537,7 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
                               chat: consoleView == ConsoleView.chat,
                               onShowTerminal: () =>
                                   showForNow(ConsoleView.wrap),
-                              focusNode: typing.focus,
+                              focusNode: terminalFocus,
                               onPointerDown: () {
                                 releaseInput();
                                 if ([
@@ -598,8 +574,12 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
                     client: c,
                     session: session,
                     closed: closedLimits,
-                    onSwitch: (target, account) =>
-                        commands.switchAccount(context, target, account),
+                    onSwitch: (target, account) => commands.switchAccount(
+                      context,
+                      target,
+                      account,
+                      onSetup: (id) => unawaited(run(() => c.select(id))),
+                    ),
                     onContinue: continueElsewhere,
                   ),
               ],

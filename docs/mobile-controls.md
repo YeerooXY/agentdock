@@ -43,9 +43,10 @@ The **More options (⋮)** menu itself lists the accounts of the console and:
 
 - **Continue in another agent:** lists every agent and account on the PC with what it has left. Your choice opens in the same folder, reads this chat and goes on with it. The old console stays open. Some agents ask something first; the question is in their terminal. When the first message waits in the box of the program, press **Enter** under **Terminal keys**.
 - **Show terminal** or **Show chat**.
-- **Type directly in terminal:** explicitly opens the keyboard for terminal interaction. Touching or scrolling output dismisses it; scrolling never requests keyboard focus.
 - **Close console:** asks before stopping that console.
-- **App & connection:** previews, app updates and **Reconnect**. This menu is on every page except Settings.
+- **App & connection:** previews, app updates and **Reconnect**. It is in the menu of the console overview and the other pages, and on a console while the PC is not connected.
+
+When an account first asks something, such as whether it may use the folder, the notice after a failed switch has a **Set up** button.
 
 An agent names its chat after its current task, unless you gave the chat a name. This needs the same version on the PC.
 

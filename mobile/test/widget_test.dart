@@ -257,41 +257,6 @@ void main() {
     expect(c.inputs, isEmpty);
   });
 
-  testWidgets('direct typing is explicit and scrolling closes its keyboard', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(393, 852);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final c = FakeDock();
-    addTearDown(c.dispose);
-    await tester.pumpWidget(DockApp(client: c));
-    final keyboardButton = tester.getRect(find.byTooltip('More options'));
-    expect(keyboardButton.right, lessThanOrEqualTo(393));
-    await consoleAction(tester, 'Type directly in terminal');
-    await tester.pumpAndSettle();
-    expect(tester.testTextInput.isVisible, isTrue);
-    tester.testTextInput.enterText('  hello');
-    await tester.pump();
-    expect(c.inputs, [
-      {'id': 'one', 'data': 'hello'},
-    ]);
-
-    final readingPoint = tester.getCenter(find.byType(TerminalView));
-    await tester.dragFrom(readingPoint, const Offset(0, 100));
-    await tester.pumpAndSettle();
-    expect(tester.testTextInput.isVisible, isFalse);
-    await tester.tapAt(readingPoint);
-    await tester.pumpAndSettle();
-    expect(tester.testTextInput.isVisible, isFalse);
-    expect(c.inputs, hasLength(1));
-
-    await consoleAction(tester, 'Type directly in terminal');
-    await tester.pumpAndSettle();
-    expect(tester.testTextInput.isVisible, isTrue);
-  });
-
   testWidgets(
     'reading the terminal dismisses the composer and keeps its draft',
     (tester) async {
@@ -313,29 +278,6 @@ void main() {
       expect(c.inputs, isEmpty);
     },
   );
-
-  testWidgets('dismissing the direct keyboard does not let touches reopen it', (
-    tester,
-  ) async {
-    addTearDown(tester.view.resetViewInsets);
-    final c = FakeDock();
-    addTearDown(c.dispose);
-    await tester.pumpWidget(DockApp(client: c));
-    await consoleAction(tester, 'Type directly in terminal');
-    await tester.pumpAndSettle();
-    expect(tester.testTextInput.isVisible, isTrue);
-    tester.view.viewInsets = const FakeViewPadding(bottom: 150);
-    await tester.pumpAndSettle();
-    tester.testTextInput.hide();
-    tester.view.viewInsets = FakeViewPadding.zero;
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(TerminalView));
-    await tester.pumpAndSettle();
-    expect(tester.testTextInput.isVisible, isFalse);
-    await consoleAction(tester, 'Type directly in terminal');
-    await tester.pumpAndSettle();
-    expect(tester.testTextInput.isVisible, isTrue);
-  });
 
   test(
     'plain shells receive text and Enter separately without paste markers',
@@ -822,11 +764,20 @@ void main() {
       },
     ];
     c.screens['one'] = c.makeScreen('one')..terminal.write('Ready');
+    c.onRequest = (method, _) async {
+      if (method == 'console.switch') {
+        throw StateError(
+          'Beta asks something first. Select "Set up Beta" in this console\'s account menu and answer the question there. This console is still running.',
+        );
+      }
+    };
     addTearDown(c.dispose);
     await tester.pumpWidget(DockApp(client: c));
     await tester.tap(find.byTooltip('More options'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Set up Beta').last);
+    await tester.tap(find.text('Switch to Beta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Set up Beta'));
     await tester.pumpAndSettle();
     expect(c.payloads[c.calls.indexOf('console.setup')], {
       'id': 'one',

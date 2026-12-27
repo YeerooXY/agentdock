@@ -193,7 +193,7 @@ class _Banner extends StatelessWidget {
       const DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: [Color(0xd9070a12), Color(0xb3070a12), Color(0x66070a12), Color(0xa6070a12)],
+            colors: [Color(0xe6070a12), Color(0xcc070a12), Color(0x66070a12), Color(0xa6070a12)],
             stops: [0, .5, .8, 1],
           ),
         ),

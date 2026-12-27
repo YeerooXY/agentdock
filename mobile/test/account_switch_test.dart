@@ -145,25 +145,27 @@ void main() {
     expect(c.calls, isNot(contains('console.switch')));
   });
 
-  testWidgets('setting up an account opens its console on the phone', (
+  testWidgets('an account that asks something first is set up from the notice', (
     tester,
   ) async {
     final c = switchable();
-    c.state['usage'] = [
-      {
-        'id': 'codex:beta',
-        'provider': 'codex',
-        'check': {'status': 'current'},
-        'windows': [
-          {'label': 'Weekly', 'usedPercent': 10},
-        ],
-      },
-    ];
+    c.onRequest = (method, _) async {
+      if (method == 'console.switch') {
+        throw StateError(
+          'Beta does not trust this folder yet. Select "Set up Beta" in this console\'s account menu and answer the question there. This console is still running.',
+        );
+      }
+    };
     addTearDown(c.dispose);
     await tester.pumpWidget(DockApp(client: c));
     await openMenu(tester);
-    // Also offered when the limits are known: trust is asked per folder.
-    expect(find.text('90% left (Weekly)'), findsOneWidget);
+    expect(find.text('Set up Beta'), findsNothing);
+    await tester.tap(find.text('Switch to Beta'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Beta does not trust this folder yet. This console is still running.'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Set up Beta'));
     await tester.pumpAndSettle();
     expect(c.calls, contains('console.setup'));

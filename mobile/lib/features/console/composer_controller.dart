@@ -18,7 +18,7 @@ typedef RunAction = Future<void> Function(Future<dynamic> Function() action);
 /// console change restores that console's draft and drops any staged target,
 /// so text prepared for one console is never sent to another.
 class ComposerController extends ChangeNotifier {
-  ComposerController(this.client, {required this.releaseTerminal}) {
+  ComposerController(this.client) {
     editor.addListener(_draftChanged);
     scroll.addListener(_scrolled);
     client.addListener(syncDraft);
@@ -26,9 +26,6 @@ class ComposerController extends ChangeNotifier {
   }
 
   final DockClient client;
-
-  /// Stops direct terminal typing when the console changes.
-  final VoidCallback releaseTerminal;
 
   final editor = TextEditingController();
   final focus = FocusNode();
@@ -150,7 +147,6 @@ class ComposerController extends ChangeNotifier {
       if (draftKey == key) _restoring = false;
     });
     stagedCommandTarget = null;
-    releaseTerminal();
   }
 
   /// Typing by hand invalidates a staged target.

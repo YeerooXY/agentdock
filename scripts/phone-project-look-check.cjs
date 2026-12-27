@@ -27,7 +27,7 @@ let app;
     return canvas.toDataURL('image/jpeg', .9).split(',')[1];
   }), 'base64');
   const file = path.join(profile, 'photo.jpg'); fs.writeFileSync(file, Buffer.concat([jpeg.subarray(0, 2), TURN, jpeg.subarray(2)]));
-  adb('push', file, PHOTO); adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', `file://${PHOTO}`);
+  adb('push', file, PHOTO); adb('shell', 'content', 'call', '--method', 'scan_volume', '--uri', 'content://media', '--arg', 'external_primary');
   await pair(phone, call);
 
   await phone.tap('New console'); await phone.see('PC default'); await wait(800); phone.picture('accounts');
@@ -40,7 +40,10 @@ let app;
 
   const { x, y } = await phone.see('Corner shop'); adb('shell', 'input', 'swipe', `${x}`, `${y}`, `${x}`, `${y}`, '900'); await wait(700);
   await phone.see('Row image'); phone.picture('look'); await phone.tap('Row image');
-  await phone.tap(/^(Photo taken|paddock-check)/, 30); await phone.see('Save', 30); await wait(500); phone.picture('crop'); await phone.tap('Save');
+  // The picker shows the newest photo first.
+  await phone.see(/^Photo taken/, 30); await wait(1000);
+  const newest = phone.nodes().find(node => /^Photo taken/.test(node.label)); adb('shell', 'input', 'tap', `${newest.x}`, `${newest.y}`);
+  await phone.see('Save', 30); await wait(500); phone.picture('crop'); await phone.tap('Save');
   await phone.see('Remove row image', 30); phone.picture('look-with-image');
   const colors = await page.evaluate(async source => {
     const image = new Image(); image.src = source; await image.decode();

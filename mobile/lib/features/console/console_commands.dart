@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../console_actions.dart';
@@ -334,8 +336,9 @@ class ConsoleCommands {
   Future<void> switchAccount(
     BuildContext context,
     LaunchTarget target,
-    String accountId,
-  ) async {
+    String accountId, {
+    required ValueChanged<String> onSetup,
+  }) async {
     if (!context.mounted) return;
     if (!target.isSameAccount(client)) {
       _tell(context, 'Console changed. Open its account menu again.');
@@ -358,7 +361,31 @@ class ConsoleCommands {
         'Switched to ${label == null || label.isEmpty ? 'the other account' : label}.',
       );
     } catch (error) {
-      if (context.mounted) _tellError(context, error);
+      if (!context.mounted) return;
+      // The PC names its own menu for an account that first asks something.
+      final setup = RegExp(
+        r' Select "(Set up [^"]+)" in this console.s account menu and answer the question there\.',
+      ).firstMatch('$error');
+      if (setup == null) {
+        _tellError(context, error);
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '$error'
+                .replaceFirst('Bad state: ', '')
+                .replaceFirst(setup[0]!, ''),
+          ),
+          duration: const Duration(seconds: 30),
+          action: SnackBarAction(
+            label: setup[1]!,
+            onPressed: () => unawaited(
+              setupAccount(context, target, accountId, onOpened: onSetup),
+            ),
+          ),
+        ),
+      );
     }
   }
 
