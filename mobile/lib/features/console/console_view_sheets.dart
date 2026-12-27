@@ -133,7 +133,7 @@ Future<void> showDisplaySettings(
               const Padding(
                 padding: EdgeInsets.only(top: 8),
                 child: Text(
-                  'Chat is available for Claude Code and Codex consoles on this PC.',
+                  'Chat is available for Claude Code, Codex and Antigravity consoles on this PC.',
                   style: TextStyle(color: muted),
                 ),
               ),

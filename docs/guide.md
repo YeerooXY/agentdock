@@ -53,7 +53,7 @@ Consoles can also run on a Linux computer over SSH. See [Linux hosts](ssh-hosts.
 
 Any agent can go on with the chat of any other. The list shows each agent and account on this PC with what it has left. Your choice opens as a new console in the same folder and project, reads the chat and goes on where it stopped. The old console stays open. Stop it first if it is still working, or both change the same files. Consoles over SSH do not offer it.
 
-- **What the new agent gets.** From Claude Code and Codex it is the record of the chat: your messages, the answers and one line for each step, without pictures and command output. A long chat is shortened to your first message, the agent's notes, your later messages and the newest part. From other agents it is what their console showed last.
+- **What the new agent gets.** From Claude Code, Codex and Antigravity it is the record of the chat: your messages, the answers and one line for each step, without pictures and command output. A long chat is shortened to your first message, the agent's notes, your later messages and the newest part. From other agents it is what their console showed last.
 - **What it may ask first.** Some agents ask whether they may work in the folder or read the chat. Kimi Code keeps the first message in its box until you press Enter.
 
 ### Pictures and choices in a chat
@@ -113,7 +113,7 @@ A model on your PC can run OpenCode consoles, small tasks and short text jobs. P
 
 The Android app shows your consoles, projects, tasks and allowances, and tells you when an agent needs you. It reaches the PC only through [Tailscale](https://tailscale.com/download), at home or away, with no open router port. Pairing uses a QR code and a six-digit check on both screens.
 
-Consoles of Claude Code and Codex open as a chat: messages, short rows for what the agent did, plans and questions with their answers to tap. **⋮ → Show terminal** shows the terminal instead, and **⋮ → View options → Text & display** sets the view for every console.
+Consoles of Claude Code, Codex and Antigravity open as a chat: messages, short rows for what the agent did, plans and questions with their answers to tap. **⋮ → Show terminal** shows the terminal instead, for example to answer a question of Antigravity, and **⋮ → View options → Text & display** sets the view for every console.
 
 A paired phone can type into your consoles. **Settings → Devices** removes a phone at once.
 

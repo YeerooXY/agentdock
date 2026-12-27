@@ -13,7 +13,7 @@ const PASTE = /^\x1b\[200~[\s\S]*\x1b\[201~$/;
 // Owns PTY callbacks and file-based provider events. The host exposes only the
 // session maps, provider services and notifications needed by this runtime.
 class SessionEventRuntime {
-  constructor(host) { this.host = host; this.titles = new WeakMap(); this.pasted = new WeakSet(); this.answered = new WeakSet(); }
+  constructor(host) { this.host = host; this.titles = new WeakMap(); this.reports = new WeakMap(); this.pasted = new WeakSet(); this.answered = new WeakSet(); }
 
   bindAgent(session, { resumeId = null } = {}) {
     const h = this.host, { id, launchId, terminal } = session;
@@ -23,6 +23,7 @@ class SessionEventRuntime {
       if (h.items.get(id) === session) h.emit('output', { id, launchId, data, sequence: ++session.sequence });
       else session.sequence++;
       this.readTitle(session, data);
+      this.readStatus(session, data);
     });
     terminal.onExit(({ exitCode }) => {
       h.getHub()?.revoke(id, launchId); h.getDraftBridge()?.unregister(id, launchId);
@@ -95,6 +96,22 @@ class SessionEventRuntime {
     if (state === 'active') { delete session.request; this.answered.delete(session); if (session.lastInputAt) session.said = true; }
     // A program that only starts has nothing to report.
     if (state !== 'idle' && session.lastInputAt && session.state !== state && session.alive && this.tracked(session)) this.setState(session, state);
+  }
+
+  // OSC 7501: the program itself says that it works, waits for the person or is done. A report can be cut between two reads.
+  readStatus(session, data) {
+    if (!sessionPolicy(session.provider).statusReports) return;
+    const text = (this.reports.get(session) || '') + data;
+    this.reports.set(session, /\x1b(?:\][^\x07\x1b]{0,2000})?$/.exec(text)?.[0] || '');
+    const report = [...text.matchAll(/\x1b\]7501;(?:[^\x07\x1b]*:)?state=(\w+)[^\x07\x1b]*(?=\x07|\x1b\\|\x1b$)/g)].at(-1)?.[1];
+    if (!report || !session.alive || !this.tracked(session)) return;
+    const busy = ['active', 'attention'].includes(session.state);
+    // The end of a turn counts only after a turn: a program that starts or reopens a chat has nothing to report.
+    const state = { working: 'active', blocked: 'attention', done: busy && 'ready', error: busy && 'error', idle: busy && 'open' }[report];
+    if (!state) return;
+    session.turnEvents = true;
+    if (state === 'active') session.said = true;
+    if (session.state !== state) this.setState(session, state);
   }
 
   setState(session, state) {

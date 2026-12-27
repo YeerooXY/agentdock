@@ -1,8 +1,10 @@
 'use strict';
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const os = require('node:os');
 const { checkedRoot, candidates, matchingId, inside, UUID } = require('./account-history.cjs');
 const { ChatLog } = require('./chat-log.cjs');
+const { antigravityRecord } = require('./chat-antigravity.cjs');
 const { requestsFile, readRequests } = require('./request-digest.cjs');
 const { screenText, asksAbout } = require('./terminal-screen.cjs');
 
@@ -14,11 +16,12 @@ const FIRST = 200;
 const TAIL = 16 * 1024 * 1024, READ_LIMIT = 16 * 1024 * 1024, RETRY_MS = 3000;
 // Enough for a long chat, and for the start of one that does not fit.
 const WHOLE = 4000, START = 1024 * 1024;
-const PROVIDERS = new Set(['claude', 'codex']);
+const PROVIDERS = new Set(['claude', 'codex', 'antigravity']);
 
 /** The console's conversation file, found with the account switcher's checks. */
-async function findTranscript(configDir, provider, sessionId) {
+async function findTranscript(configDir, provider, sessionId, home = os.homedir()) {
   if (!UUID.test(sessionId || '')) throw new Error('No conversation ID.');
+  if (provider === 'antigravity') return antigravityRecord(home, sessionId);
   const { root, exists } = await checkedRoot(configDir, provider === 'codex' ? 'sessions' : 'projects');
   if (!exists) throw new Error('No conversation history.');
   const found = [];
@@ -44,8 +47,10 @@ async function agentRecord(file, sessionId, agent) {
   return found;
 }
 
-/** Consoles whose agent keeps a conversation record on this PC. Claude Code in WSL keeps its own there. */
-const chatAvailable = session => PROVIDERS.has(session?.provider) && !session.remote && !!session.accountConfigDir && session.claudeTarget?.kind !== 'wsl';
+/** Consoles whose agent keeps a conversation record on this PC. Claude Code in WSL keeps its own there. All accounts of
+ *  Antigravity share one folder, and its consoles for signing in have no conversation. */
+const chatAvailable = session => PROVIDERS.has(session?.provider) && !session.remote && session.claudeTarget?.kind !== 'wsl'
+  && (session.provider === 'antigravity' ? !['login', 'setup'].includes(session.purpose) : !!session.accountConfigDir);
 
 class ChatTranscripts {
   constructor({ root = '', find = findTranscript, redact = value => value } = {}) {

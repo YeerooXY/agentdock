@@ -99,6 +99,8 @@ function prepareCli(id, { directory, runtime, summary, summaryPath, home = os.ho
     if (id === 'antigravity') {
       require('./antigravity-session.cjs').prepareAntigravityTracking(home, runtime);
       env.PADDOCK_CLI_PROVIDER = 'antigravity';
+      // It reports whether it works, asks or is done. Without this it first checks for a terminal that shows it.
+      env.AGY_CLI_OSC7501 = 'on'; env.AGY_CLI_OSC7501_MESSAGES = 'brief';
     }
     if (id === 'grok') args.push(...READ_ONLY.flatMap(tool => ['--allow', `MCPTool(paddock__${tool})`]), '--rules', `Before each task, call paddock dock_context for shared instructions and tools. Shared instructions are also in ${summaryPath}.`);
     if (id === 'kiro') {

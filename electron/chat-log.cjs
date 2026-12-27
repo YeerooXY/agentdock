@@ -1,6 +1,7 @@
 'use strict';
-// One conversation as the phone's chat shows it, read from the record that Claude Code or Codex keeps.
+// One conversation as the phone's chat shows it, read from the record that the agent keeps.
 const { requestDigest } = require('./request-digest.cjs');
+const { antigravityEntry } = require('./chat-antigravity.cjs');
 const { TEXT, clip, resultText, outputText, printedStep, askedQuestions, givenAnswers, planText, requestText, previewId, toolStep, codexStep, finishedStep } = require('./chat-steps.cjs');
 
 const KEEP = 300;
@@ -180,8 +181,8 @@ class ChatLog {
       if (provider === 'claude' && /^\{"type":"(?!user"|assistant"|attachment"|system")/.test(buffer.toString('latin1', from, Math.min(end, from + 40)))) continue;
       let entry; try { entry = JSON.parse(buffer.toString('utf8', from, end)); } catch { continue; }
       // What an earlier launch of the program left open ended with it.
-      this.over = Date.parse(entry.timestamp) < this.startedAt;
-      if (provider === 'claude') this.claude(entry, at); else this.codex(entry, at);
+      this.over = Date.parse(entry.timestamp ?? entry.created_at) < this.startedAt;
+      if (provider === 'claude') this.claude(entry, at); else if (provider === 'antigravity') antigravityEntry(this, entry, at); else this.codex(entry, at);
     }
     return start;
   }

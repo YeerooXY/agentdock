@@ -10,7 +10,7 @@ const { deriveScreenProfiles, screenProblem, validPattern } = require('./screen-
 const METHODS = ['native-rpc', 'native-command', 'screen', 'documented-api', 'undocumented-api', 'local'];
 const UNSUPPORTED_STATES = ['no-reader', 'no-source', 'no-quota'];
 const NO_PROFILE_REASON = 'Separate sign-in storage has not been verified for this provider.';
-const SESSION_DEFAULTS = Object.freeze({ identityEvents: 'none', persistConversation: false, recentUsageDefaultOnly: false, focusReports: true, steering: false, titles: null, instructionFiles: Object.freeze(['PADDOCK.md']) });
+const SESSION_DEFAULTS = Object.freeze({ identityEvents: 'none', persistConversation: false, recentUsageDefaultOnly: false, focusReports: true, steering: false, titles: null, statusReports: false, instructionFiles: Object.freeze(['PADDOCK.md']) });
 const CONSOLE_DEFAULTS = Object.freeze({ modelChoices: false, mobileModelChoices: false, liveModelMenu: false, permissions: false });
 
 function check(condition, id, message) { if (!condition) throw new Error(`Provider adapter "${id}": ${message}`); }
@@ -46,7 +46,7 @@ function validate(adapter, file) {
     only(adapter.session, Object.keys(SESSION_DEFAULTS), id, 'session');
     const policy = { ...SESSION_DEFAULTS, ...adapter.session };
     check(['none', 'uuid', 'tagged-uuid'].includes(policy.identityEvents), id, 'unknown identity event policy');
-    check(typeof policy.persistConversation === 'boolean' && typeof policy.recentUsageDefaultOnly === 'boolean' && typeof policy.focusReports === 'boolean' && typeof policy.steering === 'boolean', id, 'session flags must be booleans');
+    check(typeof policy.persistConversation === 'boolean' && typeof policy.recentUsageDefaultOnly === 'boolean' && typeof policy.focusReports === 'boolean' && typeof policy.steering === 'boolean' && typeof policy.statusReports === 'boolean', id, 'session flags must be booleans');
     if (policy.titles !== null) {
       check(plain(policy.titles), id, 'titles must be an object');
       only(policy.titles, ['works', 'asks'], id, 'titles');

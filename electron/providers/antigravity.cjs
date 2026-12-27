@@ -2,7 +2,7 @@
 module.exports = {
   id: 'antigravity',
   settings: { strategy: 'cli', resumeFlag: '--conversation' },
-  session: { identityEvents: 'tagged-uuid', persistConversation: true },
+  session: { identityEvents: 'tagged-uuid', persistConversation: true, statusReports: true },
   catalog: {
     name: 'Google Antigravity',
     command: 'agy',
