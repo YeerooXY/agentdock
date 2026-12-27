@@ -120,7 +120,7 @@ export function mobileUI({ call, getState, escape: e, icon, toast, navigate }) {
   });
   dialog.addEventListener('cancel', event => { if (busy) { event.preventDefault(); return; } ++checkId; invite = null; call('mobile.cancel-pairing').catch(() => {}); });
   document.addEventListener('dock-mobile-setup', event => open(event.detail || {}));
-  const confirmRemoval = id => window.confirm(`Remove ${state().devices.find(d => d.id === id)?.name || 'this phone'}? It has to be paired again to connect.`);
+  const confirmRemoval = id => window.confirm(`Remove ${state().devices.find(d => d.id === id)?.name || 'this phone'}? It loses access to this PC until you pair it again.`);
   document.addEventListener('click', async event => {
     const remove = event.target.closest('[data-phone-remove]');
     if (remove) {

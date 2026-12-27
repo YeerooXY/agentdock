@@ -633,6 +633,11 @@ class DockClient extends ChangeNotifier implements ConsoleScope {
     }
   }
 
+  /// 1, 1, 2, 4, 8, 16 and then 30 seconds. A phone that wakes often has its
+  /// network back after a few seconds.
+  static Duration retryDelay(int failures) =>
+      Duration(seconds: min(30, 1 << min(max(failures - 1, 0), 5)));
+
   void disconnected(int current, {String? reason}) {
     if (current != generation) return;
     _terminals.cancelOpenings();
@@ -656,7 +661,7 @@ class DockClient extends ChangeNotifier implements ConsoleScope {
     if (connectionAllowed && pairing != null) {
       retry?.cancel();
       retry = Timer(
-        Duration(seconds: min(30, 2 << min(attempts++, 4))),
+        retryDelay(attempts++),
         connect,
       );
     }
@@ -897,6 +902,7 @@ class DockClient extends ChangeNotifier implements ConsoleScope {
     if (value) {
       // Opening Paddock reviews the alerts; clear them from the shade.
       unawaited(background.invokeMethod('clear').catchError((_) {}));
+      attempts = 0;
       connect();
       if (connected) unawaited(subscribe().catchError((_) {}));
     } else {
@@ -987,6 +993,25 @@ class DockClient extends ChangeNotifier implements ConsoleScope {
     _requests.failAll(
       'Connection paused. Check the console before sending again.',
     );
+  }
+
+  /// Phones that may use the connected PC, this one included.
+  bool get managesPhones => connected && supports('devices.manage');
+  Future<List<Map<String, dynamic>>> pairedPhones() async =>
+      ((await request('devices.list')) as List)
+          .cast<Map>()
+          .map((phone) => phone.cast<String, dynamic>())
+          .toList();
+  Future<void> removePhone(String id) =>
+      request('devices.remove', {'device': id});
+
+  /// Ends this phone's access on the connected PC, then forgets the PC here.
+  Future<void> leavePC() async {
+    final pin = activePC;
+    final own = (await pairedPhones()).firstWhere((x) => x['own'] == true);
+    if (pin != activePC) throw StateError('The computer changed. Try again.');
+    await removePhone(own['id'] as String);
+    await forgetPC(pin);
   }
 
   Future<void> forgetPC(String pin) async {

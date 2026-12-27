@@ -15,13 +15,13 @@ Keep the PC awake with Paddock running. **Settings → General → Keep PC awake
 
 The phone stays paired through restarts and updates. It must be paired again when you remove it, clear the app's data or set Paddock up from scratch.
 
-**A paired phone can type into your consoles, with the same rights they have.** Pair only your own. **Remove** beside its name in **Settings → Devices** ends its access at once.
+**A paired phone can type into your consoles, with the same rights they have.** Pair only your own. **Remove** beside its name ends its access at once: on the PC under **Settings → Devices**, on any paired phone in **Settings** under the PC at the top. Use that when a phone is lost.
 
 ## Several PCs and phones
 
 - **Add a PC:** on the phone, tap the PC at the top of **Settings**, then **Add computer**, then scan that PC's code. Switch between them in the same place. Each one keeps working while you look at another.
 - **Rename:** the PC's name is on the first page of **Connect a phone**. The pencil beside **This phone** changes the phone's name.
-- **Forget a PC:** its menu on the phone. Also remove the phone on that PC.
+- **Forget a PC:** its menu on the phone. While the phone is connected to that PC, this also ends the phone's access there. Otherwise remove the phone on that PC too.
 
 ## Alerts
 

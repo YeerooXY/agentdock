@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'connection_panel.dart';
 import 'dock_client.dart';
 import 'dock_style.dart';
+import 'paired_phones.dart';
 import 'saved_devices.dart';
 import 'pair_page.dart';
 
@@ -77,12 +78,16 @@ class _DevicesPageState extends State<DevicesPage> {
   }
 
   Future<void> forget(Map<String, dynamic> pc) async {
+    // Only the connected PC can be told. Another one still lists this phone.
+    final leaves = pc['pin'] == c.activePC && c.managesPhones;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Forget ${SavedDevices.label(pc)}?'),
-        content: const Text(
-          'You’ll need to pair this computer again. Other computers stay saved. Remove this phone in that PC’s setup to revoke access and stop its alerts.',
+        content: Text(
+          leaves
+              ? 'This phone loses its access to the PC. To use it again, pair it again.'
+              : 'This phone is not connected to that PC, so the PC still trusts it. Remove the phone there too, under Settings, Devices.',
         ),
         actions: [
           TextButton(
@@ -97,7 +102,7 @@ class _DevicesPageState extends State<DevicesPage> {
       ),
     );
     if (confirmed == true && mounted) {
-      await run(() => c.forgetPC(pc['pin'] as String));
+      await run(() => leaves ? c.leavePC() : c.forgetPC(pc['pin'] as String));
     }
   }
 
@@ -201,13 +206,7 @@ class _DevicesPageState extends State<DevicesPage> {
               icon: const Icon(Icons.add),
               label: const Text('Add computer'),
             ),
-            const Padding(
-              padding: EdgeInsets.only(top: 20),
-              child: Text(
-                'To end this phone’s access, remove it on the PC under Settings, Devices.',
-                style: TextStyle(color: muted, height: 1.5),
-              ),
-            ),
+            if (c.managesPhones) PairedPhones(client: c, key: ValueKey(c.activePC)),
             if (error.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 16),

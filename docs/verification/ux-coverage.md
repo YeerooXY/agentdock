@@ -66,6 +66,7 @@ Known hints that were left: the console grid has many controls on one screen. Re
 
 ## Not checked
 
+- The faster reconnect and the list of phones on a real phone. On the emulator the app connected 0.8 s after it was opened, and about 0.7 s after a pause of 3.5 s in the network ended; before it took up to 4.4 s more. A second phone was only simulated in tests.
 - Names that agents give their chats, on an emulator or a real phone. The installed Claude Code set one in the real desktop app; other agents and a real local model were not tried.
 - A real phone, Mac or iPhone with this version.
 - The desktop app on macOS and Linux beyond the automatic builds.

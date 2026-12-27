@@ -17,6 +17,13 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
+  test('the first tries follow quickly and later ones spare the battery', () {
+    expect(
+      [for (var i = 0; i < 9; i++) DockClient.retryDelay(i).inSeconds],
+      [1, 1, 2, 4, 8, 16, 30, 30, 30],
+    );
+  });
+
   test('compressed updates stop expanding at the frame limit', () {
     expect(
       DockClient.decodeFrame(gzip.encode(utf8.encode('{"type":"state"}'))),

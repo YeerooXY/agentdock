@@ -573,6 +573,23 @@ test('mobile file suggestions are bounded to the selected console folder', async
   await assert.rejects(c.call('console.files', { id: 'console-2' }), /Select/);
 });
 
+test('a phone lists the phones of the PC, removes another one and ends its own access', async t => {
+  const f = await fixture(t), a = (await f.pair()).data;
+  const invite = JSON.parse(Buffer.from((await f.m.invite()).code.slice(10), 'base64url')), pending = await f.begin(invite.secret, undefined, 'Old phone');
+  f.m.decidePairing({ id: pending.data.id, allow: true });
+  const b = (await f.request('/v1/pair/status', pending.key, { id: pending.data.id })).data;
+  const first = client(f, a.token), second = client(f, b.token);
+  await Promise.all([once(first.ws, 'open'), once(second.ws, 'open')]);
+  const list = await first.call('devices.list');
+  assert.deepEqual(list.map(x => [x.id, x.connected, x.own]), [[a.id, true, true], [b.id, true, false]]);
+  assert.ok(!JSON.stringify(list).includes(b.token));
+  const gone = once(second.ws, 'close'); assert.equal(await first.call('devices.remove', { device: b.id }), true); await gone;
+  await assert.rejects(first.call('devices.remove', { device: b.id }), /already removed/);
+  await assert.rejects(first.call('devices.remove', {}), /already removed/);
+  const closed = once(first.ws, 'close'); assert.equal(await first.call('devices.remove', { device: a.id }), true, 'the answer arrives before the connection ends'); await closed;
+  assert.equal(f.m.snapshot().devices.length, 0);
+  const saved = JSON.parse(fs.readFileSync(f.m.file, 'utf8')); assert.equal(JSON.parse(safe.decryptString(Buffer.from(saved.encrypted, 'base64'))).devices.length, 0);
+});
 test('revoking a phone blocks input already queued behind its close handshake', async t => {
   const f = await fixture(t), paired = (await f.pair()).data;
   const c = client(f, paired.token); await once(c.ws, 'open');

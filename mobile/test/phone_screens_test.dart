@@ -101,6 +101,7 @@ class BusyDock extends FakeDock {
     selected = 'session-1';
     state = {
       'capabilities': [
+        'devices.manage',
         'projects.read', 'projects.documents', 'console.agents', 'console.manage', 'console.files', 'console.chat.v2',
         'console.models', 'console.settings', 'console.continue', 'console.attachments', 'console.skills', 'console.question', 'code.read', 'tools.status',
         'tasks.actions', 'tasks.plan', 'tasks.stop', 'tasks.continue', 'prompts', 'image.jobs',
@@ -221,6 +222,11 @@ class BusyDock extends FakeDock {
       'items': chat,
     },
     'images.preview' when previewPictures.containsKey(payload['id']) => {'image': previewPictures[payload['id']]},
+    'devices.list' => [
+      {'id': 'own', 'name': 'My phone', 'connected': true, 'own': true},
+      {'id': 'old', 'name': 'Old Galaxy with a very long name that needs two lines', 'connected': false, 'own': false},
+      {'id': 'tablet', 'name': 'Tablet', 'connected': true, 'own': false},
+    ],
     'projects.list' => projects,
     'projects.detail' => {
       ...projects.firstWhere((p) => p['id'] == payload['id']),
@@ -594,6 +600,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Connected'));
       await shot('settings-devices');
+      await tester.scrollUntilVisible(find.text('Tablet'), 120, scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      await shot('settings-devices-phones');
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       for (final row in ['Appearance', 'Notifications', 'Mobile data', 'App update', 'Tools', 'Models', 'Saved keys', 'Instructions']) {

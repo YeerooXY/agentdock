@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 
+import 'patient_dial.dart';
+
 /// Which PC addresses the phone may contact, and how it verifies them.
 /// Paddock connects only through Tailscale, to a certificate pinned at pairing.
 abstract final class EndpointPolicy {
@@ -154,16 +156,33 @@ abstract final class EndpointPolicy {
   /// `config['url']`. No system roots are trusted.
   static HttpClient pinned(Map<String, dynamic> config) {
     final endpoint = Uri.parse(config['url'] as String);
-    final client = HttpClient(
-      context: SecurityContext(withTrustedRoots: false),
-    );
+    final context = SecurityContext(withTrustedRoots: false);
+    final client = HttpClient(context: context);
     client.connectionTimeout = routeTimeout(config, config['url'] as String);
-    client.badCertificateCallback = (cert, host, port) =>
+    bool trusted(X509Certificate cert, String host, int port) =>
         host == endpoint.host &&
         port == endpoint.port &&
         cert.startValidity.isBefore(DateTime.now()) &&
         cert.endValidity.isAfter(DateTime.now()) &&
         sha256.convert(cert.der).toString() == config['pin'];
+    client.badCertificateCallback = trusted;
+    client.connectionFactory = (uri, proxyHost, proxyPort) async {
+      if (!uri.isScheme('https')) {
+        throw const SocketException('Paddock connects only over HTTPS.');
+      }
+      final task = patientDial(() => Socket.startConnect(uri.host, uri.port));
+      return ConnectionTask.fromSocket(
+        task.socket.then(
+          (socket) => SecureSocket.secure(
+            socket,
+            host: uri.host,
+            context: context,
+            onBadCertificate: (cert) => trusted(cert, uri.host, uri.port),
+          ),
+        ),
+        task.cancel,
+      );
+    };
     return client;
   }
 }

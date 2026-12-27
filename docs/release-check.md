@@ -36,12 +36,13 @@ On Windows, `python scripts/hidden-desktop.py 110 "node scripts/agent-programs-c
 
 ## The phone app on an Android emulator
 
-Four checks start the real app with test data and drive the real phone app. They accept only a device named `emulator-…`, make no model request and delete their data folder at the end.
+Five checks start the real app with test data and drive the real phone app. They accept only a device named `emulator-…`, make no model request and delete their data folder at the end.
 
 | Check | What it covers | Time |
 | --- | --- | --- |
 | `node scripts/phone-emulator-check.cjs` | Pairing, a project's documentation as text and PDF, sharing a copy, changed code, a choice with previews | 2 minutes |
 | `node scripts/phone-settings-check.cjs` | Every page of the phone's settings, Android's Back, a changed switch | 2 minutes |
+| `node scripts/phone-reconnect-check.cjs` | How long the phone needs to connect again after it was in the background, also with lost packets and without a network | 1 minute |
 | `node scripts/phone-account-check.cjs <path of claude>` | What each account has left in a new console, the chosen account, three account switches with the installed Claude Code and two invented accounts | 3 minutes |
 | `node scripts/phone-question-check.cjs <paths of codex and claude>` | The chat of both programs while they work and afterwards. Requests for permission, plans and questions, read in full and answered with a tap and with own words. A message never approves anything. Run it after one of the programs was updated | 4 to 6 minutes for each program |
 

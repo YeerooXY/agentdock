@@ -14,6 +14,8 @@ function mobileContentCommands(h) {
   return {
     'state': async () => h.publicState(),
     'device.rename': async (client, payload) => h.renameDevice(client, payload.name),
+    'devices.list': async client => h.devices(client),
+    'devices.remove': async (client, payload) => h.removeDevice(client, payload.device),
     'projects.list': async () => mobileProjects.readProjects(h.sessions),
     'projects.detail': async (_client, payload) => {
       const value = mobileProjects.readProjects(h.sessions, payload.id, true);
