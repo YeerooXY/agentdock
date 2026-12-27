@@ -181,6 +181,20 @@ test('the idle reminder of Claude Code is no question', async t => {
   assert.deepEqual(alerts, ['ready', 'attention']);
 });
 
+test('a chat that is shortened during a turn goes on working', async t => {
+  const f = fixture(t), item = await f.sessions.create({ provider: 'claude', cwd: f.root });
+  const live = f.sessions.items.get(item.id), helper = path.resolve(__dirname, '../electron/agent-event.cjs');
+  const env = { ...process.env, PADDOCK_DATA_DIR: f.root, PADDOCK_SESSION_ID: item.id, PADDOCK_LAUNCH_ID: item.launchId };
+  delete env.PADDOCK_BRIDGE_URL; delete env.PADDOCK_BRIDGE_TOKEN;
+  const start = async source => {
+    live.state = 'active'; await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(spawnSync(process.execPath, [helper, 'hook'], { env, input: JSON.stringify({ hook_event_name: 'SessionStart', source }), windowsHide: true }).status, 0);
+    f.sessions.scanEvents(); return live.state;
+  };
+  assert.equal(await start('compact'), 'active');
+  assert.equal(await start('clear'), 'open');
+});
+
 test('completion callbacks expose their exact turn only in the attention event', async t => {
   const f = fixture(t), turnId = crypto.randomUUID();
   const item = await f.sessions.create({ provider: 'codex', cwd: f.root });

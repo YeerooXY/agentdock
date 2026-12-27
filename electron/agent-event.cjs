@@ -51,6 +51,8 @@ async function accept(raw) {
       const statuses = { 'codex-notify': 'ready', SessionStart: 'open', Stop: 'ready', UserPromptSubmit: 'active', PermissionRequest: 'attention', Notification: 'attention', StopFailure: 'error', SessionEnd: 'ended' };
       if (mode === 'codex-notify' && input.type !== 'agent-turn-complete') return;
       if (name === 'Notification' && !['permission_prompt', 'idle_prompt', 'elicitation_dialog'].includes(input.notification_type)) return;
+      // Claude Code also starts a session when it shortens a long chat, in the middle of its work.
+      if (name === 'SessionStart' && input.source === 'compact') return;
       event.state = statuses[name] || statuses[mode];
       // After /clear the console has a new conversation without any message.
       if (name === 'SessionStart' && input.source === 'clear') event.cleared = true;
