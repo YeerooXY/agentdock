@@ -7,10 +7,11 @@ import 'package:xterm/xterm.dart';
 import 'package:agent_dock_mobile/main.dart';
 import 'package:agent_dock_mobile/console_drafts.dart';
 import 'package:agent_dock_mobile/dock_client.dart';
+import 'package:agent_dock_mobile/live_agent_controls.dart';
 import 'package:agent_dock_mobile/agent_selection.dart';
 import 'package:agent_dock_mobile/terminal_styles.dart';
 
-import 'widget_test.dart' show FakeDock, enterChat, composerAction;
+import 'widget_test.dart' show FakeDock, enterChat, openModels;
 import 'mobile_actions_test.dart' show ActionsDock;
 
 class ProjectDock extends ActionsDock {
@@ -51,6 +52,52 @@ class ProjectDock extends ActionsDock {
 }
 
 void main() {
+  testWidgets('Antigravity opens its own list of models in the terminal', (
+    tester,
+  ) async {
+    final c = FakeDock();
+    addTearDown(c.dispose);
+    final session = <String, dynamic>{
+      ...c.state['sessions'][0] as Map,
+      'provider': 'antigravity',
+      'switchMethod': 'none',
+      'purpose': 'agent',
+      'state': 'active',
+    };
+    c.state['sessions'] = [session];
+    await tester.pumpWidget(DockApp(client: c));
+    await tester.pumpAndSettle();
+    await openModels(tester);
+    expect(
+      find.text('You can change it when the agent is done.'),
+      findsOneWidget,
+    );
+    expect(c.inputs, isEmpty);
+    session['state'] = 'ready';
+    c.notifyListeners();
+    await tester.pumpAndSettle();
+    await openModels(tester);
+    expect(c.inputs.join(), contains('/model'));
+    expect(find.byType(LiveAgentControls), findsNothing);
+    expect(find.byKey(const ValueKey('terminal-keys')), findsOneWidget);
+  });
+  testWidgets('without height the model stays under +', (tester) async {
+    tester.view.physicalSize = const Size(780, 360);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final c = FakeDock();
+    addTearDown(c.dispose);
+    await tester.pumpWidget(DockApp(client: c));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('composer-model')), findsNothing);
+    await tester.tap(find.byTooltip('More actions').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Model and effort'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Model and effort'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LiveAgentControls), findsOneWidget);
+  });
   TestWidgetsFlutterBinding.ensureInitialized();
   test('full-width rules read as one short rule and text is kept', () {
     final terminal = Terminal()..resize(80, 10);
@@ -295,21 +342,17 @@ void main() {
     await tester.pumpWidget(DockApp(client: c));
     await enterChat(tester);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('More actions').last);
-    await tester.pumpAndSettle();
     expect(
-      find.text('Model and effort'),
+      find.byKey(const ValueKey('composer-model')),
       findsNothing,
       reason: 'the PC cannot apply a change for this console',
     );
-    await tester.tapAt(const Offset(10, 30));
-    await tester.pumpAndSettle();
     session['switchMethod'] = 'resume';
     c.notifyListeners();
     await tester.pumpAndSettle();
-    await composerAction(tester, 'Model and effort');
+    await openModels(tester);
     await tester.pumpAndSettle();
-    expect(find.text('Model & effort'), findsOneWidget);
+    expect(find.byType(LiveAgentControls), findsOneWidget);
   });
 
   testWidgets('live controls refuse keys after reconnect', (tester) async {
@@ -318,7 +361,7 @@ void main() {
     await tester.pumpWidget(DockApp(client: c));
     await enterChat(tester);
     await tester.pumpAndSettle();
-    await composerAction(tester, 'Model and effort');
+    await openModels(tester);
     await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     c.generation++;
@@ -345,7 +388,7 @@ void main() {
     await tester.pumpWidget(DockApp(client: c));
     await enterChat(tester);
     await tester.pumpAndSettle();
-    await composerAction(tester, 'Model and effort');
+    await openModels(tester);
     await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

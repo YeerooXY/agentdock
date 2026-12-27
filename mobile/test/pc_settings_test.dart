@@ -370,20 +370,17 @@ void main() {
     c.state['sessions'][0].addAll({'model': 'gpt-6.1-sol', 'effort': 'medium'});
     await tester.pumpWidget(DockApp(client: c));
     await tester.pumpAndSettle();
-    Future<void> menuShows(String label) async {
-      await tester.tap(find.byTooltip('More actions').last);
-      await tester.pumpAndSettle();
-      expect(find.text('Model and effort'), findsOneWidget);
-      expect(find.text(label), findsOneWidget);
-      await tester.tapAt(const Offset(10, 30));
-      await tester.pumpAndSettle();
-    }
+    final button = find.byKey(const ValueKey('composer-model'));
+    void shows(String label) => expect(
+      find.descendant(of: button, matching: find.text(label)),
+      findsOneWidget,
+    );
 
-    await menuShows('6.1 Sol  Medium');
+    shows('6.1 Sol Medium');
     c.state['sessions'][0]['effort'] = 'max';
     c.notifyListeners();
     await tester.pumpAndSettle();
-    await menuShows('6.1 Sol  Max');
+    shows('6.1 Sol Max');
     expect(c.inputs, isEmpty);
   });
 }

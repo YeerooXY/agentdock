@@ -23,7 +23,6 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
   late final String initialProvider;
   late final dynamic chat, launch, account, consoleKey;
   late final AgentSelection initial;
-  final modelFocus = FocusNode(), effortFocus = FocusNode();
   List<Map<String, dynamic>> models = [];
   String? model, effort;
   String error = '';
@@ -83,8 +82,6 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
   @override
   void dispose() {
     c.removeListener(changed);
-    modelFocus.dispose();
-    effortFocus.dispose();
     super.dispose();
   }
 
@@ -118,7 +115,7 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
       }
       if (effort != null && !efforts.contains(effort)) effort = null;
       if (!supported) {
-        error = 'Update Paddock on your PC to apply model settings.';
+        error = 'Update Paddock on your PC to change the model from here.';
       }
     } catch (e) {
       if (mounted) error = e.toString().replaceFirst('Bad state: ', '');
@@ -134,9 +131,7 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
       return;
     }
     if (!idle) {
-      setState(
-        () => error = 'Wait until this chat is idle before applying settings.',
-      );
+      setState(() => error = 'You can change it when the agent is done.');
       return;
     }
     setState(() {
@@ -168,12 +163,60 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
     }
   }
 
+  void choose(String value) => setState(() {
+    model = value;
+    if (!efforts.contains(effort)) {
+      effort = chosen?['defaultEffort'] as String?;
+    }
+  });
+
+  Widget _model(Map<String, dynamic> item) {
+    final id = item['id'] as String, on = id == model;
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: on,
+      child: ListTile(
+        minTileHeight: 48,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+        shape: dockShape(),
+        selected: on,
+        selectedColor: Colors.white,
+        selectedTileColor: blue.withValues(alpha: .18),
+        title: Text(item['name'] as String? ?? id),
+        trailing: on ? Icon(Icons.check, color: blue) : null,
+        onTap: busy || !current ? null : () => choose(id),
+      ),
+    );
+  }
+
+  Widget _effort(String? value) => ChoiceChip(
+    label: Text(value == null ? 'Agent default' : effortLabel(value)),
+    selected: effort == value,
+    showCheckmark: false,
+    shape: dockShape(),
+    materialTapTargetSize: MaterialTapTargetSize.padded,
+    onSelected: busy || !current ? null : (_) => setState(() => effort = value),
+  );
+
+  Widget _heading(String text) => Padding(
+    padding: const EdgeInsets.only(top: 16, bottom: 8),
+    child: Semantics(
+      header: true,
+      child: Text(text, style: const TextStyle(color: muted)),
+    ),
+  );
+
+  Widget _note(String text, {Color color = muted}) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: Text(text, style: TextStyle(color: color)),
+  );
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !busy,
     child: SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -184,7 +227,7 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Model & effort',
+                    'Model',
                     style: TextStyle(fontSize: 20, color: pink),
                   ),
                 ),
@@ -196,129 +239,65 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
               ],
             ),
             if (loading || busy) const LinearProgressIndicator(minHeight: 2),
-            if (!loading && models.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                initialValue: model,
-                focusNode: modelFocus,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Model',
-                  hintText: 'Choose model',
-                ),
-                items: models
-                    .map(
-                      (x) => DropdownMenuItem(
-                        value: x['id'] as String,
-                        child: Text(
-                          x['name'] as String? ?? x['id'] as String,
-                          overflow: TextOverflow.ellipsis,
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!loading && models.isNotEmpty) ...[
+                      if (!idle && !busy)
+                        _note('You can change it when the agent is done.'),
+                      const SizedBox(height: 8),
+                      ...models.map(_model),
+                      if (efforts.isNotEmpty) ...[
+                        _heading('Effort'),
+                        Wrap(
+                          spacing: 8,
+                          children: [_effort(null), ...efforts.map(_effort)],
+                        ),
+                      ],
+                      if (!unchanged)
+                        _note(
+                          'The chat goes on with this model. It reads the earlier messages again, which can use extra tokens.',
+                        ),
+                    ],
+                    if (error.isNotEmpty || !current && !busy)
+                      Semantics(
+                        liveRegion: true,
+                        child: _note(
+                          current ? error : 'Connection or chat changed. Reopen the chooser.',
+                          color: pink,
                         ),
                       ),
-                    )
-                    .toList(),
-                onChanged: busy || !current
-                    ? null
-                    : (value) => setState(() {
-                        model = value;
-                        if (!efforts.contains(effort)) {
-                          effort = chosen?['defaultEffort'] as String?;
-                        }
-                      }),
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                key: ValueKey('$model:$effort'),
-                initialValue: effort ?? '',
-                focusNode: effortFocus,
-                isExpanded: true,
-                autofocus: widget.action == 'Effort',
-                decoration: InputDecoration(
-                  labelText: 'Effort',
-                  hintText: model == null
-                      ? 'Choose a model first'
-                      : efforts.isEmpty
-                      ? 'Not reported for this model'
-                      : 'Choose effort',
-                ),
-                items: [
-                  const DropdownMenuItem(
-                    value: '',
-                    child: Text('Agent default'),
-                  ),
-                  ...efforts.map(
-                    (x) =>
-                        DropdownMenuItem(value: x, child: Text(effortLabel(x))),
-                  ),
-                ],
-                onChanged: busy || !current || efforts.isEmpty
-                    ? null
-                    : (value) =>
-                          setState(() => effort = value == '' ? null : value),
-              ),
-              const Padding(
-                padding: EdgeInsets.only(top: 12),
-                child: Text(
-                  'Applying settings resumes this chat and reloads its saved conversation. The next message may process earlier messages again and use extra tokens.',
-                  style: TextStyle(color: muted),
+                    if (!loading && models.isEmpty)
+                      TextButton(
+                        onPressed: current ? load : null,
+                        child: const Text('Retry loading choices'),
+                      ),
+                  ],
                 ),
               ),
-              if (!idle && !busy)
-                const Padding(
-                  padding: EdgeInsets.only(top: 12),
-                  child: Text(
-                    'Wait until this chat is idle before applying settings.',
-                    style: TextStyle(color: muted),
-                  ),
-                ),
-            ],
-            if (error.isNotEmpty || !current && !busy)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                child: Text(
-                  current
-                      ? error
-                      : 'Connection or chat changed. Reopen the chooser.',
-                  style: TextStyle(color: pink),
-                ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed:
+                  !loading &&
+                      !busy &&
+                      supported &&
+                      (idle || unchanged) &&
+                      current &&
+                      chosen != null
+                  ? apply
+                  : null,
+              child: Text(
+                busy
+                    ? 'Changing…'
+                    : unchanged
+                    ? 'Done'
+                    : 'Use ${chosen?['name'] ?? 'this model'}',
+                textAlign: TextAlign.center,
               ),
-            if (!loading && models.isEmpty)
-              TextButton(
-                onPressed: current ? load : null,
-                child: const Text('Retry loading choices'),
-              ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: busy ? null : () => Navigator.pop(context),
-                    child: const Text('Cancel'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed:
-                        !loading &&
-                            !busy &&
-                            supported &&
-                            idle &&
-                            current &&
-                            model != null &&
-                            chosen != null
-                        ? apply
-                        : null,
-                    child: Text(
-                      busy
-                          ? 'Applying…'
-                          : unchanged
-                          ? 'Done'
-                          : 'Apply',
-                    ),
-                  ),
-                ),
-              ],
             ),
           ],
         ),

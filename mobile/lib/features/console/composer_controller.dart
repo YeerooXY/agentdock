@@ -33,6 +33,9 @@ class ComposerController extends ChangeNotifier {
   final editor = TextEditingController();
   final focus = FocusNode();
 
+  /// Keeps the message field and its keyboard when the box changes its rows.
+  final field = GlobalKey();
+
   /// The Terminal keyboard button, which takes focus when that keyboard closes.
   final keyboardButton = FocusNode(debugLabel: 'Terminal keyboard');
   final scroll = ScrollController();

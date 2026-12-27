@@ -51,13 +51,11 @@ In the reply box, **+ → Files** inserts a relative path into the draft. It doe
 
 ## Model and effort
 
-Tap the model/effort control to open **Model & effort**. Make both choices in that sheet, then tap **Apply**. Browsing or cancelling sends no terminal input.
+The message box shows the model of the chat. Tap it for the list, tap a model and an effort, then **Use** with its name. Closing the list changes nothing. On a screen with little height, such as a phone on its side, the model is under **+ → Model and effort**.
 
-Choices and supported effort levels come from the PC. Applying reloads the selected saved conversation while preserving its draft. An active turn or real CLI prompt can block the change. A failed change keeps the original console available; pending values remain marked until confirmed.
+Models and effort levels come from the PC. The PC opens the saved conversation again with the new model and keeps the unsent draft. The agent then reads the earlier messages again, which can use extra tokens. A change waits until the agent is done and its question is answered. If it fails, the console goes on as it was.
 
-Each selected row waits for the CLI to acknowledge navigation before sending the next key. A changed connection, computer, console or menu stops the operation. Requests are never replayed after reconnect. Unknown confirmation or billing dialogs stay in the terminal for the user; Paddock does not approve them automatically.
-
-Paddock uses the **session only** key when the live menu explicitly advertises it. Otherwise it follows the CLI's normal selection behavior. The footer changes only after an explicit CLI confirmation or fresh confirmed PC metadata. Failed confirmation keeps the pending choice and asks you to inspect the terminal before retrying. Changing a model can affect usage and caching; the CLI's warnings remain relevant. See [Codex commands](https://developers.openai.com/codex/cli/slash-commands/) and [Claude commands](https://code.claude.com/docs/en/commands), checked 21 October 2026. CLI updates can change menu layouts.
+This works for Claude Code and Codex. For Antigravity the button sends `/model` and shows Antigravity's own list in the terminal, with the keys to choose. Antigravity keeps that choice for new chats too.
 
 ## Tap to choose in CLI dialogs
 

@@ -77,6 +77,7 @@ class BusyDock extends FakeDock {
       'alive': true,
       'projectId': project,
       'accountId': account,
+      if (provider == 'claude') ...{'model': 'claude-opus-5-6', 'effort': 'high'},
       'accountLabel': _accounts.where((a) => a.$1 == account).firstOrNull?.$3,
       'modelName': provider == 'claude' ? 'Opus 5.6' : null,
       'draftSupported': true,
@@ -213,6 +214,19 @@ class BusyDock extends FakeDock {
 
   @override
   Future<dynamic> request(String method, [Map<String, dynamic> payload = const {}]) async => switch (method) {
+    'console.models' => {
+      'settingsSupported': true,
+      'models': [
+        for (final (id, name) in [('claude-opus-5-6', 'Opus 5.6'), ('claude-sonnet-5-6', 'Sonnet 5.6'), ('claude-haiku-5-5', 'Haiku 5.5')])
+          {
+            'id': id,
+            'name': name,
+            'resolvedModel': id,
+            'efforts': id.contains('haiku') ? <String>[] : ['low', 'medium', 'high', 'xhigh', 'max'],
+            'defaultEffort': id.contains('haiku') ? null : 'medium',
+          },
+      ],
+    },
     'usage' => usage,
     'console.chat' => {
       'available': true,
@@ -384,6 +398,22 @@ void main() {
       await tester.tap(find.byTooltip('Switch console'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Checkout page').last);
+      await tester.pumpAndSettle();
+      final model = find.byKey(const ValueKey('composer-model'));
+      if (model.evaluate().isNotEmpty) {
+        await tester.tap(model);
+      } else {
+        await tester.tap(find.byTooltip('More actions').last);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Model and effort'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Model and effort'));
+      }
+      await shot('model');
+      await tester.ensureVisible(find.text('Sonnet 5.6'));
+      await tester.tap(find.text('Sonnet 5.6'));
+      await shot('model-chosen');
+      await tester.tap(find.byTooltip('Close chooser'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('More options'));
       await shot('more');

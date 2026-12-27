@@ -19,6 +19,7 @@ class ConsoleChatPanel extends StatelessWidget {
     required this.composer,
     required this.attachments,
     required this.chatShown,
+    required this.showModel,
     required this.onLiveControls,
     required this.onTerminalKeys,
     required this.onAttach,
@@ -34,6 +35,9 @@ class ConsoleChatPanel extends StatelessWidget {
 
   /// The chat has the message that was sent, so this needs no copy of it.
   final bool chatShown;
+
+  /// The model has its own row in the box, see [showsModelRow].
+  final bool showModel;
   final ValueChanged<String> onLiveControls;
   final VoidCallback onTerminalKeys;
 
@@ -119,6 +123,7 @@ class ConsoleChatPanel extends StatelessWidget {
           composer: composer,
           client: c,
           sessionMap: session,
+          showModel: showModel,
           onLiveControls: onLiveControls,
           onTerminalKeys: c.connected && !sending && typed.taskId == null
               ? onTerminalKeys
@@ -156,6 +161,28 @@ bool _canSwitchModel(Map<String, dynamic> session) {
   return method == 'resume' && session['taskId'] == null;
 }
 
+/// The command that opens the agent's own list of models in its terminal, for
+/// an agent whose model the PC cannot change yet.
+String? modelCommand(Map<String, dynamic> session) =>
+    !_canSwitchModel(session) &&
+        session['provider'] == 'antigravity' &&
+        session['purpose'] == 'agent' &&
+        session['taskId'] == null
+    ? '/model'
+    : null;
+
+bool canChangeModel(Map<String, dynamic> session) =>
+    _canSwitchModel(session) || modelCommand(session) != null;
+
+/// Whether the message box has a row for the model. Without height to spare,
+/// such as on its side or on a small phone with the keyboard open, the model
+/// stays under "+". Ask above the Scaffold: below it the keyboard is unknown.
+bool showsModelRow(BuildContext context, Map<String, dynamic> session) =>
+    canChangeModel(session) &&
+    MediaQuery.sizeOf(context).height -
+            MediaQuery.viewInsetsOf(context).bottom >=
+        480;
+
 /// One rounded field, like a messenger: a + button at the bottom left opens
 /// attachments, terminal keys, dictation and model controls; the text grows to
 /// four lines; the right side shows the microphone until something is typed,
@@ -164,6 +191,7 @@ class _ComposerField extends StatelessWidget {
   const _ComposerField({
     required this.session,
     required this.sessionMap,
+    required this.showModel,
     required this.client,
     required this.composer,
     required this.attachEnabled,
@@ -179,23 +207,55 @@ class _ComposerField extends StatelessWidget {
   final Map<String, dynamic> sessionMap;
   final DockClient client;
   final ComposerController composer;
-  final bool attachEnabled;
+  final bool showModel, attachEnabled;
   final ValueChanged<String> onAttach, onLiveControls;
   final VoidCallback? onSend, onTerminalKeys, onDictate;
   final VoidCallback onAttachRecent;
   final AttachmentController attachments;
+
+  String get _modelText {
+    final selection = client.agentSelection(sessionMap['id'] as String);
+    return [
+      selection.model == null ? 'Choose model' : modelLabel(selection.model!),
+      if (selection.effort != null) effortLabel(selection.effort!),
+    ].join(' ');
+  }
+
+  /// The model the chat uses. A tap opens the list.
+  Widget _modelButton() => Semantics(
+    label: 'Model',
+    child: TextButton(
+      key: const ValueKey('composer-model'),
+      onPressed: client.connected && !composer.sending && !composer.dictating
+          ? () => onLiveControls('Model')
+          : null,
+      style: TextButton.styleFrom(
+        foregroundColor: blue,
+        minimumSize: const Size(44, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        shape: dockShape(),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              _modelText,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const Icon(Icons.expand_more, size: 20),
+        ],
+      ),
+    ),
+  );
 
   Future<void> _more(BuildContext context) async {
     final local = session.remote == null;
     final thumbnail = attachments.latestImage?['thumbnail'];
     final modelEnabled =
         client.connected && !composer.sending && !composer.dictating;
-    final selection = client.agentSelection(sessionMap['id'] as String);
-    final modelText = [
-      selection.model == null ? 'Current model' : modelLabel(selection.model!),
-      if (selection.effort != null) effortLabel(selection.effort!),
-      if (selection.pending) '(selected)',
-    ].join('  ');
     final planText = composer.editor.text.trim();
     final canPlan =
         local &&
@@ -239,7 +299,9 @@ class _ComposerField extends StatelessWidget {
                     'latest',
                     thumbnail is Uint8List
                         ? ClipRRect(
-                            borderRadius: BorderRadius.circular(DockRadius.small),
+                            borderRadius: BorderRadius.circular(
+                              DockRadius.small,
+                            ),
                             child: Image.memory(
                               thumbnail,
                               width: 40,
@@ -299,13 +361,13 @@ class _ComposerField extends StatelessWidget {
                         : 'Split into tasks you approve in Tasks',
                     key: const ValueKey('composer-plan'),
                   ),
-                if (_canSwitchModel(sessionMap))
+                if (canChangeModel(sessionMap) && !showModel)
                   item(
                     'model',
                     const Icon(Icons.tune),
                     'Model and effort',
                     enabled: modelEnabled,
-                    subtitle: modelText,
+                    subtitle: _modelText,
                   ),
               ],
             ),
@@ -369,6 +431,29 @@ class _ComposerField extends StatelessWidget {
     final theme = Theme.of(context);
     final still = MediaQuery.disableAnimationsOf(context);
     final showSend = composer.sending || composer.editor.text.trim().isNotEmpty;
+    final field = TextField(
+      key: composer.field,
+      controller: composer.editor,
+      scrollController: composer.scroll,
+      focusNode: composer.focus,
+      onChanged: (_) => composer.edited(),
+      minLines: 1,
+      maxLines: 4,
+      style: const TextStyle(fontSize: 16, height: 1.4),
+      textInputAction: TextInputAction.newline,
+      autocorrect: false,
+      enableSuggestions: false,
+      decoration: InputDecoration(
+        hintText: session.taskId != null ? 'Worker message' : 'Message',
+        hintMaxLines: 1,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(vertical: 10),
+        filled: false,
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
       child: IconButtonTheme(
@@ -394,92 +479,87 @@ class _ComposerField extends StatelessWidget {
                 color: composer.focus.hasFocus ? blue : theme.dividerColor,
               ),
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                IconButton(
-                  key: const ValueKey('composer-more'),
-                  tooltip: 'More actions',
-                  onPressed: () => _more(context),
-                  icon: const Icon(Icons.add_circle_outline),
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: TextField(
-                    controller: composer.editor,
-                    scrollController: composer.scroll,
-                    focusNode: composer.focus,
-                    onChanged: (_) => composer.edited(),
-                    minLines: 1,
-                    maxLines: 4,
-                    style: const TextStyle(fontSize: 16, height: 1.4),
-                    textInputAction: TextInputAction.newline,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    decoration: InputDecoration(
-                      hintText: session.taskId != null
-                          ? 'Worker message'
-                          : 'Message',
-                      hintMaxLines: 1,
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                      filled: false,
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
+                if (showModel)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: field,
+                  ),
+                Row(
+                  crossAxisAlignment: showModel
+                      ? CrossAxisAlignment.center
+                      : CrossAxisAlignment.end,
+                  children: [
+                    IconButton(
+                      key: const ValueKey('composer-more'),
+                      tooltip: 'More actions',
+                      onPressed: () => _more(context),
+                      icon: const Icon(Icons.add_circle_outline),
                     ),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                // Back hides the phone keyboard but keeps the field focused;
-                // offer it again, otherwise offer the terminal keyboard.
-                if (composer.focus.hasFocus &&
-                    MediaQuery.viewInsetsOf(context).bottom == 0)
-                  IconButton(
-                    key: const ValueKey('composer-show-keyboard'),
-                    tooltip: 'Show keyboard',
-                    onPressed: () => SystemChannels.textInput
-                        .invokeMethod<void>('TextInput.show')
-                        .catchError((_) {}),
-                    icon: const Icon(Icons.keyboard_outlined),
-                  )
-                else
-                  IconButton(
-                    key: const ValueKey('composer-terminal-keyboard'),
-                    focusNode: composer.keyboardButton,
-                    tooltip: 'Terminal keyboard',
-                    onPressed: onTerminalKeys,
-                    icon: const Icon(Icons.keyboard_alt_outlined),
-                  ),
-                AnimatedSwitcher(
-                  duration: still
-                      ? Duration.zero
-                      : const Duration(milliseconds: 160),
-                  transitionBuilder: (child, animation) => FadeTransition(
-                    opacity: animation,
-                    child: ScaleTransition(scale: animation, child: child),
-                  ),
-                  child: showSend
-                      ? SizedBox(
-                          key: const ValueKey('composer-send'),
-                          width: 48,
-                          height: 40,
-                          child: Center(
-                            child: DockSendButton(
-                              compact: true,
-                              onPressed: onSend,
-                              sending: composer.sending,
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: showModel
+                          ? Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: _modelButton(),
+                            )
+                          : field,
+                    ),
+                    const SizedBox(width: 4),
+                    // Back hides the phone keyboard but keeps the field focused;
+                    // offer it again, otherwise offer the terminal keyboard.
+                    if (composer.focus.hasFocus &&
+                        MediaQuery.viewInsetsOf(context).bottom == 0)
+                      IconButton(
+                        key: const ValueKey('composer-show-keyboard'),
+                        tooltip: 'Show keyboard',
+                        onPressed: () => SystemChannels.textInput
+                            .invokeMethod<void>('TextInput.show')
+                            .catchError((_) {}),
+                        icon: const Icon(Icons.keyboard_outlined),
+                      )
+                    else
+                      IconButton(
+                        key: const ValueKey('composer-terminal-keyboard'),
+                        focusNode: composer.keyboardButton,
+                        tooltip: 'Terminal keyboard',
+                        onPressed: onTerminalKeys,
+                        icon: const Icon(Icons.keyboard_alt_outlined),
+                      ),
+                    AnimatedSwitcher(
+                      duration: still
+                          ? Duration.zero
+                          : const Duration(milliseconds: 160),
+                      transitionBuilder: (child, animation) => FadeTransition(
+                        opacity: animation,
+                        child: ScaleTransition(scale: animation, child: child),
+                      ),
+                      child: showSend
+                          ? SizedBox(
+                              key: const ValueKey('composer-send'),
+                              width: 48,
+                              height: 40,
+                              child: Center(
+                                child: DockSendButton(
+                                  compact: true,
+                                  onPressed: onSend,
+                                  sending: composer.sending,
+                                ),
+                              ),
+                            )
+                          : IconButton(
+                              key: const ValueKey('composer-dictate'),
+                              tooltip: 'Dictate',
+                              onPressed: onDictate,
+                              icon: Icon(
+                                composer.dictating ? Icons.mic : Icons.mic_none,
+                              ),
                             ),
-                          ),
-                        )
-                      : IconButton(
-                          key: const ValueKey('composer-dictate'),
-                          tooltip: 'Dictate',
-                          onPressed: onDictate,
-                          icon: Icon(
-                            composer.dictating ? Icons.mic : Icons.mic_none,
-                          ),
-                        ),
+                    ),
+                  ],
                 ),
               ],
             ),

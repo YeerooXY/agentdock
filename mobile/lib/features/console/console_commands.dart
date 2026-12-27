@@ -71,6 +71,27 @@ class ConsoleCommands {
     });
   }
 
+  /// Opens the agent's own list of models in its terminal with [command].
+  /// [onOpened] shows that terminal and the keys to choose with.
+  Future<void> openModelList(
+    BuildContext context,
+    Map<String, dynamic> session,
+    String command, {
+    required VoidCallback onOpened,
+  }) async {
+    if (!['open', 'ready', 'idle'].contains(session['state'])) {
+      _tell(context, 'You can change it when the agent is done.');
+      return;
+    }
+    final target = CommandTarget.capture(client);
+    if (target == null) return;
+    releaseInput();
+    await run(() async {
+      await client.submit(command, command: true);
+      if (onConsolePage() && target.isCurrent(client)) onOpened();
+    });
+  }
+
   /// Lets the person choose who goes on with this chat, and shows the console
   /// that opened for it.
   Future<void> continueElsewhere(

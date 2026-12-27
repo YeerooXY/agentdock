@@ -174,6 +174,11 @@ Future<void> composerAction(WidgetTester tester, String item) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> openModels(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('composer-model')));
+  await tester.pumpAndSettle();
+}
+
 Future<void> chooseFile(WidgetTester tester) async {
   await enterChat(tester);
   await composerAction(tester, 'Files');

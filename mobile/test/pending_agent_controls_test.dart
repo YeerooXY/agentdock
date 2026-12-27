@@ -67,14 +67,14 @@ Future<void> open(WidgetTester tester, SettingsDock c) async {
 }
 
 Future<void> effort(WidgetTester tester, [String label = 'High']) async {
-  await tester.tap(find.byType(DropdownButtonFormField<String>).last);
+  await tester.ensureVisible(find.widgetWithText(ChoiceChip, label));
   await tester.pumpAndSettle();
-  await tester.tap(find.text(label).last);
+  await tester.tap(find.widgetWithText(ChoiceChip, label));
   await tester.pumpAndSettle();
 }
 
 void main() {
-  for (final exit in ['Cancel', 'Close chooser', 'barrier', 'back']) {
+  for (final exit in ['Close chooser', 'barrier', 'back']) {
     testWidgets('pending choices and $exit leave the console untouched', (
       tester,
     ) async {
@@ -86,10 +86,8 @@ void main() {
         await tester.tap(find.byTooltip(exit));
       } else if (exit == 'barrier') {
         await tester.tapAt(const Offset(5, 5));
-      } else if (exit == 'back') {
-        await tester.binding.handlePopRoute();
       } else {
-        await tester.tap(find.text(exit));
+        await tester.binding.handlePopRoute();
       }
       await tester.pumpAndSettle();
       expect(c.inputs, isEmpty);
@@ -114,12 +112,10 @@ void main() {
         addTearDown(c.dispose);
         c.state['sessions'][0]['provider'] = provider;
         await open(tester, c);
-        expect(
-          find.textContaining('reloads its saved conversation'),
-          findsOneWidget,
-        );
+        expect(find.textContaining('extra tokens'), findsNothing);
         await effort(tester);
-        await tester.tap(find.text('Apply'));
+        expect(find.textContaining('extra tokens'), findsOneWidget);
+        await tester.tap(find.byType(FilledButton));
         await tester.pumpAndSettle();
         final at = c.calls.indexOf('console.settings');
         expect(at, greaterThanOrEqualTo(0));
@@ -152,12 +148,12 @@ void main() {
     await effort(tester);
     expect(
       tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Apply'))
+          .widget<FilledButton>(find.byType(FilledButton))
           .onPressed,
       isNull,
     );
     expect(
-      find.text('Wait until this chat is idle before applying settings.'),
+      find.text('You can change it when the agent is done.'),
       findsOneWidget,
     );
     expect(c.inputs, isEmpty);
@@ -174,10 +170,10 @@ void main() {
       await open(tester, c);
       await effort(tester);
       expect(
-        find.text('Wait until this chat is idle before applying settings.'),
+        find.text('You can change it when the agent is done.'),
         findsOneWidget,
       );
-      final button = find.widgetWithText(FilledButton, 'Apply');
+      final button = find.byType(FilledButton);
       expect(tester.widget<FilledButton>(button).onPressed, isNull);
       expect(c.calls.where((x) => x == 'console.settings'), isEmpty);
       expect(c.inputs, isEmpty);
@@ -195,7 +191,7 @@ void main() {
     };
     await open(tester, c);
     await effort(tester);
-    await tester.tap(find.text('Apply'));
+    await tester.tap(find.byType(FilledButton));
     await tester.pumpAndSettle();
     expect(find.text('Original chat is still open.'), findsOneWidget);
     expect(find.text('High'), findsOneWidget);
@@ -203,7 +199,7 @@ void main() {
     expect(c.agentSelection('one').effort, 'low');
     expect(
       tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Apply'))
+          .widget<FilledButton>(find.byType(FilledButton))
           .onPressed,
       isNotNull,
     );
@@ -222,7 +218,7 @@ void main() {
     );
     expect(
       tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Apply'))
+          .widget<FilledButton>(find.byType(FilledButton))
           .onPressed,
       isNull,
     );
@@ -236,12 +232,12 @@ void main() {
     await open(tester, c);
     await effort(tester);
     expect(
-      find.text('Update Paddock on your PC to apply model settings.'),
+      find.text('Update Paddock on your PC to change the model from here.'),
       findsOneWidget,
     );
     expect(
       tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Apply'))
+          .widget<FilledButton>(find.byType(FilledButton))
           .onPressed,
       isNull,
     );
@@ -256,19 +252,35 @@ void main() {
         ];
       addTearDown(c.dispose);
       await open(tester, c);
-      await tester.tap(find.byType(DropdownButtonFormField<String>).first);
-      await tester.pumpAndSettle();
       expect(find.text('Test Model A'), findsNothing);
       expect(find.text('Test Model B'), findsWidgets);
       expect(c.inputs, isEmpty);
     },
   );
+  testWidgets('one tap on a model and one on the button change it', (tester) async {
+    final c = SettingsDock()
+      ..choices = [
+        {'id': 'test-model-a', 'name': 'Test Model A', 'efforts': ['low', 'high']},
+        {'id': 'test-model-b', 'name': 'Test Model B', 'efforts': <String>[]},
+      ];
+    addTearDown(c.dispose);
+    await open(tester, c);
+    final row = find.widgetWithText(ListTile, 'Test Model B');
+    expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.text('Effort'), findsNothing, reason: 'this model reports none');
+    await tester.tap(find.text('Use Test Model B'));
+    await tester.pumpAndSettle();
+    final sent = c.payloads[c.calls.indexOf('console.settings')];
+    expect((sent['model'], sent['effort']), ('test-model-b', null));
+  });
   testWidgets('agent default effort is sent as null', (tester) async {
     final c = SettingsDock();
     addTearDown(c.dispose);
     await open(tester, c);
     await effort(tester, 'Agent default');
-    await tester.tap(find.text('Apply'));
+    await tester.tap(find.byType(FilledButton));
     await tester.pumpAndSettle();
     expect(c.payloads[c.calls.indexOf('console.settings')]['effort'], isNull);
     expect(c.inputs, isEmpty);
@@ -282,11 +294,11 @@ void main() {
     };
     await open(tester, c);
     await effort(tester);
-    await tester.tap(find.text('Apply'));
+    await tester.tap(find.byType(FilledButton));
     await tester.pump();
     expect(
       tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Applying…'))
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Changing…'))
           .onPressed,
       isNull,
     );
@@ -301,19 +313,11 @@ void main() {
     final c = SettingsDock();
     addTearDown(c.dispose);
     await open(tester, c);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
     await effort(tester);
     expect(
       FocusManager.instance.primaryFocus,
       isNot(FocusManager.instance.rootScope),
     );
-    await tester.sendKeyEvent(LogicalKeyboardKey.space);
-    await tester.pumpAndSettle();
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
     await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
@@ -324,7 +328,7 @@ void main() {
       FocusManager.instance.primaryFocus,
       isNot(FocusManager.instance.rootScope),
     );
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.byTooltip('Close chooser'));
     await tester.pumpAndSettle();
     expect(c.inputs, isEmpty);
   });

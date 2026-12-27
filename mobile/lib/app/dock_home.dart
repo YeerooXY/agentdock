@@ -249,6 +249,23 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
     },
   );
 
+  void changeModel(Map<String, dynamic> session, String action) {
+    final command = modelCommand(session);
+    unawaited(
+      command == null
+          ? sheets.liveControls(context, action)
+          : commands.openModelList(
+              context,
+              session,
+              command,
+              onOpened: () {
+                showForNow(ConsoleView.grid);
+                openTerminalKeyboard();
+              },
+            ),
+    );
+  }
+
   void continueElsewhere(LaunchTarget target) => unawaited(
     commands.continueElsewhere(
       context,
@@ -373,7 +390,9 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
       final overviewShown = !tablet && (showConsoleOverview || current == null);
       // A message at the bottom leaves the box free in which the person writes.
       final theme = Theme.of(context);
-      final box = MediaQuery.textScalerOf(context).scale(22.4) + 44;
+      final box =
+          MediaQuery.textScalerOf(context).scale(22.4) +
+          (current != null && showsModelRow(context, current) ? 88 : 44);
       return Theme(
         data: page != HomePages.console || overviewShown
             ? theme
@@ -507,6 +526,7 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
     if (session == null) {
       return EmptyConsolePane(client: c, onNewConsole: newConsole);
     }
+    final showModel = showsModelRow(context, session);
     return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
         child: SizedBox(
@@ -601,8 +621,8 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
                   chatShown:
                       consoleView == ConsoleView.chat &&
                       ConsoleTerminalPane.chatAvailable(c, session),
-                  onLiveControls: (action) =>
-                      sheets.liveControls(context, action),
+                  showModel: showModel,
+                  onLiveControls: (action) => changeModel(session, action),
                   onTerminalKeys: openTerminalKeyboard,
                   onAttach: (action) => consoleAction(action, session),
                   onAttachRecent: () => attachments.attachLatestImage(run),

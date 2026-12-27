@@ -12,7 +12,7 @@ import 'package:agent_dock_mobile/agent_selection.dart';
 import 'package:agent_dock_mobile/live_agent_controls.dart';
 
 import 'pending_agent_controls_test.dart' show SettingsDock, effort;
-import 'widget_test.dart' show enterChat, composerAction;
+import 'widget_test.dart' show enterChat, openModels;
 
 const capture = bool.fromEnvironment('CAPTURE_MODEL_SETTINGS');
 
@@ -110,16 +110,16 @@ void main() {
         find.byType(TextField).last,
         'Keep this phone draft',
       );
-      await composerAction(tester, 'Model and effort');
+      await openModels(tester);
       await tester.pumpAndSettle();
       await tester.pumpAndSettle();
       expect(find.byType(LiveAgentControls), findsOneWidget);
       await effort(tester);
       expect(
-        find.textContaining('reloads its saved conversation'),
+        find.textContaining('extra tokens'),
         findsOneWidget,
       );
-      await tester.ensureVisible(find.text('Apply'));
+      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Use Test Model A'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       if (capture) {
@@ -137,7 +137,7 @@ void main() {
           image.dispose();
         });
       }
-      await tester.tap(find.text('Cancel'));
+      await tester.tap(find.byTooltip('Close chooser'));
       await tester.pumpAndSettle();
       expect(
         tester.widget<TextField>(find.byType(TextField).last).controller!.text,

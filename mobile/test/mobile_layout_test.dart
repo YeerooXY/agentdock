@@ -62,7 +62,7 @@ void main() {
         );
         expect(c.inputs, isEmpty);
         // The + button opens the menu from the keyboard; the model chooser opens
-        // from it and Escape returns without dropping focus to the page.
+        // from the box and Escape returns without dropping focus to the page.
         final plus = find.byTooltip('More actions');
         Focus.of(tester.element(find.byIcon(Icons.add_circle_outline))).requestFocus();
         await tester.pump();
@@ -72,8 +72,14 @@ void main() {
         ]) {
           await tester.sendKeyEvent(key);
           await tester.pumpAndSettle();
-          expect(find.text('Model and effort'), findsOneWidget);
-          await tester.tap(find.text('Model and effort'));
+          expect(
+            find.text('Model and effort'),
+            findsNothing,
+            reason: 'the box shows the model itself',
+          );
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const ValueKey('composer-model')));
           await tester.pumpAndSettle();
           expect(find.byType(LiveAgentControls), findsOneWidget);
           await tester.sendKeyEvent(LogicalKeyboardKey.escape);
