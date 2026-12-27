@@ -8,6 +8,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:agent_dock_mobile/dock_client.dart';
 import 'package:agent_dock_mobile/main.dart';
+import 'package:agent_dock_mobile/features/console/chat_answering.dart';
 
 import 'widget_test.dart' show FakeDock;
 
@@ -88,6 +89,8 @@ void become(ChatDock c, String now) {
   c.notifyListeners();
 }
 
+final answering = find.bySemanticsLabel('Codex is answering');
+
 void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
@@ -147,7 +150,7 @@ void main() {
     await tester.pump();
     expect(find.text('No messages yet.'), findsNothing);
     expect(row('Bake a page'), findsOneWidget);
-    expect(row('Working'), findsOneWidget);
+    expect(answering, findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
   });
 
@@ -347,6 +350,27 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
+  testWidgets('the dots move, and stand still with reduced motion', (tester) async {
+    Future<bool> moves(bool reduced) async {
+      await tester.pumpWidget(MaterialApp(
+        home: MediaQuery(data: MediaQueryData(disableAnimations: reduced), child: const Material(child: ChatAnswering(provider: 'claude'))),
+      ));
+      List<double> dots() => [for (final x in tester.widgetList<Transform>(find.descendant(of: find.byType(ChatAnswering), matching: find.byType(Transform)))) x.transform.getTranslation().y];
+      final seen = <String>{};
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 130));
+        expect(dots(), hasLength(3));
+        seen.add('${dots()}');
+      }
+      return seen.length > 1;
+    }
+
+    expect(await moves(false), isTrue);
+    expect(await moves(true), isFalse);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Claude is answering'), findsOneWidget);
+  });
+
   testWidgets('a run of steps takes one row, and the newest two stay visible while it goes on', (tester) async {
     final steps = [for (var i = 1; i <= 7; i++) step(i, status: i == 2 ? 'error' : i == 7 ? 'running' : 'done')];
     final c = ChatDock()
@@ -359,7 +383,7 @@ void main() {
     expect(row('Bash  Step 5'), findsNothing);
     expect(row('Bash  Step 6'), findsOneWidget);
     expect(find.bySemanticsLabel('Bash, Step 7, running'), findsOneWidget);
-    expect(row('Working'), findsNothing, reason: 'the running step says it');
+    expect(answering, findsOneWidget, reason: 'it stays while a step runs');
 
     await tester.tap(find.text('5 earlier steps, 1 failed'));
     await tester.pump(const Duration(milliseconds: 300));
@@ -374,7 +398,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('7 steps, 1 failed'), findsOneWidget);
     expect(find.text('Finished.'), findsOneWidget);
-    expect(row('Working'), findsOneWidget);
+    expect(answering, findsOneWidget);
 
     // Nothing runs in a console that is not working.
     c.state['sessions'] = [{...(c.state['sessions'] as List).first as Map<String, dynamic>, 'state': 'ready'}];
@@ -383,7 +407,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 800));
     await tester.pumpAndSettle();
-    expect(row('Working'), findsNothing);
+    expect(answering, findsNothing);
     expect(find.bySemanticsLabel('Bash, Step 9, stopped'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
   });

@@ -355,20 +355,3 @@ class ChatElsewhere extends StatelessWidget {
     ),
   );
 }
-
-/// The agent works and has not said what it does.
-class ChatWorking extends StatelessWidget {
-  const ChatWorking({super.key});
-
-  @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-    child: Row(
-      children: [
-        _StepMark('running'),
-        SizedBox(width: 10),
-        Text('Working', style: TextStyle(color: muted, fontSize: 14)),
-      ],
-    ),
-  );
-}

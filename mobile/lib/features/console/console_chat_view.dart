@@ -10,6 +10,7 @@ import '../../dock_style.dart';
 import '../../latest_output_button.dart';
 import '../previews/chat_preview.dart';
 import '../previews/chat_preview_page.dart';
+import 'chat_answering.dart';
 import 'console_chat_items.dart';
 import 'console_chat_steps.dart';
 
@@ -337,8 +338,8 @@ class _ConsoleChatViewState extends State<ConsoleChatView> {
         ChatUserMessage(item: {'text': message.text}, waiting: true),
       if (_unread || _silent && state != 'active' && _question == null)
         ChatElsewhere(question: _unread, onShowTerminal: _showAnswer),
-      if (state == 'active' && !_list.any((x) => x['status'] == 'running'))
-        const ChatWorking(),
+      if (state == 'active')
+        ChatAnswering(provider: '${widget.session['provider']}'),
     ];
     final first = _earlier ? 1 : 0;
     void toggle(String id) => setState(() {
