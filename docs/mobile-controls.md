@@ -54,9 +54,15 @@ The menu at the console's name shows the state of every console: **Working**, **
 
 In the reply box, **+ → Files** inserts a relative path into the draft. It does not upload the file. **+ → Image** opens Android's image picker, uploads the selected image to the local console's project and inserts its path. Send submits the draft. The thumbnail shortcut attaches the latest image accessible through Android photo permissions, regardless of folder or age. Photo access is requested only after tapping it; denied access opens the image picker. Nothing is uploaded automatically. Upload limits and SSH restrictions remain unchanged.
 
+## Commands with a slash
+
+Type `/` at the start of a message to see the commands of Claude Code or Codex with a short explanation. Letters after it narrow the list. A tap puts the command into the message box; you add what it needs and send it. In Claude Code your own skills follow at the end.
+
+Commands that end the console or sign its account out are left out. The list comes with Paddock and holds the commands of the program's version at the time of the release. It needs 0.6.0-preview.74 on the PC and the phone.
+
 ## Model and effort
 
-The message box shows the model of the chat. Tap it for the list, tap a model and an effort, then **Use** with its name. Closing the list changes nothing. On a screen with little height, such as a phone on its side, the model is under **+ → Model and effort**.
+The message box shows the model of the chat. Tap it, choose the effort at the top and a version in the row of its model family, then **Use** with its name. Closing the list changes nothing. On a screen with little height, such as a phone on its side, the model is under **+ → Model and effort**.
 
 Models and effort levels come from the PC. The PC opens the saved conversation again with the new model and keeps the unsent draft. The agent then reads the earlier messages again, which can use extra tokens. A change waits until the agent is done and its question is answered. If it fails, the console goes on as it was.
 

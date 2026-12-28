@@ -50,6 +50,7 @@ function emulator(out) {
       }
       await phone.back();
     },
+    erase(letters) { adb('shell', 'input', 'keyevent', '123', ...Array(letters).fill('67')); },
     back() { adb('shell', 'input', 'keyevent', '4'); return wait(500); },
     up() { adb('shell', 'input', 'swipe', '540', '1700', '540', '900', '300'); return wait(500); },
     /** The app in front, for example a PDF viewer. */

@@ -34,6 +34,10 @@ Do not run Node or browsers in the authoring sandbox. Run validation and the wal
 
 On Windows, `python scripts/hidden-desktop.py 110 "node scripts/agent-programs-check.cjs <paths>"` keeps the app's window off the screen. Write the paths with forward slashes.
 
+## The commands behind the slash
+
+`node scripts/read-agent-commands.cjs <paths of claude and codex>` reads the `/` menu of both programs into `electron/agent-command-list.cjs`, which the phone shows. It takes about 15 seconds, needs no account and costs nothing. Run it before a release and commit the changed list.
+
 ## The phone app on an Android emulator
 
 Seven checks start the real app with test data and drive the real phone app. They accept only a device named `emulator-…`, make no model request and delete their data folder at the end.

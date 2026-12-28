@@ -12,6 +12,7 @@ import '../console_overview.dart';
 import '../console_switcher.dart';
 import '../core/widgets/dock_mark.dart';
 import '../dock_client.dart';
+import '../features/console/command_menu.dart';
 import '../features/console/attachment_controller.dart';
 import '../features/console/command_target.dart';
 import '../features/console/composer_controller.dart';
@@ -521,56 +522,81 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
               // A question takes what the message box leaves, at most.
               Expanded(
                 child: LayoutBuilder(
-                  builder: (context, room) => Column(
+                  builder: (context, room) => Stack(
+                    fit: StackFit.expand,
                     children: [
-                      Expanded(
-                        // Beside a long question and the keyboard, a strip of
-                        // the console is too low to show anything.
-                        child: LayoutBuilder(
-                          builder: (context, rest) => Offstage(
-                            offstage: rest.maxHeight < 64,
-                            child: ConsoleTerminalPane(
-                              client: c,
-                              session: session,
-                              view: c.screen,
-                              playOpening: c.claimConsoleOpening(
-                                session['id'] as String,
+                      Column(
+                        children: [
+                          Expanded(
+                            // Beside a long question and the keyboard, a strip of
+                            // the console is too low to show anything.
+                            child: LayoutBuilder(
+                              builder: (context, rest) => Offstage(
+                                offstage: rest.maxHeight < 64,
+                                child: ConsoleTerminalPane(
+                                  client: c,
+                                  session: session,
+                                  view: c.screen,
+                                  playOpening: c.claimConsoleOpening(
+                                    session['id'] as String,
+                                  ),
+                                  draftKey: composer.draftKey,
+                                  fitWidth: fitWidth,
+                                  chat: consoleView == ConsoleView.chat,
+                                  onShowTerminal: () =>
+                                      showForNow(ConsoleView.wrap),
+                                  focusNode: terminalFocus,
+                                  onPointerDown: () {
+                                    releaseInput();
+                                    if ([
+                                      'ready',
+                                      'attention',
+                                    ].contains(session['state'])) {
+                                      unawaited(run(c.acknowledge));
+                                    }
+                                  },
+                                ),
                               ),
-                              draftKey: composer.draftKey,
-                              fitWidth: fitWidth,
-                              chat: consoleView == ConsoleView.chat,
-                              onShowTerminal: () =>
-                                  showForNow(ConsoleView.wrap),
-                              focusNode: terminalFocus,
-                              onPointerDown: () {
-                                releaseInput();
-                                if ([
-                                  'ready',
-                                  'attention',
-                                ].contains(session['state'])) {
-                                  unawaited(run(c.acknowledge));
-                                }
-                              },
                             ),
                           ),
-                        ),
+                          if (!SwitchCover.shownFor(session))
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxHeight: room.maxHeight,
+                              ),
+                              child: GoalPanel(
+                                client: c,
+                                session: session,
+                                run: run,
+                              ),
+                            ),
+                          if (!SwitchCover.shownFor(session))
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxHeight: room.maxHeight,
+                              ),
+                              child: AgentDialogPanel(
+                                client: c,
+                                onTerminalKeys: openTerminalKeyboard,
+                                onTypeAnswer: showMessageBox,
+                              ),
+                            ),
+                        ],
                       ),
-                      if (!SwitchCover.shownFor(session))
-                        ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxHeight: room.maxHeight,
-                          ),
-                          child: GoalPanel(client: c, session: session, run: run),
-                        ),
-                      if (!SwitchCover.shownFor(session))
-                        ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxHeight: room.maxHeight,
-                          ),
-                          child: AgentDialogPanel(
+                      // Over the chat, which keeps its size and place.
+                      if (!terminalKeyboard &&
+                          !SwitchCover.shownFor(session) &&
+                          session['taskId'] == null &&
+                          !composer.asksGoal)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: CommandMenu(
                             client: c,
-                            onTerminalKeys: openTerminalKeyboard,
-                            onTypeAnswer: showMessageBox,
+                            session: session,
+                            composer: composer,
+                            room: room.maxHeight,
                           ),
                         ),
                     ],

@@ -65,6 +65,7 @@ class _ConsoleChatViewState extends State<ConsoleChatView> {
   _Status _status = _Status.loading;
   String? _epoch;
   int _cursor = 0;
+  double _height = 0;
   bool _busy = false, _again = false, _atEnd = true, _fresh = false;
 
   /// The record holds more than the PC sends.
@@ -227,6 +228,17 @@ class _ConsoleChatViewState extends State<ConsoleChatView> {
     }
   }
 
+  /// Keeps the newest message in view while the message box or the keyboard
+  /// takes room from the chat.
+  bool _resized(ScrollMetricsNotification change) {
+    final height = change.metrics.viewportDimension;
+    if (_height != height && _atEnd && change.metrics.extentAfter > 0) {
+      _scroll.jumpTo(change.metrics.maxScrollExtent);
+    }
+    _height = height;
+    return false;
+  }
+
   Future<void> _fetch() async {
     final c = widget.client;
     if (!mounted || !c.connected) return;
@@ -352,50 +364,58 @@ class _ConsoleChatViewState extends State<ConsoleChatView> {
     return Stack(
       children: [
         Positioned.fill(
-          child: ListView.builder(
-            key: const ValueKey('console-chat-list'),
-            controller: _scroll,
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-            itemCount: first + lines.length + below.length,
-            itemBuilder: (context, index) {
-              if (index < first) return const ChatEarlier();
-              if (index >= first + lines.length) {
+          child: NotificationListener<ScrollMetricsNotification>(
+            onNotification: _resized,
+            child: ListView.builder(
+              key: const ValueKey('console-chat-list'),
+              controller: _scroll,
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+              itemCount: first + lines.length + below.length,
+              itemBuilder: (context, index) {
+                if (index < first) return const ChatEarlier();
+                if (index >= first + lines.length) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: below[index - first - lines.length],
+                  );
+                }
+                final line = lines[index - first], item = line.item;
+                final id = item == null
+                    ? stepsId(line.folded)
+                    : '${item['id']}';
                 return Padding(
+                  key: ValueKey(id),
                   padding: const EdgeInsets.only(bottom: 10),
-                  child: below[index - first - lines.length],
+                  child: switch (item?['kind']) {
+                    null => ChatStepsRow(
+                      line: line,
+                      open: _open.contains(id),
+                      unfinished: unfinished,
+                      onToggle: () => toggle(id),
+                    ),
+                    'user' when isGoalRound(item!['text']) => GoalRoundCard(
+                      client: widget.client,
+                      text: '${item['text']}',
+                      goal: item['id'] == round ? goal : null,
+                    ),
+                    'user' => ChatUserMessage(
+                      item: {
+                        ...item!,
+                        'text': goalMessage('${item['text'] ?? ''}'),
+                      },
+                    ),
+                    'tool' => ChatToolRow(
+                      item: item!,
+                      open: _open.contains(id),
+                      unfinished: unfinished,
+                      onPreview: _previewOf(item),
+                      onToggle: () => toggle(id),
+                    ),
+                    _ => ChatAgentMessage(item: item!),
+                  },
                 );
-              }
-              final line = lines[index - first], item = line.item;
-              final id = item == null ? stepsId(line.folded) : '${item['id']}';
-              return Padding(
-                key: ValueKey(id),
-                padding: const EdgeInsets.only(bottom: 10),
-                child: switch (item?['kind']) {
-                  null => ChatStepsRow(
-                    line: line,
-                    open: _open.contains(id),
-                    unfinished: unfinished,
-                    onToggle: () => toggle(id),
-                  ),
-                  'user' when isGoalRound(item!['text']) => GoalRoundCard(
-                    client: widget.client,
-                    text: '${item['text']}',
-                    goal: item['id'] == round ? goal : null,
-                  ),
-                  'user' => ChatUserMessage(
-                    item: {...item!, 'text': goalMessage('${item['text'] ?? ''}')},
-                  ),
-                  'tool' => ChatToolRow(
-                    item: item!,
-                    open: _open.contains(id),
-                    unfinished: unfinished,
-                    onPreview: _previewOf(item),
-                    onToggle: () => toggle(id),
-                  ),
-                  _ => ChatAgentMessage(item: item!),
-                },
-              );
-            },
+              },
+            ),
           ),
         ),
         Positioned(

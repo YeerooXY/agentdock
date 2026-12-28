@@ -414,8 +414,9 @@ void main() {
         await tester.tap(find.text('Model and effort'));
       }
       await shot('model');
-      await tester.ensureVisible(find.text('Sonnet 5.6'));
-      await tester.tap(find.text('Sonnet 5.6'));
+      final sonnet = find.byWidgetPredicate((widget) => widget is Text && widget.semanticsLabel == 'Sonnet 5.6');
+      await tester.ensureVisible(sonnet);
+      await tester.tap(sonnet);
       await shot('model-chosen');
       await tester.tap(find.byTooltip('Close chooser'));
       await tester.pumpAndSettle();

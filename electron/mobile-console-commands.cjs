@@ -3,6 +3,7 @@ const { consoleChoices, mobileLaunch, consoleFiles, worktreeRoot } = require('./
 const { prepareWorktree } = require('./worktrees.cjs');
 const { consoleFeaturesFor } = require('./providers/index.cjs');
 const { consoleSkills } = require('./console-skills.cjs');
+const { consoleCommands } = require('./agent-commands.cjs');
 const { settingsAdapter } = require('./provider-settings.cjs');
 const { readScreen } = require('./terminal-screen.cjs');
 const { continueChat } = require('./console-handoff.cjs');
@@ -66,6 +67,7 @@ function mobileConsoleCommands(h) {
       if (!h.skillSources || client.selected !== payload.id || !session?.alive || session.dismissed || (session.launchId || null) !== (payload.launchId ?? null)) throw new Error('Select the current console first.');
       return consoleSkills(session, h.skillSources());
     },
+    'console.commands': async (client, payload) => consoleCommands(currentManagedSession(h, client, payload), h.skillSources?.() || {}),
     'console.worktree.status': async (client, payload) => {
       const session = h.sessions.items.get(payload.id), worktrees = h.worktrees();
       if (client.selected !== payload.id || !session?.worktree || session.dismissed || (session.launchId || null) !== (payload.launchId || null) || !worktrees) throw new Error('Select the current worktree console.');

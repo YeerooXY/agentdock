@@ -336,6 +336,26 @@ void main() {
     expect(position.pixels, position.maxScrollExtent);
   });
 
+  testWidgets('the newest message stays above the box while a long message is typed', (tester) async {
+    final c = ChatDock()
+      ..pages.add(page([for (var i = 1; i <= 40; i++) said(i, 'Message $i. ${'More words. ' * (i * 7 % 40)}'), said(41, 'The newest message.')]));
+    addTearDown(c.dispose);
+    await tester.pumpWidget(DockApp(client: c));
+    await tester.pumpAndSettle();
+    final list = tester.widget<ListView>(find.byKey(const ValueKey('console-chat-list'))).controller!;
+    expect(list.position.extentAfter, 0);
+    final height = list.position.viewportDimension;
+    await tester.enterText(find.byType(TextField).last, 'one\ntwo\nthree\nfour');
+    await tester.pumpAndSettle();
+    expect(list.position.viewportDimension, lessThan(height));
+    expect(list.position.extentAfter, 0);
+    // Whoever reads further up stays there.
+    list.jumpTo(40);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '');
+    await tester.pumpAndSettle();
+    expect(list.offset, 40);
+  });
   testWidgets('a long record says where its older messages are', (tester) async {
     final c = ChatDock()..pages.addAll([{...page([said(1, 'Hello')]), 'earlier': true}, page([said(2, 'More')], reset: false)]);
     addTearDown(c.dispose);

@@ -51,7 +51,10 @@ void main() {
       addTearDown(c.dispose);
       final boundary = GlobalKey();
       await tester.pumpWidget(
-        RepaintBoundary(key: boundary, child: DockApp(client: c)),
+        RepaintBoundary(
+          key: boundary,
+          child: DockApp(client: c),
+        ),
       );
       await enterChat(tester);
       await tester.pumpAndSettle();
@@ -96,4 +99,69 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('the box grows softly and shows the new line at once', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final c = FakeDock();
+    addTearDown(c.dispose);
+    await tester.pumpWidget(DockApp(client: c));
+    await enterChat(tester);
+    await tester.pumpAndSettle();
+    // Tests run without motion unless they ask for it. The chat's background
+    // then never comes to rest.
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures();
+    Future<void> rest() async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+    }
+
+    await rest();
+    final field = find.byType(TextField).last;
+    final box = find.byKey(const ValueKey('reply-box'));
+    final one = tester.getRect(box);
+    await tester.enterText(field, 'one\ntwo\nthree');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final between = tester.getRect(box);
+    expect(between.height, greaterThan(one.height));
+    expect(between.bottom, one.bottom, reason: 'it grows upwards');
+    expect(
+      tester.getRect(field).bottom,
+      closeTo(between.bottom - (one.bottom - tester.getRect(field).bottom), 1),
+      reason: 'the last line keeps its place',
+    );
+    await rest();
+    final three = tester.getRect(box);
+    expect(three.height, greaterThan(between.height + 1));
+
+    await tester.enterText(field, '');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(tester.getRect(box).height, lessThan(three.height));
+    expect(tester.getRect(box).height, greaterThan(one.height));
+    await rest();
+    expect(tester.getRect(box), one);
+  });
+
+  testWidgets('with reduced motion the box has its size at once', (
+    tester,
+  ) async {
+    final c = FakeDock();
+    addTearDown(c.dispose);
+    await tester.pumpWidget(DockApp(client: c));
+    await enterChat(tester);
+    await tester.pumpAndSettle();
+    final box = find.byKey(const ValueKey('reply-box'));
+    await tester.enterText(find.byType(TextField).last, 'one\ntwo\nthree');
+    await tester.pump();
+    final now = tester.getRect(box);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(box), now);
+  });
 }

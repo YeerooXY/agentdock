@@ -69,9 +69,9 @@ Future<void> open(WidgetTester tester, SettingsDock c) async {
 }
 
 Future<void> effort(WidgetTester tester, [String label = 'High']) async {
-  await tester.ensureVisible(find.widgetWithText(ChoiceChip, label));
+  await tester.ensureVisible(find.text(label));
   await tester.pumpAndSettle();
-  await tester.tap(find.widgetWithText(ChoiceChip, label));
+  await tester.tap(find.text(label));
   await tester.pumpAndSettle();
 }
 
@@ -268,8 +268,8 @@ void main() {
     await open(tester, c);
     expect(find.text('Done'), findsOneWidget);
     expect(
-      tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'High')).selected,
-      isTrue,
+      tester.getSemantics(find.text('High')),
+      isSemantics(isChecked: true, isInMutuallyExclusiveGroup: true),
     );
   });
   testWidgets('one tap on a model and one on the button change it', (tester) async {
@@ -280,11 +280,11 @@ void main() {
       ];
     addTearDown(c.dispose);
     await open(tester, c);
-    final row = find.widgetWithText(ListTile, 'Test Model B');
+    final row = find.byKey(const ValueKey('model-test-model-b'));
     expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
     await tester.tap(row);
     await tester.pumpAndSettle();
-    expect(find.text('Effort'), findsNothing, reason: 'this model reports none');
+    expect(find.text('Test Model B has no effort setting.'), findsOneWidget);
     await tester.tap(find.text('Use Test Model B'));
     await tester.pumpAndSettle();
     final sent = c.payloads[c.calls.indexOf('console.settings')];

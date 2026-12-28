@@ -55,6 +55,8 @@ Known hints that were left: the console grid has many controls on one screen. Re
 
 ## The Android app
 
+- 28 December 2026: `/` in the message box opens the agent's commands above it. Drawn at 360 x 780 with the keyboard, with 1.5 times larger text at 320 x 700, and at 780 x 360 with and without the keyboard.
+- 28 December 2026: Model and effort has the effort at the top and one row for each model family. `mobile/test/model_choices_test.dart` draws it at 360 x 780, with 1.5 times larger text at 320 x 700, at 780 x 360 and on a tablet. The message box grows in 220 ms; nothing moves with reduced motion.
 - 27 December 2026: Settings became one list, and each row opens its own page. The list and its nine pages were drawn at 360 x 740, with 1.4 times larger text and at 780 x 360, the list also in Inferno, Arctic, Redline and Void. `mobile/test/settings_page_test.dart` opens every page at 320 x 640, with text twice as large and on its side, and goes through the list with Tab and Enter. `scripts/phone-settings-check.cjs` opened every page of the release build of preview 69 on an emulator with Android 15, with the real app on the PC.
 - 27 December 2026: in a chat, the agent's logo and three moving dots stand for its work, also while a step runs. Drawn at 360 x 740, with larger text and on its side; still with reduced motion. Not seen on a phone yet.
 - 27 December 2026: the console menu, the list of all consoles and the consoles of a project show Working with moving dots, Ready, Needs you, Seen, New, Limit reached, Failed or Ended. The menu was drawn at 360 x 740, with larger text and on its side. Not seen on a phone yet.

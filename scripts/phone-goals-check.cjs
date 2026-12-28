@@ -53,6 +53,13 @@ let app, server, close = () => {};
   await pair(phone, call); await wait(3000);
   if (await phone.see(/^(Yes, set auto|No, keep manual) mode/, 6).catch(() => null)) { await phone.tap(/^No, keep manual mode/); await wait(1500); }
 
+  // The commands of the program, filled in with a tap and sent only by the person.
+  const [letters, command] = agent === 'codex' ? ['/si', '/side'] : ['/bt', '/btw'];
+  await phone.type(letters); phone.picture('commands'); await phone.tap(new RegExp(`^${command}\\b`));
+  assert.equal(phone.nodes().filter(node => node.type === 'android.widget.EditText').at(-1).label.trim(), command); phone.picture('command');
+  await phone.type(''); phone.erase(command.length + 1); await wait(500);
+  console.log('PASS a slash shows the commands and a tap fills one in');
+
   await phone.tap('Keep going until finished'); await wait(500); phone.picture('on');
   await phone.type('People can keep breads with a star'); await phone.tap('Send to console');
   await phone.see('Where do people see their breads?'); phone.picture('question');

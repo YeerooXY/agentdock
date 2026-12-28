@@ -4,6 +4,7 @@ import 'agent_identity.dart';
 import 'agent_selection.dart';
 import 'dock_client.dart';
 import 'dock_style.dart';
+import 'features/console/model_choices.dart';
 
 class LiveAgentControls extends StatefulWidget {
   final DockClient client;
@@ -50,6 +51,8 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
       models.where((x) => x['id'] == model).firstOrNull;
   List<String> get efforts =>
       (chosen?['efforts'] as List? ?? []).whereType<String>().toList();
+  bool get hasEffort =>
+      models.any((x) => (x['efforts'] as List? ?? []).isNotEmpty);
   bool get unchanged =>
       (model == initial.model || chosen?['resolvedModel'] == initial.model) &&
       effort == initial.effort;
@@ -180,42 +183,6 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
     }
   });
 
-  Widget _model(Map<String, dynamic> item) {
-    final id = item['id'] as String, on = id == model;
-    return Semantics(
-      inMutuallyExclusiveGroup: true,
-      checked: on,
-      child: ListTile(
-        minTileHeight: 48,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-        shape: dockShape(),
-        selected: on,
-        selectedColor: Colors.white,
-        selectedTileColor: blue.withValues(alpha: .18),
-        title: Text(item['name'] as String? ?? id),
-        trailing: on ? Icon(Icons.check, color: blue) : null,
-        onTap: busy || !current ? null : () => choose(id),
-      ),
-    );
-  }
-
-  Widget _effort(String? value) => ChoiceChip(
-    label: Text(value == null ? 'Agent default' : effortLabel(value)),
-    selected: effort == value,
-    showCheckmark: false,
-    shape: dockShape(),
-    materialTapTargetSize: MaterialTapTargetSize.padded,
-    onSelected: busy || !current ? null : (_) => setState(() => effort = value),
-  );
-
-  Widget _heading(String text) => Padding(
-    padding: const EdgeInsets.only(top: 16, bottom: 8),
-    child: Semantics(
-      header: true,
-      child: Text(text, style: const TextStyle(color: muted)),
-    ),
-  );
-
   Widget _note(String text, {Color color = muted}) => Padding(
     padding: const EdgeInsets.only(top: 12),
     child: Text(text, style: TextStyle(color: color)),
@@ -237,7 +204,7 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Model',
+                    hasEffort ? 'Model and effort' : 'Model',
                     style: TextStyle(fontSize: 20, color: pink),
                   ),
                 ),
@@ -259,18 +226,23 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
                       if (!idle && !busy)
                         _note('You can change it when the agent is done.'),
                       const SizedBox(height: 8),
-                      ...models.map(_model),
-                      if (efforts.isNotEmpty) ...[
-                        _heading('Effort'),
-                        Wrap(
-                          spacing: 8,
-                          children: [_effort(null), ...efforts.map(_effort)],
+                      if (hasEffort) ...[
+                        EffortScale(
+                          values: efforts,
+                          value: effort,
+                          none:
+                              '${chosen?['name'] ?? 'This model'} has no effort setting.',
+                          onChanged: busy || !current
+                              ? null
+                              : (value) => setState(() => effort = value),
                         ),
+                        const SizedBox(height: 24),
                       ],
-                      if (!unchanged)
-                        _note(
-                          'The chat goes on with this model. It reads the earlier messages again, which can use extra tokens.',
-                        ),
+                      ModelFamilies(
+                        models: models,
+                        value: model,
+                        onChanged: busy || !current ? null : choose,
+                      ),
                     ],
                     if (error.isNotEmpty || !current && !busy)
                       Semantics(
@@ -289,6 +261,10 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
                 ),
               ),
             ),
+            if (!loading && models.isNotEmpty && !unchanged)
+              _note(
+                'The chat goes on with this model. It reads the earlier messages again, which can use extra tokens.',
+              ),
             const SizedBox(height: 16),
             FilledButton(
               onPressed:

@@ -14,6 +14,12 @@ Install the new version on the PC and on the phone.
 - It works with Claude Code, Codex and Antigravity. Apps have to open in a browser on this PC; for other programs it runs the tests and reads the code.
 - Both agents use your plans. An account that is paid per use never becomes the second agent.
 
+## Phone
+
+- Type `/` in the message box to see the commands of Claude Code or Codex, such as `/btw`, each with a short explanation. More letters narrow the list. A tap fills the command in, and you send it.
+- Model and effort: effort is at the top in colours, and each model family has one row with its versions.
+- The message box grows and shrinks smoothly, and the newest message stays in view above it.
+
 ## Fixed
 
 - Attached pictures never fill up. Above 256 MB in a project, the oldest ones make room.
