@@ -131,6 +131,7 @@ async function checkOwnPicture(window, capture) {
     await choose(map, () => page.keyboard.press('Space')); await shown();
     await page.locator('#picture-stage canvas').waitFor();
     assert.equal(await active(), 'picture-choose', 'focus stays on the button that opened the files');
+    assert.equal(await page.locator('.picture-drag').count(), 1, 'the picture says that it can be moved');
     assert.equal(await page.getByRole('alert').filter({ hasText: 'could not' }).count(), 0);
     assert.deepEqual([state.settings.ownPicture.width, state.settings.ownPicture.height], [1500, 1500]);
     assert.deepEqual(fs.readdirSync(path.join(folder, 'backgrounds')), [state.settings.ownPicture.file]);
@@ -179,6 +180,7 @@ async function checkOwnPicture(window, capture) {
   });
   await step('the visible part follows the mouse and the arrow keys', async () => {
     const stage = page.locator('#picture-stage'); await stage.scrollIntoViewIfNeeded();
+    assert.equal(await page.locator('.picture-drag').count(), 0, 'a picture that was moved needs no hint');
     const from = { ...state.settings.ownPicture }, box = await stage.boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down();
     await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2 + 40, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(400);
@@ -218,9 +220,10 @@ async function checkOwnPicture(window, capture) {
 
 async function checkSizes(browser, address, capture) {
   const photo = path.resolve(__dirname, '../.build/photos/landscape.jpg');
-  for (const [width, height, consoles, grid] of [[1280, 720, 3, { columns: 3, rows: 2 }], [2000, 1200, 9, { columns: 3, rows: 3 }], [720, 520, 2, { columns: 1, rows: 2 }]]) {
+  // Void and Redline have deep accents, so their buttons need white text.
+  for (const [width, height, consoles, grid, trimStyle = 'christmas'] of [[1280, 720, 3, { columns: 3, rows: 2 }], [2000, 1200, 9, { columns: 3, rows: 3 }], [720, 520, 2, { columns: 1, rows: 2 }], [1000, 760, 2, { columns: 2, rows: 1 }, 'void'], [900, 640, 2, { columns: 2, rows: 1 }, 'redline']]) {
     await step(`the window at ${width} x ${height}`, async () => {
-      const window = await openWindow(browser, address, { options: { viewport: { width, height } }, consoles, grid, settings: { trimStyle: 'christmas', festiveEffects: true, starDensity: 3 } });
+      const window = await openWindow(browser, address, { options: { viewport: { width, height } }, consoles, grid, settings: { trimStyle, festiveEffects: trimStyle === 'christmas', starDensity: 3 } });
       const { page } = window, name = `${width}x${height}`;
       const sideways = () => page.evaluate(() => [document.documentElement, ...document.querySelectorAll('body *')].filter(node => node.scrollWidth > node.clientWidth && node.getClientRects().length
         && (node === document.documentElement || ['auto', 'scroll'].includes(getComputedStyle(node).overflowX))).map(node => `${node.tagName}.${node.className} ${node.scrollWidth - node.clientWidth}`));

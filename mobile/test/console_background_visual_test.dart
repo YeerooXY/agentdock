@@ -61,6 +61,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 20));
     }
     expect(tester.takeException(), isNull, reason: name);
+    // Tests leave out soft shadows, and the glow is one.
+    debugDisableShadows = false;
+    for (final object in tester.allRenderObjects) {
+      object.markNeedsPaint();
+    }
+    await tester.pump();
     await tester.runAsync(() async {
       final image =
           await (boundary.currentContext!.findRenderObject()!
@@ -72,6 +78,7 @@ void main() {
         ..writeAsBytesSync(bytes!.buffer.asUint8List());
       image.dispose();
     });
+    debugDisableShadows = true;
   }
 
   Widget app(Widget home) => RepaintBoundary(

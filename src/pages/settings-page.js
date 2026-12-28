@@ -20,7 +20,8 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
     background = module.backgroundSettings({ getState, call, toast, wallpaper, renderPage });
     if ($('.background-settings')) renderPage();
   }).catch(() => { loading = null; });
-  requestIdleCallback(loadBackground);
+  // Safari's engine, which the checks for the Mac use, has no requestIdleCallback.
+  (window.requestIdleCallback || setTimeout)(loadBackground);
 
   function backgroundWaits() {
     loadBackground();

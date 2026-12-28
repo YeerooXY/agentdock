@@ -37,8 +37,11 @@ body[data-lighting=spectrum] :is(#sidebar,#content,.settings-overlay,#consoles-p
 }
 .secondary { border:1px solid color-mix(in srgb,var(--accent-blue) 45%,#4b455c); color:#ece8f6; background:linear-gradient(115deg,color-mix(in srgb,var(--accent-blue) 16%,#0c0e16),color-mix(in srgb,var(--accent-pink) 14%,#0c0e16)) }
 .secondary:hover { border-color:var(--accent-blue); background:linear-gradient(115deg,color-mix(in srgb,var(--accent-blue) 26%,#0c0e16),color-mix(in srgb,var(--accent-pink) 22%,#0c0e16)) }
-.primary { color:var(--on-accent); border-color:transparent; background:linear-gradient(115deg,var(--accent-blue),var(--accent-pink)) }
-.primary:hover { background:linear-gradient(115deg,var(--accent-blue),var(--accent-pink)); filter:brightness(1.12) }
+/* White text needs a deeper start of the gradient than the bright accents of Void and Redline. */
+body:is([data-trim=void],[data-trim=redline]) { --primary-from:color-mix(in srgb,var(--accent-blue) 78%,#000); --primary-lift:1.06 }
+body:is([data-trim=void],[data-trim=redline]) .primary :is(.icon-blue,.icon-pink) { stop-color:var(--on-accent) }
+.primary,.primary:hover { color:var(--on-accent); border-color:transparent; background:linear-gradient(115deg,var(--primary-from,var(--accent-blue)),var(--accent-pink)) }
+.primary:hover { filter:brightness(var(--primary-lift,1.12)) }
 .subtle:hover { background:color-mix(in srgb,var(--accent-blue) 10%,#121522); color:color-mix(in srgb,var(--accent-blue) 50%,#ffffff) }
 .subtle { color:color-mix(in srgb,var(--accent-blue) 40%,#d2d6e4) }
 .settings-layout .surface, .tool-card, .surface {
@@ -191,8 +194,6 @@ body[data-settings-open] #content>.page-background-layer { display:none }
 [data-frame=gamer]>.theme-chip { border-image:conic-gradient(#ff577f,#ffcd56,#45ed98,#00e5ff,#b778ff,#ff577f) 1 }
 .theme-choice strong { font-size:13.5px!important; font-weight:600; color:#f0f0f7; padding:0 2px }
 .star-scale { display:grid; gap:8px }
-/* Lighter than the accent: beside a deep color the browser would draw a white track. */
-.star-scale input[type=range] { width:100%; accent-color:color-mix(in srgb,var(--accent-pink) 58%,#fff); min-height:28px!important }
 .star-scale output { color:color-mix(in srgb,var(--accent-blue) 60%,#fff); font-weight:600 }
 /* Lighting needs a visible edge: animated modes draw at least a 2px band. */
 body:not([data-lighting=static]) .console-skin::after { inset:calc(var(--trim-width,1px) + 1px) }

@@ -21,13 +21,15 @@ async function serve() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   return { address: `http://127.0.0.1:${server.address().port}`, close: () => server.close() };
 }
-async function openWindow(browser, address, { options = {}, settings = {}, consoles = 4, grid = { columns: 2, rows: 2 } } = {}) {
+/** `answers` are commands that a check answers itself, such as { 'session.models': payload => [] }. */
+async function openWindow(browser, address, { options = {}, settings = {}, consoles = 4, grid = { columns: 2, rows: 2 }, answers = {}, prepare = () => {} } = {}) {
   const base = JSON.parse(fs.readFileSync(path.join(root, 'artifacts/console-layout/fixture.json')));
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-backgrounds-'));
   const state = { ...base, mode: 'dashboard', grid, projects: [], queues: {}, prompts: [], codePanels: [], ledger: [], messages: [], delegations: [], limits: [], workspaceError: null, storageError: null };
   state.settings = { ...initialSettings({ ...base.settings, setupComplete: true }, folder, {}), suggestProjects: false, slotTrims: {}, slotNames: {}, starDensity: 2, launchEffect: false, lighting: 'static', consoleTextSize: 14, grid, ...settings };
   const names = ['Fix the login page', 'Release notes', 'Phone app', 'Search'];
   state.sessions = Array.from({ length: consoles }, (_, i) => ({ ...base.sessions[0], id: `console-${i}`, consoleKey: `console-${i}`, launchId: `launch-${i}`, slot: i + 1, width: 1, height: 1, name: names[i % 4], nameMode: 'custom', provider: 'claude', state: 'open', alive: true, projectId: null }));
+  prepare(state);
   const context = await browser.newContext(options), calls = [], errors = [];
   let page;
   const publish = () => page.evaluate(value => window.fixtureState(value), state);
@@ -40,6 +42,7 @@ async function openWindow(browser, address, { options = {}, settings = {}, conso
     if (method === 'session.buffer') return { ok: true, value: { data: output, sequence: 0, launchId: state.sessions.find(item => item.id === payload)?.launchId } };
     if (method === 'mode') { state.mode = payload; await publish(); return { ok: true }; }
     if (method === 'slot.trim') { if (payload.style === 'default') delete state.settings.slotTrims[payload.slot]; else state.settings.slotTrims[payload.slot] = payload.style; await publish(); return { ok: true }; }
+    if (answers[method]) try { return { ok: true, value: await answers[method](payload) }; } catch (error) { return { ok: false, error: error.message }; }
     if (!commands[method]) return { ok: true, value: [] };
     try {
       const value = await commands[method](payload);

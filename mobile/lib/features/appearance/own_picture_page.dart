@@ -3,14 +3,13 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../action_row.dart';
-import '../../console_surface.dart';
 import '../../console_theme.dart';
 import '../../dock_client.dart';
 import '../../dock_style.dart';
 import '../../settings_rows.dart';
-import '../console/console_chat_items.dart';
+import '../console/glow_tap.dart';
 import 'appearance_draft.dart';
+import 'picture_example.dart';
 import 'picture_studio.dart';
 
 /// Shows the person's own picture behind a console, with everything that can
@@ -28,7 +27,7 @@ class OwnPicturePage extends StatefulWidget {
 
 class _OwnPicturePageState extends State<OwnPicturePage> {
   late final _draft = AppearanceDraft(widget.client);
-  bool _busy = false, _focused = false;
+  bool _busy = false;
   String _error = '';
 
   OwnPicture? get _look => _draft.value.picture;
@@ -93,102 +92,6 @@ class _OwnPicturePageState extends State<OwnPicturePage> {
     Navigator.pop(context, true);
   }
 
-  /// Moves the picture behind a console of this size.
-  void _move(Offset delta, Size console) {
-    final look = _look;
-    if (look == null) return;
-    final scale = math.max(
-      console.width / look.width,
-      console.height / look.height,
-    );
-    double moved(double at, double by, double spare) =>
-        spare < 1 ? at : (at - by / spare).clamp(0.0, 1.0);
-    _show(
-      look.copyWith(
-        x: moved(look.x, delta.dx, look.width * scale - console.width),
-        y: moved(look.y, delta.dy, look.height * scale - console.height),
-      ),
-    );
-  }
-
-  /// A console as large as the real one, made smaller. The picture then shows
-  /// the same part as behind the real one.
-  Widget _example() {
-    final screen = MediaQuery.sizeOf(context);
-    final edges = MediaQuery.paddingOf(context).vertical;
-    final console = Size(
-      screen.width - 16,
-      math.max(180, screen.height - edges - 176),
-    );
-    return FittedBox(
-      child: CallbackShortcuts(
-        bindings: {
-          for (final (key, step) in [
-            (LogicalKeyboardKey.arrowLeft, const Offset(-16, 0)),
-            (LogicalKeyboardKey.arrowRight, const Offset(16, 0)),
-            (LogicalKeyboardKey.arrowUp, const Offset(0, -16)),
-            (LogicalKeyboardKey.arrowDown, const Offset(0, 16)),
-          ])
-            SingleActivator(key): () => _move(step, console),
-        },
-        child: FocusableActionDetector(
-          onShowFocusHighlight: (on) => setState(() => _focused = on),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onPanUpdate: (drag) => _move(drag.delta, console),
-            child: Semantics(
-              image: true,
-              label: 'Your picture behind a console',
-              child: ExcludeSemantics(
-                child: AnimatedContainer(
-                  duration: Duration(
-                    milliseconds: consoleMotionReduced(context) ? 0 : 160,
-                  ),
-                  width: console.width,
-                  height: console.height,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(DockRadius.panel),
-                    boxShadow: [
-                      if (_focused)
-                        BoxShadow(
-                          color: blue.withValues(alpha: .45),
-                          blurRadius: 32,
-                        ),
-                    ],
-                  ),
-                  child: IgnorePointer(
-                    child: ConsoleSurface(
-                      appearance: _draft.value,
-                      openingKey: 'own-picture',
-                      child: MediaQuery.withNoTextScaling(
-                        child: _conversation(),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _conversation() => const Padding(
-    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 18),
-    child: Wrap(
-      runSpacing: 18,
-      children: [
-        ChatUserMessage(item: {'text': 'Do all the checks pass?'}),
-        ChatAgentMessage(
-          item: {
-            'text': 'Yes, all 24 of them. I also cleaned up the old files.',
-          },
-        ),
-      ],
-    ),
-  );
-
   Widget _slider(
     OwnPicture look,
     String name,
@@ -243,57 +146,98 @@ class _OwnPicturePageState extends State<OwnPicturePage> {
     );
   }
 
-  Widget _panel(OwnPicture look) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _slider(
-        look,
-        'Brightness',
-        look.light,
-        OwnPicture.lightRange,
-        (look, value) => look.copyWith(light: value),
-      ),
-      _slider(
-        look,
-        'Contrast',
-        look.contrast,
-        OwnPicture.contrastRange,
-        (look, value) => look.copyWith(contrast: value),
-      ),
-      _slider(
-        look,
-        'Color',
-        look.color,
-        OwnPicture.colorRange,
-        (look, value) => look.copyWith(color: value),
-      ),
-      _slider(
-        look,
-        'Blur',
-        look.blur,
-        OwnPicture.blurRange,
-        (look, value) => look.copyWith(blur: value),
-      ),
-      const SizedBox(height: 8),
-      ActionRow(
+  List<Widget> _sliders(OwnPicture look) => [
+    _slider(
+      look,
+      'Brightness',
+      look.light,
+      OwnPicture.lightRange,
+      (look, value) => look.copyWith(light: value),
+    ),
+    _slider(
+      look,
+      'Contrast',
+      look.contrast,
+      OwnPicture.contrastRange,
+      (look, value) => look.copyWith(contrast: value),
+    ),
+    _slider(
+      look,
+      'Color',
+      look.color,
+      OwnPicture.colorRange,
+      (look, value) => look.copyWith(color: value),
+    ),
+    _slider(
+      look,
+      'Blur',
+      look.blur,
+      OwnPicture.blurRange,
+      (look, value) => look.copyWith(blur: value),
+    ),
+  ];
+
+  /// An action with its picture, for the bar at the top.
+  Widget _barAction(
+    IconData icon,
+    String text,
+    String spoken,
+    VoidCallback press,
+  ) => TextButton(
+    onPressed: press,
+    style: TextButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+    ),
+    child: MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 1,
         children: [
-          TextButton(
-            onPressed: () => _run(_suit),
-            child: const Text('Auto', semanticsLabel: 'Automatic'),
-          ),
-          TextButton(
-            onPressed: () => _run(_change),
-            child: const Text('Change', semanticsLabel: 'Change picture'),
-          ),
-          TextButton(
-            onPressed: _remove,
-            child: const Text('Remove', semanticsLabel: 'Remove picture'),
+          Icon(icon, size: 24),
+          Text(
+            text,
+            semanticsLabel: spoken,
+            style: const TextStyle(fontSize: 12, height: 1.2, letterSpacing: 0),
           ),
         ],
       ),
-    ],
+    ),
   );
+
+  Widget _auto() {
+    // Two themes end in a dark color, where black letters could not be read.
+    final front = textOn(Color.lerp(blue, pink, .5)!);
+    return GlowTap(
+      radius: DockRadius.control,
+      glow: blue.withValues(alpha: .35),
+      ground: DecoratedBox(decoration: BoxDecoration(gradient: dockGradient)),
+      onTap: () => _run(_suit),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 46),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 8,
+            children: [
+              Icon(Icons.auto_fix_high, size: 20, color: front),
+              Text(
+                'Auto',
+                semanticsLabel: 'Automatic',
+                style: TextStyle(
+                  fontSize: 16,
+                  letterSpacing: 0,
+                  fontWeight: FontWeight.w600,
+                  color: front,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _message(String text) => Semantics(
     liveRegion: true,
@@ -304,94 +248,124 @@ class _OwnPicturePageState extends State<OwnPicturePage> {
   );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('My picture')),
-    body: SafeArea(
-      child: ListenableBuilder(
-        listenable: _draft,
-        builder: (context, _) => LayoutBuilder(
-          builder: (context, room) {
-            final look = _look;
-            final error = _error.isEmpty ? _draft.error : _error;
-            final beside = room.maxWidth > room.maxHeight;
-            if (look == null) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: _busy
-                      ? const CircularProgressIndicator()
-                      : Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (error.isNotEmpty) _message(error),
-                            FilledButton(
-                              onPressed: () => _run(_change),
-                              child: const Text('Choose a picture'),
-                            ),
-                          ],
-                        ),
-                ),
-              );
-            }
-            return Flex(
-              direction: beside ? Axis.horizontal : Axis.vertical,
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Stack(
-                      alignment: Alignment.center,
-                      fit: StackFit.expand,
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _draft,
+    builder: (context, _) {
+      final look = _look;
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('My picture'),
+          actions: [
+            if (look != null) ...[
+              _barAction(
+                Icons.image_outlined,
+                'Change',
+                'Change picture',
+                () => _run(_change),
+              ),
+              _barAction(
+                Icons.delete_outline,
+                'Remove',
+                'Remove picture',
+                _remove,
+              ),
+              const SizedBox(width: 6),
+            ],
+          ],
+        ),
+        body: SafeArea(child: look == null ? _empty() : _page(look)),
+      );
+    },
+  );
+
+  Widget _empty() {
+    final error = _error.isEmpty ? _draft.error : _error;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: _busy
+            ? const CircularProgressIndicator()
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (error.isNotEmpty) _message(error),
+                  FilledButton(
+                    onPressed: () => _run(_change),
+                    child: const Text('Choose a picture'),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+
+  Widget _page(OwnPicture look) => LayoutBuilder(
+    builder: (context, room) {
+      final error = _error.isEmpty ? _draft.error : _error;
+      final beside = room.maxWidth > room.maxHeight;
+      return Flex(
+        direction: beside ? Axis.horizontal : Axis.vertical,
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 14),
+              child: Stack(
+                alignment: Alignment.center,
+                fit: StackFit.expand,
+                children: [
+                  PictureExample(draft: _draft, onMoved: _show),
+                  // The picture can be dragged from below it as well.
+                  if (_busy)
+                    const IgnorePointer(
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          ConstrainedBox(
+            constraints: beside
+                ? BoxConstraints.tightFor(
+                    width: math.min(400, room.maxWidth * .55),
+                  )
+                : BoxConstraints(maxWidth: 560, maxHeight: room.maxHeight * .6),
+            child: Material(
+              color: settingsSurface,
+              borderRadius: beside
+                  ? BorderRadius.circular(DockRadius.panel)
+                  : const BorderRadius.vertical(
+                      top: Radius.circular(DockRadius.panel),
+                    ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (error.isNotEmpty) _message(error),
+                    Row(
                       children: [
-                        _example(),
-                        // The picture can be dragged from below it as well.
-                        if (_busy)
-                          const IgnorePointer(
-                            child: Center(child: CircularProgressIndicator()),
+                        const Expanded(
+                          child: Text(
+                            'Adjust',
+                            style: TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
+                        ),
+                        _auto(),
                       ],
                     ),
-                  ),
+                    const SizedBox(height: 8),
+                    ..._sliders(look),
+                  ],
                 ),
-                ConstrainedBox(
-                  constraints: beside
-                      ? BoxConstraints.tightFor(
-                          width: math.min(380, room.maxWidth * .55),
-                        )
-                      : BoxConstraints(
-                          maxWidth: 560,
-                          maxHeight: room.maxHeight * .6,
-                        ),
-                  child: Material(
-                    color: settingsSurface,
-                    borderRadius: beside
-                        ? BorderRadius.circular(DockRadius.panel)
-                        : const BorderRadius.vertical(
-                            top: Radius.circular(DockRadius.panel),
-                          ),
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (error.isNotEmpty) _message(error),
-                          const Text(
-                            'Drag the picture to choose the part you see.',
-                            style: TextStyle(color: muted),
-                          ),
-                          const SizedBox(height: 4),
-                          _panel(look),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-      ),
-    ),
+              ),
+            ),
+          ),
+        ],
+      );
+    },
   );
 }

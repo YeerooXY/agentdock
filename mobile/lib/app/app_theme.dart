@@ -99,9 +99,61 @@ ThemeData buildDockTheme() {
       indicatorColor: blue.withValues(alpha: .24),
       indicatorShape: control,
     ),
+    sliderTheme: SliderThemeData(
+      trackHeight: 6,
+      inactiveTrackColor: Colors.white.withValues(alpha: .1),
+      thumbShape: const _GlowThumb(),
+      overlayColor: blue.withValues(alpha: .16),
+    ),
     badgeTheme: const BadgeThemeData(
       backgroundColor: Color(0xffdc3249),
       textColor: Colors.white,
     ),
   );
+}
+
+/// The knob of every slider, in the same soft light as the buttons.
+class _GlowThumb extends RoundSliderThumbShape {
+  const _GlowThumb() : super(elevation: 0, pressedElevation: 0);
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset center, {
+    required Animation<double> activationAnimation,
+    required Animation<double> enableAnimation,
+    required bool isDiscrete,
+    required TextPainter labelPainter,
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required TextDirection textDirection,
+    required double value,
+    required double textScaleFactor,
+    required Size sizeWithOverflow,
+  }) {
+    final light = (sliderTheme.thumbColor ?? blue).withValues(
+      alpha: .5 * enableAnimation.value,
+    );
+    context.canvas.drawCircle(
+      center,
+      12,
+      Paint()
+        ..color = light
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+    );
+    super.paint(
+      context,
+      center,
+      activationAnimation: activationAnimation,
+      enableAnimation: enableAnimation,
+      isDiscrete: isDiscrete,
+      labelPainter: labelPainter,
+      parentBox: parentBox,
+      sliderTheme: sliderTheme,
+      textDirection: textDirection,
+      value: value,
+      textScaleFactor: textScaleFactor,
+      sizeWithOverflow: sizeWithOverflow,
+    );
+  }
 }

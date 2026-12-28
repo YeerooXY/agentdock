@@ -6,10 +6,13 @@ import { canvasOf, develop, jpegOf, openPicture } from '../own-picture.js';
 import { starLevels } from '../console-themes.js';
 import { starLevel } from '../ui/theme-sync.js';
 import { busyMarkup } from '../ui/busy.js';
+import { icon } from '../ui/icons.js';
 
 const sliders = [['light', 'Brightness', 10, 150], ['contrast', 'Contrast', 50, 150], ['color', 'Color', 0, 200], ['blur', 'Blur', 0, 100]];
 const steps = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] };
 const percent = value => `${Math.round(value * 100)}%`;
+/** Where the thumb stands, from 0 to 1. The filled part of the track ends there. */
+const place = (value, least, most) => `--at:${(value - least) / (most - least)}`;
 
 const LONGEST = 3840;
 /** The chosen file as the picture that Paddock keeps, at most 4K wide or high. */
@@ -38,20 +41,22 @@ export function backgroundSettings({ getState, call, toast, wallpaper, renderPag
   const chooser = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp' });
   // A change is shown from the draft until it is saved.
   let draft = null, busy = false, error = '', canvas = null, queued = 0, saving = 0;
-  const look = () => draft || getState().settings.ownPicture;
+  const look = () => draft || getState().settings.ownPicture, usable = () => look() && !wallpaper.error;
 
+  /** What is done with the picture itself, beside the choice of the background. */
+  const tools = () => `<div class="picture-tools"><button type="button" class="subtle" id="picture-choose" ${busyMarkup(busy)}>${icon('image')}Change picture</button><button type="button" class="subtle" data-picture="remove" ${busyMarkup(busy)}>${icon('trash')}Remove picture</button></div>`;
   function editor() {
     const picture = look(), message = `<p class="form-error" role="alert">${escape(error || wallpaper.error)}</p>`, spinner = busy ? '<span class="spinner" aria-hidden="true"></span>' : '';
-    if (!picture || wallpaper.error) return `<div class="picture-empty">${message}<button type="button" class="secondary" id="picture-choose" ${busyMarkup(busy)}>Choose a picture</button>${spinner}</div>`;
-    const movable = Math.abs(picture.width / picture.height - innerWidth / innerHeight) > .01;
+    if (!usable()) return `<div class="picture-empty">${message}<button type="button" class="primary" id="picture-choose" ${busyMarkup(busy)}>${icon('image')}Choose a picture</button>${spinner}</div>`;
+    const movable = Math.abs(picture.width / picture.height - innerWidth / innerHeight) > .01, moved = picture.x !== .5 || picture.y !== .5;
     return `<div class="picture-editor">
       <div class="picture-stage" id="picture-stage" style="--window:${innerWidth / innerHeight}" ${movable ? 'tabindex="0" role="application" aria-describedby="picture-hint"' : 'role="img"'} aria-label="Your picture behind the consoles">
-        <div class="picture-consoles" aria-hidden="true"><span><pre>&gt; Do all the checks pass?\n\n  Yes, all 24 of them.</pre></span><span></span><span></span><span></span></div>${spinner}
+        <div class="picture-consoles" aria-hidden="true"><span><pre>&gt; Do all the checks pass?\n\n  Yes, all 24 of them.</pre></span><span></span><span></span><span></span></div>${movable && !moved ? '<span class="picture-drag" aria-hidden="true">Drag to move</span>' : ''}${spinner}
       </div>
       <div class="picture-controls">${message}
-        ${sliders.map(([key, name, least, most]) => `<label class="star-scale">${name} <output>${percent(picture[key])}</output><input type="range" min="${least}" max="${most}" step="5" value="${Math.round(picture[key] * 100)}" data-look="${key}" aria-valuetext="${percent(picture[key])}"></label>`).join('')}
-        <div class="picture-actions"><button type="button" class="secondary" data-picture="auto" ${busyMarkup(busy)}>Auto</button><button type="button" class="secondary" id="picture-choose" ${busyMarkup(busy)}>Change picture</button><button type="button" class="secondary" data-picture="remove" ${busyMarkup(busy)}>Remove picture</button></div>
-        ${movable ? '<p class="field-hint" id="picture-hint">Drag the picture or use the arrow keys to choose the part you see.</p>' : ''}
+        <div class="picture-head"><h3>Adjust</h3><button type="button" class="primary" data-picture="auto" ${busyMarkup(busy)}>${icon('wand')}Auto</button></div>
+        ${sliders.map(([key, name, least, most]) => `<label class="star-scale">${name} <output>${percent(picture[key])}</output><input type="range" min="${least}" max="${most}" step="5" value="${Math.round(picture[key] * 100)}" style="${place(picture[key] * 100, least, most)}" data-look="${key}" aria-valuetext="${percent(picture[key])}"></label>`).join('')}
+        ${movable ? '<p class="sr-only" id="picture-hint">Drag the picture or use the arrow keys to choose the part you see.</p>' : ''}
       </div>
     </div>`;
   }
@@ -60,9 +65,9 @@ export function backgroundSettings({ getState, call, toast, wallpaper, renderPag
     const choice = (value, name) => `<label><input type="radio" name="background" data-setting="background" value="${value}" ${background === value ? 'checked' : ''}><span>${name}</span></label>`;
     const toggle = (key, name, detail, on) => `<label class="toggle-row"><span><strong>${name}</strong><small>${detail}</small></span><input type="checkbox" data-setting="${key}" ${on ? 'checked' : ''}></label>`;
     return `<section class="surface background-settings"><h2>Background</h2>
-    <fieldset class="chooser-segments"><legend class="sr-only">Background</legend>${choice('theme', 'Theme')}${choice('own', 'My picture')}${choice('none', 'None')}</fieldset>
+    <div class="background-choice"><fieldset class="chooser-segments"><legend class="sr-only">Background</legend>${choice('theme', 'Theme')}${choice('own', 'My picture')}${choice('none', 'None')}</fieldset>${background === 'own' && usable() ? tools() : ''}</div>
     ${background === 'own' ? editor() : ''}
-    <label class="star-scale">Stars <output id="star-level-name">${starLevels[stars]}</output><input type="range" min="0" max="4" step="1" value="${stars}" data-setting="starDensity" aria-valuetext="${starLevels[stars]}"></label>
+    <label class="star-scale">Stars <output id="star-level-name">${starLevels[stars]}</output><input type="range" min="0" max="4" step="1" value="${stars}" style="${place(stars, 0, 4)}" data-setting="starDensity" aria-valuetext="${starLevels[stars]}"></label>
     <p class="field-hint">More stars are brighter. Arctic shows snow, Inferno embers, Cyber falling data and Christmas gold dust. Console apps can cover them with their own backgrounds.</p>
     ${toggle('festiveEffects', 'Christmas effects', 'Snow and fairy lights on every theme.', settings.festiveEffects)}
     ${toggle('ambientMotion', 'Ambient motion', 'Drifting stars, shooting stars and lighting effects.', settings.ambientMotion !== false)}
@@ -105,9 +110,10 @@ export function backgroundSettings({ getState, call, toast, wallpaper, renderPag
     catch (problem) { draft = null; toast(problem.message, true); renderPage(); }
   }
   function move(right, down) {
-    const { clientWidth: width, clientHeight: height } = stage(), now = look(), place = cover(now, width, height);
+    const { clientWidth: width, clientHeight: height } = stage(), now = look(), shown = cover(now, width, height);
     const moved = (at, by, room) => room > -1 ? at : Math.min(1, Math.max(0, at + by / room));
-    change({ x: moved(now.x, right, width - place.w), y: moved(now.y, down, height - place.h) });
+    stage().querySelector('.picture-drag')?.remove();
+    change({ x: moved(now.x, right, width - shown.w), y: moved(now.y, down, height - shown.h) });
   }
   async function run(work) {
     if (busy) return;
@@ -135,7 +141,8 @@ export function backgroundSettings({ getState, call, toast, wallpaper, renderPag
   wallpaper.onChange(() => { if (document.querySelector('.background-settings')) renderPage(); });
 
   document.addEventListener('input', event => {
-    const { look: key } = event.target.dataset;
+    const { look: key } = event.target.dataset, { type, value: now, min, max } = event.target;
+    if (type === 'range') event.target.style = place(now, min, max);
     if (!key) return;
     const value = Number(event.target.value) / 100;
     event.target.previousElementSibling.textContent = percent(value); event.target.setAttribute('aria-valuetext', percent(value));

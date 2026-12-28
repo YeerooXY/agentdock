@@ -192,11 +192,21 @@ void main() {
     expect(find.byKey(const ValueKey('console-own-picture')), findsWidgets);
     expect(client.calls, isEmpty, reason: 'the picture stays on the phone');
 
-    // The part in view follows the finger.
+    // The part in view follows the finger. The hint goes with the first move.
+    double hint() => tester
+        .widget<AnimatedOpacity>(
+          find.ancestor(
+            of: find.text('Drag to move'),
+            matching: find.byType(AnimatedOpacity),
+          ),
+        )
+        .opacity;
+    expect(hint(), 1);
     final example = find.bySemanticsLabel('Your picture behind a console');
     await tester.drag(example, const Offset(-60, 0));
     await work(tester);
     expect(shown(client).x, greaterThan(.5));
+    expect(hint(), 0);
     expect(shown(client).y, .5, reason: 'its height fits exactly');
 
     // The sliders go in steps, and Auto brings back what suits the picture.
@@ -278,9 +288,10 @@ void main() {
     final client = await open(tester);
     await press(tester, 'My picture');
     final before = shown(client).x;
-    // Back is the first stop, the example the second one.
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    // Back, Change and Remove come first, then the example.
+    for (var i = 0; i < 4; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    }
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pump();
@@ -304,11 +315,17 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await work(tester);
       expect(tester.takeException(), isNull, reason: '$size x $scale');
-      await tester.ensureVisible(find.text('Remove'));
-      await tester.pumpAndSettle();
-      final button = tester.getRect(find.widgetWithText(TextButton, 'Remove'));
-      expect(button.height, greaterThanOrEqualTo(44));
-      expect((Offset.zero & size).contains(button.center), isTrue);
+      for (final (name, kind) in [
+        ('Change', TextButton),
+        ('Remove', TextButton),
+        ('Auto', InkWell),
+      ]) {
+        await tester.ensureVisible(find.text(name));
+        await tester.pumpAndSettle();
+        final button = tester.getRect(find.widgetWithText(kind, name));
+        expect(button.height, greaterThanOrEqualTo(44));
+        expect((Offset.zero & size).contains(button.center), isTrue);
+      }
       tester.platformDispatcher.clearTextScaleFactorTestValue();
       await tester.pumpWidget(const SizedBox());
       expect(client.appearance.background, 'own');
