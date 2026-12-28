@@ -98,7 +98,7 @@ void main() {
     ];
     await tester.pumpWidget(DockApp(client: c));
     await tester.pumpAndSettle();
-    expect(find.text('Gemini Neon High'), findsOneWidget);
+    expect(find.bySemanticsLabel('Model, Gemini Neon, High'), findsWidgets);
     await openModels(tester);
     expect(find.byType(LiveAgentControls), findsOneWidget);
     expect(c.inputs, isEmpty);
@@ -231,6 +231,8 @@ void main() {
     expect(modelLabel('gpt-6.1-terra'), '6.1 Terra');
     expect(modelLabel('claude-opus-5-5'), 'Opus 5.5');
     expect(modelLabel('claude-fable-5-1'), 'Fable 5.1');
+    expect(modelLabel('claude-opus-5'), 'Opus 5');
+    expect(modelLabel('claude-haiku-4-5-20251001'), 'Haiku 4.5');
     expect(modelLabel('custom-model'), 'custom-model');
   });
 

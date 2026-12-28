@@ -7,6 +7,7 @@ import '../../dock_style.dart';
 import '../../state_models.dart';
 import 'attachment_controller.dart';
 import 'composer_controller.dart';
+import 'model_button.dart';
 import 'skills_sheet.dart';
 import 'soft_size.dart';
 import '../goals/goal.dart';
@@ -225,34 +226,17 @@ class _ComposerField extends StatelessWidget {
   }
 
   /// The model the chat uses. A tap opens the list.
-  Widget _modelButton() => Semantics(
-    label: 'Model',
-    child: TextButton(
+  Widget _modelButton() {
+    final selection = client.agentSelection(sessionMap['id'] as String);
+    return ModelButton(
       key: const ValueKey('composer-model'),
+      model: selection.model == null ? null : modelLabel(selection.model!),
+      effort: selection.effort,
       onPressed: client.connected && !composer.sending && !composer.dictating
           ? () => onLiveControls('Model')
           : null,
-      style: TextButton.styleFrom(
-        foregroundColor: blue,
-        minimumSize: const Size(44, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        shape: dockShape(),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(
-            child: Text(
-              _modelText,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          const Icon(Icons.expand_more, size: 20),
-        ],
-      ),
-    ),
-  );
+    );
+  }
 
   Future<void> _more(BuildContext context) async {
     final local = session.remote == null;

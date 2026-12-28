@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'account_usage.dart';
@@ -5,6 +7,8 @@ import 'agent_identity.dart';
 import 'agent_selection.dart';
 import 'dock_client.dart';
 import 'dock_style.dart';
+import 'features/console/effort_look.dart';
+import 'features/console/effort_slider.dart';
 import 'features/console/model_choices.dart';
 
 class LiveAgentControls extends StatefulWidget {
@@ -59,6 +63,10 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
       models.where((x) => x['id'] == model).firstOrNull;
   List<String> get efforts =>
       (chosen?['efforts'] as List? ?? []).whereType<String>().toList();
+  String get title => switch (chosen) {
+    final model? => modelTitle(model),
+    _ => model == null ? '' : modelLabel(model!),
+  };
   bool get hasEffort =>
       models.any((x) => (x['efforts'] as List? ?? []).isNotEmpty);
   bool get unchanged =>
@@ -130,10 +138,12 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
         effort = initial.effort;
       }
       if (chosen == null) {
-        final matching = models
-            .where((x) => x['resolvedModel'] == model)
-            .firstOrNull;
-        model = matching?['id'] as String?;
+        // The recommended model is one of the others under a second name.
+        final matching = models.where((x) => x['resolvedModel'] == model);
+        model =
+            (matching.where((x) => x['id'] != 'default').firstOrNull ??
+                    matching.firstOrNull)?['id']
+                as String?;
       }
       if (effort != null && !efforts.contains(effort)) effort = null;
       if (!supported) {
@@ -202,25 +212,20 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
     canPop: !busy,
     child: SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                AgentMark(provider, size: 26),
+                AgentMark(provider, size: 30),
                 const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    hasEffort ? 'Model and effort' : 'Model',
-                    style: TextStyle(fontSize: 20, color: pink),
-                  ),
-                ),
+                Expanded(child: _Title(title, effort, levels: efforts)),
                 IconButton(
                   tooltip: 'Close chooser',
                   onPressed: busy ? null : () => Navigator.pop(context),
-                  icon: Icon(Icons.close, color: blue),
+                  icon: const Icon(Icons.close, color: muted),
                 ),
               ],
             ),
@@ -233,18 +238,23 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
                   children: [
                     if (!loading && models.isNotEmpty) ...[
                       if (!idle && !busy) _note(wait),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 14),
                       if (hasEffort) ...[
-                        EffortScale(
-                          values: efforts,
-                          value: effort,
-                          none:
-                              '${chosen?['name'] ?? 'This model'} has no effort setting.',
-                          onChanged: busy || !current
-                              ? null
-                              : (value) => setState(() => effort = value),
+                        // The glow of the knob needs a little room.
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: EffortSlider(
+                            provider: provider,
+                            levels: efforts,
+                            value: effort,
+                            none:
+                                '${title.isEmpty ? 'This model' : title} has no effort setting.',
+                            onChanged: busy || !current
+                                ? null
+                                : (value) => setState(() => effort = value),
+                          ),
                         ),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 20),
                       ],
                       ModelFamilies(
                         models: models,
@@ -257,13 +267,27 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
                           group: group,
                         ),
                       ),
+                      // Always there, so that nothing moves while the finger
+                      // slides.
+                      const Padding(
+                        padding: EdgeInsets.only(top: 14),
+                        child: Text(
+                          'After a change the chat reads its earlier messages again, which can use extra tokens.',
+                          style: TextStyle(
+                            fontSize: 13,
+                            height: 1.35,
+                            letterSpacing: 0,
+                            color: muted,
+                          ),
+                        ),
+                      ),
                     ],
                     if (error.isNotEmpty || !current && !busy)
                       Semantics(
                         liveRegion: true,
                         child: _note(
                           current ? error : 'Connection or chat changed. Reopen the chooser.',
-                          color: pink,
+                          color: accentText,
                         ),
                       ),
                     if (!loading && models.isEmpty)
@@ -275,11 +299,7 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
                 ),
               ),
             ),
-            if (!loading && models.isNotEmpty && !unchanged)
-              _note(
-                'The chat goes on with this model. It reads the earlier messages again, which can use extra tokens.',
-              ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             FilledButton(
               onPressed:
                   !loading &&
@@ -295,7 +315,7 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
                     ? 'Changing…'
                     : unchanged
                     ? 'Done'
-                    : 'Use ${chosen?['name'] ?? 'this model'}',
+                    : 'Use ${title.isEmpty ? 'this model' : title}',
                 textAlign: TextAlign.center,
               ),
             ),
@@ -304,4 +324,70 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
       ),
     ),
   );
+}
+
+/// The chosen model and its effort in one line. Both keep their size while the
+/// effort changes, so the letters do not jump.
+class _Title extends StatelessWidget {
+  const _Title(this.model, this.effort, {required this.levels});
+  final String model;
+  final String? effort;
+  final List<String> levels;
+
+  @override
+  Widget build(BuildContext context) {
+    TextStyle style(double size) => TextStyle(
+      fontSize: size,
+      height: 1.2,
+      letterSpacing: 0,
+      fontWeight: FontWeight.w700,
+      color: Colors.white,
+    );
+    return Semantics(
+      header: true,
+      label: [
+        model.isEmpty ? 'Model' : model,
+        if (effort != null) effortLabel(effort!),
+      ].join(', '),
+      excludeSemantics: true,
+      child: LayoutBuilder(
+        builder: (context, room) {
+          double wide(String text) => textWidth(context, text, style(23));
+          final longest = levels.fold(
+            0.0,
+            (most, level) => math.max(most, wide(effortLabel(level))),
+          );
+          final need = wide(model) + (longest == 0 ? 0 : longest + 12);
+          final size = (23 * room.maxWidth / need).clamp(16.0, 23.0);
+          return Row(
+            children: [
+              Flexible(
+                child: Text(
+                  model.isEmpty ? 'Model' : model,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: style(size),
+                ),
+              ),
+              if (effort != null) ...[
+                const SizedBox(width: 9),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: room.maxWidth * .6),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: EffortMotion(
+                      level: effort,
+                      always: true,
+                      builder: (context, turn) =>
+                          EffortWord(effort!, style: style(size), turn: turn),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
 }

@@ -232,8 +232,11 @@ void main() {
       'provider': 'antigravity',
       'check': {'status': 'current'},
       'windows': [
-        for (final (group, used) in [('gemini', gemini), ('claude', 100)])
-          {'modelGroup': group, 'label': '$group weekly', 'usedPercent': used},
+        for (final (group, label, used) in [
+          ('gemini', 'Gemini weekly', gemini),
+          ('claude', 'Claude / GPT weekly', 100),
+        ])
+          {'modelGroup': group, 'label': label, 'usedPercent': used},
       ],
     };
     final c = elsewhere(
@@ -263,19 +266,27 @@ void main() {
     await tester.pumpAndSettle();
     Finder inCard(String text) =>
         find.descendant(of: card, matching: find.text(text));
-    expect(inCard('Used up (claude weekly)'), findsOneWidget);
+    expect(inCard('Claude and GPT'), findsOneWidget);
+    expect(inCard('Used up'), findsOneWidget);
+    expect(inCard('Weekly limit'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(
+        'Claude and GPT, Used up (Claude / GPT weekly)',
+      ),
+      findsOneWidget,
+    );
     expect(inCard('Use another agent'), findsOneWidget);
-    await tester.tap(inCard('Choose another model'));
+    await tester.tap(inCard('Change model'));
     await tester.pumpAndSettle();
     // Each group says what it has left, above its models.
     final sheet = find.byType(LiveAgentControls);
     double top(String text) => tester
         .getTopLeft(find.descendant(of: sheet, matching: find.text(text)))
         .dy;
-    expect(top('73% left (gemini weekly)'), lessThan(top('Gemini Neon')));
-    expect(top('Gemini Neon'), lessThan(top('Used up (claude weekly)')));
-    expect(top('Used up (claude weekly)'), lessThan(top('Claude Opus')));
-    await tester.tap(find.text('Gemini Neon'));
+    expect(top('73%'), lessThan(top('Neon')));
+    expect(top('Neon'), lessThan(top('Used up')));
+    expect(top('Used up'), lessThan(top('Opus')));
+    await tester.tap(find.text('Neon'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Use Gemini Neon'));
     await tester.pumpAndSettle();
@@ -285,7 +296,7 @@ void main() {
     c.state['usage'] = [usage(100)];
     c.notifyListeners();
     await tester.pumpAndSettle();
-    expect(inCard('Choose another model'), findsNothing);
+    expect(inCard('Change model'), findsNothing);
     expect(inCard('Use another agent'), findsOneWidget);
     // With a model of the other group the account is fine.
     c.state['usage'] = [usage(27)];
@@ -314,7 +325,16 @@ void main() {
     await tester.pumpAndSettle();
     Finder inCard(String text) =>
         find.descendant(of: card, matching: find.text(text));
-    expect(inCard('6% left (Weekly)'), findsOneWidget);
+    expect(inCard('6%'), findsOneWidget);
+    // While something is typed, the chat needs the room.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 600);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(card, findsNothing);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    expect(card, findsOneWidget);
+    expect(find.bySemanticsLabel('6% left (Weekly)'), findsOneWidget);
     await tester.tap(inCard('Switch to Beta'));
     await tester.pumpAndSettle();
     expect(
@@ -339,7 +359,8 @@ void main() {
     expect(card, findsNothing);
     use(100);
     await tester.pumpAndSettle();
-    expect(inCard('Used up (Weekly)'), findsOneWidget);
+    expect(inCard('Used up'), findsOneWidget);
+    expect(find.bySemanticsLabel('Used up (Weekly)'), findsOneWidget);
     // Nothing to switch to while a reply runs; another agent can still take over.
     update(c, {'switchBlock': 'Wait until the current reply is finished.'});
     await tester.pumpAndSettle();

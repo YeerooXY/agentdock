@@ -18,5 +18,16 @@ function cliAdapter() {
 }
 // Whether a running chat can go on with another model. 'model' changes only that, 'resume' the account as well.
 const changesModel = provider => ['resume', 'model'].includes(settingsAdapter(provider).switchMethod);
-module.exports = { settingsAdapter, changesModel, codexAdapter: strategies.codexAdapter,
+/** An account's models, each with the allowance it counts against where the agent has several. */
+function withLimitGroups(provider, models) {
+  const { limitGroup } = settingsAdapter(provider);
+  return models.map(model => { const group = limitGroup({ modelId: model.id }); return group ? { ...model, limitGroup: group } : model; });
+}
+/** Some programs name the current model only on their screen. It is noted, so that a change of the model keeps the effort. */
+function noteShownModel(session, screen, models) {
+  const shown = settingsAdapter(session.provider).currentModel(screen, models);
+  if (shown) { Object.assign(session, { model: shown.model, modelId: shown.model, effort: shown.effort, settingsAt: Date.now() }); delete session.shownModel; }
+  return shown;
+}
+module.exports = { settingsAdapter, changesModel, withLimitGroups, noteShownModel, codexAdapter: strategies.codexAdapter,
   claudeAdapter: strategies.claudeAdapter, cliAdapter };

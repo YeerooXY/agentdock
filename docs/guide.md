@@ -88,9 +88,9 @@ Claude Code, Codex and Antigravity can work on something until it is really fini
 
 **Settings → Agents** adds more accounts for Antigravity, Claude Code, Codex, Grok Build and Pi. Each gets its own sign-in folder on this PC.
 
-The account name in a console header shows when its allowance runs low. Click it to see your other accounts with what each has left. Claude Code and Codex can continue the same chat there. Paddock starts the chat on the new account first and closes the old one once the new one works. A message you were typing moves along. Paddock never switches by itself.
+The account name in a console header turns into the amount once 10% or less is left, and into the time until the limit is back once it is used up. Click it to see the limit and your other accounts with what each has left. Claude Code and Codex can continue the same chat there. Paddock starts the chat on the new account first and closes the old one once the new one works. A message you were typing moves along. Paddock never switches by itself.
 
-Antigravity counts its Gemini models apart from its Claude and GPT models. The header shows the limit of the model in use. When it is used up, the menu says what the other models have left. Type `/model` to choose one, or press **Choose another model** on the phone. The chat goes on with it.
+Antigravity counts its Gemini models apart from its Claude and GPT models. The header shows the limit of the model in use. Once that is nearly used up, the menu also shows the other limits. Press **Choose a Gemini model** and pick one, or **Change model** on the phone. The chat goes on with it.
 
 No account left? [Continue in another agent](#continue-in-another-agent) works between all agents. On the phone, a card above the message box offers both ways once 10% or less is left.
 
@@ -141,7 +141,7 @@ A paired phone can type into your consoles. **Settings → Devices** removes a p
 **Settings → Appearance** has twelve themes. The color dot in a console's header gives that console its own.
 
 - **Christmas** is one of them, with candle light and gold dust. **Christmas effects** adds snow and fairy lights to every theme.
-- **My picture** under **Background** puts a picture of yours behind all consoles, as one picture that runs through them. Paddock sets its brightness, contrast and color so that text stays readable, and you can change them and blur it. **Auto** goes back to what suits the picture. Drag the picture to choose the part you see.
+- **My picture** under **Background** puts a picture of yours behind all consoles, as one picture that runs through them. Paddock sets its brightness, contrast and color so that text stays readable, and you can change them and blur it. **Auto** goes back to what suits the picture. Drag the picture to choose the part you see. **Change picture** and **Remove picture** stand above it.
 - **None** leaves plain colors.
 
 The phone has the same choices under **Settings → Appearance**. Each device keeps its own picture. Paddock never sends it anywhere.

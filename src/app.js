@@ -157,7 +157,7 @@ const commandSearch = installCommandSearch({ getState, providerName, openConsole
   },
   openPage: page => { navigatePage(page); setTimeout(() => document.querySelector('#content:not([hidden])')?.focus({ preventScroll: true })); } });
 const names = slotNames({ call, toast, getState });
-const accountMenuActions = installAccountMenus({ call, toast });
+const accountMenuActions = installAccountMenus({ call, toast, renderPage });
 installMoreTools();
 const grid = consoleGrid({
   getState, view: readView, clearExpanded: () => { view.expandedId = null; }, appearance, terminals, workerComposers, delegateComposers, previews, goals, names, providerName, readyIcon, reducedMotion, applySidebar, lightingChanged: lights.changed,

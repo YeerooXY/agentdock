@@ -37,19 +37,8 @@ class ChoiceBar extends StatelessWidget {
   double get _size => counts.isEmpty ? 14 : 12.5;
 
   double _width(BuildContext context, String label) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: label,
-        style: DefaultTextStyle.of(
-          context,
-        ).style.merge(TextStyle(fontSize: _size, fontWeight: _chosen)),
-      ),
-      textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout();
-    final width = painter.width;
-    painter.dispose();
-    return math.max(48, width + 10);
+    final style = TextStyle(fontSize: _size, fontWeight: _chosen);
+    return math.max(48, textWidth(context, label, style) + 10);
   }
 
   @override

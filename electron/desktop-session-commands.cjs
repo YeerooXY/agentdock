@@ -13,6 +13,8 @@ const { consoleModels } = require('./adapters.cjs');
 const filePreview = require('./file-preview.cjs');
 const { freshSession, continueChat } = require('./console-handoff.cjs');
 const { NO_VALUE } = require('./command-result.cjs');
+const { noteShownModel, withLimitGroups } = require('./provider-settings.cjs');
+const { screenText } = require('./terminal-screen.cjs');
 
 function desktopSessionCommands(h) {
   const { sessions, accounts, projects, worktrees, getSettings, persistSettings, publish, dialog, getWindow, cliSetup,
@@ -96,7 +98,16 @@ function desktopSessionCommands(h) {
       if (item) { sessions.rename(item.id, name); } else publish();
       return NO_VALUE;
     },
-    'session.models': async payload => payload === 'opencode' ? h.localModels.models() : consoleModels(payload),
+    // A provider's models for a new console, or the ones an open console's account can change to.
+    'session.models': async payload => {
+      if (!payload?.id) return payload === 'opencode' ? h.localModels.models() : consoleModels(payload);
+      const session = sessions.items.get(payload.id);
+      if (!session?.alive || session.launchId !== payload.launchId) throw new Error('This console changed. Open its menu again.');
+      const models = withLimitGroups(session.provider, await sessions.getModels(session.provider, session.accountId));
+      noteShownModel(session, await screenText(session), models);
+      return models;
+    },
+    'session.settings': async payload => sessions.switchSettings(payload),
     'grid.configure': async payload => { sessions.setGrid(payload); return NO_VALUE; },
     'session.layout.preview': async payload => sessions.previewLayout({ id: payload?.id, slot: payload?.slot, width: payload?.width, height: payload?.height }),
     'session.move': async payload => layoutSession({ id: payload?.id, slot: payload?.slot }),

@@ -17,3 +17,10 @@ test('Claude native choices preserve model-specific effort support and exclude u
   assert.equal(resolveSelection(models, { model: 'haiku' }, { effort: 'max' }).effort, null);
   assert.equal(resolveSelection(models, { model: 'sonnet', effort: null }, { effort: 'max' }).effort, null);
 });
+
+test('a choice that only names its family gets the version of its model', () => {
+  const names = [['opus', 'Opus', 'claude-opus-5-6'], ['haiku', 'Haiku', 'claude-haiku-4-5-20251001'], ['fable', 'Fable', 'claude-fable-5'],
+    ['default', 'Default (recommended)', 'claude-opus-5-6'], ['sonnet', 'Sonnet', 'claude-sonnet-current'], ['other', 'Sonnet', undefined], ['claude-opus-5-5', 'Opus 5.5', 'claude-opus-5-5']];
+  const models = normalizeClaudeModels({ models: names.map(([value, displayName, resolvedModel]) => ({ value, displayName, resolvedModel })) });
+  assert.deepEqual(models.map(model => model.name), ['Opus 5.6', 'Haiku 4.5', 'Fable 5', 'Default (recommended)', 'Sonnet', 'Sonnet', 'Opus 5.5']);
+});

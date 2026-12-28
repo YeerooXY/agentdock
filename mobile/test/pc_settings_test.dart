@@ -371,16 +371,21 @@ void main() {
     await tester.pumpWidget(DockApp(client: c));
     await tester.pumpAndSettle();
     final button = find.byKey(const ValueKey('composer-model'));
-    void shows(String label) => expect(
-      find.descendant(of: button, matching: find.text(label)),
-      findsOneWidget,
-    );
+    void shows(String model, String effort) {
+      for (final text in [model, effort]) {
+        expect(
+          find.descendant(of: button, matching: find.text(text)),
+          findsOneWidget,
+        );
+      }
+      expect(find.bySemanticsLabel('Model, $model, $effort'), findsWidgets);
+    }
 
-    shows('6.1 Sol Medium');
+    shows('6.1 Sol', 'Medium');
     c.state['sessions'][0]['effort'] = 'max';
     c.notifyListeners();
     await tester.pumpAndSettle();
-    shows('6.1 Sol Max');
+    shows('6.1 Sol', 'Max');
     expect(c.inputs, isEmpty);
   });
 }

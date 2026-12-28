@@ -9,13 +9,18 @@ function normalizeName(raw) {
 function normalizeEffort(raw) {
   return Array.isArray(raw) ? [...new Set(raw.filter(x => EFFORT_LEVELS.includes(x)))] : [];
 }
+// Some lists only say "Opus". The model it stands for has the version.
+function withVersion(name, model) {
+  const [, family, ...numbers] = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(model) || [];
+  return name.toLowerCase() === family ? `${name} ${numbers.filter(Boolean).join('.')}` : name;
+}
 // Native catalogs describe offered choices. They do not prove inference entitlement.
 function normalizeClaudeModels(raw) {
   const out = [], seen = new Set();
   for (const item of Array.isArray(raw?.models) ? raw.models : []) {
     if (!item || item.available === false || item.disabled === true || !MODEL_ID_RE.test(item.value || '') || seen.has(item.value)) continue;
     seen.add(item.value);
-    out.push({ id: item.value, name: normalizeName(item.displayName) || item.value,
+    out.push({ id: item.value, name: withVersion(normalizeName(item.displayName) || item.value, item.resolvedModel),
       resolvedModel: MODEL_ID_RE.test(item.resolvedModel || '') ? item.resolvedModel : item.value,
       efforts: item.supportsEffort === false ? [] : normalizeEffort(item.supportedEffortLevels) });
     if (out.length >= 100) break;

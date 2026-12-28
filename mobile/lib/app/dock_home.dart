@@ -506,14 +506,15 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
       return EmptyConsolePane(client: c, onNewConsole: newConsole);
     }
     final showModel = showsModelRow(context, session);
+    // Asked here, because the page below ends above the keyboard and knows
+    // nothing of it.
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
         child: SizedBox(
           height: max(
             constraints.maxHeight,
-            MediaQuery.viewInsetsOf(context).bottom > 0
-                ? 200 + MediaQuery.textScalerOf(context).scale(64)
-                : 160 + MediaQuery.textScalerOf(context).scale(32),
+            160 + MediaQuery.textScalerOf(context).scale(32),
           ),
           child: Column(
             children: [
@@ -605,8 +606,7 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
               ),
               if (!SwitchCover.shownFor(session)) ...[
                 ChatPreviewCard(client: c, session: session, run: run),
-                if (MediaQuery.viewInsetsOf(context).bottom == 0 &&
-                    !terminalKeyboard)
+                if (!typing && !terminalKeyboard)
                   LowUsageCard(
                     client: c,
                     session: session,

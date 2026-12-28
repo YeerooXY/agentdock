@@ -8,6 +8,7 @@ const { Sessions } = require('../electron/sessions.cjs');
 const { groupAntigravityModels } = require('../electron/antigravity-usage.cjs');
 const { shownModel } = require('../electron/providers/strategies/antigravity.cjs');
 const { settingsAdapter } = require('../electron/provider-settings.cjs');
+const { desktopSessionCommands } = require('../electron/desktop-session-commands.cjs');
 
 // As Antigravity CLI 1.6.4 lists and shows them.
 const listed = ['gemini-4-neon-high\tGemini Neon (High)', 'gemini-4-neon-xhigh\tGemini Neon (XHigh)', 'gemini-4-neon-low\tGemini Neon (Low)', 'gemini-pro-orchestrator-neon\tOrchestrator (Neon)', 'claude-opus-5-5-high\tClaude Opus 5.5 (High)']
@@ -72,6 +73,16 @@ test('a chat goes on with another model and keeps its draft; the account cannot 
   assert.deepEqual([result.providerSessionId, result.requestedSettings.model, result.requestedSettings.effort], [conversation, 'gemini-4-neon', 'high']);
   const saved = f.sessions.savedConsoles()[0];
   assert.deepEqual([saved.selection.model, saved.effort], ['gemini-4-neon', 'high']);
+});
+
+test('the account menu of the window changes the model and keeps the effort that the screen shows', async t => {
+  const f = await fixture(t), { source, sessions } = f, at = { id: f.id, launchId: source.launchId };
+  const { 'session.models': read, 'session.settings': change } = desktopSessionCommands({ sessions });
+  await new Promise(resolve => setTimeout(resolve, 20)); source.terminal.say(`\x1b[2J\x1b[H${footer('Claude Opus 5.5 · high')}`);
+  assert.deepEqual((await read(at)).map(model => model.limitGroup), ['gemini-models', 'gemini-models', 'claude-and-gpt-models']);
+  assert.deepEqual([source.modelId, source.effort], ['claude-opus-5-5', 'high']);
+  await change({ ...at, model: 'gemini-4-neon', confirmConversationReload: true });
+  assert.deepEqual(f.launches.at(-1).args.slice(-4), ['--model', 'gemini-4-neon', '--effort', 'high']);
 });
 
 const report = state => `\x1b]7501;state=${state}:app=antigravity\x07`;

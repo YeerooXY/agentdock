@@ -37,6 +37,7 @@ test('account menus show what each account has left, most first', async () => {
   const state = { limits: [], usageChecks: [check('codex:default', 96), check('spent', 100), check('fresh', 12), { ...check('reset', 40, { stale: true, staleReason: 'reset-passed' }), lastReadings: [{ windows: [{ key: 'five_hour', label: '5-hour', minutes: 300, usedPercent: 40, resetsAt: now - 1 }] }] }, { accountId: 'out', status: 'sign-in', lastReadings: [] }] };
   assert.equal(accountAllowance(state, 'codex', 'fresh', now).text, '88% left (5-hour), resets in 1h 30m');
   assert.equal(accountAllowance(state, 'codex', 'spent', now).text, 'Used up (5-hour), resets in 1h 30m');
+  const { left, low, back, old } = accountAllowance(state, 'codex', 'spent', now); assert.deepEqual({ left, low, back, old }, { left: 0, low: true, back: '1h 30m', old: false });
   assert.equal(accountAllowance(state, 'codex', 'out', now).text, 'Sign in needed');
   // A window that has reset since the reading says nothing about now.
   assert.deepEqual(accountAllowance(state, 'codex', 'reset', now), { left: null, low: false, text: 'Limits not checked yet' });
@@ -48,7 +49,8 @@ test('account menus show what each account has left, most first', async () => {
     switchTargets: ['spent', 'never', 'fresh'].map(id => ({ id, label: id, ready: true })) };
   const menu = accountSwitchMenu(session, 'panel', () => 'Codex', state);
   assert.deepEqual([...menu.matchAll(/Switch to (\w+)/g)].map(match => match[1]), ['fresh', 'spent', 'never']);
-  assert.match(menu, /console-account-left">4% left</, 'The header warns once the account is nearly used up');
+  assert.match(menu, /console-account-left"><svg[^]*?<\/svg>4% left</, 'The header warns once the account is nearly used up');
+  assert.match(menu, /Switch to fresh<\/span><b>88% left<\/b><small>5-hour limit, full again in 1h 30m<[^]*Switch to spent<\/span><b class="limit-low">Used up<\/b><small>5-hour limit, back in 1h 30m<[^]*Switch to never<\/span><small>Limits not checked yet</);
   const alone = { ...session, switchTargets: [] };
   assert.match(accountSwitchMenu(alone, 'panel', () => 'Codex', state), />4% left</);
   assert.equal(accountSwitchMenu({ ...alone, accountId: 'codex:default' }, 'panel', () => 'Codex', { ...state, usageChecks: [check('codex:default', 20)] }), '');

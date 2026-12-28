@@ -21,6 +21,7 @@ state readers; they do not import the bootstrap or expose mutable globals.
 | Console chooser | `src/console/chooser.js` | Hold gesture, launch form and one-time launch choices |
 | Slot names | `src/console/slot-names.js` | Inline name editing |
 | Account menus | `src/console/account-menu.js` | Menu rendering and account-switch interactions |
+| Other models | `src/console/other-models.js` | The models of a limit that still has something left, in the account menu |
 | More tools | `src/console/more-tools.js` | Menu of the header buttons a narrow console hides |
 | Account allowance | `src/account-allowance.js` | What an account has left, worded the same in every menu and list |
 | Usage | `src/pages/usage-page.js` | Usage presentation and add-panel state |
@@ -32,7 +33,7 @@ state readers; they do not import the bootstrap or expose mutable globals.
 | General settings | `src/pages/settings-page.js` | General, Appearance and Consoles settings |
 | Window shell | `src/ui/shell.js` | Initial frame and navigation markup |
 | Project activity | `src/project-activity.js` | Running consoles and tasks, and what waits for the user, per project |
-| Shared UI helpers | `src/ui/` | Icons, formatting, provider display names, lighting, theme sync, notices, busy buttons and form handling |
+| Shared UI helpers | `src/ui/` | Icons, formatting, the card of a usage limit, provider display names, lighting, theme sync, notices, busy buttons and form handling |
 | Focus and touch sizes | `src/focus.css`, `src/touch.css` | One focus look and 44 px controls for touch, loaded last |
 
 Existing feature controllers such as `projects-ui.js`, `workbench-ui.js`,

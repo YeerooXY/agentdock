@@ -124,6 +124,35 @@ String usageStatusLabel(Map<dynamic, dynamic> check) {
   return _usageStatus[status] ?? 'Not checked';
 }
 
+/// What an account has left. [left] is null while it is unknown, [limit] names
+/// the limit, [back] is the time until it is full again, such as "4h 12m", or
+/// empty. [text] says everything in one line.
+typedef Allowance = ({
+  double? left,
+  String text,
+  String limit,
+  String back,
+  bool old,
+});
+
+/// "Gemini weekly" is the weekly limit of the Gemini models. The limit of a
+/// whole account has no owner.
+({String owner, String span}) limitParts(String limit) {
+  final parts = RegExp(
+    r'^(.*?)\s*\b(weekly|daily|monthly|\d+[- ]hours?)$',
+    caseSensitive: false,
+  ).firstMatch(limit);
+  if (parts == null) return (owner: '', span: limit);
+  final span = parts[2]!.toLowerCase().replaceFirst(
+    RegExp(r'[- ]hours?$'),
+    '-hour',
+  );
+  return (
+    owner: parts[1]!.replaceAll(' / ', ' and '),
+    span: '${span[0].toUpperCase()}${span.substring(1)} limit',
+  );
+}
+
 const limitsUnknown = 'Limits not checked yet', signInNeeded = 'Sign in needed';
 
 /// Some agents have no limits that Paddock can read.
@@ -161,7 +190,7 @@ List<Map> switchTargets(
 String consoleAccount(Map<String, dynamic> session) =>
     '${session['accountId'] ?? '${session['provider']}:default'}';
 
-({double? left, String text}) consoleAllowance(
+Allowance consoleAllowance(
   Map<String, dynamic> session,
   Object? usage,
   DateTime now,
@@ -194,15 +223,17 @@ bool hasOtherModels(Map<String, dynamic> session, Object? usage, DateTime now) {
 }
 
 /// What an account has left, in the words of the PC's switch menu
-/// (src/account-allowance.js). `left` is null while it is unknown. With the
-/// model [group] that a console uses, only the limits of that group count.
-({double? left, String text}) accountAllowance(
+/// (src/account-allowance.js). With the model [group] that a console uses, only
+/// the limits of that group count.
+Allowance accountAllowance(
   Object? usage,
   Object? accountId,
   DateTime now, {
   Object? group,
 }) {
-  const unknown = (left: null, text: limitsUnknown);
+  Allowance plain(String text, [double? left]) =>
+      (left: left, text: text, limit: '', back: '', old: false);
+  final unknown = plain(limitsUnknown);
   final account = _account(usage, accountId);
   if (account == null) return unknown;
   final provider = '${account['provider'] ?? ''}';
@@ -225,9 +256,9 @@ bool hasOtherModels(Map<String, dynamic> session, Object? usage, DateTime now) {
       .toList();
   if (windows.isEmpty) {
     return switch (check['status']) {
-      'sign-in' => (left: null, text: signInNeeded),
-      'no-quota' => (left: 100, text: 'No limit'),
-      'unsupported' || 'not-isolated' => (left: null, text: limitsUnreadable),
+      'sign-in' => plain(signInNeeded),
+      'no-quota' => plain('No limit', 100),
+      'unsupported' || 'not-isolated' => plain(limitsUnreadable),
       _ => unknown,
     };
   }
@@ -238,24 +269,39 @@ bool hasOtherModels(Map<String, dynamic> session, Object? usage, DateTime now) {
         ]
       : windows.where((w) => w['modelGroup'] == windows.first['modelGroup']).toList();
   final main = sortedUsageWindows(limits).first;
-  if (main['unlimited'] == true) return (left: 100, text: 'No limit');
+  if (main['unlimited'] == true) return plain('No limit', 100);
   final used = usagePercent(main['usedPercent']);
   // Limits of one account can differ in age. An older PC only has the check's.
-  final old = main.containsKey('staleReason')
+  final stale = main.containsKey('staleReason')
       ? main['staleReason']
       : check['stale'] == true
       ? check['staleReason'] ?? 'age'
       : null;
   if (used == null) return unknown;
+  final old = stale != null && stale != 'reset-passed';
   final reset = usageDate(main['resetsAt']);
+  final back = reset != null && reset.isAfter(now)
+      ? usageSpan(reset.difference(now))
+      : '';
+  final label = main['label'];
+  final limit = label is String && label.isNotEmpty
+      ? label
+      : windowLabel(main['minutes']);
+  final left = 100 - used;
+  // A last bit of a limit is not shown as nothing.
+  final amount = left < 1 ? '<1' : '${left.round()}';
   final parts = [
-    '${used == 100 ? 'Used up' : '${(100 - used).round()}% left'}'
-        ' (${main['label'] is String && (main['label'] as String).isNotEmpty ? main['label'] : windowLabel(main['minutes'])})',
-    if (reset != null && reset.isAfter(now))
-      'resets in ${usageSpan(reset.difference(now))}',
-    if (old != null && old != 'reset-passed') 'old reading',
+    '${left == 0 ? 'Used up' : '$amount% left'} ($limit)',
+    if (back.isNotEmpty) 'resets in $back',
+    if (old) 'old reading',
   ];
-  return (left: 100 - used, text: parts.join(', '));
+  return (
+    left: left,
+    text: parts.join(', '),
+    limit: limit,
+    back: back,
+    old: old,
+  );
 }
 
 /// Why a stale reading is shown; the PC's own message for an open other account.

@@ -5,11 +5,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:agent_dock_mobile/features/console/effort_look.dart';
+import 'package:agent_dock_mobile/features/console/effort_slider.dart';
+import 'package:agent_dock_mobile/features/console/limit_card.dart';
 import 'package:agent_dock_mobile/features/console/model_choices.dart';
 import 'package:agent_dock_mobile/live_agent_controls.dart';
 import 'package:agent_dock_mobile/app/app_theme.dart';
+import 'package:agent_dock_mobile/console_theme.dart';
+import 'package:agent_dock_mobile/dock_style.dart';
 
 import 'pending_agent_controls_test.dart' show SettingsDock;
+import 'real_font.dart';
 
 const capture = bool.fromEnvironment('CAPTURE_MODELS');
 const _five = ['low', 'medium', 'high', 'xhigh', 'max'];
@@ -20,7 +26,11 @@ Map<String, dynamic> _model(String name, [List<String> efforts = const []]) => {
   'efforts': efforts,
 };
 final claude = [
-  _model('Default (recommended)', _five),
+  {
+    ..._model('Default (recommended)', _five),
+    'id': 'default',
+    'resolvedModel': 'claude-opus-5-6',
+  },
   for (final name in [
     'Opus 5.6',
     'Sonnet 5.6',
@@ -66,11 +76,13 @@ const _own = 'gemini-models', _others = 'claude-and-gpt-models';
 final twoLimits = [
   for (final (name, efforts, group) in [
     ('Gemini Neon', ['low', 'medium', 'high', 'xhigh'], _own),
-    ('Gemini Argon', ['low', 'high'], _own),
+    ('Gemini Carbon', ['low', 'medium', 'high'], _own),
+    ('Gemini Helium', ['low', 'medium', 'high', 'xhigh'], _own),
+    ('Gemini Hydrogen', ['low', 'medium', 'high', 'xhigh'], _own),
     ('Orchestrator (Neon)', <String>[], _own),
-    ('Claude Opus 5.5', ['high'], _others),
-    ('Claude Sonnet 5.5', ['high'], _others),
-    ('GPT-OSS 120B', ['medium'], _others),
+    ('Orchestrator (Carbon)', <String>[], _own),
+    ('Claude Opus 5.5', ['low', 'medium', 'high'], _others),
+    ('Claude Sonnet 5.5', ['low', 'medium', 'high'], _others),
   ])
     {..._model(name, efforts), 'limitGroup': group},
 ];
@@ -106,7 +118,13 @@ Future<SettingsDock> open(
   Size size = const Size(360, 780),
   double text = 1,
   Map<String, dynamic>? usage,
+  String? effort = 'medium',
+  bool still = true,
 }) async {
+  // Max and Ultra never stand still by themselves.
+  tester.platformDispatcher.accessibilityFeaturesTestValue =
+      FakeAccessibilityFeatures(disableAnimations: still);
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   tester.platformDispatcher.textScaleFactorTestValue = text;
@@ -120,7 +138,7 @@ Future<SettingsDock> open(
   }
   c.state['sessions'][0].addAll({
     'model': model,
-    'effort': 'medium',
+    'effort': ?effort,
     'launchId': 'launch-a',
     'accountId': 'account-a',
     'consoleKey': 'console-a',
@@ -150,7 +168,12 @@ Future<SettingsDock> open(
     ),
   );
   await tester.tap(find.text('Open'));
-  await tester.pumpAndSettle();
+  if (still) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+  }
   return c;
 }
 
@@ -177,20 +200,7 @@ Future<void> picture(WidgetTester tester, String name) async {
 }
 
 void main() {
-  setUpAll(() async {
-    if (!capture) return;
-    for (final (family, file) in [
-      ('Roboto', 'roboto-regular.ttf'),
-      ('MaterialIcons', 'materialicons-regular.otf'),
-    ]) {
-      final bytes = File(
-        '../.build/mobile-tools/flutter/bin/cache/artifacts/material_fonts/$file',
-      ).readAsBytesSync();
-      await (FontLoader(
-        family,
-      )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
-    }
-  });
+  setUpAll(loadRealFont);
 
   test('a model name is split into its family and version', () {
     expect(modelParts('Opus 5.6'), (family: 'Opus', version: '5.6'));
@@ -199,6 +209,10 @@ void main() {
     expect(modelParts('Gemini Helium (XHigh)'), (
       family: 'Gemini Helium',
       version: 'xhigh',
+    ));
+    expect(modelParts('Orchestrator (Neon)'), (
+      family: 'Orchestrator',
+      version: 'Neon',
     ));
     for (final whole in [
       'Default (recommended)',
@@ -214,14 +228,14 @@ void main() {
     tester,
   ) async {
     await open(tester, claude, 'opus-5.6');
-    final effort = tester.getTopLeft(find.text('Effort')).dy;
+    final effort = tester.getBottomLeft(find.byType(EffortSlider)).dy;
     expect(effort, lessThan(tester.getTopLeft(find.text('Opus')).dy));
     for (final family in ['Opus', 'Sonnet', 'Fable', 'Haiku']) {
       expect(find.text(family), findsOneWidget);
     }
     // Everything fits on a phone without scrolling.
     expect(
-      tester.getBottomLeft(find.text('Haiku')).dy,
+      tester.getBottomLeft(find.text('Recommended')).dy,
       lessThan(tester.getTopLeft(find.text('Done')).dy),
     );
     await picture(tester, 'claude');
@@ -249,6 +263,74 @@ void main() {
     await picture(tester, 'no-effort');
   });
 
+  testWidgets('the effort follows a tap, a drag and the keys', (tester) async {
+    final c = await open(tester, claude, 'opus-5.6');
+    EffortSlider slider() => tester.widget(find.byType(EffortSlider));
+    final box = tester.getRect(find.byType(EffortSlider));
+    await tester.tap(find.text('High'));
+    await tester.pumpAndSettle();
+    expect(slider().value, 'high');
+    expect(find.text('Use Opus 5.6'), findsOneWidget);
+    // Past both ends it stays on the last step.
+    final finger = await tester.startGesture(
+      box.topLeft + const Offset(20, 17),
+    );
+    for (var i = 0; i < 12; i++) {
+      await finger.moveBy(const Offset(40, 0));
+      await tester.pump();
+    }
+    expect(slider().value, 'max');
+    await finger.moveBy(const Offset(-900, 0));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(slider().value, null);
+
+    await tester.tap(find.text('Low'));
+    await tester.pumpAndSettle();
+    for (final (key, value) in [
+      (LogicalKeyboardKey.arrowRight, 'medium'),
+      (LogicalKeyboardKey.end, 'max'),
+      (LogicalKeyboardKey.arrowRight, 'max'),
+      (LogicalKeyboardKey.arrowLeft, 'xhigh'),
+      (LogicalKeyboardKey.home, null),
+      (LogicalKeyboardKey.arrowRight, 'low'),
+    ]) {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+      expect(slider().value, value, reason: '$key');
+    }
+    await tester.tap(find.text('Use Opus 5.6'));
+    await tester.pumpAndSettle();
+    final sent = c.payloads[c.calls.indexOf('console.settings')];
+    expect((sent['model'], sent['effort']), ('opus-5.6', 'low'));
+  });
+
+  testWidgets('the sheet keeps its height while the effort changes', (
+    tester,
+  ) async {
+    await open(tester, claude, 'opus-5.6');
+    final top = tester.getTopLeft(find.byType(EffortSlider));
+    await tester.tap(find.text('Max'));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.byType(EffortSlider)), top);
+  });
+
+  testWidgets('the running model is marked by its own name', (tester) async {
+    await open(tester, [
+      claude.first,
+      {
+        ..._model('Opus 5.6', _five),
+        'id': 'opus',
+        'resolvedModel': 'claude-opus-5-6',
+      },
+    ], 'claude-opus-5-6');
+    expect(
+      tester.widget<ModelFamilies>(find.byType(ModelFamilies)).value,
+      'opus',
+    );
+    expect(find.text('Done'), findsOneWidget);
+  });
+
   testWidgets('a screen reader hears the whole name and what is chosen', (
     tester,
   ) async {
@@ -264,36 +346,162 @@ void main() {
       ),
     );
     expect(
-      tester.getSemantics(find.text('Low')),
+      tester.getSemantics(find.byType(EffortSlider)),
       isSemantics(
-        label: 'Low',
-        isChecked: false,
-        isInMutuallyExclusiveGroup: true,
+        label: 'Effort',
+        value: 'Medium',
+        increasedValue: 'High',
+        decreasedValue: 'Low',
+        isSlider: true,
+        hasIncreaseAction: true,
+        hasDecreaseAction: true,
       ),
     );
     semantics.dispose();
   });
 
+  testWidgets('the line has the colors of the levels that a model offers', (
+    tester,
+  ) async {
+    // Both have three levels, and the knob stays in the middle.
+    Future<CustomPainter> line(List<String> levels) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: EffortSlider(
+              provider: 'claude',
+              levels: levels,
+              value: levels[1],
+              none: '',
+              onChanged: (_) {},
+            ),
+          ),
+        ),
+      );
+      return tester
+          .widgetList<CustomPaint>(
+            find.descendant(
+              of: find.byType(EffortSlider),
+              matching: find.byType(CustomPaint),
+            ),
+          )
+          .map((paint) => paint.painter!)
+          .firstWhere((painter) => '$painter'.contains('_Track'));
+    }
+
+    final before = await line(['low', 'medium', 'high']);
+    final after = await line(['medium', 'high', 'max']);
+    expect(after.shouldRepaint(before), isTrue);
+    expect(after.shouldRepaint(after), isFalse);
+  });
+
+  testWidgets('only the highest levels move, and not with reduced motion', (
+    tester,
+  ) async {
+    double turn() =>
+        tester.widget<EffortWord>(find.byType(EffortWord).first).turn;
+    for (final (level, still, moves) in [
+      ('high', false, false),
+      ('xhigh', false, true),
+      ('max', false, true),
+      ('max', true, false),
+    ]) {
+      await open(tester, claude, 'opus-5.6', effort: level, still: still);
+      final before = turn();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(turn() != before, moves, reason: '$level, still: $still');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('a used-up limit leads to a model with something left', (
     tester,
   ) async {
+    final semantics = tester.ensureSemantics();
     await open(tester, twoLimits, 'claude-opus-5.5', usage: antigravityUsage);
-    expect(find.text('73% left (Gemini weekly), resets in 3d 18h'), findsOne);
-    expect(
-      find.text('Used up (Claude / GPT 5-hour), resets in 4h 12m'),
-      findsOne,
-    );
-    await tester.tap(find.text('Gemini Neon'));
+    expect(find.byType(LimitCard), findsNWidgets(2));
+    for (final text in [
+      'Gemini, 73% left (Gemini weekly), resets in 3d 18h',
+      'Claude and GPT, Used up (Claude / GPT 5-hour), resets in 4h 12m',
+    ]) {
+      expect(find.bySemanticsLabel(text), findsOne);
+    }
+    for (final text in ['73%', '4h 12m', '5-hour limit used up']) {
+      expect(find.text(text), findsOne);
+    }
+    expect(find.text('Weekly limit, full again in 3d\u00a018h'), findsOne);
+    await tester.tap(find.byKey(const ValueKey('model-gemini-neon')));
     await tester.pumpAndSettle();
     expect(find.text('Use Gemini Neon'), findsOne);
     await picture(tester, 'two-limits-chosen');
+    semantics.dispose();
   });
 
-  for (final (name, models, model) in [
-    ('claude', claude, 'opus-5.6'),
-    ('codex', codex, 'gpt-6.2-sol'),
-    ('antigravity', antigravity, 'gemini-helium-(high)'),
-    ('two-limits', twoLimits, 'claude-opus-5.5'),
+  testWidgets('a model with a limit of its own is named once', (tester) async {
+    const group = 'gemini-4-argon';
+    await open(
+      tester,
+      [
+        ...twoLimits,
+        {
+          ..._model('Gemini 4 Argon', ['low', 'high']),
+          'limitGroup': group,
+        },
+      ],
+      'gemini-neon',
+      size: const Size(360, 1100),
+      usage: {
+        ...antigravityUsage,
+        'windows': [
+          ...antigravityUsage['windows'] as List,
+          {
+            'modelGroup': group,
+            'label': 'Gemini 4 Argon weekly',
+            'usedPercent': 60,
+          },
+        ],
+      },
+    );
+    expect(find.text('Gemini 4 Argon'), findsOne);
+    expect(find.text('Argon'), findsOne);
+    await tester.tap(find.text('Argon'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use Gemini Argon'), findsOne);
+  });
+
+  for (final theme in ConsoleTheme.all) {
+    testWidgets('the words in the color of ${theme.id} can be read', (
+      tester,
+    ) async {
+      DockAccent.theme = theme;
+      addTearDown(() => DockAccent.theme = ConsoleTheme.all.first);
+      await open(
+        tester,
+        twoLimits,
+        'gemini-neon',
+        effort: 'xhigh',
+        usage: antigravityUsage,
+      );
+      final words = tester
+          .widget<Text>(find.text('Orchestrator'))
+          .style!
+          .color!;
+      // The lightest place of the card below them.
+      const ground = Color(0xff20343c);
+      expect(
+        (words.computeLuminance() + .05) / (ground.computeLuminance() + .05),
+        greaterThan(3),
+        reason: '$words',
+      );
+      await picture(tester, 'theme-${theme.id}');
+    });
+  }
+
+  for (final (name, models, model, effort) in [
+    ('claude', claude, 'opus-5.6', 'max'),
+    ('codex', codex, 'gpt-6.2-sol', 'ultra'),
+    ('antigravity', antigravity, 'gemini-helium-(high)', null),
+    ('two-limits', twoLimits, 'gemini-neon', 'high'),
   ]) {
     for (final (profile, size, text) in [
       ('phone', const Size(360, 780), 1.0),
@@ -308,11 +516,12 @@ void main() {
           model,
           size: size,
           text: text,
+          effort: effort,
           usage: models == twoLimits ? antigravityUsage : null,
         );
         for (final element
             in find
-                .byType(EffortScale)
+                .byType(EffortSlider)
                 .evaluate()
                 .followedBy(find.byType(ModelFamilies).evaluate())) {
           expect(

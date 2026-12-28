@@ -1,0 +1,55 @@
+/* The account in a console header and its menu. ui/limit-card.js draws the cards. */
+.console-account-label,.console-account-control { flex-shrink:1; min-width:0; max-width:118px; color:#aab6d2; font-size:11px }
+.console-account-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.console-account-toggle { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border:1px solid #292e40; border-radius:var(--radius-md); padding:3px 6px; color:inherit; font:inherit; background:#11131b; cursor:pointer }
+.console-account-toggle:hover,.console-account-toggle[aria-expanded=true] { background:#202436; color:#e1e6f4 }
+/* A limit that is nearly used up needs no frame to be seen. */
+.console-account-left { display:inline-flex; align-items:center; gap:5px; vertical-align:top; color:#ffb694; font-size:12px; font-weight:650; font-variant-numeric:tabular-nums }
+.console-account-left svg { flex:none; color:#ff8f63 }
+.console-account-toggle:has(.console-account-left) { border-color:transparent; background:none }
+.console-account-toggle:has(.console-account-left):is(:hover,[aria-expanded=true]) { background:#ff9a6e1f }
+
+.account-menu-items[popover]:popover-open { position:fixed; inset:auto; display:grid; gap:4px; width:max-content; min-width:230px; max-width:min(340px,calc(100vw - 16px)); overflow-y:auto; overscroll-behavior:contain; margin:0; padding:8px; background:linear-gradient(#141726,#0d0f1a); color:#d1d8eb; border:1px solid #ffffff24; border-radius:14px; box-shadow:0 18px 50px #000c; z-index:2147483647 }
+.account-menu-items[popover]:popover-open:has(.limit-card) { width:340px; padding:10px }
+.account-menu-items button:not(.primary),.account-menu-current { display:grid; gap:2px; margin:0; padding:9px 11px; text-align:left; font-size:13px; white-space:normal; overflow-wrap:anywhere }
+.account-menu-items button { border-radius:var(--radius-lg); color:#e1e6f4 }
+.account-menu-items button:not(.primary):is(:hover,:focus-visible) { background:#252c44; outline:none }
+.account-menu-items button:focus-visible { box-shadow:0 0 12px color-mix(in srgb,var(--accent-blue) 45%,transparent) }
+.account-menu-items button:disabled { opacity:.55; cursor:not-allowed }
+.account-menu-items small,.account-menu-note { color:#aab2c8; font-size:12px; line-height:1.4; white-space:normal }
+.account-menu-note { margin:0; padding:7px 11px }
+.account-menu-current { padding-bottom:10px; margin-bottom:4px; border-bottom:1px solid #ffffff17; color:#aab2c8 }
+.account-menu-more { display:grid; margin-top:4px; padding-top:4px; border-top:1px solid #ffffff17 }
+.account-menu-more button { color:#aab2c8 }
+/* The amount of another account stands at the right of its name. */
+.account-menu-items button:has(>b) { grid-template-columns:1fr auto; column-gap:12px }
+.account-menu-items button>b { color:#8fd0f5; font-variant-numeric:tabular-nums }
+.account-menu-items button>b.limit-low { color:#ffb694 }
+.account-menu-items button>small { grid-column:1/-1 }
+.account-menu-items .primary { min-height:42px; margin:2px 0 4px; color:var(--on-accent); font-size:14px; font-weight:650 }
+.account-menu-items .primary .spinner { width:16px; height:16px; border-color:color-mix(in srgb,currentColor 30%,transparent); border-top-color:currentColor }
+
+.limit-card { padding:13px 14px; border-radius:12px; background:linear-gradient(150deg,#16294a,#10202f 60%,#0f2427); box-shadow:inset 0 0 0 1px #5fa8ff40,inset 0 1px #ffffff14 }
+.limit-card.limit-low { background:linear-gradient(150deg,#1f1722,#131320); box-shadow:inset 0 0 0 1px #ff9a7a24,inset 0 1px #ffffff12 }
+.limit-card+.limit-card { margin-top:4px }
+.limit-card p { margin:0 }
+.limit-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:2px 12px; color:#b3bad0; font-size:12.5px }
+.limit-head strong { color:#fff; font-size:15px; font-weight:700 }
+.limit-low .limit-head strong { color:#c3c9da }
+.limit-head b { margin:0 2px; color:transparent; background:linear-gradient(90deg,#7fbaff,#8bead0) text; font-size:21px; line-height:1.15; font-weight:700; font-variant-numeric:tabular-nums }
+.limit-low .limit-head b { color:#ffb694; background:none }
+.limit-cells { display:grid; grid-template-columns:repeat(20,1fr); gap:3px; height:12px; margin:9px 0 0!important }
+.limit-cells i { border-radius:3px; background:#20222f; box-shadow:inset 0 0 0 1px #ffffff1a }
+.limit-cells i[style] { background:color-mix(in oklab,#7be0c3 calc(var(--at) * 5.26%),#4f9dff); box-shadow:0 0 9px #5fb8ff55 }
+.limit-low .limit-cells i[style] { background:linear-gradient(#ff9a5c,#ff5d73); box-shadow:0 0 12px #ff7a6699 }
+.limit-foot { margin-top:8px!important; color:#aab2c8; font-size:12px; line-height:1.35 }
+.limit-models { display:flex; flex-wrap:wrap; gap:6px; margin-top:11px }
+/* A gradient cannot fade in, so the text changes with it at once. */
+.account-menu-items .limit-models button { transition:none; flex:1 1 auto; place-items:center; min-width:64px; min-height:40px; padding:6px 10px; background:#ffffff12; font-weight:550; text-align:center }
+.account-menu-items .limit-models button:not(:disabled):is(:hover,:focus-visible) { color:#07131d; background:linear-gradient(120deg,#5fa8ff,#a9e6ff 55%,#7be0c3); box-shadow:0 0 16px #5fb8ff66 }
+@media (prefers-reduced-motion:no-preference) {
+  .account-menu-items .limit-cells i[style] { animation:limit-fill .28s ease-out calc(var(--at) * 16ms) backwards }
+  .account-menu-items .limit-models { animation:limit-models .22s ease-out }
+}
+@keyframes limit-fill { from { opacity:0; scale:1 .3 } }
+@keyframes limit-models { from { opacity:0; translate:0 -6px } }

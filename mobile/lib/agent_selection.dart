@@ -30,10 +30,13 @@ String modelLabel(String value) {
   if (gpt != null) return '${gpt[1]} ${effortLabel(gpt[2]!)}';
   final gemini = RegExp(r'^gemini-(?:[\d.]+-)?([a-z]+)$').firstMatch(value);
   if (gemini != null) return 'Gemini ${effortLabel(gemini[1]!)}';
-  final claude = RegExp(r'^claude-([a-z]+)-(\d+)-(\d+)$').firstMatch(value);
-  return claude == null
-      ? value
-      : '${effortLabel(claude[1]!)} ${claude[2]}.${claude[3]}';
+  // A model has one number or two, and sometimes the day it was made.
+  final claude = RegExp(
+    r'^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$',
+  ).firstMatch(value);
+  if (claude == null) return value;
+  final version = [claude[2]!, ?claude[3]].join('.');
+  return '${effortLabel(claude[1]!)} $version';
 }
 
 // A menu disappearing does not confirm a setting. Read the explicit CLI response.

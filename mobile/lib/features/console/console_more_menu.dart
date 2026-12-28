@@ -153,8 +153,7 @@ class _ConsoleMoreMenuState extends State<ConsoleMoreMenu> {
         ? '${session['switchTitle'] ?? 'Switching'}, ${'${session['switchStep'] ?? 'in progress'}'.toLowerCase()}'
         : session['switchBlock'] as String?;
     final usage = c.state['usage'], now = DateTime.now();
-    ({double? left, String text}) allowance(Object? id) =>
-        accountAllowance(usage, id, now);
+    Allowance allowance(Object? id) => accountAllowance(usage, id, now);
     final readyTargets = switchTargets(session, usage, now);
     final project = (c.state['projects'] as List? ?? const [])
         .whereType<Map>()
@@ -255,7 +254,7 @@ class _ConsoleMoreMenuState extends State<ConsoleMoreMenu> {
   Widget _account(
     Widget mark,
     String title,
-    ({double? left, String text}) allowance, {
+    Allowance allowance, {
     String? blocked,
   }) => _line(
     mark,

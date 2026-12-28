@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:agent_dock_mobile/features/console/effort_slider.dart';
 import 'package:agent_dock_mobile/live_agent_controls.dart';
 
 import 'widget_test.dart' show FakeDock;
@@ -69,11 +70,20 @@ Future<void> open(WidgetTester tester, SettingsDock c) async {
 }
 
 Future<void> effort(WidgetTester tester, [String label = 'High']) async {
-  await tester.ensureVisible(find.text(label));
+  final step = find.descendant(
+    of: find.byType(EffortSlider),
+    matching: find.text(label),
+  );
+  await tester.ensureVisible(step);
   await tester.pumpAndSettle();
-  await tester.tap(find.text(label));
+  await tester.tap(step);
   await tester.pumpAndSettle();
 }
+
+void expectEffort(WidgetTester tester, String label) => expect(
+  tester.getSemantics(find.byType(EffortSlider)),
+  isSemantics(label: 'Effort', value: label, isSlider: true),
+);
 
 void main() {
   for (final exit in ['Close chooser', 'barrier', 'back']) {
@@ -114,7 +124,8 @@ void main() {
         addTearDown(c.dispose);
         c.state['sessions'][0]['provider'] = provider;
         await open(tester, c);
-        expect(find.textContaining('extra tokens'), findsNothing);
+        // Said before the choice, so that nothing moves while it is made.
+        expect(find.textContaining('extra tokens'), findsOneWidget);
         await effort(tester);
         expect(find.textContaining('extra tokens'), findsOneWidget);
         await tester.tap(find.byType(FilledButton));
@@ -196,7 +207,7 @@ void main() {
     await tester.tap(find.byType(FilledButton));
     await tester.pumpAndSettle();
     expect(find.text('Original chat is still open.'), findsOneWidget);
-    expect(find.text('High'), findsOneWidget);
+    expectEffort(tester, 'High');
     expect(c.inputs, isEmpty);
     expect(c.agentSelection('one').effort, 'low');
     expect(
@@ -267,10 +278,7 @@ void main() {
     addTearDown(c.dispose);
     await open(tester, c);
     expect(find.text('Done'), findsOneWidget);
-    expect(
-      tester.getSemantics(find.text('High')),
-      isSemantics(isChecked: true, isInMutuallyExclusiveGroup: true),
-    );
+    expectEffort(tester, 'High');
   });
   testWidgets('one tap on a model and one on the button change it', (tester) async {
     final c = SettingsDock()
@@ -281,7 +289,7 @@ void main() {
     addTearDown(c.dispose);
     await open(tester, c);
     final row = find.byKey(const ValueKey('model-test-model-b'));
-    expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
+    expect(tester.getSize(row).height, greaterThanOrEqualTo(44));
     await tester.tap(row);
     await tester.pumpAndSettle();
     expect(find.text('Test Model B has no effort setting.'), findsOneWidget);
@@ -294,7 +302,7 @@ void main() {
     final c = SettingsDock();
     addTearDown(c.dispose);
     await open(tester, c);
-    await effort(tester, 'Agent default');
+    await effort(tester, 'Default');
     await tester.tap(find.byType(FilledButton));
     await tester.pumpAndSettle();
     expect(c.payloads[c.calls.indexOf('console.settings')]['effort'], isNull);

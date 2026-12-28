@@ -64,13 +64,13 @@ Commands that end the console or sign its account out are left out. The list com
 
 ## Model and effort
 
-The message box shows the model of the chat. Tap it, choose the effort at the top and a version in the row of its model family, then **Use** with its name. Closing the list changes nothing. On a screen with little height, such as a phone on its side, the model is under **+ → Model and effort**.
+The message box shows the model of the chat and its effort, each level in a color of its own. Tap it, slide to an effort at the top and choose a version in the row of its model family, then **Use** with its name. **Default** at the start of the slider leaves the effort to the agent. Closing the list changes nothing. On a screen with little height, such as a phone on its side, the model is under **+ → Model and effort**.
 
 Models and effort levels come from the PC. The PC opens the saved conversation again with the new model and keeps the unsent draft. The agent then reads the earlier messages again, which can use extra tokens. A change waits until the agent is done and its question is answered. If it fails, the console goes on as it was.
 
 This works for Claude Code, Codex and Antigravity. Antigravity has one signed-in account at a time, so its chats change the model but not the account. With a PC before 0.6.0-preview.72 the button opens Antigravity's own list in the terminal instead.
 
-Antigravity counts its Gemini models apart from its Claude and GPT models. The list shows above each group what is left of it. When the models of a chat are used up, the console says **Limit reached** and the card above the message box offers **Choose another model**. This needs 0.6.0-preview.76 on the PC and the phone.
+Antigravity counts its Gemini models apart from its Claude and GPT models. The list has a card for each group with what is left of it. When the models of a chat are used up, the console says **Limit reached** and the card above the message box offers **Change model**. This needs 0.6.0-preview.76 on the PC and the phone.
 
 ## Tap to choose in CLI dialogs
 

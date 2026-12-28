@@ -53,6 +53,22 @@ LinearGradient get dockGradient => LinearGradient(colors: [blue, pink]);
 /// builds them again after a change of the theme only when they ask for it.
 void followTheme(BuildContext context) => Theme.of(context);
 
+/// How wide a line of text gets in this place.
+double textWidth(BuildContext context, String text, [TextStyle? style]) {
+  final painter = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: DefaultTextStyle.of(context).style.merge(style),
+    ),
+    maxLines: 1,
+    textScaler: MediaQuery.textScalerOf(context),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  final width = painter.width.ceilToDouble();
+  painter.dispose();
+  return width;
+}
+
 Color? projectColor(Object? value) {
   if (value is! String || !RegExp(r'^#[a-fA-F0-9]{6}$').hasMatch(value)) {
     return null;

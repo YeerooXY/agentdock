@@ -15,6 +15,8 @@ export function usageSpan(ms, round = Math.ceil) {
   const total = Math.max(1, round(ms / 60000)), d = Math.floor(total / 1440), h = Math.floor(total % 1440 / 60), m = total % 60;
   return d ? (h ? `${d}d ${h}h` : `${d}d`) : h ? (m ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
 }
+/** What is left of a limit. A last bit of it is not shown as nothing. */
+export const amountLeft = left => left === 0 ? 'Used up' : `${left < 1 ? '<1' : Math.round(left)}% left`;
 // Dates and times read the same on every page: "26 December 2026", "19:30", "26 Dec 2026, 19:30".
 const written = options => at => new Date(at).toLocaleString('en-GB', options);
 export const day = written({ day: 'numeric', month: 'long', year: 'numeric' });

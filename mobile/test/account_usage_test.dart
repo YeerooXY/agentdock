@@ -458,6 +458,22 @@ void main() {
       ])),
       'Used up (Weekly), resets in 1h 30m',
     );
+    final spent = accountAllowance(
+      [
+        account('a', [
+          {'label': 'Weekly', 'usedPercent': 100, 'resetsAt': reset},
+        ]),
+      ],
+      'a',
+      now,
+    );
+    expect((spent.left, spent.back, spent.old), (0, '1h 30m', false));
+    expect(
+      text(account('a', [
+        {'label': 'Weekly', 'usedPercent': 99.6},
+      ])),
+      '<1% left (Weekly)',
+    );
     // One model's own limit does not stop the whole account.
     expect(
       text(account('a', [

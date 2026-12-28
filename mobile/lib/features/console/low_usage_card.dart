@@ -7,6 +7,7 @@ import '../../dock_style.dart';
 import 'command_target.dart';
 import 'console_composer.dart' show canChangeModel;
 import 'continue_chat_sheet.dart';
+import 'limit_card.dart';
 
 /// What the account of this console has left once that is little, with the ways
 /// to go on. It can be closed, and comes back when the account is used up.
@@ -67,77 +68,37 @@ class _LowUsageCardState extends State<LowUsageCard> {
         canChangeModel(session) && hasOtherModels(session, usage, now);
     void act(void Function(LaunchTarget target) run) =>
         run(LaunchTarget.capture(c, session));
-    Text label(String text, bool wide) => wide
-        ? Text(text, maxLines: 1, overflow: TextOverflow.ellipsis)
-        : Text(text);
-    Widget actions({required bool wide}) => ActionRow(
-      oneLine: wide,
-      children: [
-        if (models)
-          TextButton(
-            onPressed: widget.onModel,
-            child: label('Choose another model', wide),
-          ),
-        if (target != null)
-          TextButton(
-            onPressed: () => act(
-              (launch) => widget.onSwitch(launch, target['id'] as String),
-            ),
-            child: label('Switch to ${target['label']}', wide),
-          ),
-        TextButton(
-          onPressed: () => act(widget.onContinue),
-          child: label('Use another agent', wide),
-        ),
-      ],
-    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
-      child: Material(
+      child: LimitNotice(
         key: const ValueKey('low-usage'),
-        color: const Color(0xff11131e),
-        borderRadius: BorderRadius.circular(DockRadius.control),
-        clipBehavior: Clip.antiAlias,
-        child: LayoutBuilder(
-          builder: (context, box) {
-            // A phone on its side has the width for one line and little height.
-            final wide =
-                box.maxWidth >= 600 &&
-                MediaQuery.textScalerOf(context).scale(10) <= 13;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: 14),
-                        child: Text(allowance.text),
-                      ),
-                    ),
-                    if (wide)
-                      SizedBox(
-                        width: box.maxWidth * .54,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: actions(wide: true),
-                        ),
-                      ),
-                    IconButton(
-                      tooltip: 'Close limit notice',
-                      onPressed: () => setState(() => widget.closed.add(key)),
-                      icon: const Icon(Icons.close, color: muted),
-                    ),
-                  ],
-                ),
-                if (!wide)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-                    child: actions(wide: false),
+        limit: allowance,
+        close: IconButton(
+          tooltip: 'Close limit notice',
+          onPressed: () => setState(() => widget.closed.add(key)),
+          icon: const Icon(Icons.close, color: muted),
+        ),
+        actions: (oneLine) => ActionRow(
+          oneLine: oneLine,
+          children: [
+            for (final (text, press) in [
+              if (models) ('Change model', widget.onModel),
+              if (target != null)
+                (
+                  'Switch to ${target['label']}',
+                  () => act(
+                    (launch) => widget.onSwitch(launch, target['id'] as String),
                   ),
-              ],
-            );
-          },
+                ),
+              ('Use another agent', () => act(widget.onContinue)),
+            ])
+              TextButton(
+                onPressed: press,
+                child: oneLine
+                    ? Text(text, maxLines: 1, overflow: TextOverflow.ellipsis)
+                    : Text(text),
+              ),
+          ],
         ),
       ),
     );

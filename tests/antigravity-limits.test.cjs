@@ -86,7 +86,7 @@ test('a limit without a name is the known one that resets then', () => {
 });
 
 test('a used-up limit is stored with the account, and the other limits keep their own age', async () => {
-  const { accountAllowance, consoleAllowance, otherModels } = await import('../src/account-allowance.js');
+  const { accountAllowance, consoleAllowance, otherLimits } = await import('../src/account-allowance.js');
   const { accountSwitchMenu } = await import('../src/console/account-menu.js');
   let now = Date.now(); const saved = [], account = { id: 'agy', provider: 'antigravity', label: 'Student' }, before = now;
   const usage = new SubscriptionUsage({ now: () => now, onReading: (which, values) => saved.push([which.id, values]) });
@@ -101,17 +101,17 @@ test('a used-up limit is stored with the account, and the other limits keep thei
   assert.deepEqual([check.status, saved.length, saved.at(-1)[1].length], ['stale', 2, 2]);
   // The console uses a Claude model. Without its group the menu showed what Gemini had left.
   assert.equal(consoleAllowance(state(), session, now).text, 'Used up (Claude / GPT 5-hour), resets in 4h 14m');
-  assert.equal(otherModels(state(), session, now).text, '73% left (Gemini weekly), resets in 3d 17h, old reading', 'the 5-hour limit of Gemini has reset and says nothing any more');
+  assert.equal(otherLimits(state(), session, now)[0].text, '73% left (Gemini weekly), resets in 3d 17h, old reading', 'the 5-hour limit of Gemini has reset and says nothing any more');
   const phone = phoneUsageAccounts({ usageAccounts: [account], usageChecks: usage.snapshot() }).byId.agy.windows;
   assert.deepEqual(phone.map(item => [item.key, item.staleReason]).slice(1, 4), [['gemini-models-five-hour', 'age'], ['claude-and-gpt-models-weekly', 'age'], ['claude-and-gpt-models-five-hour', null]]);
 
   usage.states.clear(); usage.seed([reading(now - 60000, [window(GEMINI, 'weekly', 27, now + 90 * HOUR), window(OTHERS, 'weekly', 49, now + 90 * HOUR)])]);
   usage.usedUp(account, usedUpLimit(THIRD, { at: now }));
-  assert.equal(otherModels(state(), session, now).text, '73% left (Gemini weekly), resets in 3d 18h');
+  assert.equal(otherLimits(state(), session, now)[0].text, '73% left (Gemini weekly), resets in 3d 18h');
   assert.equal(accountAllowance(state(), 'antigravity', 'agy', now, GEMINI).text, '73% left (Gemini weekly), resets in 3d 18h');
   const menu = accountSwitchMenu(session, 'panel', () => 'Antigravity', state());
-  assert.match(menu, /console-account-left">Used up</);
-  assert.match(menu, /Other models have 73% left \(Gemini weekly\), resets in 3d 18h\. Type \/model in the console to choose one\.[^]*Continue in another agent/);
+  assert.match(menu, /console-account-left"><svg[^]*?<\/svg>4h \d+m</, 'the header says when the limit is back');
+  assert.match(menu, /aria-label="Claude and GPT, Used up \(Claude \/ GPT 5-hour\), resets in 4h \d+m"[^]*back in <b>4h \d+m<[^]*5-hour limit used up[^]*aria-label="Gemini, 73% left \(Gemini weekly\), resets in 3d 18h"[^]*Weekly limit, full again in 3d 18h[^]*data-action="show-models"[^]*Choose a Gemini model<[^]*Continue in another agent/);
   assert.equal(accountSwitchMenu({ ...session, limitGroup: GEMINI }, 'panel', () => 'Antigravity', state()), '', 'with a Gemini model nothing is used up');
   assert.equal(consoleAllowance(state(), session, now + 5 * HOUR).text, '51% left (Claude / GPT weekly), resets in 3d 13h', 'after the reset the weekly limit is what counts');
 
