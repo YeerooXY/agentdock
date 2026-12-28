@@ -24,7 +24,7 @@ export function ensureBackdropSky(region, slot, settings) {
   if (!region.querySelector(':scope > .page-backdrop')) region.insertAdjacentHTML('afterbegin', '<span class="page-backdrop" aria-hidden="true"></span>');
   mountSky(region, slot);
 }
-export function applyTheme(state, { settingsOpen, appearance, lightingChanged }) {
+export function applyTheme(state, { settingsOpen, appearance, wallpaper, lightingChanged }) {
   const settings = state.settings, body = document.body;
   body.style.setProperty('--grid-columns', gridSize(state).columns); body.style.setProperty('--grid-rows', gridSize(state).rows);
   body.dataset.trim = settings.trimStyle || 'classic';
@@ -42,7 +42,8 @@ export function applyTheme(state, { settingsOpen, appearance, lightingChanged })
   if (settingsOverlay) settingsOverlay.dataset.frame = settings.trimStyle || 'classic';
   body.dataset.stars = starLevel(settings) ? 'on' : 'off';
   body.dataset.lighting = settings.lighting || 'static';
-  body.dataset.textures = settings.themeTextures === false ? 'off' : 'on';
+  body.dataset.festive = settings.festiveEffects ? 'on' : 'off';
+  wallpaper.apply(settings);
   body.dataset.speed = settings.lightingSpeed || 'normal';
   body.dataset.ambient = settings.ambientMotion === false ? 'off' : 'on';
   setSkyLevel(starLevel(settings), settings.ambientMotion !== false);

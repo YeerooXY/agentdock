@@ -6,6 +6,7 @@ import '../../account_usage.dart';
 import '../../agent_identity.dart';
 import '../../dock_client.dart';
 import '../../dock_style.dart';
+import '../appearance/console_backdrop.dart';
 import 'account_card.dart';
 import 'launch_options.dart';
 import 'project_choice.dart';
@@ -439,21 +440,14 @@ class _NewConsolePageState extends State<NewConsolePage> {
         builder: (context, _) => Stack(
           fit: StackFit.expand,
           children: [
-            if (client.appearance.textures && !DockAccent.theme.solid)
-              ExcludeSemantics(
-                child: ShaderMask(
-                  shaderCallback: (rect) => const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0x80ffffff), Color(0x33ffffff)],
-                  ).createShader(rect),
-                  child: Image.asset(
-                    'assets/textures/${DockAccent.theme.id}.webp',
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const SizedBox(),
-                  ),
-                ),
-              ),
+            ShaderMask(
+              shaderCallback: (rect) => const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xffffffff), Color(0x66ffffff)],
+              ).createShader(rect),
+              child: ConsoleBackdrop(appearance: client.appearance),
+            ),
             SafeArea(
               child: Center(
                 child: ConstrainedBox(

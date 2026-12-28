@@ -88,6 +88,7 @@ class SettingsIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    followTheme(context);
     final ground = color ?? Color.lerp(blue, pink, tint)!;
     return Container(
       width: 36,

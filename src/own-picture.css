@@ -1,0 +1,54 @@
+/* A picture of the person's own behind everything. It belongs to the window:
+   every console shows the part that lies behind it, so one picture runs through
+   all of them. ui/wallpaper.js names the picture and its proportions, and
+   ui/lighting.js where each panel stands. */
+body[data-background=own] {
+  --own-w:max(100vw,100vh * var(--own-aspect)); --own-h:calc(var(--own-w) / var(--own-aspect));
+}
+body[data-background=own] :is(.console-skin,.page-backdrop,.settings-backdrop) {
+  --own-layer:var(--own-picture,none)
+    calc((100vw - var(--own-w)) * var(--own-x) - var(--panel-x,0px))
+    calc((100vh - var(--own-h)) * var(--own-y) - var(--panel-y,0px)) / var(--own-w) var(--own-h) no-repeat;
+}
+/* Brightness is the person's choice, so nothing darkens the picture in a console. */
+body[data-background=own] .console-skin::after { background:var(--own-layer),var(--theme-surface) }
+/* The gaps between consoles are darker, and pages stay readable. */
+body[data-background=own] :is(#consoles-page,#content>.page-background-layer)>.page-backdrop {
+  background:linear-gradient(rgb(3 4 8 / var(--own-veil,.5)),rgb(3 4 8 / var(--own-veil,.5))),var(--own-layer),var(--window-black,#07080c)
+}
+body[data-background=own] #dashboard .settings-backdrop {
+  background:linear-gradient(rgb(3 5 10 / .84),rgb(3 5 10 / .84)),var(--own-layer),var(--window-black,#07080c)
+}
+
+/* Settings: the choice, and the editor of the picture beside its sliders. */
+.settings-overlay .settings-content .background-settings .chooser-segments { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:3px; max-width:420px; margin:10px 0 14px; padding:3px; border:1px solid #33354a; border-radius:var(--radius-lg); background:#0a0b12 }
+.background-settings .chooser-segments label { position:relative; display:grid; margin:0; text-align:center; cursor:pointer }
+.background-settings .chooser-segments input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer }
+.background-settings .chooser-segments span { display:grid; place-items:center; min-height:36px; padding:4px 8px; border-radius:7px; color:#a9adc2; font-weight:600; transition:background-color .15s,color .15s }
+.background-settings .chooser-segments label:hover span { color:#f0f1f7 }
+.background-settings .chooser-segments input:checked + span { color:color-mix(in srgb,var(--accent-blue) 45%,#fff); background:linear-gradient(100deg,color-mix(in srgb,var(--accent-blue) 30%,#0d0f18),color-mix(in srgb,var(--accent-pink) 26%,#0d0f18)) }
+/* A name, its value and the slider below them. */
+.settings-overlay .settings-content .background-settings .star-scale { grid-template-columns:1fr auto; gap:0 12px; max-width:420px; margin:0 0 6px }
+.background-settings .star-scale input { grid-column:1/-1; margin:0 }
+.picture-empty,.picture-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px }
+.picture-empty { margin-bottom:16px }
+.background-settings .form-error:empty { display:none }
+.background-settings .form-error { flex-basis:100%; margin:0 0 10px }
+.picture-editor { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(240px,1fr); align-items:start; gap:20px 28px; margin-bottom:20px }
+.picture-stage { position:relative; display:grid; place-items:center; aspect-ratio:var(--window); overflow:hidden; border-radius:var(--radius-lg); background:#000 }
+.picture-stage[tabindex] { cursor:grab; touch-action:none; transition:box-shadow .15s }
+.picture-stage[tabindex]:active { cursor:grabbing }
+.picture-stage:focus-visible { outline:2px solid transparent; box-shadow:var(--focus-glow) }
+.picture-stage canvas { position:absolute; inset:0; width:100%; height:100% }
+.picture-stage .spinner { position:relative; width:32px; height:32px }
+/* The consoles in front of it. */
+.picture-consoles { position:absolute; inset:0; display:grid; grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; gap:8px; padding:8px; pointer-events:none }
+/* background-settings.js draws the darker gaps between them. */
+.picture-consoles span { container-type:inline-size; overflow:hidden; border-radius:8px; box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--frame-a) 60%,transparent) }
+/* The text shrinks with a small console, so that all of it is there. */
+.settings-overlay .settings-content .picture-consoles pre { margin:0; padding:clamp(8px,5.5cqi,16px); color:var(--theme-text,#f0f0fb); font:13px/1.5 'Cascadia Code',Consolas,monospace; font-size:clamp(9px,5.5cqi,13px)!important; white-space:pre-wrap }
+/* In a narrow window the picture stays in view above its sliders. */
+@media (max-width:900px) {
+  .picture-editor { grid-template-columns:minmax(0,1fr) }
+  .picture-stage { position:sticky; top:0; z-index:1; width:min(100%,40vh * var(--window)); margin:0 auto }
+}

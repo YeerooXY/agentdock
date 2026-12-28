@@ -7,6 +7,7 @@ Duration openingDuration(ConsoleOpening opening) => Duration(
     ConsoleOpening.frost || ConsoleOpening.implode => 1500,
     ConsoleOpening.portal ||
     ConsoleOpening.neon ||
+    ConsoleOpening.candle ||
     ConsoleOpening.spectrum => 1400,
     ConsoleOpening.glitch => 1200,
     _ => 1100,

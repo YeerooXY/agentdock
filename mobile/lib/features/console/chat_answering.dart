@@ -63,6 +63,7 @@ class _AnsweringDotsState extends State<AnsweringDots>
 
   @override
   Widget build(BuildContext context) {
+    followTheme(context);
     final moves = !MediaQuery.disableAnimationsOf(context);
     if (moves && !_wave.isAnimating) _wave.repeat();
     if (!moves && _wave.isAnimating) _wave.stop();

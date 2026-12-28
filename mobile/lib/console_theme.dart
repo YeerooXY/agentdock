@@ -7,6 +7,9 @@ export 'generated/theme_data.dart' show ConsoleOpening, SkyKind;
 import 'package:flutter/material.dart';
 import 'package:xterm/xterm.dart';
 
+import 'features/appearance/own_picture.dart';
+export 'features/appearance/own_picture.dart';
+
 /// Keyboard-style lighting, matching the desktop Appearance settings.
 const lightingStyles = data.lightingStyles;
 const starLevels = data.starLevels;
@@ -54,6 +57,14 @@ class ConsoleTheme {
   bool get solid => id == 'redline';
   bool get plain => id == 'normal';
 
+  /// The painted background. Christmas has one of its own for upright screens.
+  String picture({required bool tall}) =>
+      'assets/textures/$id${tall && id == 'christmas' ? '-tall' : ''}.webp';
+
+  /// Its ornaments hang from the upper edge.
+  Alignment get pictureAlignment =>
+      id == 'christmas' ? Alignment.topCenter : Alignment.center;
+
   static Color _color(String hex) {
     final rgba = int.parse(hex.substring(1), radix: 16);
     return Color(
@@ -98,11 +109,17 @@ class ConsoleTheme {
   );
 }
 
+/// What stands behind the consoles, with its name in the settings.
+const backgrounds = {'theme': 'Theme', 'own': 'My picture', 'none': 'None'};
+
 /// Phone-only preferences. No PC settings or terminal state are changed.
 class ConsoleAppearance {
-  final String themeId, lighting, lightingSpeed;
+  final String themeId, lighting, lightingSpeed, background;
   final int starLevel;
-  final bool ambientMotion, openingAnimations, textures;
+  final bool ambientMotion, openingAnimations, festive;
+
+  /// Kept while another background is shown, so it can come back.
+  final OwnPicture? picture;
   const ConsoleAppearance({
     this.themeId = 'classic',
     this.starLevel = 2,
@@ -110,10 +127,25 @@ class ConsoleAppearance {
     this.lightingSpeed = 'normal',
     this.ambientMotion = true,
     this.openingAnimations = true,
-    this.textures = true,
+    this.festive = false,
+    this.background = 'theme',
+    this.picture,
   });
   ConsoleTheme get theme => ConsoleTheme.named(themeId);
   bool get stars => starLevel > 0;
+
+  /// What moves behind the text. Redline's consoles stay black. Christmas
+  /// effects replace the stars, and join the candles of the Christmas theme.
+  List<SkyKind> get skies => [
+    if (stars) ...[
+      if (theme.sky == SkyKind.candle || !festive && !theme.solid) theme.sky,
+      if (festive) SkyKind.festive,
+    ],
+  ];
+
+  /// The painted picture of the theme. Redline's consoles stay black.
+  bool get themePicture => background == 'theme' && !theme.solid;
+  OwnPicture? get ownPicture => background == 'own' ? picture : null;
   double get speed => switch (lightingSpeed) {
     'slow' => 1.8,
     'fast' => .5,
@@ -126,7 +158,9 @@ class ConsoleAppearance {
     String? lightingSpeed,
     bool? ambientMotion,
     bool? openingAnimations,
-    bool? textures,
+    bool? festive,
+    String? background,
+    OwnPicture? picture,
   }) => ConsoleAppearance(
     themeId: ConsoleTheme.named(themeId ?? this.themeId).id,
     starLevel: (starLevel ?? this.starLevel).clamp(0, 4),
@@ -136,7 +170,22 @@ class ConsoleAppearance {
         : this.lightingSpeed,
     ambientMotion: ambientMotion ?? this.ambientMotion,
     openingAnimations: openingAnimations ?? this.openingAnimations,
-    textures: textures ?? this.textures,
+    festive: festive ?? this.festive,
+    background: backgrounds.containsKey(background)
+        ? background!
+        : this.background,
+    picture: picture ?? this.picture,
+  );
+
+  /// The same look with the background of the theme and no own picture.
+  ConsoleAppearance withoutPicture() => ConsoleAppearance(
+    themeId: themeId,
+    starLevel: starLevel,
+    lighting: lighting,
+    lightingSpeed: lightingSpeed,
+    ambientMotion: ambientMotion,
+    openingAnimations: openingAnimations,
+    festive: festive,
   );
   String encode() => jsonEncode({
     'theme': theme.id,
@@ -145,13 +194,17 @@ class ConsoleAppearance {
     'lightingSpeed': lightingSpeed,
     'ambientMotion': ambientMotion,
     'openingAnimations': openingAnimations,
-    'textures': textures,
+    'festive': festive,
+    'background': background,
+    'picture': ?picture?.toJson(),
   });
   static ConsoleAppearance decode(String? value) {
     try {
       final data = jsonDecode(value ?? '{}');
       if (data is! Map) return const ConsoleAppearance();
       final level = data['starLevel'];
+      final picture = OwnPicture.fromJson(data['picture']);
+      final background = data['background'];
       return ConsoleAppearance(
         themeId: ConsoleTheme.named(
           data['theme'] is String ? data['theme'] : '',
@@ -175,12 +228,38 @@ class ConsoleAppearance {
         openingAnimations: data['openingAnimations'] is bool
             ? data['openingAnimations']
             : true,
-        textures: data['textures'] is bool ? data['textures'] : true,
+        festive: data['festive'] == true,
+        // Up to preview 75 the theme's picture was a switch.
+        background: background == 'own' && picture == null
+            ? 'theme'
+            : backgrounds.containsKey(background)
+            ? background
+            : data['textures'] == false
+            ? 'none'
+            : 'theme',
+        picture: picture,
       );
     } on FormatException {
       return const ConsoleAppearance();
     }
   }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ConsoleAppearance && other._fields == _fields;
+  @override
+  int get hashCode => _fields.hashCode;
+  Record get _fields => (
+    themeId,
+    starLevel,
+    lighting,
+    lightingSpeed,
+    ambientMotion,
+    openingAnimations,
+    festive,
+    background,
+    picture,
+  );
 }
 
 class ConsoleAppearanceStore {

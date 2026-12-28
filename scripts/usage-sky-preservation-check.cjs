@@ -10,7 +10,7 @@ const out = path.join(root, '.build/codex-prompt-runs/2026-10-24/3/verification'
 fs.mkdirSync(out, { recursive: true });
 const fixture = structuredClone(JSON.parse(fs.readFileSync(path.join(root, 'artifacts/console-layout/fixture.json'))));
 fixture.mode = 'dashboard';
-fixture.settings = { ...fixture.settings, trimStyle: 'blue', themeTextures: true, starDensity: 4, ambientMotion: true };
+fixture.settings = { ...fixture.settings, trimStyle: 'blue', background: 'theme', starDensity: 4, ambientMotion: true };
 const server = http.createServer((req, res) => {
   const pathname = new URL(req.url, 'http://localhost').pathname;
   const file = path.resolve(root, 'dist', '.' + (pathname === '/' ? '/index.html' : pathname));

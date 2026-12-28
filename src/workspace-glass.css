@@ -60,4 +60,4 @@
 /* Projects and Usage share the terminal sky without the page-wide veil. */
 #content:is([data-view=projects],[data-view=usage])>.page-background-layer::after { display:none }
 body[data-stars=on] #content:is([data-view=projects],[data-view=usage])>.page-background-layer>.panel-sky { opacity:.75 }
-body[data-textures=off] #content:is([data-view=projects],[data-view=usage])>.page-background-layer>.page-backdrop { background:var(--theme-pattern),var(--theme-surface) }
+body[data-background=none] #content:is([data-view=projects],[data-view=usage])>.page-background-layer>.page-backdrop { background:var(--theme-pattern),var(--theme-surface) }

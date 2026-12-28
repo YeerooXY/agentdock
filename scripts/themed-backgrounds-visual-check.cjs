@@ -28,7 +28,7 @@ fixture.ledger = Array.from({ length: 72 }, (_, index) => ({
 }));
 fixture.summary = { ...fixture.summary, requests: 72, tokens: 90000, cost: 0, unpriced: 0, unknownUsage: 0 };
 fixture.mode = 'dashboard';
-fixture.settings = { ...fixture.settings, trimStyle: 'blue', themeTextures: true, starDensity: 4, ambientMotion: true };
+fixture.settings = { ...fixture.settings, trimStyle: 'blue', background: 'theme', starDensity: 4, ambientMotion: true };
 const profiles = [
   ['windows-chromium', chromium, { viewport: { width: 1212, height: 1147 } }],
   ['mac-webkit', webkit, { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } }],
@@ -250,8 +250,8 @@ async function sampleCompositeContrast(page, profile, view, position, captures) 
   return {position,minContrast:min,pixels,targets:areas.samples.length,worst,worstFrame,framesSampled:frames.length,motionFrames:{before:areas.frames,after:beforeAfter.frames},movingParticles:beforeAfter.particles,cometHeads:beforeAfter.cometHeads,cometTrails:beforeAfter.cometTrails,cometSamples,screenshot:file};
 }
 async function verifySkyPixels(page, profile, textures, captures) {
-  await page.evaluate(async enabled => window.dock.call('settings',{themeTextures:enabled,starDensity:4,ambientMotion:true}),textures);
-  await page.waitForFunction(enabled => document.body.dataset.textures === (enabled ? 'on' : 'off') && document.body.dataset.stars === 'on',textures);
+  await page.evaluate(async enabled => window.dock.call('settings',{background:enabled?'theme':'none',starDensity:4,ambientMotion:true}),textures);
+  await page.waitForFunction(enabled => document.body.dataset.background === (enabled ? 'theme' : 'none') && document.body.dataset.stars === 'on',textures);
   await page.evaluate(()=>{
     const style=document.createElement('style'); style.dataset.skyPixelProbe='';
     style.textContent='body *{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}#content>*:not(.page-background-layer),#sidebar>*:not(.panel-sky):not(.page-backdrop){visibility:hidden!important}';
@@ -290,7 +290,7 @@ async function verifySkyPixels(page, profile, textures, captures) {
   fs.writeFileSync(path.join(out,onFile),onBuffer); fs.writeFileSync(path.join(out,offFile),offBuffer);
   assert.ok(framesWhileOn.every((value,index)=>value>visibleBefore[index]),`${profile}: both region skies animate while textures are ${textures?'on':'off'}`);
   assert.ok(changedPixels>40 && positivePixels>10 && maxLumaDelta>.003,`${profile}: rendered sky pixels remain visible with textures ${textures?'on':'off'} (${JSON.stringify({changedPixels,positivePixels,maxLumaDelta})})`);
-  await page.evaluate(async enabled=>window.dock.call('settings',{themeTextures:enabled,starDensity:4,ambientMotion:true}),textures);
+  await page.evaluate(async enabled=>window.dock.call('settings',{background:enabled?'theme':'none',starDensity:4,ambientMotion:true}),textures);
   await page.waitForFunction(()=>document.body.dataset.stars==='on');
   return {textures:textures?'on':'off',regions:['#sidebar','#content page sky'],changedPixels,positivePixels,maxLumaDelta,motionFrames:{before:visibleBefore,whileOn:framesWhileOn},screenshots:[onFile,offFile]};
 }
@@ -534,19 +534,19 @@ await context.addInitScript(installFixture, fixture);
     // Theme textures toggle off without removing the sky, then restore for the card checks.
     await page.locator('.sidebar-bottom [data-page=settings]').click();
     await page.locator('.settings-navigation [data-page=appearance]').click();
-    const textures = page.locator('[data-setting=themeTextures]');
-    await textures.setChecked(false);
+    const background = value => page.locator(`[data-setting=background][value=${value}]`).locator('..').click();
+    await background('none');
     await page.waitForTimeout(80);
     const noTexture = await page.evaluate(() => ({
-      enabled: document.body.dataset.textures,
+      background: document.body.dataset.background,
       content: getComputedStyle(document.querySelector('#content > .page-background-layer > .page-backdrop')).backgroundImage,
       settings: getComputedStyle(document.querySelector('.settings-backdrop')).backgroundImage,
       skies: [...document.querySelectorAll('#sidebar > .panel-sky,#content > .page-background-layer > .panel-sky')].map(x => getComputedStyle(x).opacity),
     }));
-    assert.equal(noTexture.enabled, 'off', `${name}: Theme textures switch disables textures`);
+    assert.equal(noTexture.background, 'none', `${name}: no background can be chosen`);
     assert.doesNotMatch(noTexture.content + noTexture.settings, /blue[^,)]*\.webp/i, `${name}: texture off hides Blue artwork`);
     assert.equal(noTexture.skies.length, 2, `${name}: stars remain mounted with textures off`);
-    await textures.setChecked(true);
+    await background('theme');
     await page.waitForTimeout(80);
     await page.locator('[data-setting=starDensity]').evaluate(el => { el.value = '0'; el.dispatchEvent(new Event('input', { bubbles:true })); el.dispatchEvent(new Event('change', { bubbles:true })); });
     await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('#sidebar > .panel-sky')).opacity) < 0.01, null, { timeout: 1500 });
@@ -571,8 +571,8 @@ await context.addInitScript(installFixture, fixture);
     const skyPixelVisibility=[];
     skyPixelVisibility.push(await verifySkyPixels(page,name,true,captures));
     skyPixelVisibility.push(await verifySkyPixels(page,name,false,captures));
-    await page.evaluate(async()=>window.dock.call('settings',{themeTextures:true,starDensity:4,ambientMotion:true}));
-    await page.waitForFunction(()=>document.body.dataset.textures==='on'&&document.body.dataset.stars==='on');
+    await page.evaluate(async()=>window.dock.call('settings',{background:'theme',starDensity:4,ambientMotion:true}));
+    await page.waitForFunction(()=>document.body.dataset.background==='theme'&&document.body.dataset.stars==='on');
     await page.locator('.sidebar nav [data-page=consoles]').click(); await page.waitForTimeout(100);
     let skyState = await page.evaluate(() => window.skySnapshot());
     let totalParticles = skyState.filter(x => x.visible).reduce((sum, x) => sum + x.particles, 0);

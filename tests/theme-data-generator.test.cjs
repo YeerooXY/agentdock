@@ -4,9 +4,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
-const { validateManifest, renderJavaScript, renderDart, renderCommonJS, renderPaletteCss } = require('../scripts/build-theme-data.cjs');
+const { readManifest, validateManifest, renderJavaScript, renderDart, renderCommonJS, renderPaletteCss } = require('../scripts/build-theme-data.cjs');
 
-const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'themes', 'manifest.json'), 'utf8'));
+const manifest = readManifest();
 
 test('theme manifest validates and renders deterministic CSS, JS, CommonJS and Dart data', () => {
   assert.doesNotThrow(() => validateManifest(manifest));
@@ -29,6 +29,14 @@ test('theme manifest validates and renders deterministic CSS, JS, CommonJS and D
   assert.match(css, /\[data-frame=icy\] \{ --frame-a:#7fe9ff; --frame-b:#4f9dff \}/);
   assert.match(css, /\[data-frame=fiery\] \{ --frame-a:#ff6a2b; --frame-b:#ffb700 \}/);
   assert.ok(renderDart({ ...manifest, starLevels: ['Dollar $ is literal'] }).includes('Dollar \\$ is literal'));
+});
+
+test('the themes only Paddock has stay beside the shared ones', () => {
+  const shared = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'themes', 'manifest.json'), 'utf8')).themes.map(theme => theme.id);
+  const all = manifest.themes.map(theme => theme.id);
+  assert.equal(all[0], 'classic');
+  assert.equal(all[1], 'christmas');
+  assert.deepEqual(all.filter(id => id !== 'christmas'), shared);
 });
 
 test('desktop canvas registry covers manifest effects within duration and flash limits', async () => {

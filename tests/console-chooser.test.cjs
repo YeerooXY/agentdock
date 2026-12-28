@@ -24,7 +24,7 @@ const fixture = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" hre
   };
   const { providerName, consoleProviders, startChoices } = providerNames(() => state);
   mountShell(document.querySelector('#app'), { consoleProviders, providerName });
-  applyTheme(state, { appearance: { syncSettings() {} }, lightingChanged() {} });
+  applyTheme(state, { appearance: { syncSettings() {} }, wallpaper: { apply() {} }, lightingChanged() {} });
   document.querySelector('#consoles-page').hidden = false;
   document.querySelector('.session-grid').innerHTML = '<button type="button" data-action="new" data-slot="1">New console</button>';
   const form = document.querySelector('#one-off-console-form');

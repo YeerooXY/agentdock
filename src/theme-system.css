@@ -109,7 +109,7 @@ body[data-trim=void] .surface { background:#05050a }
 /* Ambient sky canvas. The old DOM stars are retired. */
 .panel-sky { position:absolute; inset:44px 8px 10px; z-index:-1; width:calc(100% - 16px); height:calc(100% - 54px); pointer-events:none; border-radius:0 0 8px 8px; transition:opacity 200ms ease }
 .console-theme-preview>.panel-sky { inset:38px 4px 4px; width:calc(100% - 8px); height:calc(100% - 42px) }
-.session-card:not(.empty)>.panel-sky { opacity:.75 }
+:where(.session-card:not(.empty))>.panel-sky { opacity:.75 }
 body[data-stars=off] .panel-sky { opacity:0 }
 
 /* Launch effects draw on a canvas over the console for under two seconds. */
@@ -186,12 +186,13 @@ body[data-settings-open] #content>.page-background-layer { display:none }
 .theme-choice { position:relative; display:grid!important; grid-template-rows:auto auto; gap:8px; margin:0!important; padding:8px; border:1px solid #33354a; border-radius:10px; background:#0a0b12; cursor:pointer; transition:border-color 150ms ease,transform 150ms ease }
 .theme-choice:hover { border-color:color-mix(in srgb,var(--frame-a) 60%,#33354a); transform:translateY(-1px) }
 .theme-choice:has(:checked) { border-color:var(--frame-a); box-shadow:0 0 0 1px var(--frame-a),0 0 18px color-mix(in srgb,var(--frame-b) 30%,transparent) }
-.theme-choice input { position:absolute; opacity:0; pointer-events:none }
+.theme-choice input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; pointer-events:none }
 .theme-chip { height:48px; border-radius:7px; border:1px solid color-mix(in srgb,var(--frame-a) 60%,transparent); background:var(--theme-pattern),linear-gradient(135deg,color-mix(in srgb,var(--frame-a) 22%,var(--theme-surface)),var(--theme-surface) 55%,color-mix(in srgb,var(--frame-b) 26%,var(--theme-surface))) }
 [data-frame=gamer]>.theme-chip { border-image:conic-gradient(#ff577f,#ffcd56,#45ed98,#00e5ff,#b778ff,#ff577f) 1 }
 .theme-choice strong { font-size:13.5px!important; font-weight:600; color:#f0f0f7; padding:0 2px }
 .star-scale { display:grid; gap:8px }
-.star-scale input[type=range] { width:100%; accent-color:var(--accent-pink); min-height:28px!important }
+/* Lighter than the accent: beside a deep color the browser would draw a white track. */
+.star-scale input[type=range] { width:100%; accent-color:color-mix(in srgb,var(--accent-pink) 58%,#fff); min-height:28px!important }
 .star-scale output { color:color-mix(in srgb,var(--accent-blue) 60%,#fff); font-weight:600 }
 /* Lighting needs a visible edge: animated modes draw at least a 2px band. */
 body:not([data-lighting=static]) .console-skin::after { inset:calc(var(--trim-width,1px) + 1px) }
@@ -266,11 +267,11 @@ body:not([data-lighting=static]) .console-skin::after { inset:calc(var(--trim-wi
 [data-frame=fiery] { --theme-texture:url('./textures/fiery.webp') }
 [data-frame=gamer] { --theme-texture:url('./textures/gamer.webp') }
 [data-frame=normal] { --theme-texture:url('./textures/normal.webp') }
-body:not([data-textures=off]) .console-skin::after,
-body:not([data-textures=off]) #content:is([data-view=projects],[data-view=usage])>.page-background-layer>.page-backdrop {
-  background:linear-gradient(color-mix(in srgb,var(--theme-surface) 52%,transparent),color-mix(in srgb,var(--theme-surface) 52%,transparent)),var(--theme-texture,none) center / cover no-repeat,var(--theme-surface);
+body[data-background=theme] .console-skin::after,
+body[data-background=theme] #content:is([data-view=projects],[data-view=usage])>.page-background-layer>.page-backdrop {
+  background:linear-gradient(color-mix(in srgb,var(--theme-surface) var(--texture-veil,52%),transparent),color-mix(in srgb,var(--theme-surface) var(--texture-veil,52%),transparent)),var(--theme-texture,none) var(--texture-place,center) / cover no-repeat,var(--theme-surface);
 }
-body:not([data-textures=off]) .theme-chip { background:linear-gradient(color-mix(in srgb,var(--theme-surface) 25%,transparent),color-mix(in srgb,var(--theme-surface) 25%,transparent)),var(--theme-texture,none) center / cover no-repeat,var(--theme-surface) }
+body:not([data-background=none]) .theme-chip { background:linear-gradient(color-mix(in srgb,var(--theme-surface) 25%,transparent),color-mix(in srgb,var(--theme-surface) 25%,transparent)),var(--theme-texture,none) center / cover no-repeat,var(--theme-surface) }
 
 /* Tool cards: logos for every tool, key entry inside the card. */
 .integration-monogram { font-weight:700; font-size:15px; letter-spacing:.02em; color:var(--accent-blue); background:color-mix(in srgb,var(--accent-blue) 12%,#111119) }
@@ -314,7 +315,7 @@ body[data-trim=redline] { --on-accent:#ffffff; --window-black:#030303 }
 #consoles-page.console-grid-view { position:relative; isolation:isolate }
 #consoles-page>.page-backdrop { position:absolute; inset:0; z-index:-2; pointer-events:none;
   background:linear-gradient(color-mix(in srgb,var(--theme-surface) 70%,transparent),color-mix(in srgb,var(--theme-surface) 70%,transparent)),var(--theme-texture,none) center / cover no-repeat,var(--window-black,#07080c) }
-body[data-textures=off] #consoles-page>.page-backdrop { background:var(--window-black,#07080c) }
+body[data-background=none] #consoles-page>.page-backdrop { background:var(--window-black,#07080c) }
 #consoles-page>.panel-sky { position:absolute; inset:0; width:100%; height:100%; z-index:-1; border-radius:0; opacity:.7 }
 /* Redline consoles stay solid black behind the text. */
 :is(.session-card)[data-frame=redline] .panel-sky,.session-card[data-frame=redline]>.panel-sky { display:none }
@@ -327,7 +328,7 @@ body[data-textures=off] #consoles-page>.page-backdrop { background:var(--window-
 #sidebar::before { content:""; position:absolute; inset:0; z-index:-1; background:rgb(3 5 10 / .92); pointer-events:none }
 #sidebar>.page-backdrop { position:absolute; inset:0; z-index:-3; pointer-events:none;
   background:var(--theme-texture,none) center / cover no-repeat,var(--window-black,#07080c) }
-body[data-textures=off] #sidebar>.page-backdrop { background:var(--window-black,#07080c) }
+body[data-background=none] #sidebar>.page-backdrop { background:var(--window-black,#07080c) }
 #sidebar>.panel-sky { position:absolute; inset:0; width:100%; height:100%; z-index:-2; border-radius:0; opacity:.7 }
 body[data-stars=off] :is(#consoles-page,#sidebar)>.panel-sky { opacity:0 }
 #content>.page-background-layer {
@@ -340,7 +341,7 @@ body[data-stars=off] :is(#consoles-page,#sidebar)>.panel-sky { opacity:0 }
 body[data-settings-open] #content>.page-background-layer { inset:0 }
 #content>.page-background-layer>.page-backdrop { position:absolute; inset:0; z-index:0; pointer-events:none;
   background:var(--theme-texture,none) center / cover no-repeat,var(--window-black,#07080c) }
-body[data-textures=off] #content>.page-background-layer>.page-backdrop { background:var(--window-black,#07080c) }
+body[data-background=none] #content>.page-background-layer>.page-backdrop { background:var(--window-black,#07080c) }
 #content>.page-background-layer>.panel-sky { position:absolute; inset:0; z-index:1; width:100%; height:100%; border-radius:0; opacity:.7 }
 body[data-stars=off] #content>.page-background-layer>.panel-sky { opacity:0 }
 /* The account switch keeps a readable width. */

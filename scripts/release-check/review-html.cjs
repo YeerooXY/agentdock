@@ -2,7 +2,7 @@
 
 const statuses = ['Not seen', 'Looks good', 'Needs work', 'Cut'];
 const html = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-const themeNames = { classic: 'Classic', icy: 'Arctic', blue: 'Blue', 'hot-pink': 'Hot pink', violet: 'Violet', void: 'Void', redline: 'Redline', cyber: 'Cyber', fiery: 'Inferno', gamer: 'RGB', normal: 'Plain' };
+const themeNames = { classic: 'Classic', christmas: 'Christmas', icy: 'Arctic', blue: 'Blue', 'hot-pink': 'Hot pink', violet: 'Violet', void: 'Void', redline: 'Redline', cyber: 'Cyber', fiery: 'Inferno', gamer: 'RGB', normal: 'Plain' };
 const profileNames = { pc: 'PC', mac: 'Mac (Safari engine)', narrow: 'Narrow desktop' };
 
 function plainFinding(finding) {

@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { openPage } = require('../ui-navigation.cjs');
-const themes = ['classic', 'blue', 'hot-pink', 'violet', 'void', 'redline', 'cyber', 'icy', 'fiery', 'gamer', 'normal'];
+const themes = ['classic', 'christmas', 'blue', 'hot-pink', 'violet', 'void', 'redline', 'cyber', 'icy', 'fiery', 'gamer', 'normal'];
 const long = 'Release review project with a very long name and folder path '.repeat(5);
 const now = Date.now();
 const c = (id, label, prepare = () => {}, setup) => ({ id, label, prepare, setup });
@@ -95,7 +95,7 @@ item('7.2', '.settings-content', nav('appearance'), [c('default', 'Appearance se
   // The radio itself ignores pointer events; its visible label is the real target.
   await page.locator(`.theme-choice[data-frame="${theme}"]`).click();
   await page.waitForFunction(value => document.body.dataset.trim === value && document.querySelector(`.theme-choice[data-frame="${value}"] input`)?.checked, theme);
-})), ...['static', 'breathe', 'wave', 'spectrum', 'reactive'].map(lighting => c(lighting, `Lighting: ${lighting}`, s => { s.settings.lighting = lighting; })), c('off', 'Textures, stars and openings off', s => Object.assign(s.settings, { themeTextures: false, starDensity: 0, launchEffect: false, ambientMotion: false })), c('all', 'Textures, stars and openings enabled with reduced motion', s => Object.assign(s.settings, { themeTextures: true, starDensity: 4, launchEffect: true, ambientMotion: true }))]);
+})), ...['static', 'breathe', 'wave', 'spectrum', 'reactive'].map(lighting => c(lighting, `Lighting: ${lighting}`, s => { s.settings.lighting = lighting; })), c('off', 'Textures, stars and openings off', s => Object.assign(s.settings, { background: 'none', starDensity: 0, launchEffect: false, ambientMotion: false })), c('all', 'Textures, stars and openings enabled with reduced motion', s => Object.assign(s.settings, { background: 'theme', starDensity: 4, launchEffect: true, ambientMotion: true }))]);
 item('7.3', '.settings-content', nav('console-settings'), [c('defaults', 'Console defaults'), c('long', 'Long default folder and command', s => { s.settings.consoleDefaults.cwd += long; s.settings.consoleDefaults.command = long; }), manual('fonts', 'Odd fonts; huge and tiny terminal text', 'Fonts are fixed in the renderer; check OS font fallback and terminal text-size controls on actual desktop systems.')]);
 item('7.4', '.mobile-setup', async page => { await openPage(page, 'devices'); await page.locator('[data-mobile=open]').click(); }, ['missing', 'found', 'waiting', 'linked', 'revoked'].map(status => c(status, { missing: 'No Tailscale', found: 'Tailscale found', waiting: 'Waiting for phone', linked: 'Phone connected', revoked: 'Phone revoked' }[status], s => { s.mobile.enabled = ['waiting', 'linked', 'revoked'].includes(status); s.mobile.interfaces = status === 'missing' ? [] : [{ name: 'Tailscale', address: '100.101.102.103', tailscale: true, local: false }]; s.mobile.devices = status === 'linked' ? [{ id: 'phone', name: 'Review phone', connected: true, alerts: false }] : []; })));
 item('7.5', '.settings-content', nav('api-settings'), [c('none', 'No key'), manual('invalid', 'Invalid key', 'Key validation requires the provider; no network or model requests are made.')]);

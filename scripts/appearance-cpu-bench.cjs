@@ -57,7 +57,7 @@ const settings = initialSettings({ setupComplete: true, suggestProjects: false }
 Object.assign(settings, {
   trimStyle: 'classic', slotTrims: Object.fromEntries(themes.map((theme, i) => [i + 1, theme])),
   launchEffect: true, ambientMotion: true, starDensity: 2, lighting: 'static',
-  lightingSpeed: 'normal', themeTextures: true, sidebarCollapsed: false,
+  lightingSpeed: 'normal', background: 'theme', sidebarCollapsed: false,
   grid: { columns: 3, rows: 3 },
 });
 let state = {

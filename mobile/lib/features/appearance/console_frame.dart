@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../console_theme.dart';
@@ -58,18 +59,18 @@ class _Shift extends GradientTransform {
 /// wave, a full spectrum cycle or a flash when output arrives.
 class ConsoleFramePainter extends CustomPainter {
   final ConsoleAppearance appearance;
-  final Animation<double> phase, react;
+  final ValueListenable<double> seconds;
+  final Animation<double> react;
   final String? sessionState;
   final bool effectsEnabled, motionEnabled;
   ConsoleFramePainter(
     this.appearance,
-    this.phase,
-    this.react,
-    Listenable repaint, {
+    this.seconds,
+    this.react, {
     required this.sessionState,
     required this.effectsEnabled,
     required this.motionEnabled,
-  }) : super(repaint: repaint);
+  }) : super(repaint: Listenable.merge([seconds, react]));
   ConsoleTheme get theme => appearance.theme;
 
   @override
@@ -77,7 +78,7 @@ class ConsoleFramePainter extends CustomPainter {
     if (size.shortestSide < 16) return;
     final rect = (Offset.zero & size).deflate(5);
     final path = consoleOutline(rect, theme);
-    final seconds = phase.value * 60, speed = appearance.speed;
+    final seconds = this.seconds.value, speed = appearance.speed;
     var a = theme.primary, b = theme.secondary, glow = .25, width = 1.2;
     var colors = theme.id == 'gamer' ? _spectrum : [a, b];
     switch (appearance.lighting) {
@@ -186,17 +187,19 @@ class ConsoleFramePainter extends CustomPainter {
         appearance.lighting == 'wave') {
       final travel = (seconds / (5 * speed)) % 1;
       final sparkle = Offset(rect.left + rect.width * travel, rect.bottom - 1);
+      // It comes up at one corner and goes out at the other.
+      final light = math.min(1.0, math.min(travel, 1 - travel) * 12);
       canvas.drawCircle(
         sparkle,
         5,
         Paint()
-          ..color = Colors.white.withValues(alpha: .28)
+          ..color = Colors.white.withValues(alpha: .28 * light)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
       );
       canvas.drawCircle(
         sparkle,
         1.8,
-        Paint()..color = Colors.white.withValues(alpha: .95),
+        Paint()..color = Colors.white.withValues(alpha: .95 * light),
       );
     }
     canvas.restore();
@@ -209,5 +212,3 @@ class ConsoleFramePainter extends CustomPainter {
       old.effectsEnabled != effectsEnabled ||
       old.motionEnabled != motionEnabled;
 }
-
-// Fixed normalized positions survive theme changes and resizing.

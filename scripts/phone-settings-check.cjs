@@ -15,12 +15,13 @@ let app;
   assert.ok(!phone.shows(/^More options$/));
   console.log('PASS the list shows the values and the installed version');
 
-  for (const [row, page, name] of [
-    [/\nConnected$/, 'Add computer', 'devices'], [/^Appearance\n/, /^Lighting/, 'appearance'],
+  for (const [row, page, name, below] of [
+    [/\nConnected$/, 'Add computer', 'devices'], [/^Appearance\n/, 'Background', 'appearance', /^Lighting/],
     [/^Notifications\n/, /^Alerts from your PC/, 'notifications'], [/^Mobile data\n/, /^Data saver/, 'mobile-data'],
     [/^App update\n/, 'Check for updates', 'app-update'], [/^Tools/, /None yet|Needs setup|Not checked|Off/, 'tools'],
   ]) {
     await phone.tap(row); await phone.see(page); phone.picture(name);
+    if (below) { await phone.up(); await phone.see(below); }
     await phone.back(); await phone.see(/^Appearance\n/);
   }
   console.log('PASS the PC and the settings of the phone open and close');

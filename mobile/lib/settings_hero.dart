@@ -10,23 +10,26 @@ class SettingsPicture extends StatelessWidget {
   final double? width, height;
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: ShaderMask(
-      blendMode: BlendMode.modulate,
-      shaderCallback: (bounds) => LinearGradient(
-        colors: [
-          Color.lerp(blue, Colors.white, .25)!,
-          Color.lerp(pink, Colors.white, .1)!,
-        ],
-      ).createShader(bounds),
-      child: Image.asset(
-        asset,
-        width: width,
-        height: height,
-        fit: BoxFit.contain,
+  Widget build(BuildContext context) {
+    followTheme(context);
+    return ExcludeSemantics(
+      child: ShaderMask(
+        blendMode: BlendMode.modulate,
+        shaderCallback: (bounds) => LinearGradient(
+          colors: [
+            Color.lerp(blue, Colors.white, .25)!,
+            Color.lerp(pink, Colors.white, .1)!,
+          ],
+        ).createShader(bounds),
+        child: Image.asset(
+          asset,
+          width: width,
+          height: height,
+          fit: BoxFit.contain,
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// The top of a settings page: what matters most in large letters, with a

@@ -16,6 +16,19 @@ module.exports = {
       "selection": "#6e548680"
     },
     {
+      "id": "christmas",
+      "label": "Christmas",
+      "detail": "Candle glow, rising gold dust",
+      "opening": "candle",
+      "sky": "candle",
+      "a": "#ffc37a",
+      "b": "#d9505f",
+      "background": "#12060a",
+      "foreground": "#fff1e6",
+      "cursor": "#ffc37a",
+      "selection": "#a3283c80"
+    },
+    {
       "id": "hot-pink",
       "label": "Hot pink",
       "detail": "Neon tubes, hearts and glitter",

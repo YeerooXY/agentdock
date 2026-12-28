@@ -90,6 +90,8 @@ Claude Code, Codex and Antigravity can work on something until it is really fini
 
 The account name in a console header shows when its allowance runs low. Click it to see your other accounts with what each has left. Claude Code and Codex can continue the same chat there. Paddock starts the chat on the new account first and closes the old one once the new one works. A message you were typing moves along. Paddock never switches by itself.
 
+Antigravity counts its Gemini models apart from its Claude and GPT models. The header shows the limit of the model in use. When it is used up, the menu says what the other models have left. Type `/model` to choose one, or press **Choose another model** on the phone. The chat goes on with it.
+
 No account left? [Continue in another agent](#continue-in-another-agent) works between all agents. On the phone, a card above the message box offers both ways once 10% or less is left.
 
 Your provider's terms apply to every account. OpenAI and Anthropic forbid getting around usage limits. [Account switching](account-switching.md) has the sources.
@@ -134,6 +136,16 @@ A paired phone can type into your consoles. **Settings → Devices** removes a p
 
 [Set up the phone](android-setup.md) and [phone controls](mobile-controls.md).
 
+## Appearance
+
+**Settings → Appearance** has twelve themes. The color dot in a console's header gives that console its own.
+
+- **Christmas** is one of them, with candle light and gold dust. **Christmas effects** adds snow and fairy lights to every theme.
+- **My picture** under **Background** puts a picture of yours behind all consoles, as one picture that runs through them. Paddock sets its brightness, contrast and color so that text stays readable, and you can change them and blur it. **Auto** goes back to what suits the picture. Drag the picture to choose the part you see.
+- **None** leaves plain colors.
+
+The phone has the same choices under **Settings → Appearance**. Each device keeps its own picture. Paddock never sends it anywhere.
+
 ## Tools, skills and instructions
 
 **Settings → Tools & skills** connects MCP servers and APIs once for every agent. A tool is either allowed or asks you each time. [Tool downloads](tool-downloads.md) lists what Paddock can install. Separate pages cover [MiroFish](mirofish.md), [Reverse Engineer Anything](reverse-engineering.md) and [Upscayl](upscayl.md).
@@ -167,6 +179,7 @@ Everything is on your PC, in `%APPDATA%\Paddock` on Windows, `~/Library/Applicat
 | `agents/`, `integrations/`, `skill-packs/`, `updates/` | Things Paddock downloaded for you |
 | `limits.json`, `message-usage.json`, `ledger.json` | Readings, token counts and costs. No prompts and no answers |
 | `mobile.json` | The phone connection and the paired phones, encrypted |
+| `backgrounds/` | Your own background picture |
 | `chat-previews.json` | What agents showed in a chat, for 30 days. The pictures are in `results/` |
 | `sessions/`, `tasks/`, `results/`, `screenshots/` | Files of consoles and tasks, pictures and reports |
 | `logs/` | Errors, with keys and your user folder removed |

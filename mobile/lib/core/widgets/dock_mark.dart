@@ -6,9 +6,12 @@ import '../../dock_style.dart';
 class DockMark extends StatelessWidget {
   const DockMark({super.key});
   @override
-  Widget build(BuildContext context) => ShaderMask(
-    shaderCallback: (rect) =>
-        LinearGradient(colors: [blue, pink]).createShader(rect),
-    child: const Icon(Icons.auto_awesome, color: Colors.white),
-  );
+  Widget build(BuildContext context) {
+    followTheme(context);
+    return ShaderMask(
+      shaderCallback: (rect) =>
+          LinearGradient(colors: [blue, pink]).createShader(rect),
+      child: const Icon(Icons.auto_awesome, color: Colors.white),
+    );
+  }
 }

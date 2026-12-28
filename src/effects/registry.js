@@ -1,8 +1,11 @@
 // Pure canvas effects. Runtime owns visibility, clocks, cancellation and reduced motion.
+import { candle } from './candle.js';
+
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
 const ease = t => 1 - Math.pow(1 - t, 3);
 export const openings = {
+  candle,
   soft: { duration: 380, draw(g, w, h, t, c) { g.globalAlpha = (1 - t) * .25; g.fillStyle = c.a; g.fillRect(0, 0, w, h); } },
 
   bloom: {
@@ -285,7 +288,7 @@ export const openings = {
 };
 export const dissolve = {
   duration: 700,
-  setup: (w, h, c, kind) => ({ kind, bits: Array.from({ length: 70 }, () => ({ x: rand(0, w), y: rand(0, h), vx: rand(-40, 40), vy: kind === 'embers' ? rand(-140, -40) : kind === 'snow' ? rand(30, 110) : rand(-80, 40), size: rand(1.5, 4), tone: Math.random() < .5 })) }),
+  setup: (w, h, c, kind) => ({ kind, bits: Array.from({ length: 70 }, () => ({ x: rand(0, w), y: rand(0, h), vx: rand(-40, 40), vy: ['embers', 'candle'].includes(kind) ? rand(-140, -40) : kind === 'snow' ? rand(30, 110) : rand(-80, 40), size: rand(1.5, 4), tone: Math.random() < .5 })) }),
   draw(g, w, h, t, c, s, dt) {
     g.globalCompositeOperation = 'lighter';
     for (const p of s.bits) {

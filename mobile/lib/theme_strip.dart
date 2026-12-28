@@ -87,10 +87,11 @@ class _ThemeStripState extends State<ThemeStrip> {
                   borderRadius: BorderRadius.circular(DockRadius.control),
                   image: DecorationImage(
                     image: ResizeImage(
-                      AssetImage('assets/textures/${theme.id}.webp'),
+                      AssetImage(theme.picture(tall: true)),
                       width: 420,
                     ),
                     fit: BoxFit.cover,
+                    alignment: theme.pictureAlignment,
                   ),
                 ),
                 child: Container(

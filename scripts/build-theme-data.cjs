@@ -6,6 +6,8 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
 const INPUT = path.join(ROOT, 'themes', 'manifest.json');
+// Themes that only Paddock has. The manifest is a copy of the shared package and is replaced by it.
+const OWN = path.join(ROOT, 'themes', 'paddock-themes.json');
 const OUTPUTS = [
   [path.join(ROOT, 'src', 'generated', 'theme-data.js'), renderJavaScript],
   [path.join(ROOT, 'mobile', 'lib', 'generated', 'theme_data.dart'), renderDart],
@@ -13,8 +15,8 @@ const OUTPUTS = [
   [path.join(ROOT, 'src', 'theme-palette.css'), renderPaletteCss],
 ];
 const THEME_FIELDS = ['id', 'label', 'detail', 'opening', 'sky', 'a', 'b', 'background', 'foreground', 'cursor', 'selection'];
-const OPENINGS = new Set(['soft', 'bloom', 'neon', 'lightning', 'portal', 'implode', 'redline', 'glitch', 'frost', 'explosion', 'spectrum']);
-const SKIES = new Set(['stars', 'glitter', 'dust', 'streaks', 'data', 'snow', 'embers', 'rainbow']);
+const OPENINGS = new Set(['soft', 'bloom', 'neon', 'lightning', 'portal', 'implode', 'redline', 'glitch', 'frost', 'explosion', 'spectrum', 'candle']);
+const SKIES = new Set(['stars', 'glitter', 'dust', 'streaks', 'data', 'snow', 'embers', 'rainbow', 'candle', 'festive']);
 const ANSI_FIELDS = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white', 'brightBlack', 'brightRed', 'brightGreen', 'brightYellow', 'brightBlue', 'brightMagenta', 'brightCyan', 'brightWhite'];
 const HEX_COLOR = /^#[\da-f]{6}(?:[\da-f]{2})?$/i;
 
@@ -106,6 +108,14 @@ function validateManifest(data) {
   }
 }
 
+// The shared themes with Paddock's own ones right after the first.
+function readManifest() {
+  const manifest = JSON.parse(fs.readFileSync(INPUT, 'utf8')), own = JSON.parse(fs.readFileSync(OWN, 'utf8'));
+  exactKeys(own, ['themes'], 'paddock-themes');
+  const [first, ...rest] = manifest.themes;
+  return { ...manifest, themes: [first, ...own.themes, ...rest] };
+}
+
 function json(value) {
   return JSON.stringify(value, null, 2);
 }
@@ -164,7 +174,7 @@ function main(args) {
   if (args.length > 1 || (args.length === 1 && args[0] !== '--check')) {
     throw new Error('Usage: node scripts/build-theme-data.cjs [--check]');
   }
-  const manifest = JSON.parse(fs.readFileSync(INPUT, 'utf8'));
+  const manifest = readManifest();
   validateManifest(manifest);
   const check = args[0] === '--check';
   const drift = [];
@@ -189,4 +199,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { validateManifest, renderJavaScript, renderDart, renderCommonJS, renderPaletteCss };
+module.exports = { readManifest, validateManifest, renderJavaScript, renderDart, renderCommonJS, renderPaletteCss };

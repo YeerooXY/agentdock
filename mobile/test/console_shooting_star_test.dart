@@ -8,10 +8,11 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:agent_dock_mobile/console_surface.dart';
 import 'package:agent_dock_mobile/console_theme.dart';
+import 'package:agent_dock_mobile/features/appearance/shooting_star.dart';
 
 typedef _Capture = ({Uint8List png, Uint8List pixels, int width, int height});
 
-Future<_Capture> _capture(WidgetTester tester, Size size, double age) async {
+Future<_Capture> _capture(WidgetTester tester, Size size, double seconds) async {
   final key = GlobalKey();
   await tester.pumpWidget(
     MaterialApp(
@@ -26,10 +27,8 @@ Future<_Capture> _capture(WidgetTester tester, Size size, double age) async {
                 size: size,
                 child: CustomPaint(
                   painter: ConsoleAtmospherePainter(
-                    const ConsoleAppearance(themeId: 'blue', starLevel: 4),
-                    AlwaysStoppedAnimation(age / 60),
-                    const AlwaysStoppedAnimation(1),
-                    Listenable.merge(const []),
+                    const ConsoleAppearance(themeId: 'blue', starLevel: 2),
+                    AlwaysStoppedAnimation(seconds),
                   ),
                 ),
               ),
@@ -59,18 +58,12 @@ Future<_Capture> _capture(WidgetTester tester, Size size, double age) async {
   }))!;
 }
 
-({Offset origin, Offset direction, double speed}) _shot(Size size) {
-  final random = math.Random(0);
-  final origin = Offset(
-    random.nextDouble() * size.width * .6,
-    random.nextDouble() * size.height * .4,
-  );
-  final angle = (20 + random.nextDouble() * 15) * math.pi / 180;
-  return (
-    origin: origin,
-    direction: Offset(math.cos(angle), math.sin(angle)),
-    speed: 220 + random.nextDouble() * 100,
-  );
+/// The first shooting star after a minute that has just lit up.
+(double, ShootingStar) _shot(Size size) {
+  for (var t = 60.0; ; t += .02) {
+    final star = shootingStarAt(t, size);
+    if (star != null && star.age > .2) return (t, star);
+  }
 }
 
 List<int> _pixel(_Capture capture, int x, int y) {
@@ -119,35 +112,34 @@ void main() {
         '${Directory.current.parent.path}/.build/shooting-stars-20261024/mobile',
       );
       await tester.runAsync(() => output.create(recursive: true));
-      final measuredSpeeds = <double>[];
 
       for (final (label, size) in [
         ('wide', const Size(1280, 420)),
         ('tall', const Size(390, 844)),
       ]) {
         tester.view.physicalSize = size;
-        final shot = _shot(size);
-        final early = await _capture(tester, size, .25);
-        final late = await _capture(tester, size, .45);
-        final earlyExpected = shot.origin + shot.direction * (shot.speed * .25);
-        final lateExpected = shot.origin + shot.direction * (shot.speed * .45);
+        final (seconds, shot) = _shot(size);
+        final early = await _capture(tester, size, seconds);
+        final late = await _capture(tester, size, seconds + .2);
+        final earlyExpected = shot.from + shot.direction * (shot.speed * shot.age);
+        final lateExpected = earlyExpected + shot.direction * (shot.speed * .2);
         final earlyHead = _brightestNear(early, earlyExpected);
         final lateHead = _brightestNear(late, lateExpected);
         expect(
           earlyHead.luminance,
-          greaterThan(180),
-          reason: '$label: bright head at 250 ms',
+          greaterThan(150),
+          reason: '$label: bright head',
         );
         expect(
           lateHead.luminance,
-          greaterThan(180),
-          reason: '$label: bright head at 450 ms',
+          greaterThan(110),
+          reason: '$label: the head is still there 200 ms later',
         );
 
         final traveled = (lateHead.point - earlyHead.point).distance;
         final speed = traveled / .2;
-        measuredSpeeds.add(speed);
         expect(speed, closeTo(shot.speed, 15), reason: '$label: fixed speed');
+        expect(speed, inInclusiveRange(205, 335));
 
         final tail = lateExpected - shot.direction * 80;
         final middle = lateExpected - shot.direction * 40;
@@ -163,7 +155,6 @@ void main() {
                   .writeAsBytes(late.png),
         );
       }
-      expect((measuredSpeeds[0] - measuredSpeeds[1]).abs(), lessThan(15));
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

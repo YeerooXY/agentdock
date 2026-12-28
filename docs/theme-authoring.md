@@ -2,7 +2,7 @@
 
 ## Palette and labels
 
-Edit `themes/manifest.json` to add or change a theme. Each theme has a stable `id`, picker `label` and `detail`, opening effect, sky effect, accent pair (`a`, `b`), terminal `background`, `foreground`, `cursor` and `selection`. The same manifest also owns the lighting choices, star levels, ANSI palette and mobile appearance overrides.
+`themes/manifest.json` is shared with FamilyHub and is replaced by a copy when it changes there. Themes that only Paddock has are in `themes/paddock-themes.json`, in the same form; the generator puts them after the first shared theme. Each theme has a stable `id`, picker `label` and `detail`, opening effect, sky effect, accent pair (`a`, `b`), terminal `background`, `foreground`, `cursor` and `selection`. The same manifest also owns the lighting choices, star levels, ANSI palette and mobile appearance overrides.
 
 `desktopOverrides.accent` records desktop trim colors that intentionally differ from a theme's shared accent pair. `desktopOverrides.frame` keeps independent console frame pairs explicit for icy and fiery; notably, fiery trim reverses its frame accent order. Other frame colors follow `a` and `b`. The animated `gamer` colors stay in CSS because they change over time. Do not copy palette literals into another stylesheet.
 
@@ -30,4 +30,10 @@ register its supported ID in `build-theme-data.cjs`. Generate the outputs; the
 Dart opening and sky enums come from those same supported IDs. Run the phone
 appearance tests as well as the generator checks.
 
+The skies move by the seconds since the window or the app was opened (`src/festive-sky.js`, `mobile/lib/features/appearance/ambient_clock.dart`). Never move them by an animation that starts again: a visible jump follows, unless every speed is a whole number of rounds. `mobile/test/console_background_test.dart` compares neighboring frames after minutes and hours. Draw what stays the same only once and dim it as a layer of its own.
+
 The generated Dart data is consumed by `mobile/lib/console_theme.dart`. Phone appearance controls and painters live in `mobile/lib/console_appearance_controls.dart` and `mobile/lib/features/appearance/`. Keep phone presentation and appearance painters in those existing mobile feature files; use the manifest's `mobileOverrides` for shared palette exceptions rather than hard-coding theme-specific colors in a painter. Run the generator check and desktop theme-data test when changing shared values.
+
+## Pictures of the themes
+
+The PC reads them from `src/textures/` and the phone from `mobile/assets/textures/`, both as WebP. Christmas has a wide and a tall one, because its ornaments and candles stand at the sides. They were generated from text with Meshy on 28 December 2026. [Appearance v2](appearance-v2-review.md#image-assets) names the origin of Blue.

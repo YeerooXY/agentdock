@@ -1,5 +1,17 @@
 // Lighting runs on one clock: every frame's wave reads its own window position
 // and new continuous animations join the existing phase, including its pauses.
+
+// Where a panel stands in the window. Its box on the screen would be wrong
+// while the panel still slides to its new place.
+function placeOf(node) {
+  let x = 0, y = 0;
+  for (let at = node; at; at = at.offsetParent) {
+    const parent = at.offsetParent;
+    x += at.offsetLeft + (parent ? parent.clientLeft - parent.scrollLeft : 0);
+    y += at.offsetTop + (parent ? parent.clientTop - parent.scrollTop : 0);
+  }
+  return [x, y];
+}
 export function lighting() {
   let lightingFrame = 0;
   const lightingTiming = new WeakMap();
@@ -8,7 +20,11 @@ export function lighting() {
     if (lightingFrame) return;
     lightingFrame = requestAnimationFrame(() => {
       lightingFrame = 0;
-      for (const node of document.querySelectorAll('.console-skin,.sidebar-edge')) node.style.setProperty('--panel-x', Math.round(node.getBoundingClientRect().left) + 'px');
+      for (const node of document.querySelectorAll('.console-skin,.sidebar-edge,.page-backdrop,.settings-backdrop')) {
+        const [x, y] = placeOf(node), shape = node.offsetHeight > node.offsetWidth * .8 ? 'tall' : 'wide';
+        node.style.setProperty('--panel-x', x + 'px'); node.style.setProperty('--panel-y', y + 'px');
+        if (node.dataset.shape !== shape) node.dataset.shape = shape;
+      }
       const groups = new Map();
       for (const animation of document.getAnimations()) {
         if (!/^light-(wave|breathe|spectrum)$/.test(animation.animationName || '')) continue;
@@ -51,6 +67,7 @@ export function lighting() {
   // Listeners are installed by the app after its keyboard shortcuts, as before.
   function install() {
     addEventListener('resize', changed);
+    document.querySelector('#consoles-page').addEventListener('scroll', changed, { passive: true });
     document.addEventListener('keydown', event => lightUp(event.target.closest?.('.session-card')), true);
   }
   return { changed, lightUp, install };

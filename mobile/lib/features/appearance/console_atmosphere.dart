@@ -1,37 +1,47 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../console_theme.dart';
+import 'festive_sky.dart';
+import 'shooting_star.dart';
+import 'sky_sprites.dart';
 
-import 'dart:ui' as ui;
-
-final _particles = List.generate(420, (i) {
-  final random = math.Random(617 + i * 997);
-  return (
-    x: random.nextDouble(),
-    y: random.nextDouble(),
-    depth: .25 + random.nextDouble() * .75,
-    radius: .6 + random.nextDouble() * 1.4,
-    phase: random.nextDouble() * math.pi * 2,
-    speed: .6 + random.nextDouble() * 1.8,
-    bright: random.nextDouble() < .14,
-    tone: i % 3,
+/// Where a particle starts and how it differs from the others.
+final _particles = () {
+  final random = math.Random(617);
+  return List.generate(
+    420,
+    (i) => (
+      x: random.nextDouble(),
+      y: random.nextDouble(),
+      depth: .25 + random.nextDouble() * .75,
+      size: .6 + random.nextDouble() * 1.6,
+      phase: random.nextDouble() * math.pi * 2,
+      speed: .6 + random.nextDouble() * 1.8,
+      bright: random.nextDouble() < .14,
+      tone: i % 3,
+    ),
   );
-});
+}();
 const _density = [0, 22, 48, 90, 150];
 
+/// Particles leave and enter the picture out of sight.
+const _margin = 26.0;
+
+/// The moving background behind a console. Every position comes from the
+/// seconds that have passed, and particles leave on one side to come back on
+/// the other, so the picture never jumps and never repeats.
 class ConsoleAtmospherePainter extends CustomPainter {
   final ConsoleAppearance appearance;
-  final Animation<double> phase, opening;
+  final ValueListenable<double> seconds;
   final bool emptyPanel;
   ConsoleAtmospherePainter(
     this.appearance,
-    this.phase,
-    this.opening,
-    Listenable repaint, {
+    this.seconds, {
     this.emptyPanel = false,
-  }) : super(repaint: repaint);
+  }) : super(repaint: seconds);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -44,7 +54,7 @@ class ConsoleAtmospherePainter extends CustomPainter {
         rect,
         Paint()
           ..shader = RadialGradient(
-            center: theme.id == 'fiery'
+            center: theme.id == 'fiery' || theme.id == 'christmas'
                 ? Alignment.bottomCenter
                 : Alignment.topRight,
             radius: 1.1,
@@ -57,179 +67,202 @@ class ConsoleAtmospherePainter extends CustomPainter {
       );
     }
     if (emptyPanel && theme.id == 'void') _blackHole(canvas, size);
-    if (appearance.stars && !theme.solid) _sky(canvas, size, theme);
+    for (final kind in appearance.skies) {
+      _sky(canvas, size, theme, kind);
+    }
     canvas.restore();
   }
 
-  void _sky(Canvas canvas, Size size, ConsoleTheme theme) {
-    final level = appearance.starLevel, t = phase.value * 60;
-    final count = (size.width * size.height / 100000 * _density[level])
+  void _sky(Canvas canvas, Size size, ConsoleTheme theme, SkyKind kind) {
+    final level = appearance.starLevel;
+    final t = seconds.value, strength = .55 + level * .14;
+    if (kind == SkyKind.candle) paintCandleGlow(canvas, size, t, strength);
+    final batch = SpriteBatch(SkySprites.of(theme));
+    if (kind == SkyKind.festive) {
+      paintFairyLights(canvas, size, batch, t, strength);
+    }
+    final share = switch (kind) {
+      SkyKind.data => .6,
+      SkyKind.embers => .8,
+      _ => 1,
+    };
+    final count = (size.width * size.height / 100000 * _density[level] * share)
         .round()
         .clamp(8, _particles.length);
-    final prominence = .55 + level * .14;
-    final w = size.width + 12, h = size.height + 12;
+    final w = size.width + _margin * 2, h = size.height + _margin * 2;
+    // Wind that comes and goes carries the snow sideways.
+    final wind = 38 * math.sin(t * .043) + 23 * math.sin(t * .071 + 2);
     for (var i = 0; i < count; i++) {
       final p = _particles[i];
+      final near = p.bright && p.depth > .62;
+      // Two waves of unequal length, so nothing pulses in an even beat.
+      final sway =
+          .65 * math.sin(t * p.speed * .5 + p.phase) +
+          .35 * math.sin(t * p.speed * .83 + p.phase * 2.3);
       var x = p.x * w, y = p.y * h;
-      final v = p.depth * t;
-      switch (theme.sky) {
-        case SkyKind.snow:
-          y += v * 14;
-          x += math.sin(t * .8 + p.phase) * 6;
+      switch (kind) {
+        case SkyKind.snow || SkyKind.festive:
+          y += t * (9 + 24 * p.depth * p.depth);
+          x += (wind + 9 * sway) * p.depth;
         case SkyKind.embers:
-          y -= v * 16;
-          x += math.sin(t * 1.3 + p.phase) * 8;
+          y -= t * (8 + 22 * p.depth);
+          x += 11 * sway;
         case SkyKind.data:
-          y += v * 22;
+          y += t * (16 + 36 * p.depth * p.depth);
         case SkyKind.streaks:
-          x -= v * 40;
+          x -= t * 40 * p.depth;
+        case SkyKind.candle:
+          y -= t * (3 + 11 * p.depth);
+          x += 13 * sway;
         case SkyKind.glitter when p.tone == 1:
-          y -= v * 7;
-          x += math.sin(t * .9 + p.phase) * 4;
+          y -= t * 7 * p.depth;
+          x += 6 * sway;
         default:
-          x += v * 3.2;
-          y -= v * 1.1;
+          x += t * 3.2 * p.depth;
+          y -= t * 1.1 * p.depth;
       }
-      x = x % w - 6;
-      y = y % h - 6;
+      x = x % w - _margin;
+      y = y % h - _margin;
       if (emptyPanel && theme.id == 'void') {
-        final center = Offset(size.width / 2, size.height / 2),
-            delta = Offset(x, y) - center,
-            radius = delta.distance;
-        if (radius > 9 && radius < 94) {
-          final bend = .2 * (1 - (radius - 9) / 85),
-              cosine = math.cos(bend),
-              sine = math.sin(bend);
-          x = center.dx + delta.dx * cosine - delta.dy * sine;
-          y = center.dy + delta.dx * sine + delta.dy * cosine;
-        }
+        (x, y) = _bend(x, y, size);
       }
-      final twinkle = .55 + .45 * math.sin(t * p.speed + p.phase);
-      final alpha = math.min(
-        1.0,
-        (p.bright ? .95 : .45 + p.depth * .35) * twinkle * prominence,
-      );
-      final color = switch (theme.sky) {
-        SkyKind.rainbow => HSVColor.fromAHSV(
-          1,
-          (x / size.width * 360 + t * 40) % 360,
-          .6,
-          1,
-        ).toColor(),
-        _ =>
-          p.tone == 2
+      final height = (y / size.height).clamp(0.0, 1.0);
+      final shine = strength * (p.bright ? .95 : .45 + p.depth * .35);
+      switch (kind) {
+        case SkyKind.snow || SkyKind.festive:
+          if (near && p.tone == 1) {
+            // A few large flakes turn slowly on their way down.
+            final angle = p.phase + t * .16 * (i.isEven ? 1 : -1);
+            batch.add(
+              SkySprites.flake,
+              x,
+              y,
+              11 + p.size * 3,
+              strength * .5,
+              angle: angle,
+            );
+          } else {
+            batch.add(
+              near ? SkySprites.blurred : SkySprites.dot(SkySprites.white),
+              x,
+              y,
+              near ? 7 + p.size * 4 : 3 + p.depth * p.depth * 8,
+              near ? strength * .22 : shine * (.9 + .1 * sway),
+            );
+          }
+        case SkyKind.embers:
+          // Hot and yellow below, dark red and gone near the top.
+          batch.add(
+            SkySprites.dot(SkySprites.white),
+            x,
+            y,
+            (p.bright ? 6 : 3.4) * p.size,
+            shine *
+                (.78 + .22 * math.sin(t * p.speed * 2.9 + p.phase)) *
+                math.min(1, height * 3),
+            tint: Color.lerp(
+              const Color(0xffff4a1f),
+              const Color(0xffffc75a),
+              height,
+            )!,
+          );
+        case SkyKind.data:
+          batch.add(
+            SkySprites.streak(p.tone % 2),
+            x,
+            y,
+            5 + 3.5 * p.depth,
+            shine,
+          );
+        case SkyKind.streaks:
+          batch.add(
+            SkySprites.streak(p.tone % 2),
+            x,
+            y,
+            5 + 3.5 * p.depth,
+            shine,
+            angle: math.pi / 2,
+          );
+        case SkyKind.candle:
+          // Gold dust is dense and bright near the light below.
+          batch.add(
+            SkySprites.dot(SkySprites.white),
+            x,
+            y,
+            (p.bright ? 5.4 : 3) * p.size,
+            shine * (.66 + .34 * sway) * (.22 + .78 * height * height),
+            tint: p.tone == 0
+                ? const Color(0xffff9f4a)
+                : const Color(0xffffd68a),
+          );
+        case SkyKind.glitter when p.tone == 1:
+          batch.add(
+            SkySprites.heart,
+            x,
+            y,
+            (6.5 + p.size * 4.5) * (p.bright ? 1.5 : 1),
+            shine * (.8 + .2 * sway),
+          );
+        case SkyKind.glitter:
+          batch.add(
+            p.bright ? SkySprites.star(p.tone) : SkySprites.dot(p.tone),
+            x,
+            y,
+            p.bright ? 15 + p.size * 5 : 3.2 * p.size,
+            shine * (.6 + .4 * sway),
+          );
+        case SkyKind.dust:
+          batch.add(
+            SkySprites.dot(p.tone),
+            x,
+            y,
+            (p.bright ? 4.6 : 2.5) * p.size,
+            shine * (.76 + .24 * sway),
+          );
+        case SkyKind.stars || SkyKind.rainbow:
+          final tint = kind == SkyKind.stars
               ? Colors.white
-              : p.tone == 0
-              ? theme.primary
-              : theme.secondary,
-      };
-      final paint = Paint()..color = color.withValues(alpha: alpha);
-      if (theme.sky == SkyKind.data) {
-        canvas.drawRect(Rect.fromLTWH(x, y, 1.5, 3 + p.depth * 4), paint);
-        continue;
-      }
-      if (theme.sky == SkyKind.streaks) {
-        canvas.drawRect(Rect.fromLTWH(x, y, 6 + p.depth * 18, 1), paint);
-        continue;
-      }
-      // Hot pink: every other pink particle is a small floating heart.
-      if (theme.sky == SkyKind.glitter && p.tone == 1) {
-        final h = (2.2 + p.radius * 1.6) * (p.bright ? 1.5 : 1);
-        canvas.drawPath(
-          Path()
-            ..moveTo(x, y + h)
-            ..cubicTo(
-              x - h * 1.6,
-              y - h * .2,
-              x - h * .6,
-              y - h * 1.4,
-              x,
-              y - h * .4,
-            )
-            ..cubicTo(
-              x + h * .6,
-              y - h * 1.4,
-              x + h * 1.6,
-              y - h * .2,
-              x,
-              y + h,
-            ),
-          Paint()..color = theme.primary.withValues(alpha: alpha),
-        );
-        continue;
-      }
-      final r =
-          p.radius *
-          (theme.sky == SkyKind.dust ? .6 : 1) *
-          (p.bright ? 1.3 : .8);
-      if (p.bright) {
-        canvas.drawCircle(
-          Offset(x, y),
-          r * 3.2,
-          Paint()..color = color.withValues(alpha: alpha * .18),
-        );
-      }
-      canvas.drawCircle(Offset(x, y), r, paint);
-      if (p.bright && theme.sky == SkyKind.glitter) {
-        final s = 2 + p.radius * 2 * twinkle;
-        final line = Paint()
-          ..color = color.withValues(alpha: alpha * .8)
-          ..strokeWidth = 1;
-        canvas.drawLine(Offset(x - s, y), Offset(x + s, y), line);
-        canvas.drawLine(Offset(x, y - s), Offset(x, y + s), line);
+              : HSVColor.fromAHSV(
+                  1,
+                  (x / size.width * 300 + t * 14) % 360,
+                  .55,
+                  1,
+                ).toColor();
+          final tone = kind == SkyKind.stars ? p.tone : SkySprites.white;
+          batch.add(
+            near ? SkySprites.star(tone) : SkySprites.dot(tone),
+            x,
+            y,
+            near ? 20 + p.depth * 13 : 2.2 + p.depth * p.depth * 5.4,
+            strength * (near ? .95 : .28 + p.depth * .6) * (.86 + .14 * sway),
+            tint: tint,
+          );
       }
     }
-    // A shooting star crosses starry skies every so often.
-    if ([
+    batch.draw(canvas);
+    if (level > 1 &&
+        const {
           SkyKind.stars,
           SkyKind.dust,
           SkyKind.glitter,
           SkyKind.rainbow,
-        ].contains(theme.sky) &&
-        level > 1) {
-      final age = t % 11;
-      if (age < .9) {
-        final seed = (t / 11).floor();
-        final random = math.Random(seed);
-        final sx = random.nextDouble() * size.width * .6;
-        final sy = random.nextDouble() * size.height * .4;
-        final angle = (20 + random.nextDouble() * 15) * math.pi / 180,
-            speed = 220 + random.nextDouble() * 100;
-        final direction = Offset(math.cos(angle), math.sin(angle));
-        final head = Offset(sx, sy) + direction * (speed * age);
-        final tail = head - direction * 80;
-        final fade = 1 - age / .9;
-        canvas.drawLine(
-          tail,
-          head,
-          Paint()
-            ..strokeWidth = 2.2
-            ..strokeCap = StrokeCap.round
-            ..shader = ui.Gradient.linear(
-              tail,
-              head,
-              [
-                Colors.transparent,
-                theme.primary.withValues(alpha: .68 * fade),
-                Colors.white.withValues(alpha: fade),
-              ],
-              const [0, .68, 1],
-            ),
-        );
-        canvas.drawCircle(
-          head,
-          5,
-          Paint()
-            ..color = theme.primary.withValues(alpha: .55 * fade)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
-        );
-        canvas.drawCircle(
-          head,
-          2.4,
-          Paint()..color = Colors.white.withValues(alpha: fade),
-        );
-      }
+        }.contains(kind)) {
+      final star = shootingStarAt(t, size);
+      if (star != null) paintShootingStar(canvas, star, theme.primary);
     }
+  }
+
+  /// Void's empty panel bends the sky around its middle.
+  (double, double) _bend(double x, double y, Size size) {
+    final center = size.center(Offset.zero), delta = Offset(x, y) - center;
+    final radius = delta.distance;
+    if (radius <= 9 || radius >= 94) return (x, y);
+    final angle = .2 * (1 - (radius - 9) / 85);
+    final cosine = math.cos(angle), sine = math.sin(angle);
+    return (
+      center.dx + delta.dx * cosine - delta.dy * sine,
+      center.dy + delta.dx * sine + delta.dy * cosine,
+    );
   }
 
   void _blackHole(Canvas canvas, Size size) {
@@ -252,5 +285,7 @@ class ConsoleAtmospherePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(ConsoleAtmospherePainter old) =>
-      old.appearance != appearance || old.emptyPanel != emptyPanel;
+      old.appearance != appearance ||
+      old.seconds != seconds ||
+      old.emptyPanel != emptyPanel;
 }

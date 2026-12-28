@@ -40,6 +40,7 @@ import { lighting } from './ui/lighting.js';
 import { selectHold } from './ui/select-hold.js';
 import { startupNotices, pendingCliUpdates } from './ui/startup-notices.js';
 import { applyTheme, ensureBackdropSky } from './ui/theme-sync.js';
+import { wallpaper } from './ui/wallpaper.js';
 import { formSubmitter } from './ui/form-submit.js';
 import { ignoreBusyPresses, setBusy } from './ui/busy.js';
 import { isOpenConsole, isReady, gridSize, gridCapacity, coveredSlots, openPanel, resizeHandles } from './console/panels.js';
@@ -104,7 +105,7 @@ const previews = chatPreviews({ call, getState, escape, icon, toast, openPicture
 const goals = goalsUi({ call, getState, escape, icon, toast, openPicture: (id, ids) => workbench.openResult(id, ids), focusConsole: id => focusTerminal(id) });
 mountShell($('#app'), { consoleProviders, providerName });
 const submitForm = formSubmitter(toast);
-const lights = lighting();
+const lights = lighting(), background = wallpaper({ call });
 const notices = startupNotices(getState, { call, toast, openAgents: () => {
   navigatePage('agent-settings');
   requestAnimationFrame(() => (document.querySelector('[data-agent-update]') || document.querySelector('[data-agent-check-updates]'))?.focus({ preventScroll: true }));
@@ -164,7 +165,7 @@ const grid = consoleGrid({
 });
 const usage = usagePage({ getState, call, toast, providerName, renderPage, openNewAccount: provider => accounts.openNewAccount(provider), openProvider: provider => openNew(undefined, { provider, name: '' }) });
 const tools = toolsPage({ getState, receiveState: receive, call, toast, getPage, renderPage, navigate: navigatePage, imageGenerator: () => imageGenerator, submitForm });
-const settings = settingsPage({ getState, getPage, call, toast, providerName, consoleProviders, appearance, accounts, tools, submitForm,
+const settings = settingsPage({ getState, getPage, call, toast, providerName, consoleProviders, appearance, wallpaper: background, accounts, tools, submitForm, renderPage,
   panels: { remoteHosts: () => remoteHosts, phone: () => phone, updates: () => updates } });
 
 function renderPage() {
@@ -268,7 +269,7 @@ function receive(next, knownSlices) {
   const changedSlices = store.setLegacy(next, knownSlices);
   state = next;
   notices.render();
-  if (!knownSlices || knownSlices.includes('preferences')) applyTheme(state, { settingsOpen: isSettingsPage(view.page), appearance, lightingChanged: lights.changed });
+  if (!knownSlices || knownSlices.includes('preferences')) applyTheme(state, { settingsOpen: isSettingsPage(view.page), appearance, wallpaper: background, lightingChanged: lights.changed });
   // Only F11 fullscreen hides the title bar; expanding a console keeps it.
   if (document.body.classList.contains('is-fullscreen') && state.mode !== 'fullscreen') bareFullscreen = false;
   document.body.classList.toggle('is-fullscreen', state.mode === 'fullscreen');

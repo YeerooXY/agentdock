@@ -100,10 +100,20 @@ void main() {
         lightingSpeed: 'fast',
         ambientMotion: false,
         openingAnimations: false,
+        festive: true,
+        background: 'own',
+        picture: OwnPicture(
+          'background-1.jpg',
+          width: 1200,
+          height: 800,
+          light: .35,
+          blur: .2,
+          x: .25,
+        ),
       );
       await store.save(a);
       final restored = await store.load();
-      expect(restored.encode(), a.encode());
+      expect(restored, a);
       for (final bad in ['not json', '[]', '{"theme":5,"stars":"false"}']) {
         expect(
           ConsoleAppearance.decode(bad).encode(),
@@ -114,6 +124,19 @@ void main() {
         ConsoleAppearance.decode('{"theme":"removed"}').themeId,
         'classic',
       );
+      // Saved by preview 75 and older, where the picture was a switch.
+      expect(ConsoleAppearance.decode('{"textures":false}').background, 'none');
+      expect(ConsoleAppearance.decode('{"textures":true}').background, 'theme');
+      // Without its file there is no own picture to show.
+      for (final file in ['../secret.jpg', '', 5]) {
+        final read = ConsoleAppearance.decode(
+          jsonEncode({
+            'background': 'own',
+            'picture': {'file': file, 'width': 5, 'height': 5},
+          }),
+        );
+        expect((read.background, read.picture), ('theme', null));
+      }
     },
   );
 
@@ -143,7 +166,7 @@ void main() {
   testWidgets(
     'existing consoles do not replay when mounted, revisited or rethemed',
     (tester) async {
-      expect(ConsoleTheme.all.map((t) => t.opening).toSet().length, 11);
+      expect(ConsoleTheme.all.map((t) => t.opening).toSet().length, 12);
       const a = ConsoleAppearance(ambientMotion: false);
       await tester.pumpWidget(surface(a));
       expect(openingPainter(tester).opening.value, 1);
@@ -484,26 +507,26 @@ void main() {
     (tester) async {
       const a = ConsoleAppearance();
       await tester.pumpWidget(surface(a));
+      final start = atmosphere(tester).seconds.value;
       await tester.pump(const Duration(milliseconds: 200));
-      final moving = atmosphere(tester).phase.value;
-      expect(moving, greaterThan(0));
+      expect(atmosphere(tester).seconds.value, greaterThan(start));
       await tester.pumpWidget(surface(a, reduced: true));
-      final frozen = atmosphere(tester).phase.value;
+      final frozen = atmosphere(tester).seconds.value;
       await tester.pump(const Duration(seconds: 1));
-      expect(atmosphere(tester).phase.value, frozen);
-      expect(atmosphere(tester).opening.value, 1);
+      expect(atmosphere(tester).seconds.value, frozen);
+      expect(openingPainter(tester).opening.value, 1);
       expect(atmosphere(tester).appearance.stars, isTrue);
       await tester.pumpWidget(surface(a));
       await tester.pump(const Duration(milliseconds: 200));
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      final paused = atmosphere(tester).phase.value;
+      final paused = atmosphere(tester).seconds.value;
       await tester.pump(const Duration(seconds: 1));
-      expect(atmosphere(tester).phase.value, paused);
+      expect(atmosphere(tester).seconds.value, paused);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpWidget(surface(a, enabled: false));
-      final hidden = atmosphere(tester).phase.value;
+      final hidden = atmosphere(tester).seconds.value;
       await tester.pump(const Duration(seconds: 1));
-      expect(atmosphere(tester).phase.value, hidden);
+      expect(atmosphere(tester).seconds.value, hidden);
       await tester.pumpWidget(const SizedBox());
       expect(tester.takeException(), isNull);
     },

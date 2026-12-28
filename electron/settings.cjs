@@ -3,6 +3,7 @@ const { normalizeKnowledgeMode, normalizeKnowledgeWorker } = require('./knowledg
 const { normalizeSkillAuto } = require('./skill-policy.cjs');
 const { normalizeDispatcher } = require('./message-dispatcher.cjs');
 const { defaults: routingDefaults, migrateRouting, validateRouting } = require('./task-routing.cjs');
+const { normalizeOwnPicture } = require('./own-picture.mjs');
 
 function initialSettings(saved, folder, capabilities) {
   // Normalize saved routing before validation so older settings retain their
@@ -17,7 +18,7 @@ function initialSettings(saved, folder, capabilities) {
   try { skillAuto = normalizeSkillAuto(saved.skillAuto || {}, { recover: true }); } catch { skillAuto = {}; }
   const defaults = {
     autoResolveTasks: true, autoApproveSmallPlans: false, planSteps: 'auto', notifications: true, restoreConsoles: true, confirmConsoleEnd: true, keepAwakeWhileWorking: true, suggestProjects: true, delegationPanels: true, phonePreviews: true,
-    agentPermissions: 'default', codexScrollback: true, sidebarCollapsed: false, trimStyle: 'classic', trimWidth: 1, lighting: 'static', lightingSpeed: 'normal', starDensity: 2, ambientMotion: true, launchEffect: true, cursorBlink: false,
+    agentPermissions: 'default', codexScrollback: true, sidebarCollapsed: false, trimStyle: 'classic', trimWidth: 1, lighting: 'static', lightingSpeed: 'normal', starDensity: 2, ambientMotion: true, festiveEffects: false, launchEffect: true, cursorBlink: false,
     slotNames: {}, slotTrims: {}, rates: {}, grid: { columns: 3, rows: 3 },
     // Pixels. Workspaces from before this setting keep the size their consoles had.
     consoleTextSize: Object.keys(saved).length ? 21 : 13,
@@ -35,6 +36,9 @@ function initialSettings(saved, folder, capabilities) {
     // One theme now colors the whole window. A saved RGB accent becomes the
     // RGB theme when the consoles still used the default theme.
     trimStyle: saved.accentStyle === 'rgb' && (!saved.trimStyle || saved.trimStyle === 'classic') ? 'gamer' : saved.trimStyle || 'classic',
+    // Theme pictures were an on/off switch before a picture of one's own could take their place.
+    background: ['theme', 'own', 'none'].includes(saved.background) ? saved.background : saved.themeTextures === false ? 'none' : 'theme',
+    ownPicture: normalizeOwnPicture(saved.ownPicture), themeTextures: undefined,
     accentStyle: undefined, panelStars: undefined,
     // Automatic account switching was removed; drop its saved keys.
     accountSwitchThreshold: undefined, autoSwitchAccounts: undefined,

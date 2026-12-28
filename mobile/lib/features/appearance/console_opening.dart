@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../console_theme.dart';
+import 'candle_opening.dart';
 import 'console_geometry.dart';
 import 'effect_contract.dart';
 
@@ -52,6 +53,8 @@ class ConsoleOpeningPainter extends CustomPainter {
           _glitch(canvas, s, t);
         case ConsoleOpening.spectrum:
           _spectrumBurst(canvas, s, t, seconds);
+        case ConsoleOpening.candle:
+          paintCandleOpening(canvas, s, t, theme);
       }
     }
     if (reaction.value < 1 && reactionKind != null) {

@@ -8,8 +8,8 @@ const fs = require('node:fs'), path = require('node:path'), http = require('node
 const root = path.resolve(__dirname, '..'), dist = path.join(root, 'dist');
 const fixture = path.join(root, 'artifacts/console-layout/fixture.json');
 const out = path.resolve(process.env.PADDOCK_EFFECTS_OUT || path.join(root, '.build/codex-prompt-runs/2026-10-24/4/verification/appearance-effects'));
-const themes = ['classic', 'hot-pink', 'blue', 'violet', 'void', 'redline', 'cyber', 'icy', 'fiery', 'gamer', 'normal'];
-const openings = { classic: 'bloom', 'hot-pink': 'neon', blue: 'lightning', violet: 'portal', void: 'implode', redline: 'redline', cyber: 'glitch', icy: 'frost', fiery: 'explosion', gamer: 'spectrum', normal: 'soft' };
+const themes = ['classic', 'christmas', 'hot-pink', 'blue', 'violet', 'void', 'redline', 'cyber', 'icy', 'fiery', 'gamer', 'normal'];
+const openings = { classic: 'bloom', christmas: 'candle', 'hot-pink': 'neon', blue: 'lightning', violet: 'portal', void: 'implode', redline: 'redline', cyber: 'glitch', icy: 'frost', fiery: 'explosion', gamer: 'spectrum', normal: 'soft' };
 const allProfiles = [
   { id: 'windows-chromium', engine: chromium, viewport: { width: 1440, height: 900 } },
   { id: 'mac-webkit', engine: webkit, viewport: { width: 1440, height: 900 } },

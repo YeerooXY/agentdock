@@ -172,14 +172,14 @@ async function checkMovingBackground(page, capture) {
   const measurements = [], issues = [];
   const check = (ok, message, data) => { measurements.push({ message, passed: !!ok, ...data }); if (!ok) issues.push(message); };
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await changeControls(page, { trimStyle: 'blue', starDensity: 1, ambientMotion: true, lighting: 'wave', cursorBlink: false, themeTextures: true, launchEffect: true });
+  await changeControls(page, { trimStyle: 'blue', starDensity: 1, ambientMotion: true, lighting: 'wave', cursorBlink: false, background: 'theme', launchEffect: true });
   await page.clock.runFor(96);
   const initial = await skySnapshot(page);
   await page.clock.runFor(2400);
   let before = await skySnapshot(page);
   check(displacement(initial, before) > 1, 'The initial sky has actually moved before updates', { displacement: displacement(initial, before) });
   await capture('motion-before-settings');
-  for (const setting of [{ cursorBlink: true }, { themeTextures: false }, { launchEffect: false }, { notifications: false }]) {
+  for (const setting of [{ cursorBlink: true }, { background: 'none' }, { launchEffect: false }, { notifications: false }]) {
     before = await skySnapshot(page); await changeControls(page, setting);
     let after = await skySnapshot(page);
     check(before.pixelHash === after.pixelHash && after.frame === 'blue' && after.sameNodes, 'Unrelated update preserves the moving sky and selected theme: ' + Object.keys(setting)[0]);
@@ -231,7 +231,7 @@ async function checkMovingBackground(page, capture) {
   resumed = await skySnapshot(page);
   check(displacement(after, resumed) < 1 && resumed.particles.every((p, i) => Math.abs(p.alpha - after.particles[i].alpha) < .12), 'Removing reduced motion resumes smoothly');
   // CSS animations use the real document timeline, independently of the mocked RAF clock.
-  await changeControls(page, { themeTextures: true });
+  await changeControls(page, { background: 'theme' });
   const lighting = () => page.evaluate(() => document.getAnimations().filter(a => /^light-/.test(a.animationName || '')).map(a => ({ name: a.animationName, time: a.currentTime, progress: a.effect.getComputedTiming().progress, playState: a.playState })));
   for (const effect of ['wave', 'breathe', 'spectrum']) {
     await changeControls(page, { lighting: effect, lightingSpeed: 'normal' }); await page.clock.runFor(48); await page.waitForTimeout(360);
@@ -281,7 +281,7 @@ async function checkThemeIsolation(page, capture, audit) {
   });
   const namedEqual = (a, b) => Object.keys(a).filter(id => !['gamer', 'default'].includes(id)).every(id => JSON.stringify(a[id]) === JSON.stringify(b[id]));
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await updateSettings(page, { trimStyle: 'classic', starDensity: 1, ambientMotion: true, themeTextures: true, lighting: 'wave', slotTrims: { 1: 'blue', 2: 'fiery' } });
+  await updateSettings(page, { trimStyle: 'classic', starDensity: 1, ambientMotion: true, background: 'theme', lighting: 'wave', slotTrims: { 1: 'blue', 2: 'fiery' } });
   await page.clock.runFor(48);
   const original = await colors();
   await page.locator('.theme-choice[data-frame=gamer]').click(); await page.clock.runFor(48);

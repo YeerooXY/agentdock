@@ -70,6 +70,8 @@ Models and effort levels come from the PC. The PC opens the saved conversation a
 
 This works for Claude Code, Codex and Antigravity. Antigravity has one signed-in account at a time, so its chats change the model but not the account. With a PC before 0.6.0-preview.72 the button opens Antigravity's own list in the terminal instead.
 
+Antigravity counts its Gemini models apart from its Claude and GPT models. The list shows above each group what is left of it. When the models of a chat are used up, the console says **Limit reached** and the card above the message box offers **Choose another model**. This needs 0.6.0-preview.76 on the PC and the phone.
+
 ## Tap to choose in CLI dialogs
 
 When Claude or Codex shows a choice dialog (a question, a permission request, a trust prompt, a settings menu), a panel above the message box lists its options. Tap one: Paddock moves the CLI's own selector there one row at a time, waits for the screen to confirm each move, then presses Enter. **Cancel dialog** sends Esc. Showing the panel sends nothing, and Paddock never picks an option for you.
@@ -102,7 +104,7 @@ Each action sends one input to the original console. Controls stop after switchi
 
 Usage shows remaining allowance separately for each account window, with provider icons/colors, reset times and refresh. Missing values remain Unknown and stale readings stay marked. Once the account of a console has 10% or less left, a card above the message box offers **Switch to** another account and **Use another agent**. It can be closed and comes back when the account is used up. A reset time alone never refills the meter. Claude supplies subscription usage through its status-line callback, normally after a response; signing in alone does not produce usage percentages. API amounts remain estimated spending.
 
-**Usage** shows account allowances and API estimates. The PC at the top of **Settings** opens the computers and the phone's name. **Settings → Notifications → Stay connected** turns on alerts and shows a permanent Android notification. Power saving can delay them. **Settings → Appearance** controls text size. Tools, Models, Saved keys and Instructions show the selected PC's configuration; edit those settings on the PC. Key values and connection bindings stay on the PC. [Android setup](android-setup.md).
+**Usage** shows account allowances and API estimates. The PC at the top of **Settings** opens the computers and the phone's name. **Settings → Notifications → Stay connected** turns on alerts and shows a permanent Android notification. Power saving can delay them. **Settings → Appearance** has the text size, the themes and the background: the one of the theme, a picture of yours or none. **Adjust picture** changes its brightness, contrast, color, blur and the part you see. The picture stays on the phone. Tools, Models, Saved keys and Instructions show the selected PC's configuration; edit those settings on the PC. Key values and connection bindings stay on the PC. [Android setup](android-setup.md).
 
 ## Verification
 

@@ -9,6 +9,7 @@ const { validateExplorerWidth } = require('./domain.cjs');
 const { findClaude, nativeCodex } = require('./adapters.cjs');
 const { findGit } = require('./git-program.cjs');
 const { validateConsoleDefaults } = require('./sessions.cjs');
+const { normalizeOwnPicture } = require('./own-picture.mjs');
 const { NO_VALUE } = require('./command-result.cjs');
 
 function desktopSettingsCommands(h) {
@@ -133,7 +134,20 @@ function desktopSettingsCommands(h) {
         next.starDensity = level;
       }
       if (typeof payload?.ambientMotion === 'boolean') next.ambientMotion = payload.ambientMotion;
-      if (typeof payload?.themeTextures === 'boolean') next.themeTextures = payload.themeTextures;
+      if (typeof payload?.festiveEffects === 'boolean') {
+        next.festiveEffects = payload.festiveEffects;
+        // Snow is part of the sky, so it brings the sky back.
+        if (next.festiveEffects && next.starDensity === 0) next.starDensity = 2;
+      }
+      if (payload?.background !== undefined) {
+        if (!['theme', 'own', 'none'].includes(payload.background)) throw new Error('Choose the theme, your picture or no background.');
+        next.background = payload.background;
+      }
+      if (payload?.ownPicture !== undefined) {
+        const { file, width, height } = settings.ownPicture || {};
+        next.ownPicture = normalizeOwnPicture({ ...settings.ownPicture, ...payload.ownPicture, file, width, height });
+        if (!next.ownPicture) throw new Error('Choose a picture first.');
+      }
       if (typeof payload?.launchEffect === 'boolean') next.launchEffect = payload.launchEffect;
       if (payload?.trimStyle !== undefined) {
         if (!frameStyles.includes(payload.trimStyle)) throw new Error('Choose an available console trim.');

@@ -189,7 +189,7 @@ body[data-platform=darwin] #dashboard .titlebar { padding-left:84px }
 /* Settings: the theme texture behind the same dark veil the pages use, and a header
    that sits on it instead of a flat strip. */
 #dashboard .settings-backdrop { background:linear-gradient(rgb(3 5 10 / .84),rgb(3 5 10 / .84)),var(--theme-texture,none) center / cover no-repeat,var(--window-black,#07080c) }
-body[data-textures=off] #dashboard .settings-backdrop { background:var(--window-black,#07080c) }
+body[data-background=none] #dashboard .settings-backdrop { background:var(--window-black,#07080c) }
 #dashboard .settings-overlay,#dashboard .settings-header { background:transparent }
 /* Project suggestion: a slim bar on the frame, aligned with the panels below it. */
 #project-suggestion:not([hidden]) { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 8px 8px; padding:10px 12px 10px 16px; border-radius:12px; background:var(--frame-panel) }

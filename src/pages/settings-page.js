@@ -8,14 +8,24 @@ import { frameStyles as themeChoices, lightingStyles, starLevels } from '../cons
 import { icon } from '../ui/icons.js';
 import { pageHeading } from '../ui/format.js';
 import { setBusy } from '../ui/busy.js';
-import { starLevel } from '../ui/theme-sync.js';
 import { gridSize } from '../console/panels.js';
 
 // Panels created after this controller are read through getters: remoteHosts, phone, updates.
-export function settingsPage({ getState, getPage, call, toast, providerName, consoleProviders, appearance, accounts, tools, panels, submitForm }) {
+export function settingsPage({ getState, getPage, call, toast, providerName, consoleProviders, appearance, wallpaper, accounts, tools, panels, submitForm, renderPage }) {
   const $ = selector => document.querySelector(selector);
   let focusGridCell = null, focusAgentId = null;
+  // The background has its own file, so that the app starts with less. It is read once the app has nothing to do.
+  let background = null, loading = null;
+  const loadBackground = () => loading ||= import('./background-settings.js').then(module => {
+    background = module.backgroundSettings({ getState, call, toast, wallpaper, renderPage });
+    if ($('.background-settings')) renderPage();
+  }).catch(() => { loading = null; });
+  requestIdleCallback(loadBackground);
 
+  function backgroundWaits() {
+    loadBackground();
+    return '<section class="surface background-settings"><h2>Background</h2><span class="spinner" role="status" aria-label="Loading"></span></section>';
+  }
   function launchDefaults() {
     const state = getState(), defaults = state.settings.consoleDefaults;
     return `<form id="console-defaults-form" class="surface"><h2>Console defaults</h2><p class="field-hint">Used when you click +. Right-click + to choose something else.</p><div class="form-pair"><label>Agent or shell<select name="provider">${consoleProviders().map(provider => `<option value="${provider}" ${defaults.provider === provider ? 'selected' : ''}>${providerName(provider)}</option>`).join('')}</select></label><label id="default-permissions">Permissions<select name="permissions" data-setting="agentPermissions"><option value="unrestricted" ${state.settings.agentPermissions === 'unrestricted' ? 'selected' : ''}>Unrestricted</option><option value="default" ${state.settings.agentPermissions !== 'unrestricted' ? 'selected' : ''}>Agent defaults</option></select></label></div><label>Startup folder<div class="folder-input"><input name="cwd" required value="${escape(defaults.cwd)}"><button type="button" data-action="pick-folder" aria-label="Choose startup folder">${icon('folder')}</button></div></label><label>Name <span class="optional">optional</span><input name="name" maxlength="64" value="${escape(defaults.name)}" placeholder="Uses the folder name"></label><label id="default-command">Custom command<textarea name="command" rows="3" maxlength="4000" spellcheck="false" placeholder="The command to run">${escape(defaults.command)}</textarea></label><p id="default-provider-hint" class="field-hint"></p><p class="form-error" role="alert"></p><button type="submit" class="primary">Save defaults</button></form>`;
@@ -74,21 +84,16 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
   function appearanceSettings() {
     const state = getState();
     const options = (choices, selected) => choices.map(([value, label]) => `<option value="${value}" ${selected === value ? 'selected' : ''}></option>`.replace('></option>', `>${label}</option>`)).join('');
-    const theme = state.settings.trimStyle || 'classic', stars = starLevel(state.settings);
+    const theme = state.settings.trimStyle || 'classic';
     return `<section class="surface"><h2>Theme</h2><p class="field-hint">Colors the sidebar, buttons, settings and every console. Each console can still use its own theme: click the color dot in its header.</p>
     <fieldset class="theme-choices"><legend class="sr-only">Theme</legend>${themeChoices.map(([id, label]) => `<label class="theme-choice" data-frame="${id}"><input type="radio" name="theme" data-setting="trimStyle" value="${id}" ${id === theme ? 'checked' : ''}><span class="theme-chip" aria-hidden="true"></span><strong>${label}</strong></label>`).join('')}</fieldset>
     <div class="settings-theme-preview">${appearance.preview(theme)}</div></section>
+  ${background ? background.render() : backgroundWaits()}
   <section class="surface"><h2>Lighting</h2>
     <label>Effect<select data-setting="lighting">${options(lightingStyles, state.settings.lighting || 'static')}</select></label>
     <p class="field-hint">Wave sends one color wave across every console and the sidebar edge. Reactive lights a console when you type in it or it prints output.</p>
     <label>Speed<select data-setting="lightingSpeed">${options([['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']], state.settings.lightingSpeed || 'normal')}</select></label>
     <label>Trim width<select data-setting="trimWidth">${options([1, 2, 3, 4, 6].map(value => [String(value), `${value} px`]), String(state.settings.trimWidth || 1))}</select></label>
-  </section>
-  <section class="surface"><h2>Sky</h2>
-    <label class="star-scale">Stars <output id="star-level-name">${starLevels[stars]}</output><input type="range" min="0" max="4" step="1" value="${stars}" data-setting="starDensity" aria-valuetext="${starLevels[stars]}"></label>
-    <p class="field-hint">More stars are brighter. Arctic shows snow, Inferno embers and Cyber falling data. Console apps can cover them with their own backgrounds.</p>
-    <label class="toggle-row"><span><strong>Theme textures</strong><small>Painted backgrounds behind each console, such as frost for Arctic and lava for Inferno.</small></span><input type="checkbox" data-setting="themeTextures" ${state.settings.themeTextures !== false ? 'checked' : ''}></label>
-    <label class="toggle-row"><span><strong>Ambient motion</strong><small>Drifting stars, shooting stars and lighting effects.</small></span><input type="checkbox" data-setting="ambientMotion" ${state.settings.ambientMotion !== false ? 'checked' : ''}></label>
   </section>
   <section class="surface"><h2>Consoles</h2>
     <label>Text size<select data-setting="consoleTextSize">${options([11, 12, 13, 14, 16, 18, 21].map(value => [String(value), `${value} px`]), String(state.settings.consoleTextSize || 21))}</select></label>
@@ -141,6 +146,7 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
     $('#default-provider-hint').textContent = provider === 'claude' ? state.capabilities.claude ? 'Claude Code, ' + state.capabilities.claudeLocation : 'Claude Code was not found.' : provider === 'custom' ? 'Shared files: {instructions} and {mcp_config}.' : '';
   }
   function mount() {
+    background?.mount();
     if (getPage() === 'console-settings') {
       launchDefaultsFields();
       if (focusGridCell && document.activeElement === document.body) {
@@ -201,8 +207,17 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
       const checkbox = input.type === 'checkbox', key = input.dataset.setting;
       const previous = getState().settings[key] ?? (checkbox ? !input.checked : input.value);
       setBusy(input);
-      try { await call('settings', { [key]: checkbox ? input.checked : input.value }); }
-      catch (error) { if (checkbox) input.checked = previous; else input.value = previous; toast(error.message, true); }
+      try {
+        await call('settings', { [key]: checkbox ? input.checked : input.value });
+        // The choice of a background shows its own controls, and snow brings back the stars.
+        if (input.closest('.background-settings')) renderPage();
+      }
+      catch (error) {
+        if (checkbox) input.checked = previous;
+        else if (input.type === 'radio') { const before = $(`[data-setting="${key}"][value="${CSS.escape(previous)}"]`); if (before) before.checked = true; }
+        else input.value = previous;
+        toast(error.message, true);
+      }
       finally { setBusy(input, false); }
     }
   });
@@ -212,6 +227,7 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
   });
 
   function click(button) {
+    if (background?.click(button)) return true;
     if (button.matches('#grid-form .matrix-cell')) {
       const columns = Math.max(2, Number(button.dataset.gridCol)), rows = Math.max(2, Number(button.dataset.gridRow));
       focusGridCell = { col: columns, row: rows };

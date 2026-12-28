@@ -28,6 +28,8 @@ Every screen below was drawn with invented data (`scripts/fixtures/busy-state.cj
 | Android | Chromium, 360 x 740 and 740 x 360 | Emulated |
 | iPhone | WebKit, iPhone 13 | Emulated |
 
+Backgrounds were drawn on 28 December 2026 by `scripts/background-visual-check.cjs` at 1600 x 950, 1280 x 720, 2000 x 1200 and 720 x 520: the Christmas theme in a grid, in one large console, on the other pages and with the stars off; Christmas effects on every theme; a picture of one's own before it is chosen, a file that is no picture, the editor, a damaged file and the picture behind the consoles. The check uses the mouse, the arrow keys, Enter and Space, looks at the focus after every step, and measures that the picture stays in place when consoles move, grow or scroll. With less motion the sky stands still. axe found nothing new in the themes Christmas, Paddock and Redline. A console whose limit is used up and its account menu were drawn at 1280 x 720, 1920 x 1080 and 720 x 520.
+
 The Mac and phone profiles test the markup in other engines and sizes. Paddock itself runs in Chromium on every computer, and the phone has its own app.
 
 | Check | What it looks for | Result |
@@ -53,8 +55,15 @@ Known hints that were left: the console grid has many controls on one screen. Re
 - GitHub's Windows machine ran the setup file, started the installed Paddock and removed it.
 - A restart from preview 65 into this version was rehearsed with test data, also with a version that does not start. Preview 65 came back and read the data.
 
+- 28 December 2026: `scripts/appearance-persistence-check.cjs` chose a picture in the real app on an invisible desktop. It was there again after a restart, and Remove deleted its file.
+- 28 December 2026: with nine consoles at 1920 x 1080 the Christmas theme takes 16% of the window's main thread and its effects 23%. The blue theme takes 12%.
+
 ## The Android app
 
+- 28 December 2026: Appearance has the background and the page of the own picture. `mobile/test/console_background_visual_test.dart` draws every theme, the Christmas effects, the page and its editor at 384 x 832, 320 x 568, 360 x 740 with text twice as large and 780 x 360. `scripts/phone-background-check.cjs` used the release build on an emulator with Android 15: the Christmas theme in a console, a photo from Android's picker, dragging it, a restart of the app and Remove.
+- 28 December 2026: the same release build passed `scripts/phone-settings-check.cjs` and `scripts/phone-emulator-check.cjs`. Icons and pictures in the colors of the theme change with it while their page is open (`mobile/test/theme_change_test.dart`).
+- 28 December 2026: the background was recorded on that emulator for 72 seconds in the themes Paddock and Christmas with effects. It showed 59 pictures a second and never started over: the largest step between two pictures was a sixth (Paddock) and half (Christmas, after a pause of 0.2 s) of what a restart of the sky would change. `mobile/test/console_background_test.dart` compares them after minutes and hours in every theme.
+- 28 December 2026: the Model list puts the models of Antigravity in two groups with what is left of each. Drawn at 360 x 780, with 1.5 times larger text at 320 x 700, at 780 x 360 and on a tablet.
 - 28 December 2026: all consoles, the console menu, tasks, questions, the limit notice, links, notes on code, image jobs, plans, documentation and previews place their buttons in one shared row (`mobile/lib/action_row.dart`): equal widths in one line, or the main one above the others. The filter of all consoles is one bar with the number of consoles in each state. Workers stand below the console that started them, with a robot on their logo. Drawn at 360 x 740, with 1.4 times larger text and at 780 x 360. `mobile/test/action_row_test.dart` and `mobile/test/console_overview_test.dart` cover widths, wrapping, 320 px with text twice as large, and workers without a known console.
 - 28 December 2026: the nine pages behind Settings got a picture at the top, and App update shows what is new. `mobile/test/settings_visual_test.dart` draws them in five profiles.
 - 28 December 2026: `/` in the message box opens the agent's commands above it. Drawn at 360 x 780 with the keyboard, with 1.5 times larger text at 320 x 700, and at 780 x 360 with and without the keyboard.
@@ -71,6 +80,8 @@ Known hints that were left: the console grid has many controls on one screen. Re
 
 ## Not checked
 
+- Backgrounds on a real phone: smoothness, battery and the photo picker of its maker. On a Mac and on Linux: a picture of one's own in the real app.
+- The used-up limit of Antigravity in the running program with this version. Its menu and its log were recorded from a real limit on 28 December 2026 and are played back in `tests/antigravity-limits.test.cjs` and `tests/antigravity-model.test.cjs`.
 - The model button on a real phone. The box and the list were checked in pictures at phone size, with large text and on its side. For Antigravity 1.6.4 the PC changed the model of a real chat twice, with an unsent draft; an answer of the new model was not seen, because the allowance was used up.
 - The faster reconnect and the list of phones on a real phone. On the emulator the app connected 0.8 s after it was opened, and about 0.7 s after a pause of 3.5 s in the network ended; before it took up to 4.4 s more. A second phone was only simulated in tests.
 - Names that agents give their chats, on an emulator or a real phone. The installed Claude Code set one in the real desktop app; other agents and a real local model were not tried.
@@ -81,4 +92,4 @@ Known hints that were left: the console grid has many controls on one screen. Re
 
 ## Outdated scripts
 
-These older picture checks expect screens that changed before 0.6.0-preview.66 and fail there as well: `account-switching`, `appearance-effects`, `code-panel`, `delegation`, `fullscreen-titlebar`, `interface`, `mobile-visual`, `settings-space`, `ssh`, `theme-visual`, `tools-keys-shots`, `tools-visual`, `trim-visual`, `usage-recovery`, `usage-rows`, `usage-sky-preservation` and `usage-subscriptions`. `themed-backgrounds-visual` and `workspace-review` need a data file that no script creates any more.
+These older picture checks expect screens that changed before 0.6.0-preview.66 and fail there as well: `account-switching`, `appearance-effects`, `code-panel`, `delegation`, `fullscreen-titlebar`, `interface`, `mobile-visual`, `settings-space`, `ssh`, `theme-visual`, `tools-keys-shots`, `tools-visual`, `trim-visual`, `usage-recovery`, `usage-rows`, `usage-sky-preservation` and `usage-subscriptions`. `settings-theme-live` fails in preview 75 as well, and `release-check/walk` stops because item 2.6 of the inventory has no entry. `themed-backgrounds-visual` and `workspace-review` need a data file that no script creates any more.

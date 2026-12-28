@@ -1,0 +1,20 @@
+/* Christmas: candle gold and wine red. The painted picture has its ornaments and
+   candles at the sides, so consoles that are taller than wide get a tall one. */
+[data-frame=christmas] {
+  --theme-surface:#12060a; --theme-header:rgb(37 12 19 / .94); --theme-text:#fff1e6; --theme-muted:#cdb3a6;
+  --frame-border:linear-gradient(125deg,#ffc37a,#7a4030 30%,#5a1c28 66%,#d9505f);
+  --theme-pattern:radial-gradient(ellipse at 50% 112%,#ff8a3a24,transparent 62%);
+  --theme-glow:color-mix(in srgb,#ff9a4a 20%,transparent);
+  --theme-texture:url('./textures/christmas.webp'); --texture-place:center bottom; --texture-veil:44%;
+}
+[data-frame=christmas]>.console-skin[data-shape=tall] { --theme-texture:url('./textures/christmas-tall.webp'); --texture-place:center 38px }
+body[data-trim=christmas] { --window-black:#0c0507 }
+
+/* Candle light, snow and fairy lights, in place of the shared sky. */
+.festive-sky,.candle-light { position:absolute; inset:0; z-index:-1; width:100%; height:100%; pointer-events:none; clip-path:var(--inner-shape) }
+.festive-sky { transition:opacity 200ms ease }
+.candle-light { opacity:var(--light,0); background:radial-gradient(circle var(--reach,300px) at 50% 106%,rgb(255 138 58 / .26),rgb(255 138 58 / .09) 45%,transparent) }
+:is(#consoles-page,.page-background-layer)>:is(.festive-sky,.candle-light) { clip-path:none }
+.page-background-layer>:is(.festive-sky,.candle-light) { z-index:1 }
+body[data-stars=off] :is(.festive-sky,.candle-light) { opacity:0 }
+@media (prefers-reduced-motion:reduce) { .festive-sky { transition:none } }

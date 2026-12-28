@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'console_theme.dart';
+import 'features/appearance/ambient_clock.dart';
+import 'features/appearance/console_backdrop.dart';
 import 'features/appearance/effect_contract.dart';
 export 'features/appearance/effect_contract.dart';
 import 'features/appearance/console_geometry.dart';
@@ -64,11 +66,8 @@ class ConsoleSurface extends StatefulWidget {
 
 class _ConsoleSurfaceState extends State<ConsoleSurface>
     with TickerProviderStateMixin, WidgetsBindingObserver {
-  // One minute of ambient time; drift and lighting are computed from it.
-  late final _ambient = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 60),
-  );
+  /// Drift and lighting are computed from it.
+  late final _ambient = AmbientClock(this);
   late final _opening = AnimationController(
     vsync: this,
     duration: openingDuration(widget.appearance.theme.opening),
@@ -86,12 +85,6 @@ class _ConsoleSurfaceState extends State<ConsoleSurface>
     duration: const Duration(milliseconds: 720),
     value: 1,
   );
-  late final _repaint = Listenable.merge([
-    _ambient,
-    _opening,
-    _react,
-    _stateEffect,
-  ]);
   bool _foreground = true, _opened = false, _enabled = true;
   String? _effectKind;
   DateTime? _lastOutputEffect;
@@ -209,11 +202,11 @@ class _ConsoleSurfaceState extends State<ConsoleSurface>
         ModalRoute.isCurrentOf(context) != false;
     final a = widget.appearance;
     final lit = !['static', 'reactive'].contains(a.lighting);
-    final ambient = _enabled && a.ambientMotion && (a.stars || lit);
-    if (ambient && !_ambient.isAnimating) {
-      _ambient.repeat();
+    if (_enabled && a.ambientMotion && (a.skies.isNotEmpty || lit)) {
+      _ambient.start();
+    } else {
+      _ambient.stop();
     }
-    if (!ambient && _ambient.isAnimating) _ambient.stop();
     if (!a.openingAnimations) {
       _pendingOpen = false;
       _opening.value = 1;
@@ -261,7 +254,6 @@ class _ConsoleSurfaceState extends State<ConsoleSurface>
                       a,
                       _ambient,
                       _react,
-                      _repaint,
                       sessionState: widget.sessionState,
                       effectsEnabled: _enabled && a.openingAnimations,
                       motionEnabled: _enabled && a.ambientMotion,
@@ -278,24 +270,9 @@ class _ConsoleSurfaceState extends State<ConsoleSurface>
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  // Painted theme texture under a dark veil for readable text.
-                  if (a.textures && !theme.solid)
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: ExcludeSemantics(
-                          child: Opacity(
-                            opacity: .5,
-                            child: Image.asset(
-                              'assets/textures/${theme.id}.webp',
-                              key: const ValueKey('console-texture'),
-                              fit: BoxFit.cover,
-                              gaplessPlayback: true,
-                              errorBuilder: (_, _, _) => const SizedBox(),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
+                  Positioned.fill(
+                    child: ConsoleBackdrop(appearance: a, seconds: _ambient),
+                  ),
                   if (theme.id == 'icy')
                     Positioned.fill(
                       child: IgnorePointer(
@@ -316,8 +293,6 @@ class _ConsoleSurfaceState extends State<ConsoleSurface>
                             painter: ConsoleAtmospherePainter(
                               a,
                               _ambient,
-                              _opening,
-                              _repaint,
                               emptyPanel: widget.emptyPanel,
                             ),
                           ),

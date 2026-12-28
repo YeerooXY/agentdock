@@ -49,6 +49,10 @@ Color get pink => DockAccent.secondary;
 Color get accentText => pink.computeLuminance() < .18 ? blue : pink;
 LinearGradient get dockGradient => LinearGradient(colors: [blue, pink]);
 
+/// For widgets that stand somewhere as `const` and use these colors. Flutter
+/// builds them again after a change of the theme only when they ask for it.
+void followTheme(BuildContext context) => Theme.of(context);
+
 Color? projectColor(Object? value) {
   if (value is! String || !RegExp(r'^#[a-fA-F0-9]{6}$').hasMatch(value)) {
     return null;

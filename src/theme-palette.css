@@ -2,6 +2,7 @@
 :root { --accent-blue:#89b4ff; --accent-pink:#f19cda }
 
 body[data-trim=classic]:not([data-lighting=spectrum]) { --accent-blue:#89b4ff; --accent-pink:#f19cda }
+body[data-trim=christmas]:not([data-lighting=spectrum]) { --accent-blue:#ffc37a; --accent-pink:#d9505f }
 body[data-trim=hot-pink]:not([data-lighting=spectrum]) { --accent-blue:#ff6ad5; --accent-pink:#c13cff }
 body[data-trim=blue]:not([data-lighting=spectrum]) { --accent-blue:#80c7ff; --accent-pink:#4f7bff }
 body[data-trim=violet]:not([data-lighting=spectrum]) { --accent-blue:#c7a3ff; --accent-pink:#8f5bff }
@@ -13,6 +14,7 @@ body[data-trim=fiery]:not([data-lighting=spectrum]) { --accent-blue:#ffb700; --a
 body[data-trim=normal]:not([data-lighting=spectrum]) { --accent-blue:#c4cedc; --accent-pink:#8f9bb0 }
 
 [data-frame=classic] { --frame-a:#89b4ff; --frame-b:#f19cda }
+[data-frame=christmas] { --frame-a:#ffc37a; --frame-b:#d9505f }
 [data-frame=hot-pink] { --frame-a:#ff6ad5; --frame-b:#c13cff }
 [data-frame=blue] { --frame-a:#80c7ff; --frame-b:#4f7bff }
 [data-frame=violet] { --frame-a:#c7a3ff; --frame-b:#8f5bff }

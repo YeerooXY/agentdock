@@ -77,16 +77,7 @@ class DockClient extends ChangeNotifier implements ConsoleScope {
 
   Object get _connectionStamp =>
       Object.hash(activePC, connected, connecting, status, generation);
-  Object get _appearanceStamp => Object.hash(
-    appearance.themeId,
-    appearance.starLevel,
-    appearance.lighting,
-    appearance.lightingSpeed,
-    appearance.ambientMotion,
-    appearance.openingAnimations,
-    appearance.textures,
-    textScale,
-  );
+  Object get _appearanceStamp => Object.hash(appearance, textScale);
 
   /// Every general change goes through here. The narrow signals fire only when
   /// their own values changed.
