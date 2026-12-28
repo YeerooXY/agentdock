@@ -43,7 +43,7 @@ On the phone, open **Settings → App update**. The app compares the download wi
 
 - Terminal text, project names, tasks and allowances travel directly between the PC and the phone. API keys never leave the PC.
 - The phone keeps its pairing and unsent messages in Android's encrypted storage.
-- A picture you attach loses its location data, is sent to the PC and stays in the project's `.agentdock/mobile-attachments` folder until you delete it.
+- A picture you attach loses its location data, is sent to the PC and stays in the project's `.agentdock/mobile-attachments` folder. Above 256 MB the oldest pictures of that project are deleted.
 - **Check for updates** asks GitHub.
 - The QR scanner is Google's ML Kit. It reads the code on the phone and [reports usage data to Google](https://developers.google.com/ml-kit/terms). Paste the code instead to avoid it.
 - Tailscale has its own account and terms. Its free plan is for personal use.

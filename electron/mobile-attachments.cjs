@@ -2,13 +2,28 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const MAX_IMAGE = 4 * 1024 * 1024;
+const MAX_IMAGE = 4 * 1024 * 1024, KEEP_BYTES = 256 * 1024 * 1024, KEEP_FILES = 1000;
+const OWN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(?:png|jpg)$/;
 function imageType(bytes) {
   if (bytes.length >= 33 && bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')) &&
       bytes.toString('ascii', 12, 16) === 'IHDR' && bytes.readUInt32BE(16) > 0 &&
       bytes.readUInt32BE(20) > 0 && bytes.readUInt32BE(16) <= 8192 && bytes.readUInt32BE(20) <= 8192) return '.png';
   if (bytes.length >= 4 && bytes[0] === 255 && bytes[1] === 216 && bytes.at(-2) === 255 && bytes.at(-1) === 217) return '.jpg';
   throw new Error('Choose a PNG or JPEG image.');
+}
+/** Removes the oldest pictures of a project once there are too many. Only Paddock's own files count, and never the new one. */
+async function makeRoom(folder, added, { bytes = KEEP_BYTES, files = KEEP_FILES } = {}) {
+  const kept = [];
+  for (const name of await fs.readdir(folder)) {
+    const file = path.join(folder, name), stat = OWN.test(name) ? await fs.lstat(file).catch(() => null) : null;
+    if (stat?.isFile()) kept.push({ file, size: stat.size, time: file === added ? Infinity : stat.mtimeMs });
+  }
+  kept.sort((a, b) => b.time - a.time);
+  let used = 0;
+  for (const [index, { file, size }] of kept.entries()) {
+    used += size;
+    if (index && (index >= files || used > bytes)) await fs.unlink(file).catch(() => {});
+  }
 }
 class MobileAttachments {
   uploaded = new WeakMap();
@@ -72,11 +87,6 @@ class MobileAttachments {
       const stat = await fs.lstat(folder);
       if (!stat.isDirectory() || stat.isSymbolicLink() || await fs.realpath(folder) !== folder) throw new Error('The attachment folder must not be linked.');
     }
-    const names = await fs.readdir(folder);
-    if (names.length >= 128) throw new Error('Remove older copies from .agentdock/mobile-attachments on the PC first.');
-    let used = 0;
-    for (const name of names) used += (await fs.lstat(path.join(folder, name))).size;
-    if (used + bytes.length > 64 * 1024 * 1024) throw new Error('This project has 64 MB of phone attachments. Remove older copies on the PC first.');
     const current = () => authorized() && client.selected === upload.session.id && upload.launchId === upload.session.launchId && upload.session.alive && !upload.session.dismissed;
     if (!current()) throw new Error('Connection or console changed.');
     const file = path.join(folder, randomUUID() + ext);
@@ -84,6 +94,7 @@ class MobileAttachments {
     if (!current()) {
       await fs.unlink(file); throw new Error('Connection or console changed.');
     }
+    await makeRoom(folder, file).catch(() => {});
     const owner = client.device || client;
     const uploads = this.uploaded.get(owner) || new Map();
     uploads.set(file, { session: upload.session, launchId: upload.launchId });
@@ -92,4 +103,4 @@ class MobileAttachments {
     return { path: file, size: bytes.length };
   }
 }
-module.exports = { MobileAttachments, imageType, MAX_IMAGE };
+module.exports = { MobileAttachments, imageType, makeRoom, MAX_IMAGE };

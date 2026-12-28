@@ -4,7 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
-const { MobileAttachments, MAX_IMAGE } = require('../electron/mobile-attachments.cjs');
+const { randomUUID } = require('node:crypto');
+const { MobileAttachments, makeRoom, MAX_IMAGE } = require('../electron/mobile-attachments.cjs');
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64');
 test('image uploads stay in the selected workspace and validate size, ordering and type', async t => {
   const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'dock-image-'))); // CI temp folders can be short names or symlinks
@@ -40,4 +41,31 @@ test('revocation, changed console and linked folders cannot save an attachment',
   payload = prepare();
   await assert.rejects(service.finish(client, payload, () => true), /linked/);
   assert.deepEqual(await fs.readdir(outside), []);
+});
+test('the oldest pictures make room for new ones, and nothing else in the folder is touched', async t => {
+  const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'dock-image-')));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const add = async (name, age, size = 100) => { const file = path.join(root, name); await fs.writeFile(file, Buffer.alloc(size)); const time = new Date(Date.now() - age * 1000); await fs.utimes(file, time, time); return file; };
+  const picture = (age, size) => add(`${randomUUID()}.png`, age, size), left = async () => (await fs.readdir(root)).map(name => path.join(root, name)).sort();
+  const note = await add('my-own.png', 9000, 5000), oldest = await picture(500), older = await picture(400), old = await picture(300), added = await picture(600);
+  await makeRoom(root, added, { bytes: 400 });
+  assert.deepEqual(await left(), [note, oldest, older, old, added].sort(), 'everything fits, and the own file does not count');
+  await makeRoom(root, added, { bytes: 300 });
+  assert.deepEqual(await left(), [note, older, old, added].sort(), 'the oldest goes, not the new one');
+  await makeRoom(root, added, { files: 2 });
+  assert.deepEqual(await left(), [note, old, added].sort());
+  await makeRoom(root, added, { bytes: 50 });
+  assert.deepEqual(await left(), [note, added].sort(), 'the new picture stays even when it is too large');
+});
+test('a full folder never refuses a picture', async t => {
+  const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'dock-image-')));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const folder = path.join(root, '.agentdock', 'mobile-attachments'); await fs.mkdir(folder, { recursive: true });
+  const time = new Date(Date.now() - 60000);
+  await Promise.all(Array.from({ length: 1000 }, async () => { const file = path.join(folder, `${randomUUID()}.jpg`); await fs.writeFile(file, 'x'); await fs.utimes(file, time, time); }));
+  const service = new MobileAttachments(), client = { selected: 'one' }, payload = service.begin(client, { id: 'one', alive: true, cwd: root }, png.length);
+  service.chunk(client, { ...payload, offset: 0, data: png.toString('base64') });
+  const saved = await service.finish(client, payload, () => true);
+  assert.deepEqual(await fs.readFile(saved.path), png);
+  assert.equal((await fs.readdir(folder)).length, 1000);
 });

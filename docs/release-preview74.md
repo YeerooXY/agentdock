@@ -16,6 +16,7 @@ Install the new version on the PC and on the phone.
 
 ## Fixed
 
+- Attached pictures never fill up. Above 256 MB in a project, the oldest ones make room.
 - An empty chat no longer runs out of its frame when a panel opens above the message box.
 
 The [user guide](https://github.com/YeerooXY/agentdock/blob/main/docs/guide.md) explains every page.
