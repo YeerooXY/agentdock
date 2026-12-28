@@ -40,6 +40,7 @@ const { MobileCompanion } = require('./mobile.cjs');
 const { DockNotifications } = require('./notifications.cjs');
 const { showWindow, windowPlacement } = require('./window-visibility.cjs');
 const { completionNotice } = require('./completion-notice.cjs');
+const { limitNotice } = require('./providers/strategies/antigravity-limits.cjs');
 const { WorkPower } = require('./power.cjs');
 const { SharedHub } = require('./shared.cjs');
 const { ContinuedChats } = require('./chat-text.cjs');
@@ -724,6 +725,11 @@ app.whenReady().then(() => guardStartup(async () => {
     // A console's own reading has no plan name; keep the one from the account service.
     const plan = value.plan || limits.find(item => limitAccountId(item) === id)?.plan;
     if (id) saveUsage({ id }, [{ ...value, accountId: id, ...(plan ? { plan } : {}) }]);
+  });
+  sessions.on('limit-reached', ({ session, limit, own }) => {
+    const account = usageAccounts().find(item => item.id === (session.accountId || defaultId(session.provider)));
+    if (account) subscriptionUsage.usedUp(account, limit);
+    if (own) workbench.alerts.send(limitNotice(session, limit));
   });
   sessions.on('owner-message', item => workbench.previews.answered(item.consoleKey || item.id));
   sessions.on('attention', session => {

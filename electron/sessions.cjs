@@ -20,7 +20,7 @@ const { consoleCapabilities } = require('./worker-placement.cjs');
 const { studyContext, playtimeDirectory } = require('./study-context.cjs');
 const { SessionLauncher, publicSession } = require('./session-launch.cjs');
 const { shownName } = require('./chat-title.cjs');
-const { SessionEventRuntime } = require('./session-runtime.cjs');
+const { SessionEventRuntime, limitReached } = require('./session-runtime.cjs');
 const { AccountSwitching, switchBlock } = require('./account-switching.cjs');
 const { sessionPolicy } = require('./providers/index.cjs');
 const { chatAvailable } = require('./mobile-chat.cjs');
@@ -85,7 +85,7 @@ class Sessions extends EventEmitter {
 
     const facade = this;
     this.eventRuntime = new SessionEventRuntime({
-      root: this.root, get items() { return facade.items; }, pendingStages: this.pendingStages, loginAccounts: this.loginAccounts,
+      root: this.root, agentHome: this.agentHome, get items() { return facade.items; }, pendingStages: this.pendingStages, loginAccounts: this.loginAccounts,
       setupAccounts: this.setupAccounts, contexts: this.contexts, eventTimes: this.eventTimes, codexIdentities: this.codexIdentities,
       getHub: () => this.hub, getDraftBridge: () => this.draftBridge, getAccounts: () => this.accounts,
       getCredentialSwitch: () => this.credentialSwitch, emit: (...args) => this.emit(...args), listItem: id => this.list().find(item => item.id === id)
@@ -129,8 +129,9 @@ class Sessions extends EventEmitter {
     // Only here is the account's folder known. It never leaves this list.
     chat: chatAvailable(item),
     leastSize: item.taskId ? null : leastSize(item),
-      ...(this.accounts && !item.taskId && settingsAdapter(item.provider).switchMethod === 'resume' && !['login', 'setup'].includes(item.purpose) ? {
-      switchTargets: this.accounts.choices(item.provider).filter(x => x.id !== item.accountId).map(({ id, label, loginCompletedAt }) => ({ id, label, ready: id.endsWith(':default') || !!loginCompletedAt })),
+    limitGroup: settingsAdapter(item.provider).limitGroup(item), limitReached: limitReached(item),
+    ...(this.accounts && !item.taskId && changesModel(item.provider) && !['login', 'setup'].includes(item.purpose) ? {
+      ...(settingsAdapter(item.provider).switchMethod === 'resume' ? { switchTargets: this.accounts.choices(item.provider).filter(x => x.id !== item.accountId).map(({ id, label, loginCompletedAt }) => ({ id, label, ready: id.endsWith(':default') || !!loginCompletedAt })) } : {}),
       switchBlock: switchBlock(item, this.isBusy(item.id))
     } : {})
   })).sort((a, b) => a.slot - b.slot); }

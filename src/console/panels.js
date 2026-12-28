@@ -7,6 +7,8 @@ export const isOpenConsole = session => !!session && !session.dismissed && (sess
 /** A local agent console the person works in, not a shell, a worker, a sign-in or a console on another computer. */
 export const isAgentChat = session => !!session.alive && !session.taskId && !session.remote && session.purpose === 'agent' && !['shell', 'custom'].includes(session.provider);
 export const isReady = session => !session.dismissed && session.alive && ['ready', 'attention'].includes(session.state);
+/** What the header calls the state of a console. A used-up limit says more than the error or question that it caused. */
+export const shownState = session => session.limitReached && session.state !== 'active' ? 'limit' : session.state;
 export const gridSize = state => state?.grid || { columns: 3, rows: 3 };
 export const gridCapacity = state => gridSize(state).columns * gridSize(state).rows;
 export const allPanels = state => [...(state?.sessions || []), ...(state?.codePanels || [])].filter(item => !item.hidden && !['code', 'web'].includes(item.kind));

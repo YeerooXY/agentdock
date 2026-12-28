@@ -3,22 +3,26 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { readJson } = require('./storage.cjs');
 const { sessionPolicy } = require('./providers/index.cjs');
-const { screenText, menuOpen } = require('./terminal-screen.cjs');
+const { settingsAdapter } = require('./provider-settings.cjs');
+const { screenText, menuOpen, keepOutput } = require('./terminal-screen.cjs');
 
 // Arrow keys, focus reports and the terminal's own replies. Every other key can answer an open question.
 const NO_ANSWER = /^(?:\x1b\[[A-DIO]|\x1bO[A-D]|\x1b\[[?>\d;]*[cRn]|\x1b[\]P][^\x07\x1b]*(?:\x07|\x1b\\))+$/;
 // Every message from the phone is a paste. Claude Code keeps it, with the Enter that sends it, for after its open question.
 const PASTE = /^\x1b\[200~[\s\S]*\x1b\[201~$/;
 
+/** Whether a used-up limit ended the last turn, and the console still has a model that counts against it. */
+const limitReached = item => !!item.stoppedBy && !(item.stoppedBy.resetsAt <= Date.now()) && item.stoppedBy.group === settingsAdapter(item.provider).limitGroup(item);
+
 // Owns PTY callbacks and file-based provider events. The host exposes only the
 // session maps, provider services and notifications needed by this runtime.
 class SessionEventRuntime {
-  constructor(host) { this.host = host; this.titles = new WeakMap(); this.reports = new WeakMap(); this.pasted = new WeakSet(); this.answered = new WeakSet(); }
+  constructor(host) { this.host = host; this.signs = new WeakMap(); this.worked = new WeakMap(); this.reports = new WeakMap(); this.pasted = new WeakSet(); this.answered = new WeakSet(); }
 
   bindAgent(session, { resumeId = null } = {}) {
     const h = this.host, { id, launchId, terminal } = session;
     terminal.onData(data => {
-      session.buffer = (session.buffer + data).slice(-250000);
+      session.buffer = keepOutput(session.buffer, data);
       session.lastOutputAt = Date.now();
       if (h.items.get(id) === session) h.emit('output', { id, launchId, data, sequence: ++session.sequence });
       else session.sequence++;
@@ -43,7 +47,7 @@ class SessionEventRuntime {
 
   bindLogin(session, { switched = false } = {}) {
     const h = this.host, { id, launchId, accountId, terminal } = session;
-    terminal.onData(data => { session.buffer = (session.buffer + data).slice(-250000); session.lastOutputAt = Date.now(); h.emit('output', { id, launchId, data, sequence: ++session.sequence }); });
+    terminal.onData(data => { session.buffer = keepOutput(session.buffer, data); session.lastOutputAt = Date.now(); h.emit('output', { id, launchId, data, sequence: ++session.sequence }); });
     terminal.onExit(({ exitCode }) => {
       session.alive = false; session.state = 'ended'; session.exitCode = exitCode; session.updatedAt = Date.now();
       if (h.loginAccounts.get(accountId) === session) h.loginAccounts.delete(accountId);
@@ -64,7 +68,7 @@ class SessionEventRuntime {
 
   bindRemote(session) {
     const h = this.host, { id, terminal } = session;
-    terminal.onData(data => { session.buffer = (session.buffer + data).slice(-250000); h.emit('output', { id, data, sequence: ++session.sequence }); });
+    terminal.onData(data => { session.buffer = keepOutput(session.buffer, data); h.emit('output', { id, data, sequence: ++session.sequence }); });
     terminal.onExit(({ exitCode }) => {
       session.alive = false; session.state = 'ended'; session.exitCode = exitCode;
       if (!session.dismissed) { session.state = 'error'; session.restoreError = 'SSH disconnected. Reconnect to reattach the remote session.'; }
@@ -91,11 +95,18 @@ class SessionEventRuntime {
     const title = rules && [...data.matchAll(/\x1b\][02];([^\x07\x1b]*)/g)].at(-1)?.[1];
     if (typeof title !== 'string') return;
     const state = rules.asks && title.includes(rules.asks) ? 'attention' : new RegExp(rules.works).test(title) ? 'active' : 'idle';
-    if (this.titles.get(session)?.state === state) return;
-    this.titles.set(session, { state, at: Date.now() });
+    if (this.signs.get(session)?.state === state) return;
+    this.sign(session, state);
     if (state === 'active') { delete session.request; this.answered.delete(session); if (session.lastInputAt) session.said = true; }
     // A program that only starts has nothing to report.
     if (state !== 'idle' && session.lastInputAt && session.state !== state && session.alive && this.tracked(session)) this.setState(session, state);
+  }
+
+  /** What the program itself showed last: that it works, waits for the person or does nothing. */
+  sign(session, state) {
+    const at = Date.now(), before = this.signs.get(session)?.state; this.signs.set(session, { state, at });
+    if (state !== 'active' || before === 'active') return;
+    this.worked.set(session, at); delete session.unsent; delete session.stoppedBy;
   }
 
   // OSC 7501: the program itself says that it works, waits for the person or is done. A report can be cut between two reads.
@@ -104,8 +115,12 @@ class SessionEventRuntime {
     const text = (this.reports.get(session) || '') + data;
     this.reports.set(session, /\x1b(?:\][^\x07\x1b]{0,2000})?$/.exec(text)?.[0] || '');
     const report = [...text.matchAll(/\x1b\]7501;(?:[^\x07\x1b]*:)?state=(\w+)[^\x07\x1b]*(?=\x07|\x1b\\|\x1b$)/g)].at(-1)?.[1];
-    if (!report || !session.alive || !this.tracked(session)) return;
+    if (!report || !session.alive) return;
+    // Also for a replacement that is still being checked: it reports that it is ready only once, at its start.
+    this.sign(session, { working: 'active', blocked: 'attention' }[report] || 'idle');
+    if (!this.tracked(session)) return;
     const busy = ['active', 'attention'].includes(session.state);
+    if (busy && report !== 'working') void this.afterTurn(session).catch(() => {});
     // The end of a turn counts only after a turn: a program that starts or reopens a chat has nothing to report.
     const state = { working: 'active', blocked: 'attention', done: busy && 'ready', error: busy && 'error', idle: busy && 'open' }[report];
     if (!state) return;
@@ -114,27 +129,47 @@ class SessionEventRuntime {
     if (session.state !== state) this.setState(session, state);
   }
 
-  setState(session, state) {
-    const h = this.host;
-    session.state = state; session.updatedAt = Date.now(); h.emit('changed');
-    if (['ready', 'attention'].includes(state)) h.emit('attention', { ...h.listItem(session.id), turnId: null, summary: '' });
+  /** The model that the screen names after a turn, and a limit that ended it. No hook and no record tells of either. */
+  async afterTurn(session) {
+    const h = this.host, { afterTurn, limitGroup } = settingsAdapter(session.provider);
+    const { model, limit } = await afterTurn({ home: h.agentHome, session, readScreen: () => screenText(session), since: this.worked.get(session) || session.createdAt });
+    if (!model && !limit || !session.alive || !this.tracked(session) || this.signs.get(session)?.state === 'active') return;
+    const changed = model && model !== session.shownModel || limit && limit.group !== session.stoppedBy?.group;
+    if (model) session.shownModel = model;
+    if (limit) { session.stoppedBy = limit; h.emit('limit-reached', { session, limit, own: limit.group === limitGroup(session) }); }
+    if (changed) h.emit('changed');
   }
 
-  /** Ends "working" when the title has been idle for a while and nothing reported the end. */
+  setState(session, state, { tell = true } = {}) {
+    const h = this.host;
+    session.state = state; session.updatedAt = Date.now(); h.emit('changed');
+    if (tell && ['ready', 'attention'].includes(state)) h.emit('attention', { ...h.listItem(session.id), turnId: null, summary: '' });
+  }
+
+  /** Ends "working" when the program has shown nothing of it for a while and nothing reported the end. An Enter that only
+   *  opened a list, or that a used-up limit refused, brings no report at all. */
   async settle(item) {
-    const shown = this.titles.get(item), input = item.lastInputAt || 0, since = Math.max(shown?.at, input);
+    const shown = this.signs.get(item), input = item.lastInputAt || 0, since = Math.max(shown?.at, input);
+    // A program that reports its state names only changes. After an Enter that changed nothing it still waits for the person.
+    const waits = shown?.state === 'attention' && sessionPolicy(item.provider).statusReports;
     // Right after an Escape or a command the person is there and needs no alert.
     const own = !input || shown?.at - input < 5000;
-    const idle = () => item.alive && item.state === 'active' && this.titles.get(item) === shown && (item.lastInputAt || 0) === input && this.tracked(item);
-    if (shown?.state !== 'idle' || shown.checked === since || Date.now() - since < (own ? 3000 : 8000) || !idle()) return;
+    const idle = () => item.alive && item.state === 'active' && this.signs.get(item) === shown && (item.lastInputAt || 0) === input && this.tracked(item);
+    if (shown?.state !== 'idle' && !waits || shown.checked === since || Date.now() - since < (own ? 3000 : 8000) || !idle()) return;
     shown.checked = since;
     const screen = await screenText(item);
-    // The title can be switched off or changed. The screen names the key that interrupts work.
-    if (!idle() || /\besc\b[^\n]*\binterrupt\b/i.test(screen)) return;
     const asks = menuOpen(screen), next = asks && this.answered.has(item);
+    // The title can be switched off or changed. The screen names the key that stops the work.
+    if (!idle() || /\besc\b[^\n]*\binterrupt\b/i.test(screen) || !asks && /^\s*esc to cancel\b/im.test(screen)) return;
+    // Nothing worked since that Enter, so its text may still stand in the message box.
+    if (!waits && shown.at < input) item.unsent = input;
+    // The person may have chosen another model with it.
+    await this.afterTurn(item);
+    if (!idle()) return;
+    if (waits) return this.setState(item, 'attention', { tell: false });
     // Claude Code opens several requests of one answer one after the other. It reported all of them with the first.
     if (next) item.request = `next-${since}`;
-    this.setState(item, next || asks && shown.at > input ? 'attention' : own ? 'open' : 'ready');
+    this.setState(item, next || asks && shown.at > input ? 'attention' : limitReached(item) ? 'error' : own ? 'open' : 'ready');
   }
 
   *eventFiles() {
@@ -255,4 +290,4 @@ class SessionEventRuntime {
   }
 }
 
-module.exports = { SessionEventRuntime };
+module.exports = { SessionEventRuntime, limitReached };

@@ -6,6 +6,7 @@ const { programLaunch } = require('./platform.cjs');
 const { openCodeAllowanceCredential } = require('./opencode-allowance.cjs');
 const { usageSource, sourceForAccount } = require('./providers/index.cjs');
 const { normalizeReading, checkView } = require('./usage-reading.cjs');
+const { withUsedUp } = require('./providers/strategies/antigravity-limits.cjs');
 const ownedReaders = new Set();
 // Background readers start CLIs; run them below normal priority so a game or video on this PC is not slowed.
 function ownReader(child) {
@@ -372,6 +373,14 @@ class SubscriptionUsage {
     if (!force && before && this.now() - before.checkedAt < this.cooldownMs) return Promise.resolve();
     const task = this.read(account).finally(() => this.pending.delete(account.id));
     this.pending.set(account.id, task); return task;
+  }
+  /** An agent ran into a limit of its account. That is newer than the last check, which stays valid for the other limits. */
+  usedUp(account, limit) {
+    const before = this.states.get(account.id), at = this.now();
+    const readings = withUsedUp(before?.lastReadings || [], limit, { id: account.id, at }).map(value => normalizeReading(value, account)).filter(Boolean);
+    this.onReading(account, readings);
+    this.states.set(account.id, { ...before, accountId: account.id, provider: account.provider, checkedAt: before?.checkedAt || 0, observedAt: at, status: 'current', message: '', lastReadings: readings });
+    this.onChange();
   }
   async read(account) {
     const before = this.states.get(account.id), reader = Object.hasOwn(this.readers, account.provider) ? this.readers[account.provider] : null;

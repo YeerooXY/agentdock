@@ -783,7 +783,7 @@ test('idle settings reject missing consent, busy/stale sessions and unavailable 
   const original = f.sessions.items.get(source.id), request = { id: source.id, launchId: source.launchId, model: 'test-model', effort: 'high', confirmConversationReload: true };
   await assert.rejects(f.sessions.switchSettings({ ...request, confirmConversationReload: false }), /Confirm reloading/);
   original.state = 'active'; await assert.rejects(f.sessions.switchSettings(request), /Wait until the current reply is finished/);
-  original.state = 'error'; await assert.rejects(f.sessions.switchSettings(request), /not ready yet/);
+  original.state = 'starting'; await assert.rejects(f.sessions.switchSettings(request), /not ready yet/);
   original.state = 'ready'; await assert.rejects(f.sessions.switchSettings({ ...request, launchId: 'stale' }), /changed/);
   await assert.rejects(f.sessions.switchSettings({ ...request, model: 'unavailable' }), /not offered/);
   await assert.rejects(f.sessions.switchSettings({ ...request, effort: 'ultra' }), /effort level/);

@@ -981,6 +981,15 @@ test('mobile idle settings and model choices stay pinned to the selected launch 
   assert.deepEqual(f.sessions.writes, []);
 });
 
+test('the model list says which limit of the account each model uses', async t => {
+  const f = await fixture(t), paired = await f.pair(), c = client(f, paired.data.token);
+  await once(c.ws, 'open'); t.after(() => c.ws.terminate());
+  f.m.getModels = async () => [{ id: 'gemini-4-neon', efforts: [] }, { id: 'claude-sonnet-5-5', efforts: [] }];
+  const groups = async provider => (await c.call('console.models', { provider })).models.map(model => model.limitGroup);
+  assert.deepEqual(await groups('antigravity'), ['gemini-models', 'claude-and-gpt-models']);
+  assert.deepEqual(await groups('claude'), [undefined, undefined]);
+});
+
 test('phones plan a message from the selected console and approve ready plans', async t => {
   const f = await fixture(t), paired = await f.pair(), c = client(f, paired.data.token);
   t.after(() => c.ws.terminate()); await once(c.ws, 'open');

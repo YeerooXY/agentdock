@@ -61,6 +61,42 @@ final antigravity = [
       _model('Gemini $kind ($level)'),
 ];
 
+/// Antigravity counts its own models and those of others apart.
+const _own = 'gemini-models', _others = 'claude-and-gpt-models';
+final twoLimits = [
+  for (final (name, efforts, group) in [
+    ('Gemini Neon', ['low', 'medium', 'high', 'xhigh'], _own),
+    ('Gemini Argon', ['low', 'high'], _own),
+    ('Orchestrator (Neon)', <String>[], _own),
+    ('Claude Opus 5.5', ['high'], _others),
+    ('Claude Sonnet 5.5', ['high'], _others),
+    ('GPT-OSS 120B', ['medium'], _others),
+  ])
+    {..._model(name, efforts), 'limitGroup': group},
+];
+Map<String, dynamic> get antigravityUsage => {
+  'id': 'account-a',
+  'provider': 'antigravity',
+  'check': {'status': 'current'},
+  'windows': [
+    for (final (group, label, used, left) in [
+      (_own, 'Gemini weekly', 27, const Duration(days: 3, hours: 18)),
+      (
+        _others,
+        'Claude / GPT 5-hour',
+        100,
+        const Duration(hours: 4, minutes: 12),
+      ),
+    ])
+      {
+        'modelGroup': group,
+        'label': label,
+        'usedPercent': used,
+        'resetsAt': DateTime.now().add(left).millisecondsSinceEpoch,
+      },
+  ],
+};
+
 final boundary = GlobalKey();
 
 Future<SettingsDock> open(
@@ -69,6 +105,7 @@ Future<SettingsDock> open(
   String model, {
   Size size = const Size(360, 780),
   double text = 1,
+  Map<String, dynamic>? usage,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -77,6 +114,10 @@ Future<SettingsDock> open(
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   final c = SettingsDock()..choices = models;
   addTearDown(c.dispose);
+  if (usage != null) {
+    c.state['usage'] = [usage];
+    c.state['sessions'][0]['provider'] = usage['provider'];
+  }
   c.state['sessions'][0].addAll({
     'model': model,
     'effort': 'medium',
@@ -116,6 +157,13 @@ Future<SettingsDock> open(
 Future<void> picture(WidgetTester tester, String name) async {
   expect(tester.takeException(), isNull);
   if (!capture) return;
+  // A test does not wait for the logo.
+  await tester.runAsync(() async {
+    for (final logo in find.byType(Image).evaluate()) {
+      await precacheImage((logo.widget as Image).image, logo);
+    }
+  });
+  await tester.pump();
   await tester.runAsync(() async {
     final image =
         await (boundary.currentContext!.findRenderObject()!
@@ -226,10 +274,26 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a used-up limit leads to a model with something left', (
+    tester,
+  ) async {
+    await open(tester, twoLimits, 'claude-opus-5.5', usage: antigravityUsage);
+    expect(find.text('73% left (Gemini weekly), resets in 3d 18h'), findsOne);
+    expect(
+      find.text('Used up (Claude / GPT 5-hour), resets in 4h 12m'),
+      findsOne,
+    );
+    await tester.tap(find.text('Gemini Neon'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use Gemini Neon'), findsOne);
+    await picture(tester, 'two-limits-chosen');
+  });
+
   for (final (name, models, model) in [
     ('claude', claude, 'opus-5.6'),
     ('codex', codex, 'gpt-6.2-sol'),
     ('antigravity', antigravity, 'gemini-helium-(high)'),
+    ('two-limits', twoLimits, 'claude-opus-5.5'),
   ]) {
     for (final (profile, size, text) in [
       ('phone', const Size(360, 780), 1.0),
@@ -238,7 +302,14 @@ void main() {
       ('tablet', const Size(820, 1180), 1.0),
     ]) {
       testWidgets('$name fits $profile', (tester) async {
-        await open(tester, models, model, size: size, text: text);
+        await open(
+          tester,
+          models,
+          model,
+          size: size,
+          text: text,
+          usage: models == twoLimits ? antigravityUsage : null,
+        );
         for (final element
             in find
                 .byType(EffortScale)

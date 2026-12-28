@@ -82,6 +82,8 @@
     "switchTitle": null,
     "switchStep": null,
     "switchBlock": null,
+    "limitGroup": null,
+    "limitReached": false,
     "purpose": "agent",
     "taskId": null,
     "sliceId": null,

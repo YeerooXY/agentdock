@@ -21,7 +21,7 @@ function fixture(t, { answers = [LIST], checks = [], limits = [] } = {}) {
   const f = { root, sent: [], alerts: [], asked: [], checked: [], checks, answers, limits, time: 1_000_000 };
   f.session = { id: 'one', consoleKey: 'key', launchId: 'l1', name: 'Recipe app', provider: 'claude', accountId: 'claude:default', cwd: root, alive: true, terminal: {}, state: 'open', buffer: '\x1b[?2004h> ', cols: 90, rows: 20 };
   f.sessions = Object.assign(new EventEmitter(), { items: new Map([['one', f.session]]), acknowledge: () => {},
-    write: (id, data) => { if (data === '\r' || data === '\x1b') { f.session.state = data === '\r' ? 'active' : 'open'; if (data === '\x1b') f.sent.push('ESC'); f.sessions.emit('changed'); } else f.sent.push(data.replace(/\x1b\[20[01]~/g, '')); } });
+    write: (id, data) => { if (data === '\r' || data === '\x1b') { f.session.lastInputAt = (f.session.lastInputAt || 0) + 1; f.session.state = data === '\r' ? 'active' : 'open'; if (data === '\x1b') f.sent.push('ESC'); f.sessions.emit('changed'); } else f.sent.push(data.replace(/\x1b\[20[01]~/g, '')); } });
   f.results = new Results(root, { trash: async dir => fs.rmSync(dir, { recursive: true, force: true }) });
   const helper = { ask: async (goal, session, prompt, { read, signal }) => { f.asked.push(prompt); const answer = f.answers.shift(); await tick(); if (signal.aborted) throw new Error('Stopped.'); if (answer instanceof Error) throw answer; return { value: read(answer), by: { label: 'Codex', provider: 'codex' } }; } };
   const check = async ({ points, missing, signal }) => { f.checked.push(points.map(point => point.id)); await tick(); const next = f.checks.shift() || {}; if (next instanceof Error) throw next; if (next.wait) await until(() => signal.aborted, 'the check was stopped');
@@ -139,6 +139,31 @@ test('a used up limit waits for its reset, and the waiting does not count as wor
   assert.deepEqual(f.checked, []);
   assert.equal(f.goals.running(), true);
   assert.equal(f.goal().stopAt, stopAt);
+});
+
+test('another model ends the waiting for a limit, and an open question of the agent does not', async t => {
+  const f = fixture(t, { checks: [{}] }); await f.go();
+  Object.assign(f.session, { provider: 'antigravity', accountId: 'agy', model: 'claude-sonnet-5-5' });
+  f.limits = [{ accountId: 'agy', observedAt: f.time, windows: [{ key: 'claude-and-gpt-models-five-hour', modelGroup: 'claude-and-gpt-models', usedPercent: 100, resetsAt: f.time + 4 * 3600_000 }, { key: 'gemini-models-weekly', modelGroup: 'gemini-models', usedPercent: 27, resetsAt: f.time + 90 * 3600_000 }] }];
+  f.stop('error'); await until(() => f.goal().state === 'waiting');
+  const stopAt = f.goal().stopAt; f.time += 600_000;
+  f.stop('open'); assert.equal(f.goal().state, 'waiting', 'the same model still has nothing left');
+  f.session.shownModel = 'Gemini Neon';
+  f.stop('attention'); assert.equal(f.goal().state, 'waiting');
+  f.stop('ready'); await until(() => f.goal().state === 'working' && f.sent.length === 2);
+  assert.equal(f.goal().stopAt, stopAt + 600_000);
+  assert.equal(f.sent[1], plan.againMessage(f.goal()));
+});
+
+test('a message that was only typed is sent with one more Enter, and after two the person is told', async t => {
+  const f = fixture(t); await f.go();
+  const unsent = () => { f.session.unsent = f.session.lastInputAt; f.stop('open'); };
+  unsent(); await until(() => f.session.lastInputAt === 2, 'the second Enter');
+  assert.deepEqual([f.goal().state, f.session.state, f.sent.length], ['working', 'active', 1]);
+  unsent(); await until(() => f.session.lastInputAt === 3, 'the third Enter');
+  unsent(); await until(() => f.goal().state === 'paused');
+  assert.equal(f.goal().reason, 'The last message was typed but not sent. Send it in the console, then go on here.');
+  assert.deepEqual([f.session.lastInputAt, f.alerts.at(-1).title], [3, 'Recipe app is paused']);
 });
 
 test('the person stops, writes or closes, and nothing goes on behind their back', async t => {

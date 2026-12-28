@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../account_usage.dart' show lowPercent;
 import '../../agent_selection.dart';
 import '../../dock_style.dart';
 import 'glow_tap.dart';
@@ -177,7 +178,10 @@ class EffortScale extends StatelessWidget {
       color: _efforts[level] ?? blue,
       on: value == level,
       onTap: onChanged == null ? null : () => onChanged!(level),
-      mark: (ink) => _Bars(values.length, index + 1, ink),
+      // Bars compare levels, so a single level has none.
+      mark: values.length > 1
+          ? (ink) => _Bars(values.length, index + 1, ink)
+          : null,
     );
   }
 
@@ -253,11 +257,15 @@ class ModelFamilies extends StatelessWidget {
   final List<Map<String, dynamic>> models;
   final String? value;
   final ValueChanged<String>? onChanged;
+
+  /// What the models of a group have left, for an account with several limits.
+  final ({double? left, String text}) Function(String group)? allowance;
   const ModelFamilies({
     super.key,
     required this.models,
     required this.value,
     required this.onChanged,
+    this.allowance,
   });
 
   @override
@@ -279,18 +287,38 @@ class ModelFamilies extends StatelessWidget {
       (row) => row.value.first.$1.isEmpty || row.key.length <= 8,
     );
     final width = MediaQuery.textScalerOf(context).scale(72);
+    Object? group(MapEntry<String, List<(String, Map<String, dynamic>)>> row) =>
+        row.value.first.$2['limitGroup'];
+    final groups = families.entries.map(group).toSet();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
-        for (final MapEntry(key: name, value: versions) in families.entries)
-          if (versions.first.$1.isEmpty)
-            for (final (_, model) in versions)
-              _choice(name, model, blue, wide: true)
-          else
-            _family(name, versions, beside, width),
+        for (final (index, own) in groups.indexed) ...[
+          if (own is String) ?_left(own, first: index == 0),
+          for (final MapEntry(key: name, value: versions)
+              in families.entries.where((row) => group(row) == own))
+            if (versions.first.$1.isEmpty)
+              for (final (_, model) in versions)
+                _choice(name, model, blue, wide: true)
+            else
+              _family(name, versions, beside, width),
+        ],
       ],
     );
+  }
+
+  Widget? _left(String group, {required bool first}) {
+    final (:left, :text) = allowance?.call(group) ?? (left: null, text: '');
+    return left == null
+        ? null
+        : Padding(
+            padding: EdgeInsets.only(top: first ? 0 : 14),
+            child: Text(
+              text,
+              style: TextStyle(color: left <= lowPercent ? pink : muted),
+            ),
+          );
   }
 
   Widget _family(

@@ -85,6 +85,7 @@ const repositoryError = error => oversizedDiff(error)
     ? 'The task baseline is unavailable. Inspect the changes in the work folder.'
     : 'The repository changes could not be read. Check the work folder and Git baseline.';
 const { boundedText } = require('./execution-history.cjs');
+const { limitGroup } = require('./providers/strategies/antigravity-limits.cjs');
 const tail = (text, size) => String(text || '').slice(-size);
 const truncate = (text, bytes) => {
   const buffer = Buffer.from(text, 'utf8');
@@ -269,9 +270,9 @@ class TaskLoop extends EventEmitter {
   assignment(raw, role, candidates = this.candidates()) {
     const account = candidates.find(choice => TASK_PROVIDERS.includes(choice.provider) && choice.id === raw?.accountId && choice.installed !== false && choice.signedIn !== false && choice.available !== false);
     if (!account) throw new Error(localProblem(candidates.find(choice => choice.id === raw?.accountId)) || `Choose an available ${role} account. A local model needs its server running; cloud agents need sign-in.`);
-    const allowance = accountAllowance(account.id, this.getLimits(), this.now());
-    if (allowance.blocked) throw new QuotaError(`Quota is exhausted for ${account.label || account.id}. Choose another account or refresh usage after it resets.`);
     const model = input(raw.model || account.model || '', 120, 'a model');
+    const allowance = accountAllowance(account.id, this.getLimits(), this.now(), limitGroup(model));
+    if (allowance.blocked) throw new QuotaError(`Quota is exhausted for ${account.label || account.id}. Choose another account or refresh usage after it resets.`);
     if (model && (!/^[\w.:/-]{1,120}$/.test(model) || model.startsWith('-'))) throw new Error('Use a model name with letters, numbers, dots, colons, slashes, underscores or dashes.');
     if (account.provider === 'opencode' && !validOpenCodeTaskModel(account.id, model)) throw new Error('Choose a model supported by this OpenCode account. The local model is strata/local.');
     if (model === STRATA_MODEL) strataConfig(this.getProfiles());
@@ -842,7 +843,7 @@ class TaskLoop extends EventEmitter {
       if (!release || !RUNNING.has(job.state)) return {};
       const choice = this.candidates().find(choice => choice.id === step.accountId);
       if (!choice?.executable || choice.installed === false || choice.signedIn === false || choice.available === false) throw new RouteUnavailableError(`${step.label} is unavailable. Check installation, sign-in or local readiness.`);
-      if (accountAllowance(step.accountId, this.getLimits(), this.now()).blocked) throw new QuotaError(`${step.label} has no quota remaining. Partial work was kept.`);
+      if (accountAllowance(step.accountId, this.getLimits(), this.now(), limitGroup(step.model)).blocked) throw new QuotaError(`${step.label} has no quota remaining. Partial work was kept.`);
       try { await this.prepareAccount(step.accountId, step.provider); prepared = true; }
       catch (error) { throw new RouteUnavailableError(error.message); }
       if (job.dispatchParallel || this.jobs.get(job.parentId)?.dispatchParallel) this.dispatcher.checkAssignments(job);
@@ -1209,9 +1210,7 @@ class TaskLoop extends EventEmitter {
     if (step.provider === 'opencode' && step.accountId !== 'opencode:strata' && !require('./routing-models.cjs').accountModels(accounts.find(a => a.id === step.accountId), this.now()).some(model => model.id === step.model && model.funding === 'included')) throw Error('Refresh OpenCode Go model discovery before documentation runs.');
     if (step.funding === 'metered' || !['free', 'included', 'local'].includes(step.funding === 'unknown' ? worker.funding : step.funding)) throw Error('Documentation needs a confirmed free, included or local route.');
     if (step.accountId !== 'opencode:strata') {
-      const group = step.provider === 'antigravity' ? (/^gemini-/i.test(step.model) ? 'gemini-models' : 'claude-and-gpt-models') : null;
-      const readings = this.getLimits().map(reading => ({ ...reading, windows: (reading.windows || []).filter(window => !group || !window.modelGroup || window.modelGroup === group) }));
-      const allowance = accountAllowance(step.accountId, readings, this.now());
+      const allowance = accountAllowance(step.accountId, this.getLimits(), this.now(), limitGroup(step.model));
       if (!allowance.windows.length || allowance.windows.some(window => window.notApplicable || !Number.isFinite(window.usedPercent) || window.usedPercent >= 98 || this.now() - window.observedAt > 300000 || (window.checkStatus && !['current', 'refreshing'].includes(window.checkStatus)) || Number.isFinite(window.resetsAt) && window.resetsAt <= this.now())) throw Error('Documentation allowance is unknown, stale or exhausted.');
     }
     return { ...step, ...(step.funding === 'unknown' ? { declaredFunding: worker.funding } : {}), role: 'documentation' };

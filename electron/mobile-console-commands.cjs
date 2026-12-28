@@ -108,13 +108,14 @@ function mobileConsoleCommands(h) {
       const session = payload.id ? h.sessions.items.get(payload.id) : null;
       if (payload.id && (client.selected !== payload.id || !session?.alive || session.provider !== payload.provider || session.launchId !== payload.launchId || session.accountId !== payload.accountId || session.consoleKey !== payload.consoleKey)) throw new Error('This console changed. Reopen the model choices.');
       if (!h.hasModels()) return { models: [], livePicker: false };
-      const models = await h.models(payload.provider, session?.accountId);
+      const { limitGroup, currentModel } = settingsAdapter(payload.provider);
+      const models = (await h.models(payload.provider, session?.accountId)).map(model => { const group = limitGroup({ modelId: model.id }); return group ? { ...model, limitGroup: group } : model; });
       if (!h.authorized(client)) throw new Error('Connection changed.');
       if (session && (client.selected !== payload.id || h.sessions.items.get(payload.id) !== session || session.launchId !== payload.launchId || !session.alive)) throw new Error('This console changed. Reopen the model choices.');
       h.sessions.mobileModels ||= new Map();
       h.sessions.mobileModels.set(payload.provider, new Set(models.map(x => x.id)));
-      const shown = session && settingsAdapter(session.provider).currentModel((await readScreen(session)).text, models);
-      if (shown) Object.assign(session, { model: shown.model, modelId: shown.model, effort: shown.effort, settingsAt: Date.now() });
+      const shown = session && currentModel((await readScreen(session)).text, models);
+      if (shown) { Object.assign(session, { model: shown.model, modelId: shown.model, effort: shown.effort, settingsAt: Date.now() }); delete session.shownModel; }
       return { models, ...(shown ? { current: shown } : {}), livePicker: true, settingsSupported: typeof h.sessions.switchSettings === 'function', reloadsConversation: true };
     },
     'console.files': async (client, payload) => {

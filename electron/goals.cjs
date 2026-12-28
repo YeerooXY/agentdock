@@ -8,6 +8,8 @@ const { atomicJson, readJson } = require('./storage.cjs');
 const { accountAllowance } = require('./task-routing.cjs');
 const { byId: agents } = require('./cli-catalog.cjs');
 const { sendMessage } = require('./console-message.cjs');
+const { settingsAdapter } = require('./provider-settings.cjs');
+const { screenText, menuOpen } = require('./terminal-screen.cjs');
 const { GoalHelper } = require('./goal-helper.cjs');
 const { checkGoal } = require('./goal-check.cjs');
 const plan = require('./goal-plan.cjs');
@@ -109,8 +111,17 @@ class Goals extends EventEmitter {
     this.watchTime(goal);
   }
   async say(goal, text) {
-    Object.assign(this.state(goal), { active: false, ended: false });
+    const live = Object.assign(this.state(goal), { active: false, ended: false, presses: 0 });
     await sendMessage(this.getSessions(), () => this.session(goal), text, { ...(this.pause ? { pause: this.pause } : {}), then: 'then go on' });
+    live.sentAt = this.session(goal)?.lastInputAt;
+  }
+  /** Nothing worked after the Enter of the last message, so it still stands in the message box. One more Enter sends it. */
+  async press(goal, session) {
+    const live = this.state(goal), enter = live.sentAt; live.active = false;
+    const open = live.presses++ < 2 && !menuOpen(await screenText(session));
+    if (goal.state !== 'working' || session.lastInputAt !== enter || session.state !== 'open') return;
+    if (!open) return this.halt(goal, 'The last message was typed but not sent. Send it in the console, then go on here.');
+    this.getSessions().write(session.id, '\r'); live.sentAt = session.lastInputAt;
   }
   /** Sends the next message, or pauses with the reason when the chat does not take one. */
   async push(goal, text) {
@@ -120,16 +131,22 @@ class Goals extends EventEmitter {
   /** A console reported something. `ready` and `error` end a turn, "open" after work means that the person stopped it. */
   watch() {
     for (const goal of this.items) {
-      if (!['working', 'checking'].includes(goal.state)) continue;
+      if (!['working', 'checking', 'waiting'].includes(goal.state)) continue;
       const session = this.session(goal), live = this.state(goal);
       if (!session) { if (![...this.getSessions().items.values()].some(item => item.consoleKey === goal.consoleKey && !item.dismissed)) this.halt(goal, 'The console was closed.'); continue; }
       if (session.switching) continue;
+      if (goal.state === 'waiting') {
+        // Another model or account can have something left. An open question is the person's.
+        if (['open', 'ready', 'error'].includes(session.state) && this.uses(session) !== live.waits?.on && !this.limitEnds(session)) this.waited(goal);
+        continue;
+      }
       if (session.state === 'active') {
         live.active = true; live.ended = false;
         // It went on by itself, for example when a background job ended. What was checked is out of date.
         if (goal.state === 'checking') { live.check?.abort(); this.update(goal, { state: 'working', stage: '' }); }
       } else if (goal.state === 'working' && live.active && !live.ended) {
         if (['ready', 'error'].includes(session.state)) this.ended(goal, session.state);
+        else if (session.state === 'open' && session.unsent && session.unsent === live.sentAt) void this.press(goal, session);
         else if (session.state === 'open') this.halt(goal, 'You stopped the agent.', false);
       }
     }
@@ -204,21 +221,24 @@ class Goals extends EventEmitter {
   // Waiting and stopping
   limitEnds(session) {
     const loop = this.getLoop?.(); if (!loop) return null;
-    const used = accountAllowance(session.accountId || `${session.provider}:default`, loop.getLimits(), this.now());
+    const used = accountAllowance(session.accountId || `${session.provider}:default`, loop.getLimits(), this.now(), settingsAdapter(session.provider).limitGroup(session));
     if (!used.blocked) return null;
     const ends = used.windows.filter(window => window.status === 'fresh' && window.usedPercent >= 100 && Number.isFinite(window.resetsAt)).map(window => window.resetsAt);
     return Math.max(this.now() + 60_000, ends.length ? Math.max(...ends) + 60_000 : this.now() + 30 * 60_000);
   }
+  /** What a console uses up: its account, and in it the group of its model. */
+  uses(session) { return `${session.accountId} ${settingsAdapter(session.provider).limitGroup(session)}`; }
   waitFor(goal, until) {
-    const since = this.now(); this.update(goal, { state: 'waiting', stage: '', waitUntil: until });
-    this.after(goal, until - since, () => {
-      if (goal.state !== 'waiting') return;
-      const session = this.session(goal), again = session && this.limitEnds(session);
-      // Waiting is no work, so it does not use up the time.
-      goal.stopAt += this.now() - since;
-      if (again) return this.waitFor(goal, again);
-      this.watchTime(goal); void this.push(goal, plan.againMessage(goal));
-    });
+    const session = this.session(goal), waits = this.state(goal).waits = { since: this.now(), on: session && this.uses(session) };
+    this.update(goal, { state: 'waiting', stage: '', waitUntil: until });
+    this.after(goal, until - waits.since, () => { if (goal.state === 'waiting' && this.state(goal).waits === waits) this.waited(goal); });
+  }
+  waited(goal) {
+    const live = this.state(goal), session = this.session(goal), again = session && this.limitEnds(session);
+    // Waiting is no work, so it does not use up the time.
+    goal.stopAt += this.now() - live.waits.since;
+    if (again) return this.waitFor(goal, again);
+    this.watchTime(goal); void this.push(goal, plan.againMessage(goal));
   }
   /** The program ended its turn with an error, mostly a short failure of its service. */
   stumble(goal) {

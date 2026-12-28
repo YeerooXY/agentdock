@@ -34,7 +34,7 @@ test('account menus show what each account has left, most first', async () => {
   const { accountAllowance } = await import('../src/account-allowance.js');
   const now = Date.now(), check = (accountId, usedPercent, extra = {}) => ({ accountId, status: 'current', ...extra,
     lastReadings: [{ windows: [{ key: 'five_hour', label: '5-hour', minutes: 300, usedPercent, resetsAt: now + 90 * 60000 }] }] });
-  const state = { limits: [], usageChecks: [check('codex:default', 96), check('spent', 100), check('fresh', 12), check('reset', 40, { stale: true, staleReason: 'reset-passed' }), { accountId: 'out', status: 'sign-in', lastReadings: [] }] };
+  const state = { limits: [], usageChecks: [check('codex:default', 96), check('spent', 100), check('fresh', 12), { ...check('reset', 40, { stale: true, staleReason: 'reset-passed' }), lastReadings: [{ windows: [{ key: 'five_hour', label: '5-hour', minutes: 300, usedPercent: 40, resetsAt: now - 1 }] }] }, { accountId: 'out', status: 'sign-in', lastReadings: [] }] };
   assert.equal(accountAllowance(state, 'codex', 'fresh', now).text, '88% left (5-hour), resets in 1h 30m');
   assert.equal(accountAllowance(state, 'codex', 'spent', now).text, 'Used up (5-hour), resets in 1h 30m');
   assert.equal(accountAllowance(state, 'codex', 'out', now).text, 'Sign in needed');

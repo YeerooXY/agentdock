@@ -5,6 +5,7 @@ const { validatePlan, overlap } = require('./task-plan.cjs');
 const { defaults, suggestAssignment, accountAllowance } = require('./task-routing.cjs');
 const { redactText } = require('./delegation.cjs');
 const { FRESH_MS, selectModel } = require('./routing-models.cjs');
+const { limitGroup } = require('./providers/strategies/antigravity-limits.cjs');
 const { planStyle, stepRules, repairPrompt, partFields, checkParts, routePart } = require('./plan-steps.cjs');
 const { done, nextItem, hold, acceptedLater, release, interrupted, continuePlan, earlierBrief } = require('./plan-continue.cjs');
 
@@ -102,7 +103,7 @@ class MessageDispatcher {
       if (!raw) { if (role === 'reviewer') continue; throw Error(`No worker is available for ${sub.title}. Update routing and create the plan again.`); }
       const step = this.loop.assignment(raw, role);
       if (!['local', 'included', 'free'].includes(step.funding) || sub.size !== 'small' && step.funding === 'free') throw Error(`The ${role} funding for ${sub.title} changed. Update routing and create the plan again.`);
-      if (accountAllowance(step.accountId, this.loop.getLimits(), this.loop.now()).blocked) throw Error(`The ${role} allowance for ${sub.title} is exhausted. Create the plan again after updating routing.`);
+      if (accountAllowance(step.accountId, this.loop.getLimits(), this.loop.now(), limitGroup(step.model)).blocked) throw Error(`The ${role} allowance for ${sub.title} is exhausted. Create the plan again after updating routing.`);
       if (role === 'implementer' && sub.images.length && step.provider !== 'codex') throw Error(`Attached images for ${sub.title} require a Codex worker. Update routing and create the plan again.`);
     }
   }
@@ -123,7 +124,7 @@ class MessageDispatcher {
       const account = candidates.find(choice => choice.id === raw.accountId);
       if (!account || account.installed === false || account.signedIn === false || account.available === false ||
           (hasImages && account.provider !== 'codex')) return null;
-      if (accountAllowance(account.id, limits, now).blocked) return null;
+      if (accountAllowance(account.id, limits, now, limitGroup(raw.model)).blocked) return null;
       let step;
       try { step = loop.assignment(raw, 'dispatcher', candidates); } catch { return null; }
       if (attempted.some(prior => prior.accountId === step.accountId && prior.model === step.model)) return null;

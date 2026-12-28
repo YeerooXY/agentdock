@@ -4,6 +4,7 @@
 // joins the history from before the checks with the last screen from after them.
 const { Terminal } = require('@xterm/headless');
 const { SerializeAddon } = require('@xterm/addon-serialize');
+const { modes } = require('./terminal-screen.cjs');
 const DRAWING = Object.freeze({ excludeModes: true, excludeAltBuffer: true });
 
 /** The terminal after some output and, between two pieces of it, a new size. */
@@ -12,13 +13,6 @@ async function played(size, steps) {
   for (const step of steps) typeof step === 'string' ? await new Promise(resolve => term.write(step, resolve)) : term.resize(step.cols, step.rows);
   const shown = term.buffer.normal;
   return { term, writer, top: shown.baseY, plain: term.buffer.active === shown, lines: Array.from({ length: shown.length }, (_, row) => shown.getLine(row).translateToString(true)) };
-}
-/** Switches like a hidden cursor or bracketed paste, in their last state. A drawn copy does not hold them. */
-function modes(output) {
-  const last = new Map();
-  for (const [, numbers, state] of output.matchAll(/\x1b\[\?([\d;]+)([hl])/g)) for (const number of numbers.split(';')) last.set(number, state);
-  for (const screen of ['47', '1047', '1048', '1049', '2026']) last.delete(screen);
-  return [...last].map(([number, state]) => `\x1b[?${number}${state}`).join('');
 }
 /** A row for comparing: without spaces, and a drawn line of any length as one mark. */
 const plainRow = line => line.replace(/\s+/g, '').replace(/([─━═_-])\1{7,}/g, '$1');

@@ -611,6 +611,7 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
                     client: c,
                     session: session,
                     closed: closedLimits,
+                    onModel: () => changeModel(session, 'Model'),
                     onSwitch: (target, account) => commands.switchAccount(
                       context,
                       target,

@@ -13,6 +13,25 @@ async function readScreen({ buffer = '', cols, rows } = {}, { scrollback = 0 } =
 }
 const screenText = async session => (await readScreen(session)).text;
 
+/** Switches like a hidden cursor or bracketed paste, in their last state. The alternate screen is no part of them. */
+function modes(output) {
+  const last = new Map();
+  for (const [, numbers, state] of output.matchAll(/\x1b\[\?([\d;]+)([hl])/g)) for (const number of numbers.split(';')) last.set(number, state);
+  for (const screen of ['47', '1047', '1048', '1049', '2026']) last.delete(screen);
+  return [...last].map(([number, state]) => `\x1b[?${number}${state}`).join('');
+}
+const KEPT = 250000;
+/** The end of a console's output. A program sets its switches once, at the start, so they stay in front of what is kept:
+ *  without them a long console would take a message with several lines as typed keys. */
+function keepOutput(buffer, data) {
+  const all = buffer + data;
+  let cut = all.length - KEPT;
+  if (cut <= 0) return all;
+  // Never in the middle of a switch.
+  cut -= /\x1b(?:\[[?\d;]*)?$/.exec(all.slice(Math.max(0, cut - 40), cut))?.[0].length || 0;
+  return modes(all.slice(0, cut)) + all.slice(cut);
+}
+
 // A list or permission question is open: a marked option, closed by a line that names Esc.
 // Typed text would answer it instead of reaching the agent.
 function menuOpen(text) {
@@ -48,4 +67,4 @@ function asksAbout(screen, { name, text, file }) {
   const shown = letters(above.slice(start + 1, end).join('')), whole = letters(text.startsWith(`${name}\n`) ? text.slice(name.length) : text);
   return end > 0 && (start < 0 ? shown.length > 12 && whole.endsWith(shown) : shown === whole);
 }
-module.exports = { screenText, readScreen, menuOpen, asksAbout };
+module.exports = { screenText, readScreen, menuOpen, asksAbout, modes, keepOutput };

@@ -10,6 +10,7 @@ const { ordinaryConsole } = require('./worker-sessions.cjs');
 const { publicSession, plainTerminalText } = require('./session-launch.cjs');
 const { screenText, menuOpen } = require('./terminal-screen.cjs');
 const { cleanReplay } = require('./switch-replay.cjs');
+const { limitReached } = require('./session-runtime.cjs');
 const { setupNeeded } = require('./providers/strategies/common.cjs');
 
 // How long the new CLI may take to open a conversation of hundreds of megabytes.
@@ -21,7 +22,8 @@ const OPENING_MS = 90000;
 // Why this console cannot change its account or model now, or null when it can.
 function switchBlock(item, busy) {
   if (item.state === 'active' || busy) return 'Wait until the current reply is finished.';
-  return item.state === 'attention' ? 'Answer the question in this console first.' : null;
+  // At a used-up limit the program itself asks for another model.
+  return item.state === 'attention' && !limitReached(item) ? 'Answer the question in this console first.' : null;
 }
 
 const asks = async session => menuOpen(await screenText(session));
@@ -221,7 +223,7 @@ class AccountSwitching {
     if (h.switchOperations.has(id)) throw new Error('An account switch is already in progress.');
     const blocked = switchBlock(source, h.isBusy(id));
     if (blocked) throw new Error(blocked);
-    if (source.switching || settingsSelection && !['open', 'ready', 'idle'].includes(source.state)) throw new Error('This console is not ready yet. Try again in a moment.');
+    if (source.switching || settingsSelection && !['open', 'ready', 'idle', 'error'].includes(source.state) && !limitReached(source)) throw new Error('This console is not ready yet. Try again in a moment.');
     const target = h.getAccounts().getAccount(targetAccountId, source.provider);
     if (!settingsSelection && target.id === source.accountId) throw new Error('Choose a different account for this console.');
     if (target.profile && !target.loginCompletedAt) throw new Error(`Sign in to ${target.label} before switching to it.`);
@@ -235,17 +237,23 @@ class AccountSwitching {
       try {
         await h.getHub()?.waitForLaunchCalls?.(id, launchId);
         if (settingsSelection) step('Reading the model list');
-        if (h.items.get(id) !== source || !source.alive || source.dismissed || !source.switching || source.state === 'active' || (source.state === 'attention' || h.isBusy(id))) throw new Error(settingsSelection ? 'Finish the current task before applying settings. The original console is still running.' : 'Finish the current task before switching accounts. The original console is still running.');
+        if (h.items.get(id) !== source || !source.alive || source.dismissed || !source.switching || switchBlock(source, h.isBusy(id))) throw new Error(settingsSelection ? 'Finish the current task before applying settings. The original console is still running.' : 'Finish the current task before switching accounts. The original console is still running.');
         const selection = settingsSelection ? resolveSelection(await h.getModels(source.provider, source.accountId), settingsSelection, source) : null;
         if (h.items.get(id) !== source || !source.alive || source.dismissed || source.launchId !== launchId) throw new Error('This console changed. Reopen the model choices.');
         step('Checking your draft');
+        // The program offers other models in a menu of its own once a limit is used up. This change is the answer to it.
+        if (settingsSelection && strategy.limitMenu(await screenText(source))) {
+          const sequence = source.sequence;
+          source.terminal.write('\x1b');
+          await this.waitForOutputIdle(source, { afterSequence: sequence });
+        }
         // The keys that read a draft would land in an open question or menu.
         if (await asks(source)) throw new Error('Answer the question or close the menu in this console first.');
         const draft = await this.captureNativeDraft(source);
         strategy.checkDraft(draft, 'source', { hasClaudeEditorContext });
         step(settingsSelection ? 'Finding the conversation' : 'Copying the conversation');
         const currentSource = h.items.get(id);
-        if (currentSource !== source || !source.alive || source.dismissed || !source.switching || source.launchId !== launchId || source.state === 'active' || (source.state === 'attention' || h.isBusy(id))) throw new Error('The console changed while Paddock was checking it. The original console is still running.');
+        if (currentSource !== source || !source.alive || source.dismissed || !source.switching || source.launchId !== launchId || switchBlock(source, h.isBusy(id))) throw new Error('The console changed while Paddock was checking it. The original console is still running.');
         const liveTarget = h.getAccounts().getAccount(target.id, source.provider);
         if (liveTarget.id !== target.id || liveTarget.provider !== source.provider || (liveTarget.profile && !liveTarget.loginCompletedAt)) throw new Error('The selected account changed or needs sign-in. The original console is still running.');
         // Nothing was said yet, so there is nothing to take along. The console starts again with the new choice.
@@ -303,7 +311,7 @@ class AccountSwitching {
           if (restored !== draft) throw new Error('The selected account could not confirm the exact unsent draft. Keep the original console open.');
         }
         if (unchecked !== null) await this.tidyStage(stageSession, unchecked, { cols: source.cols || 110, rows: source.rows || 30 });
-        if (h.items.get(id) !== source || !source.alive || source.dismissed || !source.switching || source.launchId !== launchId || source.state === 'active' || (source.state === 'attention' || h.isBusy(id))) throw new Error(`The console changed while Paddock was ${settingsSelection ? 'applying settings' : 'switching accounts'}. The original console is still running.`);
+        if (h.items.get(id) !== source || !source.alive || source.dismissed || !source.switching || source.launchId !== launchId || switchBlock(source, h.isBusy(id))) throw new Error(`The console changed while Paddock was ${settingsSelection ? 'applying settings' : 'switching accounts'}. The original console is still running.`);
         const finalTarget = h.getAccounts().getAccount(target.id, source.provider);
         if (finalTarget.id !== liveTarget.id || finalTarget.provider !== source.provider || (finalTarget.profile && !finalTarget.loginCompletedAt)) throw new Error('The selected account changed. The original console is still running.');
         const resized = stageSession.cols !== (source.cols || 110) || stageSession.rows !== (source.rows || 30);

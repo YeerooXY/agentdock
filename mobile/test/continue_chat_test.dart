@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:agent_dock_mobile/app/dock_app.dart';
 import 'package:agent_dock_mobile/core/protocol/request_tracker.dart';
+import 'package:agent_dock_mobile/live_agent_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -221,6 +222,76 @@ void main() {
     expect(await offered({'remote': null, 'purpose': 'setup'}), 0);
     c.state['capabilities'] = ['console.manage'];
     expect(await offered({'purpose': 'agent'}), 0);
+  });
+
+  testWidgets('used-up models lead to the other models of the account', (
+    tester,
+  ) async {
+    Map<String, dynamic> usage(num gemini) => {
+      'id': 'agy',
+      'provider': 'antigravity',
+      'check': {'status': 'current'},
+      'windows': [
+        for (final (group, used) in [('gemini', gemini), ('claude', 100)])
+          {'modelGroup': group, 'label': '$group weekly', 'usedPercent': used},
+      ],
+    };
+    final c = elsewhere(
+          extra: {
+            'provider': 'antigravity',
+            'accountId': 'agy',
+            'purpose': 'agent',
+            'switchMethod': 'model',
+            'switchTargets': null,
+            'state': 'error',
+            'limitGroup': 'claude',
+            'limitReached': true,
+            'switchBlock': null,
+          },
+        ),
+        card = find.byKey(const ValueKey('low-usage'));
+    addTearDown(c.dispose);
+    c.state['usage'] = [usage(27)];
+    c.requestResults['console.models'] = {
+      'settingsSupported': true,
+      'models': [
+        {'id': 'gemini-neon', 'name': 'Gemini Neon', 'limitGroup': 'gemini'},
+        {'id': 'claude-opus', 'name': 'Claude Opus', 'limitGroup': 'claude'},
+      ],
+    };
+    await tester.pumpWidget(DockApp(client: c));
+    await tester.pumpAndSettle();
+    Finder inCard(String text) =>
+        find.descendant(of: card, matching: find.text(text));
+    expect(inCard('Used up (claude weekly)'), findsOneWidget);
+    expect(inCard('Use another agent'), findsOneWidget);
+    await tester.tap(inCard('Choose another model'));
+    await tester.pumpAndSettle();
+    // Each group says what it has left, above its models.
+    final sheet = find.byType(LiveAgentControls);
+    double top(String text) => tester
+        .getTopLeft(find.descendant(of: sheet, matching: find.text(text)))
+        .dy;
+    expect(top('73% left (gemini weekly)'), lessThan(top('Gemini Neon')));
+    expect(top('Gemini Neon'), lessThan(top('Used up (claude weekly)')));
+    expect(top('Used up (claude weekly)'), lessThan(top('Claude Opus')));
+    await tester.tap(find.text('Gemini Neon'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use Gemini Neon'));
+    await tester.pumpAndSettle();
+    expect(c.payloads[c.calls.indexOf('console.settings')]['model'], 'gemini-neon');
+
+    // With the other limit used up as well, only another agent is left.
+    c.state['usage'] = [usage(100)];
+    c.notifyListeners();
+    await tester.pumpAndSettle();
+    expect(inCard('Choose another model'), findsNothing);
+    expect(inCard('Use another agent'), findsOneWidget);
+    // With a model of the other group the account is fine.
+    c.state['usage'] = [usage(27)];
+    update(c, {'limitGroup': 'gemini', 'limitReached': false});
+    await tester.pumpAndSettle();
+    expect(card, findsNothing);
   });
 
   testWidgets('a nearly used-up account shows the ways to go on', (

@@ -3,7 +3,7 @@
 // the result of these functions and never compute freshness themselves.
 //
 // UsageReading { accountId, provider, accountLabel|null, plan|null, source, method, observedAt,
-//   precision: exact|rounded, windows: UsageWindow[], credits? }
+//   precision: exact|rounded, windows: UsageWindow[], credits?, staleReason? }
 // UsageWindow { key, label, scope: account|model-group, modelGroup|null, minutes|null,
 //   usedPercent|null, unlimited, notApplicable?, used?, total?, unit?, resetsAt|null, resetLabel|null }
 // UsageCheck { accountId, provider, status, checkedAt, observedAt|null, message,
@@ -67,9 +67,11 @@ function staleReason(readings, observedAt, now) {
 
 // The check as consumers see it, evaluated at `now`.
 function checkView(state, now) {
-  const readings = state.lastReadings || [];
+  let readings = state.lastReadings || [];
   const age = staleReason(readings, state.observedAt, now);
-  const view = { ...state, lastReading: readings[0] || null, stale: false, staleReason: null };
+  // A console can name one limit long after the last check of the others, so each reading says how old it is.
+  if (readings.length > 1) readings = readings.map(reading => ({ ...reading, staleReason: staleReason([reading], reading.observedAt, now) }));
+  const view = { ...state, lastReadings: readings, lastReading: readings[0] || null, stale: false, staleReason: null };
   if (FAILURES.has(state.status) && readings.length) Object.assign(view, { status: 'stale', failure: state.status, stale: true, staleReason: 'check-failed' });
   else if (age) Object.assign(view, { stale: true, staleReason: age }, state.status === 'current' ? { status: 'stale' } : {});
   return view;

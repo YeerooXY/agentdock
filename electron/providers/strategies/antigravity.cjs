@@ -1,6 +1,7 @@
 'use strict';
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { cliAdapter } = require('./cli.cjs');
+const { limitGroup, limitThatStopped, limitMenu } = require('./antigravity-limits.cjs');
 
 // The line below the message box ends with "Gemini Neon · high", or with "Orchestrator" alone.
 function shownModel(screen) {
@@ -43,6 +44,14 @@ function antigravityAdapter(settings) {
       const shown = shownModel(screen), found = shown && models.find(model => model.name === shown.name);
       return found ? { model: found.id, effort: found.efforts.includes(shown.effort) ? shown.effort : null } : null;
     },
+    // The person can also change the model in the program itself. Its screen names the one in use. Before the first look at
+    // it, the limit that stopped a turn tells which models the console uses.
+    limitGroup: session => limitGroup(session.shownModel) || limitGroup(session.modelId || session.model || session.launchModel) || session.stoppedBy?.group || null,
+    async afterTurn({ home = os.homedir(), session, readScreen, since }) {
+      const screen = await readScreen(), name = shownModel(screen)?.name, model = limitGroup(name) ? name : null;
+      return { model, limit: await limitThatStopped({ home, session, screen, since, model: model || session.shownModel || session.modelId || session.launchModel }) };
+    },
+    limitMenu,
     launchArgs(ctx) {
       // A conversation that is only reopened keeps its own model.
       const model = ctx.resumeModel || (ctx.resumeId ? null : ctx.model);

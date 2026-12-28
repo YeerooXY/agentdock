@@ -6,12 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'widget_test.dart' show FakeDock;
 
-Map<String, dynamic> account(num used, {String id = 'claude:default', String? stale}) => {
+Map<String, dynamic> account(num used, {String id = 'claude:default', int hours = 2}) => {
   'id': id,
   'provider': 'claude',
-  'check': {'status': 'current', 'staleReason': ?stale},
+  'check': {'status': 'current', if (hours < 0) ...{'stale': true, 'staleReason': 'reset-passed'}},
   'windows': [
-    {'key': 'five_hour', 'minutes': 300, 'usedPercent': used, 'resetsAt': DateTime.now().add(const Duration(hours: 2)).millisecondsSinceEpoch},
+    {'key': 'five_hour', 'minutes': 300, 'usedPercent': used, 'resetsAt': DateTime.now().add(Duration(hours: hours)).millisecondsSinceEpoch},
   ],
 };
 
@@ -46,7 +46,29 @@ void main() {
     expect(label({'provider': 'shell', 'state': 'open'}, full), 'Open');
     expect(label({'provider': 'claude', 'accountId': 'claude-work', 'state': 'ready'}, full), 'Ready');
     expect(label({'provider': 'claude', 'state': 'ready'}, [account(96)]), 'Ready');
-    expect(label({'provider': 'claude', 'state': 'ready'}, [account(100, stale: 'reset-passed')]), 'Ready');
+    expect(label({'provider': 'claude', 'state': 'ready'}, [account(100, hours: -1)]), 'Ready');
+  });
+
+  test('a limit counts for the models that the console uses', () {
+    Map<String, dynamic> window(String group, num used) => {
+      'key': '$group-weekly',
+      'modelGroup': group,
+      'label': group,
+      'usedPercent': used,
+      'resetsAt': DateTime.now().add(const Duration(hours: 2)).millisecondsSinceEpoch,
+    };
+    final usage = [
+      {'id': 'agy', 'provider': 'antigravity', 'check': {'status': 'current'}, 'windows': [window('gemini', 27), window('claude', 100)]},
+    ];
+    String word(String state, String group, {bool? reached}) =>
+        label({'provider': 'antigravity', 'accountId': 'agy', 'state': state, 'limitGroup': group, 'limitReached': ?reached}, usage);
+    expect(word('error', 'claude'), 'Limit reached');
+    expect(word('error', 'gemini'), 'Failed');
+    expect(word('ready', 'gemini'), 'Ready');
+    // The agent's own menu about the limit is open.
+    expect(word('attention', 'claude'), 'Needs you');
+    expect(word('attention', 'claude', reached: true), 'Limit reached');
+    expect(word('active', 'claude', reached: true), 'Working');
   });
 
   for (final scale in [1.0, 1.6]) {

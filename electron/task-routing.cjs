@@ -4,6 +4,7 @@ const { validOpenCodeTaskModel } = require('./local-models.cjs');
 const { names: workerNames } = require('./provider-workers.cjs');
 const { FUNDING, accountFunding, fundingRank } = require('./account-funding.cjs');
 const { selectModel, accountModels, modelTier, compareModelVersions, FRESH_MS } = require('./routing-models.cjs');
+const { limitGroup, groupOf } = require('./providers/strategies/antigravity-limits.cjs');
 const defaults = {
   small: [{ accountId: 'codex:default', model: 'gpt-6.1-terra' }, { accountId: 'opencode:default', model: 'opencode-go/gpt-6-luna' }],
   medium: [{ accountId: 'codex:default', model: 'gpt-6.1-terra' }, { accountId: 'opencode:default', model: 'opencode-go/kimi-k3.1-pro' }],
@@ -124,11 +125,13 @@ function validateRouting(value) {
   if (typeof funding !== 'object' || Array.isArray(funding) || Object.keys(funding).length > 100 || Object.entries(funding).some(([id, kind]) => !/^[\w:.-]{1,120}$/.test(id) || ['__proto__', 'constructor', 'prototype'].includes(id) || !FUNDING.includes(kind))) throw new Error('Enter a valid funding type for each account.');
   return { ...result, schemaVersion: ROUTING_SCHEMA_VERSION, levels, roles, needsSetup, preferFree: value.preferFree !== false, localTasks: value.localTasks ?? defaults.localTasks, accountFunding: { ...funding }, discoverAccounts: value.discoverAccounts ?? ['small', 'medium', 'large'].every(size => JSON.stringify(result[size]) === JSON.stringify(defaults[size])), defaultReviewer: value.defaultReviewer === null ? null : assignment(value.defaultReviewer), claudeReviewsOnly: value.claudeReviewsOnly, excludedModels: [...new Set(value.excludedModels)] };
 }
-function accountAllowance(id, limits = [], now = Date.now()) {
+/** What an account has left. With the model `group` of Antigravity that is used, the limits of its other groups do not count. */
+function accountAllowance(id, limits = [], now = Date.now(), group = null) {
+    const counts = window => !group || !groupOf(window) || window.modelGroup === group;
     const readings = limits.filter(item => item.accountId === id && Number.isFinite(item.observedAt) && item.observedAt <= now);
     const invalidatedAt = Math.max(-Infinity, ...readings.filter(item => !Array.isArray(item.windows) || !item.windows.length || (item.usageCheck?.status && (!['current', 'refreshing', 'stale'].includes(item.usageCheck.status) || item.usageCheck.failure))).map(item => item.observedAt));
     const latest = new Map();
-    for (const item of readings) for (const window of (Array.isArray(item.windows) ? item.windows : [])) {
+    for (const item of readings) for (const window of (Array.isArray(item.windows) ? item.windows : []).filter(counts)) {
       const key = window.key ?? `${window.label || ''}:${window.minutes ?? ''}`, before = latest.get(key);
       if (!before || before.observedAt < item.observedAt) latest.set(key, { ...window, observedAt: item.observedAt, checkStatus: item.usageCheck?.status });
       else if (before.observedAt === item.observedAt) {
@@ -146,9 +149,11 @@ function accountAllowance(id, limits = [], now = Date.now()) {
     const shortest = windows.sort((a, b) => (a.minutes ?? Infinity) - (b.minutes ?? Infinity))[0];
     const status = !windows.length || windows.some(w => w.status === 'unknown') ? 'unknown' : windows.some(w => !fresh(w)) ? 'stale' : 'current';
     const controlling = status === 'current' ? windows.reduce((a, b) => a.usedPercent >= b.usedPercent ? a : b) : null;
+    // One used-up model group leaves the models of the others.
+    const used = window => fresh(window) && window.usedPercent >= 100 && !(Number.isFinite(window.resetsAt) && window.resetsAt <= now), groups = [...new Set(windows.map(groupOf))].filter(Boolean);
     const fundingReading = readings.slice().sort((a, b) => b.observedAt - a.observedAt).find(r => FUNDING.includes(r.funding));
     return { status, ...(fundingReading ? { funding: fundingReading.funding, fundingSource: fundingReading.fundingSource } : {}), observedAt: readings.length ? Math.max(...readings.map(r => r.observedAt)) : null, plan: readings.slice().sort((a, b) => b.observedAt - a.observedAt).find(r => r.plan)?.plan || null,
-      blocked: windows.some(w => fresh(w) && w.usedPercent >= 100), shortest: shortest && fresh(shortest) ? shortest : null, controlling,
+      blocked: windows.some(w => !groupOf(w) && used(w)) || groups.length > 0 && groups.every(name => windows.some(w => w.modelGroup === name && used(w))), shortest: shortest && fresh(shortest) ? shortest : null, controlling,
       remainingPercent: controlling ? 100 - controlling.usedPercent : null, windows };
 }
 function builderAllowed(candidate, rules) {
@@ -190,7 +195,7 @@ function routingPool(size, candidates, rules, now = Date.now()) {
 }
 function suggestAssignment({ size, candidates = [], limits = [], rules = defaults, now = Date.now(), selectedImplementer, assignmentCounts = {}, preferDifferentVendor = false, eligible = () => true }) {
   const warnings = [], reasons = [], available = [];
-  const room = id => accountAllowance(id, limits, now);
+  const room = (id, model) => accountAllowance(id, limits, now, limitGroup(model));
   const missingSuggestion = role => {
     const undiscovered = candidates.filter(c => c.installed !== false && c.signedIn !== false && c.available !== false && !room(c.id).blocked &&
       (role === 'builder' ? builderAllowed(c, rules) : c.roles?.reviewer !== false) &&
@@ -201,7 +206,7 @@ function suggestAssignment({ size, candidates = [], limits = [], rules = default
     if (entry.blocked) continue;
     const candidate = candidates.find(c => c.id === entry.accountId);
     if (!candidate || candidate.installed === false || candidate.signedIn === false || candidate.available === false || rules.excludedModels.includes(entry.model) || !builderAllowed(candidate, rules)) continue;
-    const usage = room(entry.accountId); if (usage.blocked) continue;
+    const usage = room(entry.accountId, entry.model); if (usage.blocked) continue;
     const route = candidate.models?.find(m => m.id === entry.model && m.available === true && Number.isFinite(m.observedAt) && m.observedAt <= now && now - m.observedAt <= FRESH_MS);
     const funding = route?.funding || accountFunding(candidate, usage, rules);
     if (funding === 'metered') continue; // Metered accounts require an explicit task assignment.

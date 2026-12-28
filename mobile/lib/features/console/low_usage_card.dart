@@ -5,6 +5,7 @@ import '../../action_row.dart';
 import '../../dock_client.dart';
 import '../../dock_style.dart';
 import 'command_target.dart';
+import 'console_composer.dart' show canChangeModel;
 import 'continue_chat_sheet.dart';
 
 /// What the account of this console has left once that is little, with the ways
@@ -15,6 +16,7 @@ class LowUsageCard extends StatefulWidget {
     required this.client,
     required this.session,
     required this.closed,
+    required this.onModel,
     required this.onSwitch,
     required this.onContinue,
   });
@@ -22,8 +24,9 @@ class LowUsageCard extends StatefulWidget {
   final DockClient client;
   final Map<String, dynamic> session;
 
-  /// The accounts whose card was closed. The home screen keeps them.
+  /// The limits whose card was closed. The home screen keeps them.
   final Set<String> closed;
+  final VoidCallback onModel;
   final void Function(LaunchTarget target, String accountId) onSwitch;
   final ValueChanged<LaunchTarget> onContinue;
 
@@ -35,15 +38,15 @@ class _LowUsageCardState extends State<LowUsageCard> {
   @override
   Widget build(BuildContext context) {
     final c = widget.client, session = widget.session;
-    final account = consoleAccount(session);
+    final limit = '${consoleAccount(session)} ${session['limitGroup'] ?? ''}';
     final usage = c.state['usage'], now = DateTime.now();
-    final allowance = accountAllowance(usage, account, now);
+    final allowance = consoleAllowance(session, usage, now);
     final left = allowance.left;
     if (left == null || left > lowPercent) {
-      widget.closed.removeWhere((key) => key.startsWith('$account '));
+      widget.closed.removeWhere((key) => key.startsWith('$limit '));
       return const SizedBox.shrink();
     }
-    final key = '$account ${left == 0 ? 'used up' : 'low'}';
+    final key = '$limit ${left == 0 ? 'used up' : 'low'}';
     if (!c.connected ||
         widget.closed.contains(key) ||
         !canContinueElsewhere(c, session)) {
@@ -60,6 +63,8 @@ class _LowUsageCardState extends State<LowUsageCard> {
                     lowPercent,
               )
               .firstOrNull;
+    final models =
+        canChangeModel(session) && hasOtherModels(session, usage, now);
     void act(void Function(LaunchTarget target) run) =>
         run(LaunchTarget.capture(c, session));
     Text label(String text, bool wide) => wide
@@ -68,6 +73,11 @@ class _LowUsageCardState extends State<LowUsageCard> {
     Widget actions({required bool wide}) => ActionRow(
       oneLine: wide,
       children: [
+        if (models)
+          TextButton(
+            onPressed: widget.onModel,
+            child: label('Choose another model', wide),
+          ),
         if (target != null)
           TextButton(
             onPressed: () => act(

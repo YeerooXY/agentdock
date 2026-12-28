@@ -11,6 +11,7 @@ const { reviewerLaunch, parseReply } = require('../delegation.cjs');
 const { workerPrompt, workerInput } = require('../provider-workers.cjs');
 const { accountModels } = require('../routing-models.cjs');
 const { accountAllowance } = require('../task-routing.cjs');
+const { limitGroup } = require('../providers/strategies/antigravity-limits.cjs');
 const { accountFunding } = require('../account-funding.cjs');
 
 const DEFAULT_MODELS = Object.freeze({
@@ -158,9 +159,6 @@ function selectReviewer({ level = 'quick', reviewer = null, model = null, candid
       if (matched.installed === false || matched.signedIn === false) {
         throw new Error(`Selected reviewer account "${explicitAccountId}" is not installed and signed in.`);
       }
-      if (accountAllowance(matched.id, limitList, now).blocked) {
-        throw new Error(`Selected reviewer account "${explicitAccountId}" has reached its account limit.`);
-      }
     }
     const funding = rawReviewer?.funding || (matched ? candidateFunding(matched, limitList, routing, now) : 'included');
     if (funding === 'metered' && rawReviewer?.allowMetered === false) {
@@ -168,6 +166,7 @@ function selectReviewer({ level = 'quick', reviewer = null, model = null, candid
     }
     const provider = rawReviewer?.provider || matched?.provider || providerFromAccountId(explicitAccountId);
     const chosenModel = explicitModel || (matched ? pickDefaultModelForCandidate(matched, level, now) : null) || matched?.model || DEFAULT_MODELS[level];
+    if (matched && accountAllowance(matched.id, limitList, now, limitGroup(chosenModel)).blocked) throw new Error(`Selected reviewer account "${explicitAccountId}" has reached its account limit.`);
     return { accountId: explicitAccountId, provider, model: chosenModel, executable: rawReviewer?.executable || matched?.executable || provider, funding, explicit: true };
   }
 

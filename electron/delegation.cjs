@@ -17,6 +17,7 @@ const { launchArgs: effortLaunchArgs } = require('./task-effort.cjs');
 const { claudeTokens } = require('./native-token-usage.cjs');
 const { accountModels } = require('./routing-models.cjs');
 const { accountAllowance } = require('./task-routing.cjs');
+const { limitGroup } = require('./providers/strategies/antigravity-limits.cjs');
 const { ExecutionHistory } = require('./execution-history.cjs');
 
 const REVIEWERS = Object.keys(names);
@@ -240,10 +241,10 @@ class Delegation extends EventEmitter {
     const focus = String(args.focus || '').slice(0, MAX_FOCUS);
     const choice = this.allowed().find(candidate => candidate.id === args.reviewer);
     if (!choice) throw new Error('Choose an allowed, signed-in reviewer account.');
-    const allowance = accountAllowance(choice.id, this.getLimits(), this.now());
-    if (allowance.blocked) throw new Error('The selected reviewer has reached its account limit.');
     if (args.model !== undefined && !accountModels(choice, this.now()).some(model => model.id === args.model)) throw new Error('Choose a fresh discovered available model for this reviewer account.');
     const model = args.model ?? this.getSettings().delegationModels?.[choice.provider] ?? choice.model;
+    const allowance = accountAllowance(choice.id, this.getLimits(), this.now(), limitGroup(model));
+    if (allowance.blocked) throw new Error('The selected reviewer has reached its account limit.');
     const effort = effortLaunchArgs(choice.provider, args.effort).evidence.requested;
     const changes = await collectChanges(caller.cwd, { base: args.base || 'HEAD', files: cleanFiles(args.files) }, this.run);
     const id = randomUUID(), folder = path.join(this.dir, id);

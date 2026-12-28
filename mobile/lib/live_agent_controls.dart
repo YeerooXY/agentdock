@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'account_usage.dart';
 import 'agent_identity.dart';
 import 'agent_selection.dart';
 import 'dock_client.dart';
@@ -42,11 +43,18 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
       session['accountId'] == account &&
       session['consoleKey'] == consoleKey;
   bool get current => sameChat && session['launchId'] == launch;
+
+  /// The PC says why a change has to wait. An older one only sends the state.
   bool get idle =>
-      ['open', 'ready', 'idle'].contains(session['state']) &&
+      (session.containsKey('limitReached')
+          ? session['switchBlock'] == null
+          : ['open', 'ready', 'idle'].contains(session['state'])) &&
       session['switching'] != true &&
       session['taskId'] == null &&
       session['remote'] == null;
+  String get wait =>
+      session['switchBlock'] as String? ??
+      'You can change it when the agent is done.';
   Map<String, dynamic>? get chosen =>
       models.where((x) => x['id'] == model).firstOrNull;
   List<String> get efforts =>
@@ -54,7 +62,8 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
   bool get hasEffort =>
       models.any((x) => (x['efforts'] as List? ?? []).isNotEmpty);
   bool get unchanged =>
-      (model == initial.model || chosen?['resolvedModel'] == initial.model) &&
+      (model == initial.model ||
+          initial.model != null && chosen?['resolvedModel'] == initial.model) &&
       effort == initial.effort;
   Map<String, dynamic> get identity => {
     'id': id,
@@ -144,7 +153,7 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
       return;
     }
     if (!idle) {
-      setState(() => error = 'You can change it when the agent is done.');
+      setState(() => error = wait);
       return;
     }
     setState(() {
@@ -223,8 +232,7 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (!loading && models.isNotEmpty) ...[
-                      if (!idle && !busy)
-                        _note('You can change it when the agent is done.'),
+                      if (!idle && !busy) _note(wait),
                       const SizedBox(height: 8),
                       if (hasEffort) ...[
                         EffortScale(
@@ -242,6 +250,12 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
                         models: models,
                         value: model,
                         onChanged: busy || !current ? null : choose,
+                        allowance: (group) => accountAllowance(
+                          c.state['usage'],
+                          account,
+                          DateTime.now(),
+                          group: group,
+                        ),
                       ),
                     ],
                     if (error.isNotEmpty || !current && !busy)

@@ -402,6 +402,38 @@ void main() {
     expect(usageStaleReason({'stale': true, 'staleReason': 'check-failed', 'failure': 'timeout'}), 'The last check failed. Timed out.');
   });
 
+  test('an account with several limits shows the one of the model in use', () {
+    final now = DateTime.fromMillisecondsSinceEpoch(1700000000000);
+    Map<String, dynamic> window(String group, num used, {Object? stale}) => {
+      'modelGroup': group,
+      'label': '$group weekly',
+      'usedPercent': used,
+      'resetsAt': 1700000000000 + 3600000,
+      'staleReason': stale,
+    };
+    List<Map<String, dynamic>> usage(num gemini, num claude) => [
+      {
+        'id': 'agy',
+        'provider': 'antigravity',
+        'check': {'status': 'stale', 'stale': true, 'staleReason': 'age'},
+        'windows': [window('Gemini', gemini, stale: 'age'), window('Claude', claude)],
+      },
+    ];
+    Map<String, dynamic> console(Object? group) => {
+      'provider': 'antigravity',
+      'accountId': 'agy',
+      'limitGroup': group,
+    };
+    String text(Object? group) => consoleAllowance(console(group), usage(27, 100), now).text;
+    expect(text('Claude'), 'Used up (Claude weekly), resets in 1h');
+    expect(text('Gemini'), '73% left (Gemini weekly), resets in 1h, old reading');
+    expect(hasOtherModels(console('Claude'), usage(27, 100), now), isTrue);
+    expect(hasOtherModels(console('Claude'), usage(95, 100), now), isFalse);
+    expect(hasOtherModels(console(null), usage(27, 100), now), isFalse);
+    // Nobody has read the other limit yet, so its models are worth a try.
+    expect(hasOtherModels(console('Claude'), [], now), isTrue);
+  });
+
   test('the switch menu wording matches the PC', () {
     final now = DateTime.fromMillisecondsSinceEpoch(1700000000000);
     const reset = 1700000000000 + 90 * 60000;
@@ -443,6 +475,14 @@ void main() {
     expect(text(account('a', [], check: {'status': 'sign-in'})), 'Sign in needed');
     expect(text(account('a', [])), 'Limits not checked yet');
     expect(accountAllowance(null, 'a', now).left, isNull);
+    // One that has reset since it was read says nothing about now.
+    expect(
+      text(account('a', [
+        {'label': '5-hour', 'usedPercent': 100, 'resetsAt': 1699999999999},
+        {'label': 'Weekly', 'usedPercent': 50},
+      ], check: {'status': 'stale', 'stale': true, 'staleReason': 'reset-passed'})),
+      '50% left (Weekly)',
+    );
     expect(
       text(account('a', [
         {'label': 'Weekly', 'usedPercent': 30},

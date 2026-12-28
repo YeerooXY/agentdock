@@ -165,20 +165,45 @@ String consoleAccount(Map<String, dynamic> session) =>
   Map<String, dynamic> session,
   Object? usage,
   DateTime now,
-) => accountAllowance(usage, consoleAccount(session), now);
+) => accountAllowance(
+  usage,
+  consoleAccount(session),
+  now,
+  group: session['limitGroup'],
+);
+
+Map? _account(Object? usage, Object? id) => (usage is List ? usage : const [])
+    .whereType<Map>()
+    .where((item) => item['id'] == id)
+    .firstOrNull;
+
+/// Whether this console's account has models that count against another limit
+/// than the one in use, and nothing says that those are used up as well.
+bool hasOtherModels(Map<String, dynamic> session, Object? usage, DateTime now) {
+  final own = session['limitGroup'], id = consoleAccount(session);
+  if (own == null) return false;
+  final others = {
+    for (final window in _account(usage, id)?['windows'] as List? ?? const [])
+      if (window case {'modelGroup': final String group} when group != own) group,
+  };
+  return others.isEmpty ||
+      others.any((group) {
+        final left = accountAllowance(usage, id, now, group: group).left;
+        return left == null || left > lowPercent;
+      });
+}
 
 /// What an account has left, in the words of the PC's switch menu
-/// (src/account-allowance.js). `left` is null while it is unknown.
+/// (src/account-allowance.js). `left` is null while it is unknown. With the
+/// model [group] that a console uses, only the limits of that group count.
 ({double? left, String text}) accountAllowance(
   Object? usage,
   Object? accountId,
-  DateTime now,
-) {
+  DateTime now, {
+  Object? group,
+}) {
   const unknown = (left: null, text: limitsUnknown);
-  final account = (usage is List ? usage : const [])
-      .whereType<Map>()
-      .where((item) => item['id'] == accountId)
-      .firstOrNull;
+  final account = _account(usage, accountId);
   if (account == null) return unknown;
   final provider = '${account['provider'] ?? ''}';
   final check = account['check'] is Map ? account['check'] as Map : const {};
@@ -187,9 +212,15 @@ String consoleAccount(Map<String, dynamic> session) =>
   final windows = (account['windows'] is List ? account['windows'] as List : const [])
       .whereType<Map>()
       .where(
-        (w) =>
-            !['codex', 'claude'].contains(provider) ||
-            w['modelGroup'] == null && !oneModel.hasMatch('${w['key'] ?? ''}'),
+        // One that has reset since it was read says nothing about now.
+        (w) => usageDate(w['resetsAt'])?.isAfter(now) != false,
+      )
+      .where(
+        (w) => ['codex', 'claude'].contains(provider)
+            ? w['modelGroup'] == null && !oneModel.hasMatch('${w['key'] ?? ''}')
+            : group == null ||
+                  w['modelGroup'] == null ||
+                  w['modelGroup'] == group,
       )
       .toList();
   if (windows.isEmpty) {
@@ -200,23 +231,29 @@ String consoleAccount(Map<String, dynamic> session) =>
       _ => unknown,
     };
   }
-  final group = provider == 'copilot'
+  final limits = provider == 'copilot'
       ? [
           windows.where((w) => w['key'] == 'chat').firstOrNull ??
               windows.first,
         ]
       : windows.where((w) => w['modelGroup'] == windows.first['modelGroup']).toList();
-  final main = sortedUsageWindows(group).first;
+  final main = sortedUsageWindows(limits).first;
   if (main['unlimited'] == true) return (left: 100, text: 'No limit');
   final used = usagePercent(main['usedPercent']);
-  if (used == null || check['staleReason'] == 'reset-passed') return unknown;
+  // Limits of one account can differ in age. An older PC only has the check's.
+  final old = main.containsKey('staleReason')
+      ? main['staleReason']
+      : check['stale'] == true
+      ? check['staleReason'] ?? 'age'
+      : null;
+  if (used == null) return unknown;
   final reset = usageDate(main['resetsAt']);
   final parts = [
     '${used == 100 ? 'Used up' : '${(100 - used).round()}% left'}'
         ' (${main['label'] is String && (main['label'] as String).isNotEmpty ? main['label'] : windowLabel(main['minutes'])})',
     if (reset != null && reset.isAfter(now))
       'resets in ${usageSpan(reset.difference(now))}',
-    if (check['stale'] == true) 'old reading',
+    if (old != null && old != 'reset-passed') 'old reading',
   ];
   return (left: 100 - used, text: parts.join(', '));
 }

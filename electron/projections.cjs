@@ -32,7 +32,7 @@ function phoneSession(item) {
     requestedSettings: item.requestedSettings && typeof item.requestedSettings === 'object' ? pick(item.requestedSettings, ['model', 'resolvedModel', 'effort', 'at', 'status']) : null,
     launchId: item.launchId || null, accountId: item.accountId || null, accountLabel: item.accountLabel || null, switchMethod: item.switchMethod || 'none',
     switchTargets: (item.switchTargets || []).map(target => pick(target, ['id', 'label', 'ready'])),
-    switching: !!item.switching, switchTitle: item.switchTitle || null, switchStep: item.switchStep || null, switchBlock: item.switchBlock || null, purpose: item.purpose || 'agent', taskId: item.taskId || null, sliceId: item.sliceId || null,
+    switching: !!item.switching, switchTitle: item.switchTitle || null, switchStep: item.switchStep || null, switchBlock: item.switchBlock || null, limitGroup: item.limitGroup || null, limitReached: item.limitReached === true, purpose: item.purpose || 'agent', taskId: item.taskId || null, sliceId: item.sliceId || null,
     steeringState: item.steeringState || null, steeringSupported: item.steeringSupported === true, chat: item.chat === true, said: item.said === true, keepGoing: canKeepGoing(item),
     consoleCapabilities: item.consoleCapabilities || null, draftSupported: item.draftSupported === true,
     ...(typeof item.request === 'string' ? { request: item.request } : {}),
@@ -87,7 +87,7 @@ function phoneUsageAccounts(usage) {
       id: account.id, provider: account.provider || '', label: account.label || '', hasUsage: !!account.hasUsage, inUse: !!account.inUse,
       plan: text(readings.find(row => row.plan)?.plan),
       check: check ? { status: 'unchecked', stale: false, staleReason: null, message: '', observedAt: null, ...pick(check, checkFields) } : null,
-      windows: readings.flatMap(row => (row.windows || []).map(window => ({ usedPercent: null, resetsAt: null, ...pick(window, windowFields), observedAt: row.observedAt ?? null }))),
+      windows: readings.flatMap(row => (row.windows || []).map(window => ({ usedPercent: null, resetsAt: null, ...pick(window, windowFields), observedAt: row.observedAt ?? null, ...(row.staleReason === undefined ? {} : { staleReason: row.staleReason }) }))),
     };
   }));
 }

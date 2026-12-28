@@ -172,7 +172,7 @@ class _ConsoleMoreMenuState extends State<ConsoleMoreMenu> {
           child: _account(
             mark,
             'Account, ${session['accountLabel']}',
-            allowance(session['accountId']),
+            consoleAllowance(session, usage, now),
           ),
         ),
       for (final target in readyTargets)

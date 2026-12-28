@@ -91,8 +91,10 @@ button { -webkit-app-region:no-drag }
 .dot.ready,.status.ready .dot { background:var(--accent) }
 .dot.attention,.status.attention .dot { background:#efbf71 }
 .dot.error,.status.error .dot { background:#ef8a86 }
+.dot.limit,.status.limit .dot { background:#ffa869 }
 .status.ready { color:#82aaff }
 .status.attention { color:#efbf71 }
+.status.limit { color:#ffa869 }
 .session-card.ready { border-color:#687086; background:#1a1d28 }
 .session-card.attention { border-color:#836940 }
 .session-card.ended { opacity:.65 }

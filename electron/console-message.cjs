@@ -1,5 +1,6 @@
 'use strict';
 // Sends a message to a console's agent in the person's place: typed into its message box, then Enter.
+const { settingsAdapter } = require('./provider-settings.cjs');
 const { readScreen, menuOpen } = require('./terminal-screen.cjs');
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -11,8 +12,15 @@ async function sendMessage(sessions, find, text, { pause = wait, then = 'then tr
   const session = find();
   if (!session) throw new Error(`This chat is closed. Open it again, ${then}.`);
   if (session.switching) throw new Error('Wait until the account change in this chat is finished.');
-  const screen = await readScreen(session);
-  if (menuOpen(screen.text)) throw new Error(`Answer the open question in this chat first, ${then}.`);
+  const { limitMenu } = settingsAdapter(session.provider);
+  let screen = await readScreen(session);
+  // A menu that a used-up limit left open can spend credits with an Enter. Escape closes it.
+  if (limitMenu(screen.text)) {
+    sessions.write(session.id, '\x1b');
+    await pause(500);
+    screen = await readScreen(session);
+  }
+  if (menuOpen(screen.text) || limitMenu(screen.text)) throw new Error(`Answer the open question in this chat first, ${then}.`);
   const launchId = session.launchId, message = typed(text);
   sessions.acknowledge(session.id);
   sessions.write(session.id, screen.bracketedPaste ? `\x1b[200~${message}\x1b[201~` : message.replaceAll('\n', ' '));

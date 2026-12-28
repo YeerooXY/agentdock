@@ -1,14 +1,14 @@
 // Account menus in console headers: popover markup, placement and
 // keyboard handling, which more-tools.js shares. Switching itself goes through the app's click actions.
 import { escapeHtml as escape } from '../html-escape.js';
-import { accountAllowance, byAllowance } from '../account-allowance.js';
+import { accountAllowance, byAllowance, consoleAllowance, otherModels } from '../account-allowance.js';
 import { setBusy } from '../ui/busy.js';
 import { isAgentChat } from './panels.js';
 
 /** `state` adds what each account has left; without it the menu only names accounts. */
 export function accountSwitchMenu(session, hostKey, providerName, state = null) {
   if (session.taskId || session.purpose === 'login') return '';
-  const current = state ? accountAllowance(state, session.provider, session.accountId) : { low: false, text: '' };
+  const current = state ? consoleAllowance(state, session) : { low: false, text: '' };
   // An agent without account switching has a menu once its account is nearly used up.
   const switches = session.switchMethod === 'resume', goesOn = current.low && isAgentChat(session);
   if (!switches && !goesOn) return '';
@@ -25,9 +25,12 @@ export function accountSwitchMenu(session, hostKey, providerName, state = null) 
   const menuId = `account-menu-${session.id}-${hostKey}`;
   const unavailable = session.switchBlock || (session.switching ? `${session.switchTitle || 'Switching'}.` : session.draftSupportReason || 'The CLI composer could not be verified for switching.');
   const move = isAgentChat(session) ? `<button role="menuitem" data-action="continue-chat" data-id="${session.id}"><span>Continue in another agent</span></button>` : '';
+  // The account has models that count against another limit. The agent's own list offers them.
+  const others = current.low ? otherModels(state, session) : null;
+  const models = others ? `<p class="account-menu-note">Other models ${others.text ? `have ${escape(others.text)}` : 'use another limit'}. Type /model in the console to choose one.</p>` : '';
   const item = (action, target, text, detail, disabled) => `<button role="menuitem" data-action="${action}" data-id="${session.id}" data-launch-id="${escape(session.launchId || '')}" data-target-account-id="${escape(target.id)}" data-label="${escape(target.label)}" ${disabled ? 'disabled' : ''}><span>${escape(text)}</span>${detail ? `<small>${escape(detail)}</small>` : ''}</button>`;
   return `<div class="console-account-control"><button class="console-account-toggle" type="button" data-account-menu-toggle aria-haspopup="menu" aria-expanded="false" aria-controls="${menuId}" title="${title}" aria-label="${title.replace('\n', ', ')}">${left || escape(label)}</button><div id="${menuId}" class="account-menu-items" popover="auto" role="menu" aria-label="Account">${
-    current.text ? `<p class="account-menu-current"><span>${escape(label)}</span><small>${escape(current.text)}</small></p>` : ''}${
+    current.text ? `<p class="account-menu-current"><span>${escape(label)}</span><small>${escape(current.text)}</small></p>` : ''}${models}${
     targets.map(target => item('account-switch', target, `Switch to ${target.label}`, state ? accountAllowance(state, session.provider, target.id).text : '', !available)).join('')}${
     available || !targets.length ? '' : `<p class="account-menu-note">${escape(unavailable)}</p>`}${move}${
     targets.length ? `<div class="account-menu-more" role="group" aria-label="Set up an account">${targets.map(target => item('account-setup', target, `Set up ${target.label}`, '', false)).join('')}</div>` : ''}</div></div>`;

@@ -33,7 +33,11 @@ bool _limited(Map<String, dynamic> session, Object? usage) =>
   Object? usage,
 ]) {
   final state = session == null ? 'closed' : consoleOverviewState(session);
-  if (['ready', 'open', 'idle'].contains(state) && _limited(session!, usage)) {
+  if (session?['alive'] != false &&
+      (['ready', 'open', 'idle', 'error'].contains(state) &&
+              _limited(session!, usage) ||
+          !['active', 'working'].contains(state) &&
+              session?['limitReached'] == true)) {
     return ('Limit reached', const Color(0xffffa869));
   }
   return switch (state) {

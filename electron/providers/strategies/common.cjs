@@ -37,6 +37,12 @@ const commonRuntime = Object.freeze({
   asksPerChat: () => false,
   // The model that the screen of a running console names, as one of the listed models, or null.
   currentModel: () => null,
+  // The group of models whose allowance a console uses, for an account that has several, or null.
+  limitGroup: () => null,
+  // What only the screen or the program's own log says once a turn is over, as { model, limit }.
+  afterTurn: async () => ({}),
+  // Whether the screen shows a menu that the program opened because a limit is used up.
+  limitMenu: () => false,
   // The terminal in which a replacement starts and is checked, before it takes over the console.
   stageSize: () => ({ cols: 110, rows: 30 }),
   // A clearer message for a failed replacement, or null to keep the original.
