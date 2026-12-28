@@ -36,7 +36,7 @@ On Windows, `python scripts/hidden-desktop.py 110 "node scripts/agent-programs-c
 
 ## The phone app on an Android emulator
 
-Six checks start the real app with test data and drive the real phone app. They accept only a device named `emulator-…`, make no model request and delete their data folder at the end.
+Seven checks start the real app with test data and drive the real phone app. They accept only a device named `emulator-…`, make no model request and delete their data folder at the end.
 
 | Check | What it covers | Time |
 | --- | --- | --- |
@@ -45,13 +45,14 @@ Six checks start the real app with test data and drive the real phone app. They 
 | `node scripts/phone-reconnect-check.cjs` | How long the phone needs to connect again after it was in the background, also with lost packets and without a network | 1 minute |
 | `node scripts/phone-account-check.cjs <path of claude>` | What each account has left in a new console, the chosen account, three account switches with the installed Claude Code and two invented accounts | 3 minutes |
 | `node scripts/phone-project-look-check.cjs` | The projects of a new console, a favourite, a row image from Android's photo picker, and a console opened afterwards | 1 minute |
+| `node scripts/phone-goals-check.cjs <path of claude or codex>` | Keep going: the sentence, the question, the list, a point that is not true and goes back to the agent, its repair, and the last word of the person | 2 minutes |
 | `node scripts/phone-question-check.cjs <paths of codex and claude>` | The chat of both programs while they work and afterwards. Requests for permission, plans and questions, read in full and answered with a tap and with own words. A message never approves anything. Run it after one of the programs was updated | 4 to 6 minutes for each program |
 
 1. Turn on Tailscale. The emulator reaches this PC at its own Tailscale address.
 2. Run `npm run build`.
-3. Start an emulator that keeps nothing: `emulator -avd <name> -no-window -no-snapshot -read-only`.
+3. Start an emulator that keeps nothing: `emulator -avd <name> -no-window -no-snapshot -read-only -gpu host`. Without `-gpu host` it can stop in the middle of a check.
 4. Build the phone app in `mobile/` with `flutter build apk --release --target-platform android-x64` and install it with `adb install`.
 5. Set `PADDOCK_ADB` when `adb` is not on `PATH`, and `PADDOCK_EMULATOR` when the device is not `emulator-5554`.
 6. Run the checks one after the other. On Windows, `python scripts/hidden-desktop.py 420 "node scripts/phone-emulator-check.cjs"` keeps the app's window off the screen. The number is the time limit in seconds.
 
-Pictures are saved in `artifacts/phone-emulator/`, `artifacts/phone-settings/`, `artifacts/phone-accounts/`, `artifacts/phone-projects/` and `artifacts/phone-questions/`.
+Pictures are saved in `artifacts/phone-emulator/`, `artifacts/phone-settings/`, `artifacts/phone-accounts/`, `artifacts/phone-projects/`, `artifacts/phone-goals/` and `artifacts/phone-questions/`.
