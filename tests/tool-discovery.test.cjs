@@ -4,6 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { SharedHub } = require('../electron/shared.cjs');
 const { SetupRequests } = require('../electron/setup-requests.cjs');
+const { Workbench } = require('../electron/workbench.cjs');
+const { searchTools } = require('../electron/tool-search.cjs');
 
 test('agents discover REA before setup, by name and ID, without starting a provider', async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-discovery-'));
@@ -114,7 +116,7 @@ test('connection search returns matching names and individual lookup returns the
   assert.equal(matches.tools[0].inputSchema, undefined);
   const exact = JSON.parse((await hub.invoke('dock_tools', { tool: matches.tools[0].name })).content[0].text);
   assert.deepEqual(exact[0].inputSchema, schema);
-  await assert.rejects(hub.invoke('dock_tools', { query: 'android' }), /Choose a connection/);
+  await assert.rejects(hub.invoke('dock_tools', { offset: 20 }), /Choose a connection or a search/);
 });
 
 test('large connection catalogs are paged and searchable without losing tool schemas', async t => {
@@ -133,4 +135,62 @@ test('large connection catalogs are paged and searchable without losing tool sch
   assert.equal(last.tools.length, 7); assert.equal(last.nextOffset, undefined);
   const search = JSON.parse((await hub.invoke('dock_tools', { connection: 'rea', query: 'target 206' })).content[0].text);
   assert.equal(search.total, 1); assert.equal(search.tools[0].name, 'rea/inspect_206');
+});
+
+const consoleTools = () => Object.assign(Object.create(Workbench.prototype), {
+  getSessions: () => ({ items: new Map([['console', { id: 'console', alive: true }]]) }), knowledgeAccess: { enabled: () => false } });
+
+test('everyday words find the tool that does it', () => {
+  const tools = consoleTools().tools('console');
+  const first = query => searchTools(tools, query).found.slice(0, 5).map(tool => tool.name);
+  for (const query of ['recover', 'restore', 'undo', 'revert a file']) assert.equal(first(query)[0], 'dock/recover_task_file', query);
+  assert.match(tools.find(tool => tool.name === 'dock/recover_task_file').description, /^Copy a file .+ into a separate local recovery folder/, 'the answer says that it copies');
+  for (const [query, name] of [['upload a picture to the chat', 'show_preview'], ['cancel task', 'stop_task'], ['start a subagent', 'start_task'],
+    ['how much quota is left', 'task_candidates'], ['open a new console', 'console_open']]) assert.equal(first(query)[0], `dock/${name}`, query);
+  assert.ok(first('review a screenshot').includes('dock/screens_review'));
+  assert.ok(first('save an api key').includes('dock/request_secret'));
+  assert.deepEqual(searchTools(tools, 'quantum'), { found: [], partial: false });
+  assert.equal(searchTools(tools, 'save an api key').partial, true);
+  assert.deepEqual(searchTools(tools, '...').found, []);
+});
+
+test('a search without a connection goes through all of them and names those that fail', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-discovery-'));
+  const integrations = { snapshot: () => [{ id: 'blender', available: true, ready: false }], resolve: item => item };
+  const hub = new SharedHub(root, { list: () => [] }, { integrations });
+  t.after(async () => { await hub.close(); fs.rmSync(root, { recursive: true, force: true }); });
+  hub.config.connections = [{ id: 'upscayl-local', name: 'Upscayl', enabled: true }, { id: 'broken', name: 'Broken', enabled: true }, { id: 'off', name: 'Off', enabled: false }];
+  let waiting = 0, together = 0;
+  hub.connect = async connection => {
+    together = Math.max(together, ++waiting); await new Promise(resolve => setImmediate(resolve)); waiting--;
+    if (connection.id === 'broken') throw Error('Server did not start');
+    return { tools: [{ name: 'models', description: 'List the installed models.' }, { name: 'upscale_image', description: 'Upscale one image.', inputSchema: { type: 'object' } }] };
+  };
+  hub.workbench = consoleTools();
+  const search = async (args, owner = 'console') => JSON.parse((await hub.invoke('dock_tools', args, owner)).content[0].text);
+  hub.isLaunchCurrent = () => true;
+  const pictures = await search({ query: 'enlarge a picture' });
+  assert.equal(pictures.connection, undefined); assert.equal(pictures.note, undefined);
+  assert.equal(pictures.tools[0].name, 'upscayl-local/upscale_image'); assert.equal(pictures.tools[0].inputSchema, undefined);
+  assert.deepEqual(pictures.tools.at(-1), { connection: 'broken', error: 'Server did not start' });
+  assert.equal(together, 2, 'connections start at the same time');
+  assert.equal((await search({ query: 'undo' })).tools[0].name, 'dock/recover_task_file');
+  const offered = (await search({ query: 'blender' })).tools.find(item => item.connection === 'blender');
+  assert.equal(offered.state, 'setup-required'); assert.match(offered.nextStep, /not a callable tool/);
+  assert.ok(!(await search({ query: 'enlarge' })).tools.some(item => item.connection === 'blender'), 'unrelated tools are not advertised');
+  assert.match((await search({ query: 'undo the last render' })).note, /closest/);
+  hub.launchCurrent = () => true;
+  const worker = await search({ query: 'undo' }, { sessionId: 'task', launchId: 'l', worker: { id: 'task' } });
+  assert.ok(!worker.tools.some(tool => tool.name?.startsWith('dock/')), 'a task worker cannot call Paddock\'s own tools');
+});
+
+test('only an exact lookup returns the form of a tool', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-discovery-'));
+  const hub = new SharedHub(root, { list: () => [] });
+  t.after(async () => { await hub.close(); fs.rmSync(root, { recursive: true, force: true }); });
+  hub.workbench = consoleTools(); hub.isLaunchCurrent = () => true;
+  const ask = async args => (await hub.invoke('dock_tools', args, 'console')).content[0].text;
+  for (const args of [{}, { connection: 'dock' }, { connection: 'dock', offset: 20 }, { connection: 'dock', query: 'start task' }, { query: 'start task' }]) assert.doesNotMatch(await ask(args), /inputSchema|implementer":/, JSON.stringify(args));
+  assert.match(await ask({ connection: 'dock', query: 'start task' }), /dock\/start_task/);
+  assert.equal(JSON.parse(await ask({ tool: 'dock/start_task' }))[0].inputSchema.properties.implementer.type, 'object');
 });

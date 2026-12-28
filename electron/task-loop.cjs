@@ -15,7 +15,7 @@ const { defaults: routingDefaults, suggestAssignment, accountAllowance } = requi
 const { TASK_SCHEMA_VERSION, ATTEMPT_SCHEMA_VERSION, STEERING_SCHEMA_VERSION, attemptId, migrateTaskRecord } = require('./task-contracts.cjs');
 const { STRATA_MODEL, STRATA_ACCOUNT, localProblem, strataConfig, validOpenCodeTaskModel } = require('./local-models.cjs');
 const { planStyle, partErrors, partFields, partBrief, partGuide, assertPartFits } = require('./plan-steps.cjs');
-const { progress, interrupted } = require('./plan-continue.cjs');
+const { progress, interrupted, earlierBrief } = require('./plan-continue.cjs');
 const { checkLaunch, checkOutcome } = require('./worker-checks.cjs');
 const { taskPermissions, permissionRoute, sandboxedCheck, validationEnvironment } = require('./task-permissions.cjs');
 const { prepareScratch, importChanges, shareFiles } = require('./task-files.cjs');
@@ -314,7 +314,8 @@ class TaskLoop extends EventEmitter {
     if (job.state !== state || this.closing || this.pending.has(job.id)) throw Error('The task changed before it could resume.');
     this.ensureAvailable(job);
     const before = { ...job };
-    Object.assign(job, { implementer, state: 'implementing', finishedAt: null, error: '', blocker: null, unresolved: [],
+    // Failed checks and findings reach the next worker from the saved rounds, this is why the last one stopped.
+    Object.assign(job, { ...(job.rounds.length ? { earlier: job.error || '' } : {}), implementer, state: 'implementing', finishedAt: null, error: '', blocker: null, unresolved: [],
       verificationExpired: false, fingerprint: null, runStartedAt: this.now(), deadlineAt: this.now() + job.timeLimitMinutes * 60_000 });
     if (!this.changed(job)) { Object.assign(job, before); throw Error('The resumed assignment could not be saved.'); }
     this.launchTask(job, job.checks, { additionalRounds: true });
@@ -591,6 +592,7 @@ class TaskLoop extends EventEmitter {
       failures.length ? `Previous failed checks:\n${tail(failures.join('\n\n'), 4000)}` : '',
       confirmed.length ? `Confirmed review findings (verify each against the current code and fix remaining problems):\n${confirmed.join('\n')}` : '',
       job.ownershipFindings?.length ? `Ownership findings:\n${job.ownershipFindings.join('\n')}` : '',
+      changes.files.length + changes.untracked.length ? earlierBrief(job) : '',
       job.parentId && job.unresolved?.length ? `Previous unresolved items:\n${job.unresolved.join('\n')}` : '',
       job.checks ? `Configured checks: ${job.checks}\nRun this command in the assigned work folder when the worker permits it, fix failures within scope, and rerun it before replying. Keep the command unchanged. Report a permission or tool limitation. Paddock independently runs final verification.` : '',
       'Implement the task and acceptance criteria in this folder. Preserve pre-existing work. Do not commit. Do not run Git commands that change state (including stash, reset, checkout, switch, clean, add and worktree). Do not change the checks command or task assignments. List any commands you ran, their exit codes, the files you edited, and anything you could not verify.'
@@ -635,6 +637,8 @@ class TaskLoop extends EventEmitter {
         const changes = await this.changes(job);
         if (!RUNNING.has(job.state)) return;
         const brief = this.prompt(job, changes);
+        // Later rounds are the new worker's own.
+        delete job.earlier;
         const round = { attemptId: attemptId(job.id, number), schemaVersion: ATTEMPT_SCHEMA_VERSION, steeringSequenceConsumed: 0, number, startedAt: this.now(), elapsedMs: null, implement: null, check: null, review: null };
         job.rounds.push(round);
         if (!(verifyFirst && number === first && !this.workers?.pending(job))) {

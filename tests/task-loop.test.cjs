@@ -131,7 +131,7 @@ test('the owner closes every finished task at once, and recent results that stil
 });
 
 test('quota stops preserve a worktree and a new provider continues the same task', async t => {
-  const f = fixture(t, [{ edit, code: 1, stderr: 'Provider quota exhausted' }, { type: 'implement' }, { code: 0 }]);
+  const f = fixture(t, [{ edit, code: 1, stderr: 'Provider quota exhausted' }, { type: 'implement' }, { code: 1, output: 'b is wrong' }, { type: 'implement' }, { code: 0 }]);
   const started = await f.start({ workflow: 'worktree', reviewer: null });
   const first = await f.done(started);
   assert.equal(first.state, 'needs-you');
@@ -140,8 +140,13 @@ test('quota stops preserve a worktree and a new provider continues the same task
   const resumed = await f.loop.resume(started.id, { accountId: claude.id });
   const finished = await f.done(resumed);
   assert.equal(finished.workFolder, started.workFolder);
-  assert.equal(finished.rounds.length, 2);
+  assert.equal(finished.rounds.length, 3);
   assert.equal(finished.rounds[1].implement.accountId, claude.id);
+  const briefs = f.spawned.filter(item => item.prompt.includes('Acceptance criteria')).map(item => item.prompt);
+  assert.doesNotMatch(briefs[0], /earlier worker/, 'nobody worked on it before');
+  assert.match(briefs[1], /An earlier worker stopped on this task\. Its changes are still in the work folder[\s\S]*What was open:\n.*quota/i);
+  assert.doesNotMatch(briefs[2], /earlier worker/, 'the second round is its own work');
+  assert.equal(finished.earlier, undefined);
   assert.equal(finished.state, 'passed');
 });
 

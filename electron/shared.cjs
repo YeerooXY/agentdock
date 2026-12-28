@@ -24,16 +24,8 @@ const { ToolPolicy, validatePolicy, known: policyLimits } = require('./tool-poli
 const { byId: catalogTools, catalog } = require('./mcp-catalog.cjs');
 const { defaults: imageDefaults, imageSettings, imageInstructions } = require('./image-generation.cjs');
 const { compileSchema, schemaProblems } = require('./tool-schema.cjs');
+const { searchTools, shortDescription } = require('./tool-search.cjs');
 const DEFAULT_INSTRUCTIONS = 'Keep replies short, natural and direct. Lead with the result. Skip filler and repeated explanations.\nFollow the project’s instructions. Ask when a missing detail changes the work.\nUse the shared tools when they help with the task.';
-function discoveryDescription(value, limit) {
-  const line = String(value || '').split(/\r?\n/)[0].trim();
-  if (line.length <= limit) return line;
-  const prefix = line.slice(0, limit);
-  const sentences = [...line.matchAll(/[.!?](?=\s|$)/g)];
-  const ending = sentences.filter(match => match.index < limit).at(-1) || sentences.find(match => match.index < 300);
-  if (ending) return line.slice(0, ending.index + 1);
-  return prefix.slice(0, Math.max(0, prefix.lastIndexOf(' ')) || limit - 1).trimEnd() + '…';
-}
 const DEFAULT_PROFILES = [
   { id: 'openai', name: 'OpenAI', protocol: 'responses', url: 'https://api.openai.com/v1/responses', keyId: 'openai' },
   { id: 'anthropic', name: 'Anthropic', protocol: 'anthropic', url: 'https://api.anthropic.com/v1/messages', keyId: 'anthropic' }
@@ -275,15 +267,15 @@ class SharedHub extends EventEmitter {
         setup: `Tools → ${definition.name}`, ...(snapshot?.job ? { job: snapshot.job } : {}) };
     });
   }
-  async list(connectionId, ownerId) {
-    const results = this.workbench && (!connectionId || connectionId === 'dock') ? [...this.workbench.tools(ownerId)] : [];
-    for (const connection of this.config.connections.filter(x => x.enabled && (!connectionId || x.id === connectionId))) {
+  async list(connectionId, ownerId, { native = true } = {}) {
+    const own = native && this.workbench && (!connectionId || connectionId === 'dock') ? this.workbench.tools(ownerId) : [];
+    const connected = await Promise.all(this.config.connections.filter(x => x.enabled && (!connectionId || x.id === connectionId)).map(async connection => {
       try {
         const tools = connection.type === 'rest' ? [{ name: 'request', description: connection.description || connection.name, inputSchema: connection.inputSchema }] : (await this.connect(connection)).tools;
-        results.push(...tools.map(t => ({ name: `${connection.id}/${t.name}`, description: String(t.description || '').slice(0, 4000), inputSchema: t.inputSchema })));
-      } catch (error) { results.push({ connection: connection.id, error: this.safeError(error) }); }
-    }
-    return this.redact(results);
+        return tools.map(t => ({ name: `${connection.id}/${t.name}`, description: String(t.description || '').slice(0, 4000), inputSchema: t.inputSchema }));
+      } catch (error) { return [{ connection: connection.id, error: this.safeError(error) }]; }
+    }));
+    return this.redact([...own, ...connected.flat()]);
   }
   async test(id) {
     const item = this.config.connections.find(x => x.id === id);
@@ -381,11 +373,10 @@ class SharedHub extends EventEmitter {
     if (name === 'dock_tools') {
       if (args.query !== undefined && (typeof args.query !== 'string' || args.query.length > 200)) throw new Error('Use a tool search of up to 200 characters.');
       if (args.offset !== undefined && (!Number.isInteger(args.offset) || args.offset < 0)) throw new Error('Use a nonnegative tool offset.');
-      if (args.offset !== undefined && !args.connection) throw new Error('Choose a connection when paging tools.');
+      if (args.offset !== undefined && !args.connection && !args.query) throw new Error('Choose a connection or a search when paging tools.');
       if (!args.connection && !args.tool && !args.query) {
         const native = !worker && this.workbench ? this.workbench.tools(ownerId) : [];
-        const overview = native.length ? [{ connection: 'dock', displayName: 'Paddock', description: 'Manage worker tasks, reviews, website previews, setup and enabled project Knowledge.', toolCount: native.length,
-          startTask: native.find(tool => tool.name === 'dock/start_task') }] : [];
+        const overview = native.length ? [{ connection: 'dock', displayName: 'Paddock', description: 'Manage worker tasks, reviews, website previews, setup and enabled project Knowledge.', toolCount: native.length }] : [];
         const connections = await Promise.all(this.config.connections.filter(item => item.enabled).map(async connection => {
           const definition = definitions.find(item => item.id === (connection.integration || connection.id));
           let toolCount = connection.type === 'rest' ? 1 : this.status.get(connection.id)?.count, error;
@@ -394,37 +385,35 @@ class SharedHub extends EventEmitter {
             catch (cause) { toolCount = null; error = this.safeError(cause); }
           }
           return { connection: connection.id, displayName: connection.name,
-            description: discoveryDescription(connection.description || definition?.description || connection.name, 300),
+            description: shortDescription(connection.description || definition?.description || connection.name, 300),
             toolCount, ...(error ? { error } : {}), access: this.policy.describe(connection) };
         }));
         overview.push(...connections);
         return textResult(JSON.stringify(this.redact(overview)));
       }
+      // A search without a connection goes through all of them.
       const requested = args.connection || (typeof args.tool === 'string' ? args.tool.split('/')[0] : undefined);
-      if (!requested) throw new Error('Choose a connection when searching tools.');
       const builtins = this.builtinTools();
       const builtin = requested && builtins.find(x => [x.id, x.name].some(alias => alias.toLowerCase() === requested.toLowerCase().trim()));
-      const saved = this.config.connections.find(item => [item.id, item.name].some(alias => alias?.toLowerCase() === requested.toLowerCase().trim()));
+      const saved = requested && this.config.connections.find(item => [item.id, item.name].some(alias => alias?.toLowerCase() === requested.toLowerCase().trim()));
       const connection = saved?.id || builtin?.id || requested;
       if (worker && connection === 'dock') throw new Error('Task workers can discover connected integrations.');
-      let tools = await this.list(connection, ownerId);
+      const offers = builtins.filter(x => (!connection || x.id === connection) && !x.enabled);
+      const notice = item => ({ connection: item.id, displayName: item.name, state: item.state, ready: item.ready, available: item.available,
+        error: item.state === 'disabled' ? 'This connection is disabled. The user can enable it in Tools.' : 'This built-in tool has no active connection.',
+        setup: item.setup, nextStep: 'Read dock/setup_status for setup details. This entry is not a callable tool.' });
+      let tools = await this.list(connection, ownerId, { native: !worker }), partial = false;
       if (args.tool) tools = tools.filter(tool => tool.name === args.tool || tool.error);
-      else {
-        if (args.query) {
-          const words = args.query.toLowerCase().trim().split(/\s+/);
-          tools = tools.filter(tool => tool.error || words.every(word => `${tool.name} ${tool.description}`.toLowerCase().includes(word)));
-        }
-        tools = tools.map(({ name, description, inputSchema, ...rest }) => ({ ...rest, ...(name ? { name, description: discoveryDescription(description, 120),
-          ...(name === 'dock/start_task' ? { inputSchema } : {}) } : {}) }));
+      else if (args.query) {
+        const failed = tools.filter(tool => tool.error), search = searchTools([...tools.filter(tool => !tool.error), ...(connection ? [] : offers)], args.query,
+          item => item.id ? { name: `${item.id} ${item.name}`, description: item.description } : item);
+        tools = [...search.found.map(item => item.id ? notice(item) : item), ...failed]; partial = search.partial;
       }
-      for (const item of builtins.filter(x => (!connection || x.id === connection) && !x.enabled)) {
-        tools.push({ connection: item.id, displayName: item.name, state: item.state, ready: item.ready, available: item.available,
-          error: item.state === 'disabled' ? 'This connection is disabled. The user can enable it in Tools.' : 'This built-in tool has no active connection.',
-          setup: item.setup, nextStep: 'Read dock/setup_status for setup details. This entry is not a callable tool.' });
-      }
+      if (connection) tools.push(...offers.map(notice));
+      if (!args.tool) tools = tools.map(({ name, description, inputSchema, ...rest }) => ({ ...rest, ...(name ? { name, description: shortDescription(description, 120) } : {}) }));
       if (!args.tool) {
         const offset = args.offset || 0;
-        return textResult(JSON.stringify({ connection, total: tools.length, tools: tools.slice(offset, offset + 20),
+        return textResult(JSON.stringify({ connection, total: tools.length, ...(partial ? { note: 'No tool has all of these words. These are the closest.' } : {}), tools: tools.slice(offset, offset + 20),
           ...(offset + 20 < tools.length ? { nextOffset: offset + 20 } : {}) }));
       }
       return textResult(JSON.stringify(tools));
