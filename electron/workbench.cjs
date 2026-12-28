@@ -6,6 +6,8 @@ const { AlertEvents } = require('./alerts.cjs');
 const { Reviews, checklist } = require('./reviews.cjs');
 const { Concepts } = require('./concepts.cjs');
 const { ChatPreviews } = require('./chat-previews.cjs');
+const { Goals } = require('./goals.cjs');
+const { goalCommands } = require('./goal-commands.cjs');
 const { ProjectDocuments } = require('./project-documents.cjs');
 const { FORMAT } = require('./project-guide.cjs');
 const { SetupRequests } = require('./setup-requests.cjs');
@@ -121,7 +123,10 @@ class Workbench {
     this.setup = new SetupRequests(root, { getHub, getAgents, onChange });
     this.previews = new ChatPreviews(root, { results: this.results, getSessions, getProject: id => this.projects?.get?.(id), alerts: this.alerts,
       drawPage: electron.BrowserWindow ? (file, options) => require('./page-picture.cjs').drawPage(electron, file, options) : null });
-    for (const service of [this.results, this.concepts, this.previews, this.documents]) service.on('changed', onChange);
+    this.goals = new Goals(root, { getSessions, getLoop: () => this.getTasks?.(), results: this.results, alerts: this.alerts,
+      chat: async (session, agent) => this.continuedChats?.read(session, agent), busy: session => this.previews.announced(session) });
+    this.goalCommands = goalCommands(() => this.goals);
+    for (const service of [this.results, this.concepts, this.previews, this.documents, this.goals]) service.on('changed', onChange);
   }
   // Screen targets live in a project folder: the console folder when it has a registry,
   // otherwise the linked project's saved folders (folderIndex picks one explicitly).
@@ -135,7 +140,7 @@ class Workbench {
     if (!candidates.length) throw new Error('Open a project folder first.');
     throw new Error('No screen targets in this project. Add .paddock/screens/targets.json to a project folder.');
   }
-  snapshot() { return { knowledgeEpoch: this.knowledgeAccess.upkeep?.epoch || 0, documents: this.documents.snapshot(), results: this.results.list().filter(viewable), previews: this.previews.list(), concepts: this.concepts.list(), conceptUsage: this.concepts.usage, meshyAuth: this.concepts.auth, setupRequests: this.setup.items }; }
+  snapshot() { return { knowledgeEpoch: this.knowledgeAccess.upkeep?.epoch || 0, documents: this.documents.snapshot(), results: this.results.list().filter(viewable), previews: this.previews.list(), goals: this.goals.list(), concepts: this.concepts.list(), conceptUsage: this.concepts.usage, meshyAuth: this.concepts.auth, setupRequests: this.setup.items }; }
   // Cross-agent review tools are listed only while the user has them turned on.
   tools(owner) {
     const session = owner ? this.getSessions?.()?.items.get(owner) || this.turns?.session(owner) : null;
@@ -416,6 +421,7 @@ class Workbench {
     }
   }
   async call(method, payload) {
+    if (this.goalCommands[method]) return this.goalCommands[method](payload);
     switch (method) {
       case 'setup.apply': return this.setup.apply(payload);
       case 'setup.dismiss': return this.setup.remove(payload);
@@ -434,6 +440,6 @@ class Workbench {
       default: throw new Error('Unknown workbench action.');
     }
   }
-  stop() { this.reviews.stop(); this.concepts.stop(); this.delegation?.stopAll(); }
+  stop() { this.goals.stop(); this.reviews.stop(); this.concepts.stop(); this.delegation?.stopAll(); }
 }
 module.exports = { Workbench };

@@ -150,6 +150,15 @@ const busyCommands = {
   'projects.knowledgeMode': (state, { id, mode }) => { state.projects.find(project => project.id === id).knowledgeMode = mode; },
   'workbench.setup.dismiss': (state, id) => without(state.workbench.setupRequests, id),
   'workbench.images.preview': (_state, { id }) => ({ image: mockup(id) }),
+  'workbench.goals.start': (state, { consoleId, text }) => { state.workbench.goals = [{ ...shownGoal(state.sessions.find(item => item.id === consoleId), 'asking'), text }]; },
+  'workbench.goals.answer': state => { state.workbench.goals = [shownGoal(state.sessions[0], 'draft')]; },
+  'workbench.goals.edit': (state, { points, minutes }) => { const [goal] = state.workbench.goals; if (minutes) goal.minutes = minutes; if (points) goal.points = points.map((point, index) => ({ ...(goal.points.find(item => item.id === point.id) || { id: `n${index}`, check: 'try', status: 'wait', note: '', pictures: [] }), text: point.text })); },
+  'workbench.goals.begin': state => { state.workbench.goals = [shownGoal(state.sessions[0], 'working')]; },
+  'workbench.goals.pause': state => { state.workbench.goals[0].state = 'paused'; },
+  'workbench.goals.resume': state => { state.workbench.goals[0].state = 'working'; },
+  'workbench.goals.change': state => { state.workbench.goals[0].state = 'working'; },
+  'workbench.goals.approve': state => { state.workbench.goals[0].state = 'done'; },
+  'workbench.goals.close': state => { state.workbench.goals = []; },
   'workbench.previews.close': (state, { id }) => { const set = state.workbench.previews.find(item => item.id === id); if (set) set.state = 'closed'; },
   'workbench.previews.choose': (state, { id, item }) => { const set = state.workbench.previews.find(entry => entry.id === id); Object.assign(set, { state: 'chosen', chosen: item }); return { sent: '' }; }
 };
@@ -172,6 +181,13 @@ const shownPreviews = sessions => [
   { id: 'preview-icons', consoleKey: sessions[1].consoleKey, question: 'The finished level editor', choice: false, state: 'open', chosen: null, at: Date.now() - 90000, items: [{ title: 'Level editor', image: 'hero', ratio: 1.6 }] },
   { id: 'preview-names', consoleKey: sessions[1].consoleKey, question: 'Which name for the harbour level?', choice: true, state: 'chosen', chosen: 1, at: Date.now() - 900000, items: [{ title: 'Low tide', text: 'Quiet, for the first level.' }, { title: 'Storm warning', text: 'Points at the weather that turns later.' }] }
 ];
+// A console that keeps going, in each of its steps.
+const goalPoints = found => [['The star saves a recipe', 'try'], ['It is still saved after a restart', 'try'], ['Favourites have their own page', 'try'], ['It fits small phones, light and dark', 'look'], ['Everything old still works', 'test', 'npm test'], ['You like how it looks', 'you']]
+  .map(([text, check, command], index) => ({ id: `p${index + 1}`, text, check, ...(command ? { command } : {}), status: found[index] || 'wait', note: found[index] === 'bad' ? 'The star was empty after a restart.' : '', pictures: !found[index] || command ? [] : found[index] === 'bad' ? [{ id: 'phone', ratio: .462 }, { id: 'phone', ratio: .462 }] : [{ id: index % 2 ? 'calm' : 'hero', ratio: 1.6 }] }));
+const shownGoal = (session, state) => ({ id: 'goal-1', consoleKey: session.consoleKey, text: 'People can save recipes as favourites.', state, reason: state === 'paused' ? 'Three rounds brought nothing new.' : state === 'failed' ? 'No account is free for the second agent.' : '', at: Date.now(), minutes: 240, round: 4,
+  points: state === 'planning' || state === 'asking' || state === 'failed' ? [] : goalPoints(state === 'draft' ? [] : ['yours', 'done'].includes(state) ? ['ok', 'ok', 'ok', 'ok', 'ok'] : ['ok', 'bad', 'ok', '', 'ok']),
+  questions: state === 'asking' ? [{ question: 'Where should favourites show?', options: ['On their own page', 'On top of the recipe list', 'Both'] }, { question: 'Do favourites stay on this phone only?', options: ['Yes, on this phone', 'No, on all my devices'] }] : [],
+  app: { url: 'http://localhost:5173/', start: 'npm run dev' }, helper: { label: 'Codex', provider: 'codex' }, stage: state === 'checking' ? 'app' : '', startedAt: Date.now() - 72 * 60000, stopAt: null, waitUntil: state === 'waiting' ? Date.now() + 3600000 : null, endedAt: null });
 // News that arrives while a person is looking: other states, readings and running jobs with each step.
 function moveOn(state, step, now = Date.now()) {
   const odd = step % 2 === 1, turns = ['active', 'ready', 'attention', 'open'];
@@ -199,4 +215,4 @@ const terminalText = {
   'session-5': `PS C:\\Projects\\corner-shop> npm run dev\r\n\r\n  ${good('ready')} in 412 ms\r\n  Local: http://localhost:5173/\r\n`
 };
 
-module.exports = { busyState, busyCommands, moveOn, terminalText, shownPreviews };
+module.exports = { busyState, busyCommands, moveOn, terminalText, shownPreviews, shownGoal };

@@ -12,6 +12,7 @@ Every screen below was drawn with invented data (`scripts/fixtures/busy-state.cj
 | --- | --- |
 | Consoles | grid, account menu, account switch in progress, More tools menu, continue in another agent, console chooser, search |
 | Previews in a chat | the bar above the message box, pictures side by side, written ideas |
+| Keep going | the sentence, questions, list, writing, failed, the bar under a console, the pictures, ready for you |
 | Usage | overview, add an account |
 | Projects | list, new project, plan form |
 | Tasks and plans | tasks, a plan that waits for approval, one that runs, one that stopped |

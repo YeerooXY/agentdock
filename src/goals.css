@@ -1,0 +1,72 @@
+/* Keep going: the bar under a console, and the dialog for the list and its proof. Pictures and the
+   dialog's top come from chat-previews.css. */
+.goal-bar { --goal-ok:#7bd3a3; display:flex; align-items:center; gap:4px; padding:4px 6px;
+  background:color-mix(in srgb, var(--frame-a, #89b4ff) 8%, var(--theme-header, #10131f)); border-top:1px solid color-mix(in srgb, var(--frame-a, #89b4ff) 30%, transparent) }
+.goal-open { flex:1 1 auto; min-width:0; min-height:48px; display:flex; align-items:center; gap:10px; padding:4px 8px; border:0; border-radius:var(--radius-md); background:none;
+  color:var(--theme-text, #f0f0fb); font:inherit; font-size:13px; text-align:left; cursor:pointer; transition:background-color .15s ease-out }
+.goal-open:is(:hover, :focus-visible) { background:color-mix(in srgb, var(--frame-a, #89b4ff) 14%, transparent) }
+.goal-open > .icon { flex:none }
+.goal-bar[data-state="yours"] .goal-headline { color:#cbbfff }
+.goal-words { flex:1 1 auto; min-width:0; display:grid; gap:6px }
+.goal-headline { font-weight:600; line-height:1.3; overflow-wrap:anywhere }
+.goal-progress { display:flex; gap:4px }
+.goal-progress i { flex:1 1 0; height:5px; border-radius:3px; background:#2b3245; transition:background-color .3s ease-out }
+.goal-progress i[data-status="ok"] { background:#7bd3a3 }
+.goal-progress i[data-status="bad"] { background:#f2bd77 }
+.session-card .goal-bar .icon-button { flex:0 0 44px; width:44px; height:44px }
+[data-goal-tool][data-on] { background:color-mix(in srgb, var(--frame-a, #89b4ff) 30%, transparent) }
+
+.wb-dialog.goal-dialog { width:min(640px, 96vw) }
+.wb-dialog.goal-dialog.goal-wide { width:min(1100px, 96vw) }
+.goal-dialog .preview-top h2 { max-height:4.2em; overflow:auto }
+.goal-dialog .preview-top button, .goal-below button, .goal-line button { min-height:44px; flex:0 0 auto }
+.goal-body { display:grid; gap:14px }
+.goal-body > * { margin:0; min-width:0 }
+.goal-body textarea { margin:0; font-size:14px; min-height:110px }
+.goal-body code { overflow-wrap:anywhere }
+.goal-wish { padding:12px 14px; border-radius:var(--radius-lg); background:#100e17; white-space:pre-wrap }
+.goal-now { display:flex; align-items:center; gap:12px; min-height:44px }
+.goal-now > :first-child:not(.spinner) { flex:0 0 28px; width:28px; height:28px }
+.goal-now div { display:grid; gap:2px; font-size:14px }
+.goal-now div span { font-size:12px; color:#bcb5cd }
+.goal-options { display:grid; gap:8px }
+.goal-option { min-height:48px; padding:10px 14px; border:0; border-radius:var(--radius-lg); background:#14121d; color:#eeeaf5; font:inherit; font-size:14px; text-align:left; cursor:pointer; overflow-wrap:anywhere;
+  transition:background-color .15s ease-out, box-shadow .15s ease-out, transform .15s ease-out }
+.goal-option:is(:hover, :focus-visible) { transform:scale(1.01); background:#1b1830; box-shadow:0 0 18px color-mix(in srgb, var(--accent-blue) 40%, transparent) }
+.goal-option[data-chosen] { background:color-mix(in srgb, var(--accent-blue) 26%, #14121d) }
+.goal-line { flex:1 1 auto; display:flex; gap:8px; min-width:0 }
+.goal-line input { flex:1 1 auto; min-width:0; min-height:44px; margin:0; font-size:14px }
+.goal-list, .goal-points { list-style:none; padding:0 }
+.goal-list { display:grid; gap:6px }
+.goal-list li { display:flex; align-items:center; gap:10px; padding:6px 6px 6px 10px; border-radius:var(--radius-lg); background:#100e17 }
+.goal-list li > div { flex:1 1 auto; min-width:0 }
+.goal-dialog .goal-list textarea { field-sizing:content; display:block; margin:0; min-height:36px; padding:7px 8px; font-size:14px; line-height:1.4; resize:none; background:none; border-color:transparent!important }
+.goal-dialog .goal-list textarea:is(:hover, :focus) { background:#1f1b36 }
+.goal-list small, .goal-points small { display:block; color:#bcb5cd; font-size:12px; line-height:1.4; overflow-wrap:anywhere }
+.goal-list small { padding:0 9px 3px }
+.goal-list .icon-button { flex:0 0 44px; width:44px; height:44px }
+.goal-kind { flex:0 0 34px; height:34px; display:grid; place-items:center; border-radius:var(--radius-md); background:color-mix(in srgb, var(--kind, #8ab8ff) 18%, transparent) }
+.goal-kind[data-kind="look"], .goal-kind[data-kind="read"] { --kind:#f2bd77 } .goal-kind[data-kind="test"] { --kind:#7bd3a3 } .goal-kind[data-kind="you"] { --kind:#b9a8ff }
+.goal-kind .icon { width:19px; height:19px; stroke:var(--kind, #8ab8ff) }
+.goal-below { position:sticky; bottom:0; display:flex; align-items:center; justify-content:flex-end; gap:12px; margin-top:12px; padding:12px 0 16px; background:#050409 }
+.goal-dialog { padding-bottom:0!important }
+.goal-count { flex:1 1 auto; font-size:13px; color:#bcb5cd }
+.goal-time { flex:1 1 auto; display:flex; align-items:center; gap:10px; margin:0; font-size:13px; color:#d9d3e6 }
+.goal-time select { width:auto; height:44px; margin:0; font-size:14px }
+.goal-shown { display:flex; justify-content:center; gap:14px; padding:14px; border-radius:var(--radius-lg); background:#100e17 }
+.goal-shown { --tall:clamp(150px, 42dvh, 460px); align-items:flex-start }
+.goal-shown .preview-picture { flex:0 1 calc(var(--tall) * var(--ratio, 1.6)); min-width:0 }
+.goal-shown .preview-picture .preview-frame { max-height:none; aspect-ratio:var(--ratio, 1.6) }
+.goal-points { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap:12px }
+.goal-points li { display:flex; flex-direction:column; min-width:0; overflow:hidden; border-radius:var(--radius-lg); background:#100e17 }
+.goal-points li > div { display:flex; align-items:flex-start; gap:10px; padding:12px }
+.goal-points strong { font-size:14px; font-weight:600; line-height:1.35; overflow-wrap:anywhere }
+.goal-points .preview-picture { border-radius:0 }
+.goal-points .preview-picture .preview-frame { aspect-ratio:auto; height:130px }
+.goal-points .preview-picture img { object-fit:cover; object-position:top }
+.goal-mark { flex:0 0 24px; height:24px; display:grid; place-items:center; border-radius:50%; box-sizing:border-box; border:2px solid #6b7389 }
+.goal-mark:not([data-mark="wait"]) { border:0; background:var(--mark) }
+.goal-mark[data-mark="ok"] { --mark:#7bd3a3 } .goal-mark[data-mark="bad"] { --mark:#f2bd77 } .goal-mark[data-mark="you"] { --mark:#b9a8ff }
+.goal-mark .icon { width:16px; height:16px; stroke:#0a0f16; stroke-width:2.4 }
+@media (max-width:520px) { .goal-below { flex-wrap:wrap } .goal-below > .goal-line { flex-basis:100% } }
+@media (prefers-reduced-motion:reduce) { .goal-open, .goal-option, .goal-progress i { transition:none } .goal-option:is(:hover, :focus-visible) { transform:none } }

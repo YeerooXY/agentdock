@@ -82,8 +82,10 @@ function reviewerLaunch(provider, executable, { outFile, model, effort, platform
   if (isNativeWorker(provider)) return workerLaunch(provider, executable, { model, effort, review: true, workFolder, promptFile, textOnly, images: cleanImages, permissions });
   const effortLaunch = effortLaunchArgs(provider, effort);
   const imageArgs = provider === 'codex' ? cleanImages.flatMap(img => ['-i', img]) : [];
+  // Claude Code opens pictures with its Read tool, which stays inside the folders it was given.
+  const imageFolders = [...new Set(cleanImages.map(img => path.dirname(path.resolve(img))))].filter(folder => !workFolder || path.relative(path.resolve(workFolder), folder).startsWith('..') || path.isAbsolute(path.relative(path.resolve(workFolder), folder)));
   const args = provider === 'claude'
-    ? ['-p', '--output-format', 'stream-json', '--verbose', '--tools', textOnly ? '' : 'Read,Grep,Glob', ...(textOnly ? ['--max-turns', '1', '--disable-slash-commands', '--setting-sources', '', '--mcp-config', '{"mcpServers":{}}'] : []), '--strict-mcp-config', '--no-session-persistence', ...(model ? ['--model', model] : []), ...effortLaunch.args]
+    ? ['-p', '--output-format', 'stream-json', '--verbose', '--tools', textOnly ? '' : 'Read,Grep,Glob', ...(textOnly ? ['--max-turns', '1', '--disable-slash-commands', '--setting-sources', '', '--mcp-config', '{"mcpServers":{}}'] : []), '--strict-mcp-config', '--no-session-persistence', ...(model ? ['--model', model] : []), ...effortLaunch.args, ...imageFolders.flatMap(folder => ['--add-dir', folder])]
     : provider === 'kiro'
       ? ['chat', '--no-interactive', '--trust-tools=fs_read', ...(model ? ['--model', model] : [])]
       // Codex's default Windows sandbox rejects every command, even reads; the unelevated one enforces read-only.

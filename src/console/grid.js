@@ -12,7 +12,7 @@ import { moreTools } from './more-tools.js';
 import { setBusy } from '../ui/busy.js';
 
 // Panel modules created after the grid are read through getters: reviewPanels, projectChats, motion.
-export function consoleGrid({ getState, view, clearExpanded, appearance, terminals, workerComposers, delegateComposers, previews, names, providerName, readyIcon, reducedMotion, panels, applySidebar, lightingChanged }) {
+export function consoleGrid({ getState, view, clearExpanded, appearance, terminals, workerComposers, delegateComposers, previews, goals, names, providerName, readyIcon, reducedMotion, panels, applySidebar, lightingChanged }) {
   const pendingOpenings = new Set();
   let renderedExpansion = null, renderedConsoleVisibility = false;
   const $ = selector => document.querySelector(selector);
@@ -165,6 +165,7 @@ export function consoleGrid({ getState, view, clearExpanded, appearance, termina
       workerComposers.sync(panel, session);
       delegateComposers.sync(panel, session);
       previews.sync(panel, session);
+      goals.sync(panel, session);
     }
     if (refreshDecorations) refreshSky();
     renderedExpansion = expanded?.id || null;

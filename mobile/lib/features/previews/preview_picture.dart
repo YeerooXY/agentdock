@@ -16,6 +16,7 @@ class PreviewPicture extends StatefulWidget {
     required this.label,
     this.small = false,
     this.fit = BoxFit.contain,
+    this.alignment = Alignment.center,
   });
 
   final DockClient client;
@@ -25,6 +26,9 @@ class PreviewPicture extends StatefulWidget {
   final String label;
   final bool small;
   final BoxFit fit;
+
+  /// Which part stays when the picture is cut to fit.
+  final Alignment alignment;
 
   static final _loaded = <String, Uint8List>{};
   static void clearCache() => _loaded.clear();
@@ -92,6 +96,7 @@ class _PreviewPictureState extends State<PreviewPicture> {
       return Image.memory(
         read,
         fit: widget.fit,
+        alignment: widget.alignment,
         gaplessPlayback: true,
         excludeFromSemantics: widget.label.isEmpty,
         semanticLabel: widget.label.isEmpty ? null : widget.label,

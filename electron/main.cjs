@@ -265,7 +265,7 @@ async function confirmToolCall({ connection, tool, args }) {
   return response === 0;
 }
 function publish() { syncState(); }
-function updatePower() { workPower?.update({ enabled: settings?.keepAwakeWhileWorking === true, sessions: sessions?.list() || [], apiBusy }); }
+function updatePower() { workPower?.update({ enabled: settings?.keepAwakeWhileWorking === true, sessions: sessions?.list() || [], apiBusy: apiBusy || workbench?.goals.running() === true }); }
 function persistSettings(next) { atomicJson(path.join(root, 'settings.json'), next); settings = next; updatePower(); }
 function revealWindow() {
   if (startupCheck) return;
@@ -699,11 +699,11 @@ app.whenReady().then(() => guardStartup(async () => {
   workbench.turns = turns;
   codePanel = new CodePanel(sessions, { onChange: publish, getProjects: () => projects.list(), getSecrets: () => vault.list().flatMap(x => { try { return [vault.get(x.id)]; } catch { return []; } }) });
   turns.codePanel = codePanel;
-  const continuedChats = new ContinuedChats({ root, redact: value => hub.redact(value) });
+  const continuedChats = workbench.continuedChats = new ContinuedChats({ root, redact: value => hub.redact(value) });
   hub.earlierChat = (session, part) => continuedChats.part(session, part);
   turns.on('tracking-error', ({ owner, message }) => workbench.alerts.send({ title: 'Code capture needs attention', message, sessionId: owner, kind: 'error' }));
   prompts.on('changed', publish);
-  mobile = new MobileCompanion(root, safeStorage, { codePanel, sessions, continuedChats, concepts: workbench.concepts, redactImageText: value => hub.redact(value), skillSources: () => ({ home: skillPacks.home, connections: hub.config.connections }), results: workbench.results, chatPreviews: workbench.previews, phonePreviews: () => settings.phonePreviews !== false, alerts: workbench.alerts, prompts, getUsage: usageSnapshot, getUsageTurns: () => [...(messageUsage?.items || []), ...apiMessages(ledger || [])], refreshUsage: refreshLimits, getDefaults: () => ({ ...settings.consoleDefaults, permissions: settings.agentPermissions }), worktrees, endMobileSession: (id, choice, valid) => endMobileSession(id, choice, valid, { sessions, getSettings: () => settings, persistSettings, worktrees }), getModels: modelChoices, toolsStatus: true, getSettings: () => { const shared = hub.snapshot(), keys = vault.list(); return { shared, keys, integrations: integrations.snapshot(shared.connections, keys), setupRequests: workbench.snapshot().setupRequests, redact: value => hub.redact(value) }; }, stateSync: { history: phoneHistory, enabled: stateV2Enabled }, getTasks: () => tasks, knowledge: workbench.knowledgeAccess, documents: workbench.documents, networkScript: app.isPackaged ? path.join(process.resourcesPath, 'mobile-network.ps1') : path.join(__dirname, 'mobile-network.ps1'), program: process.execPath, testMode });
+  mobile = new MobileCompanion(root, safeStorage, { codePanel, sessions, continuedChats, concepts: workbench.concepts, redactImageText: value => hub.redact(value), skillSources: () => ({ home: skillPacks.home, connections: hub.config.connections }), results: workbench.results, chatPreviews: workbench.previews, goals: workbench.goals, phonePreviews: () => settings.phonePreviews !== false, alerts: workbench.alerts, prompts, getUsage: usageSnapshot, getUsageTurns: () => [...(messageUsage?.items || []), ...apiMessages(ledger || [])], refreshUsage: refreshLimits, getDefaults: () => ({ ...settings.consoleDefaults, permissions: settings.agentPermissions }), worktrees, endMobileSession: (id, choice, valid) => endMobileSession(id, choice, valid, { sessions, getSettings: () => settings, persistSettings, worktrees }), getModels: modelChoices, toolsStatus: true, getSettings: () => { const shared = hub.snapshot(), keys = vault.list(); return { shared, keys, integrations: integrations.snapshot(shared.connections, keys), setupRequests: workbench.snapshot().setupRequests, redact: value => hub.redact(value) }; }, stateSync: { history: phoneHistory, enabled: stateV2Enabled }, getTasks: () => tasks, knowledge: workbench.knowledgeAccess, documents: workbench.documents, networkScript: app.isPackaged ? path.join(process.resourcesPath, 'mobile-network.ps1') : path.join(__dirname, 'mobile-network.ps1'), program: process.execPath, testMode });
   mobile.on('changed', publish);
   mobile.on('pairing-requested', () => { if (settings.notifications && !testMode) notifications?.show({ title: 'Approve a phone?', message: 'Compare the codes on your PC and phone before allowing access.', destination: 'phone-pairing' }); });
   const savedLimits = readJson(path.join(root, 'limits.json'), [], {
@@ -715,6 +715,7 @@ app.whenReady().then(() => guardStartup(async () => {
   if (kept.length !== limits.length) { limits = kept; persistLimits(); }
   subscriptionUsage.seed(limits);
   sessions.on('changed', publish);
+  sessions.on('changed', () => workbench.goals.watch());
   sessions.on('switch-failed', x => crash.log('WARN', `${x.settings ? 'Model' : 'Account'} change in ${x.provider} failed after ${x.seconds} s (${x.step}): ${x.message}`));
   sessions.on('changed', () => { for (const item of sessions.items.values()) if (!item.alive && turns.active.has(item.id)) turns.finish(item.id).catch(() => {}); });
   sessions.on('output', data => { if (window && !window.isDestroyed()) window.webContents.send('dock:output', data); });
@@ -726,7 +727,7 @@ app.whenReady().then(() => guardStartup(async () => {
   });
   sessions.on('owner-message', item => workbench.previews.answered(item.consoleKey || item.id));
   sessions.on('attention', session => {
-    if (workbench.previews.announced(session)) return;
+    if (workbench.previews.announced(session) || workbench.goals.holds(session)) return;
     workbench.alerts.send(completionNotice({ key: `${session.id}:${session.updatedAt}:${session.state}`, title: session.name + (session.state === 'ready' ? ' is ready' : ' needs you'), message: session.summary || '', kind: session.state === 'ready' ? 'ready' : 'question' }, { sessionId: session.id, consoleKey: session.consoleKey || session.id, turnId: session.turnId }));
   });
   const seenExits = new Set();

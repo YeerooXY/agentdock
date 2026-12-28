@@ -22,6 +22,7 @@ import { consoleProjects } from './console-projects.js';
 import { workerComposer } from './worker-composer.js';
 import { delegateComposer } from './delegate-composer.js';
 import { chatPreviews } from './chat-previews-ui.js';
+import { goalsUi } from './goals-ui.js';
 import { reviewPanelUI } from './review-panel-ui.js';
 import { taskLoopUI } from './task-loop-ui.js';
 import { imageGenerationUI } from './image-generation-ui.js';
@@ -100,6 +101,7 @@ const { shellMark, readyIcon } = consoleMarks(providerName);
 const workerComposers = workerComposer({ call, escape, toast });
 const delegateComposers = delegateComposer({ call, escape, toast, icon, openTask: job => { taskLoops.open(job); navigatePage('tasks'); } });
 const previews = chatPreviews({ call, getState, escape, icon, toast, openPicture: id => workbench.openResult(id), focusConsole: id => focusTerminal(id) });
+const goals = goalsUi({ call, getState, escape, icon, toast, openPicture: (id, ids) => workbench.openResult(id, ids), focusConsole: id => focusTerminal(id) });
 mountShell($('#app'), { consoleProviders, providerName });
 const submitForm = formSubmitter(toast);
 const lights = lighting();
@@ -157,7 +159,7 @@ const names = slotNames({ call, toast, getState });
 const accountMenuActions = installAccountMenus({ call, toast });
 installMoreTools();
 const grid = consoleGrid({
-  getState, view: readView, clearExpanded: () => { view.expandedId = null; }, appearance, terminals, workerComposers, delegateComposers, previews, names, providerName, readyIcon, reducedMotion, applySidebar, lightingChanged: lights.changed,
+  getState, view: readView, clearExpanded: () => { view.expandedId = null; }, appearance, terminals, workerComposers, delegateComposers, previews, goals, names, providerName, readyIcon, reducedMotion, applySidebar, lightingChanged: lights.changed,
   panels: { reviewPanels: () => reviewPanels, projectChats: () => projectChats, motion: () => layoutMotion }
 });
 const usage = usagePage({ getState, call, toast, providerName, renderPage, openNewAccount: provider => accounts.openNewAccount(provider), openProvider: provider => openNew(undefined, { provider, name: '' }) });
@@ -285,6 +287,7 @@ function receive(next, knownSlices) {
   }
   workbench?.sync();
   previews.receive();
+  goals.receive();
   taskLoops?.sync();
   imageGenerator?.sync();
   setup?.receive();

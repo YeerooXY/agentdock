@@ -9,7 +9,7 @@ const { EventEmitter } = require('node:events');
 const { atomicJson, readJson } = require('./storage.cjs');
 const { imageType } = require('./image-generation.cjs');
 const { inside, viewable } = require('./results.cjs');
-const { readScreen, menuOpen } = require('./terminal-screen.cjs');
+const { sendMessage } = require('./console-message.cjs');
 
 const MAX_ITEMS = 6, KEEP = 100, KEEP_PER_CHAT = 12, KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -150,18 +150,7 @@ class ChatPreviews extends EventEmitter {
     return { sent: text };
   }
   async type(consoleKey, text) {
-    const session = this.session(consoleKey), sessions = this.getSessions();
-    if (!session) throw new Error('This chat is closed. Open it again, then choose.');
-    if (session.switching) throw new Error('Wait until the account change in this chat is finished.');
-    const screen = await readScreen(session);
-    if (menuOpen(screen.text)) throw new Error('Answer the open question in this chat first, then choose.');
-    const launchId = session.launchId;
-    sessions.acknowledge(session.id);
-    sessions.write(session.id, screen.bracketedPaste ? `\x1b[200~${text}\x1b[201~` : text);
-    // The CLI takes in the text before Enter.
-    await this.pause(150);
-    if (this.session(consoleKey) !== session || session.launchId !== launchId || session.switching) throw new Error('Your choice was typed but not sent. Check this chat.');
-    sessions.write(session.id, '\r');
+    await sendMessage(this.getSessions(), () => this.session(consoleKey), text, { pause: this.pause, then: 'then choose', what: 'Your choice' });
   }
 }
 module.exports = { ChatPreviews, letter };

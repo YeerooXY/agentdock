@@ -67,8 +67,10 @@ function openCodeLaunch(executable, { model, effort, workFolder, promptFile, age
 const { linkDependencies, snapshotCheckout } = require('./task-checkout.cjs');
 const { getScheduler, parallelLimit } = require('./scheduler.cjs');
 const { MergeBack } = require('./merge-back.cjs');
-// Runs that a project's page shows. They are not in the task list.
-const OWN_PAGE = new Set(['knowledge-maintenance', 'documentation']);
+// One agent that reads for a project's documentation or for a goal, and changes nothing.
+const READS = new Set(['documentation', 'goal']);
+// Runs that a project's page or a console shows. They are not in the task list.
+const OWN_PAGE = new Set(['knowledge-maintenance', ...READS]);
 const REFRESH_LIMIT = 2, MAX_HISTORY = 20, VERIFICATION_AGE = 7 * 24 * 60 * 60_000;
 class ProviderError extends Error {}
 class RouteUnavailableError extends ProviderError { plannerRouteUnavailable = true; }
@@ -182,8 +184,8 @@ class TaskLoop extends EventEmitter {
     // app instance and cannot identify a process started by this instance.
     for (const item of [job, ...(job.subtasks || [])]) if (Number.isInteger(item.processPid) && !Number.isFinite(item.processRecordedAt)) item.processRecordedAt = 0;
     this.jobs.set(job.id, job);
-    if (['owner-message', 'documentation'].includes(job.kind)) {
-      if (RUNNING.has(job.state)) { job.state = 'interrupted'; job.error = `Paddock closed while this ${job.kind === 'documentation' ? 'documentation was written' : 'plan ran'}.`; job.finishedAt = this.now(); interrupted(job); this.persist(job); }
+    if (job.kind === 'owner-message' || READS.has(job.kind)) {
+      if (RUNNING.has(job.state)) { job.state = 'interrupted'; job.error = `Paddock closed while this ${job.kind === 'documentation' ? 'documentation was written' : job.kind === 'goal' ? 'check ran' : 'plan ran'}.`; job.finishedAt = this.now(); interrupted(job); this.persist(job); }
       return;
     }
     if (job.resolution?.state === 'prepared') {
@@ -281,7 +283,7 @@ class TaskLoop extends EventEmitter {
       funding: accountFunding(account, allowance, this.getSettings().routing), allowanceStatus: allowance.status, effort, requestedEffort: effort || null };
   }
   // Plan-ready tasks wait for approval and hold no running slot or repository lock.
-  occupying(except) { return [...this.jobs.values()].filter(job => !['owner-message', 'documentation'].includes(job.kind) && job.id !== except && (RUNNING.has(job.state) || this.cancelling.has(job.id))); }
+  occupying(except) { return [...this.jobs.values()].filter(job => job.kind !== 'owner-message' && !READS.has(job.kind) && job.id !== except && (RUNNING.has(job.state) || this.cancelling.has(job.id))); }
   // The owner's limit for tasks running at once (Settings, 1 to 10, default 5).
   maxParallel() { return parallelLimit(this.getSettings()); }
   // Current-branch tasks share the checkout, so one runs per repository.
@@ -945,7 +947,7 @@ class TaskLoop extends EventEmitter {
       }
       if (step.provider === 'opencode') {
         const parsed = result.openCode;
-        if (parsed.length && (job.kind === 'documentation' || job.kind !== 'knowledge-maintenance' && before === await this.fingerprint(job))) throw new ProviderError('The model hit its output limit.');
+        if (parsed.length && (READS.has(job.kind) || job.kind !== 'knowledge-maintenance' && before === await this.fingerprint(job))) throw new ProviderError('The model hit its output limit.');
         const text = redactText(parsed.text, env).trim();
         if (review) {
           if (!text && step.role !== 'planner') throw new ProviderError(`${step.label} returned no valid review answer.`);
@@ -1009,7 +1011,7 @@ class TaskLoop extends EventEmitter {
   runProcess(job, launch, { environment, brief = '', provider, check = false, step, timeoutMs, worker = false, workingDirectory } = {}) {
     return new Promise((resolve, reject) => {
       let child, finished = false, stdout = '', output = '', pending = '', summary = '', providerError = false, deadlineHit = false, exitSeen = false, stopping, timer, progressTimer;
-      const openCode = { text: '', length: false, usage: null, maxText: job.kind === 'documentation' ? 200000 : step?.role === 'planner' || job.kind === 'knowledge-maintenance' ? 64000 : 6000 };
+      const openCode = { text: '', length: false, usage: null, maxText: READS.has(job.kind) ? 200000 : step?.role === 'planner' || job.kind === 'knowledge-maintenance' ? 64000 : 6000 };
       const native = workerState(openCode.maxText);
       const decoder = new StringDecoder('utf8'), errDecoder = new StringDecoder('utf8');
       const privateEnvironment = check ? Object.fromEntries(Object.entries(environment).filter(([key]) => /token|secret|password|key/i.test(key))) : environment;
@@ -1160,7 +1162,7 @@ class TaskLoop extends EventEmitter {
   async finalize(job, { autoResolve = true } = {}) {
     if (this.closing) return;
     try {
-      if (job.kind !== 'documentation' && (job.workflow !== 'current' || job.runStartedAt || !Object.hasOwn(job, 'checkoutBranch'))) {
+      if (!READS.has(job.kind) && (job.workflow !== 'current' || job.runStartedAt || !Object.hasOwn(job, 'checkoutBranch'))) {
         job.resultRevision = await this.git(job.workFolder, ['rev-parse', 'HEAD']).then(revision => revision.trim(), () => job.sourceRevision);
         await this.capture(job, { final: true });
       }

@@ -8,6 +8,8 @@ import '../../console_drafts.dart';
 import '../../dock_client.dart';
 import '../../dock_style.dart';
 import '../../latest_output_button.dart';
+import '../goals/goal.dart';
+import '../goals/goal_round_card.dart';
 import '../previews/chat_preview.dart';
 import '../previews/chat_preview_page.dart';
 import 'chat_answering.dart';
@@ -342,6 +344,8 @@ class _ConsoleChatViewState extends State<ConsoleChatView> {
         ChatAnswering(provider: '${widget.session['provider']}'),
     ];
     final first = _earlier ? 1 : 0;
+    final goal = Goal.ofConsole(widget.client, widget.session['consoleKey']);
+    final round = _list.where((x) => x['kind'] == 'user' && isGoalRound(x['text'])).lastOrNull?['id'];
     void toggle(String id) => setState(() {
       if (!_open.remove(id)) _open.add(id);
     });
@@ -373,7 +377,14 @@ class _ConsoleChatViewState extends State<ConsoleChatView> {
                     unfinished: unfinished,
                     onToggle: () => toggle(id),
                   ),
-                  'user' => ChatUserMessage(item: item!),
+                  'user' when isGoalRound(item!['text']) => GoalRoundCard(
+                    client: widget.client,
+                    text: '${item['text']}',
+                    goal: item['id'] == round ? goal : null,
+                  ),
+                  'user' => ChatUserMessage(
+                    item: {...item!, 'text': goalMessage('${item['text'] ?? ''}')},
+                  ),
                   'tool' => ChatToolRow(
                     item: item!,
                     open: _open.contains(id),
@@ -410,7 +421,8 @@ class _ConsoleChatViewState extends State<ConsoleChatView> {
       return const Center(child: CircularProgressIndicator());
     }
     return Center(
-      child: Padding(
+      // A question or the list below can leave very little room.
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,

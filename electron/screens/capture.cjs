@@ -499,5 +499,6 @@ module.exports = {
   storeCapture,
   resolveProfiles,
   runSteps,
+  serveDist,
   capture
 };

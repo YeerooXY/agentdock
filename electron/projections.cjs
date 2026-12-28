@@ -6,6 +6,7 @@ const { EventEmitter } = require('node:events');
 const { SLICES, SLICE_NAMES, PHONE_SLICES, toCollection, fromCollection, emptyCollection, assertNoSecrets } = require('./state-protocol.cjs');
 const { freezeJson, jsonEqual, collectionChange } = require('./state-store.cjs');
 const { screenProfiles } = require('./providers/index.cjs');
+const { canKeepGoing } = require('./goal-plan.cjs');
 
 const pick = (source, fields) => {
   const out = {};
@@ -32,7 +33,7 @@ function phoneSession(item) {
     launchId: item.launchId || null, accountId: item.accountId || null, accountLabel: item.accountLabel || null, switchMethod: item.switchMethod || 'none',
     switchTargets: (item.switchTargets || []).map(target => pick(target, ['id', 'label', 'ready'])),
     switching: !!item.switching, switchTitle: item.switchTitle || null, switchStep: item.switchStep || null, switchBlock: item.switchBlock || null, purpose: item.purpose || 'agent', taskId: item.taskId || null, sliceId: item.sliceId || null,
-    steeringState: item.steeringState || null, steeringSupported: item.steeringSupported === true, chat: item.chat === true, said: item.said === true,
+    steeringState: item.steeringState || null, steeringSupported: item.steeringSupported === true, chat: item.chat === true, said: item.said === true, keepGoing: canKeepGoing(item),
     consoleCapabilities: item.consoleCapabilities || null, draftSupported: item.draftSupported === true,
     ...(typeof item.request === 'string' ? { request: item.request } : {}),
     switchOffer: item.switchOffer ? pick(item.switchOffer, ['key', 'targetAccountId', 'targetLabel', 'usedPercent', 'minutes', 'resetsAt']) : null,
@@ -182,7 +183,7 @@ function slicesFromLegacy(raw, onError = (slice, error) => { throw error; }) {
     skills: () => (toCollection(raw.skills?.packs || [], { meta: { busy: raw.skills?.busy } })),
     usage: () => ({ limits: raw.limits, usageAccounts: raw.usageAccounts, usageChecks: raw.usageChecks, refreshing: raw.refreshing, lastRefresh: raw.lastRefresh, accountError: raw.accountError }),
     usageHistory: () => ({ recent: raw.recent, messages: raw.messages, ledger: raw.ledger, summary: raw.summary }),
-    imageJobs: () => (raw.workbench ? { results: workbench.results || [], previews: workbench.previews || [], ...(workbench.knowledgeEpoch !== undefined ? { knowledgeEpoch: workbench.knowledgeEpoch } : {}), ...(workbench.documents ? { documents: workbench.documents } : {}), concepts: workbench.concepts, conceptUsage: workbench.conceptUsage, meshyAuth: withoutCode(workbench.meshyAuth) } : null),
+    imageJobs: () => (raw.workbench ? { results: workbench.results || [], previews: workbench.previews || [], goals: workbench.goals || [], ...(workbench.knowledgeEpoch !== undefined ? { knowledgeEpoch: workbench.knowledgeEpoch } : {}), ...(workbench.documents ? { documents: workbench.documents } : {}), concepts: workbench.concepts, conceptUsage: workbench.conceptUsage, meshyAuth: withoutCode(workbench.meshyAuth) } : null),
     setupRequests: () => (toCollection(workbench.setupRequests || [])),
     tools: () => ({ shared: raw.shared, integrations: raw.integrations, toolCatalog: raw.toolCatalog, toolLimits: raw.toolLimits, localModel: raw.localModel }),
     keyMetadata: () => (raw.vault),

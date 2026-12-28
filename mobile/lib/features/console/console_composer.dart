@@ -8,6 +8,8 @@ import '../../state_models.dart';
 import 'attachment_controller.dart';
 import 'composer_controller.dart';
 import 'skills_sheet.dart';
+import '../goals/goal.dart';
+import '../goals/goal_button.dart';
 
 /// The reply box below a console: message controls,
 /// latest-image shortcut, notices and the message field.
@@ -444,7 +446,11 @@ class _ComposerField extends StatelessWidget {
       autocorrect: false,
       enableSuggestions: false,
       decoration: InputDecoration(
-        hintText: session.taskId != null ? 'Worker message' : 'Message',
+        hintText: session.taskId != null
+            ? 'Worker message'
+            : composer.asksGoal
+            ? 'What should be finished?'
+            : 'Message',
         hintMaxLines: 1,
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(vertical: 10),
@@ -509,6 +515,12 @@ class _ComposerField extends StatelessWidget {
                           : field,
                     ),
                     const SizedBox(width: 4),
+                    if (Goal.canAsk(client, sessionMap))
+                      GoalButton(
+                        client: client,
+                        session: sessionMap,
+                        composer: composer,
+                      ),
                     // Back hides the phone keyboard but keeps the field focused;
                     // offer it again, otherwise offer the terminal keyboard.
                     if (composer.focus.hasFocus &&

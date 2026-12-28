@@ -66,6 +66,17 @@ An agent can show pictures, mockups or written ideas in its chat. They appear in
 
 On the phone they appear above the message box. **Settings → Devices → Show previews on the phone** turns that off. Ask for it in your own words, for example "show me three versions before you build one".
 
+### Keep going until finished
+
+Claude Code, Codex and Antigravity can work on something until it is really finished. Press the endless loop in a console's header, or in the message box on the phone, and say in one sentence what you want.
+
+- **Agree on the list.** A second agent reads your project, asks up to three questions with answers to tap, and writes down what has to be true at the end. Change, remove or add points, then press **Start**. Nothing starts before that. The list also shows the commands Paddock will run.
+- **Who checks.** When the agent stops, Paddock tries each point itself: it opens the app in a hidden browser, presses the buttons, restarts it and takes pictures. It also runs your tests. The second agent judges the pictures and reads the code. What is not true yet goes back to the agent as its next message.
+- **Follow it.** The bar shows how many points are true. Press it for the pictures. A point about taste waits for you at the end: press **Looks right**, or say what should change.
+- **When it stops by itself.** After the time you set, after three rounds without progress, when the agent has a question, and when its console closes. **Go on** continues. When a limit is used up it waits and continues after the reset.
+- **What it costs.** The agent and the second agent both use your plans. An account that is paid per use never becomes the second agent.
+- **What it can open.** Only apps on this PC, at a local address or as a page in your project. For other programs it runs the tests and reads the code.
+
 ## Accounts and usage
 
 **Usage** shows what is left of each limit and when it returns. A limit belongs to the whole account, so it includes work outside Paddock. An old reading says when it was taken, and a missing one stays unknown.

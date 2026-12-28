@@ -26,6 +26,8 @@ import '../features/console/console_workspace.dart';
 import '../features/console/low_usage_card.dart';
 import '../features/console/prompt_suggestion_chip.dart';
 import '../features/console/switch_cover.dart';
+import '../features/goals/goal_bar.dart';
+import '../features/goals/goal_panel.dart';
 import '../features/previews/chat_preview.dart';
 import '../features/previews/chat_preview_card.dart';
 import '../features/previews/chat_preview_page.dart';
@@ -514,6 +516,8 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
           ),
           child: Column(
             children: [
+              if (!SwitchCover.shownFor(session))
+                GoalBar(client: c, session: session, run: run),
               // A question takes what the message box leaves, at most.
               Expanded(
                 child: LayoutBuilder(
@@ -551,6 +555,13 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
                           ),
                         ),
                       ),
+                      if (!SwitchCover.shownFor(session))
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxHeight: room.maxHeight,
+                          ),
+                          child: GoalPanel(client: c, session: session, run: run),
+                        ),
                       if (!SwitchCover.shownFor(session))
                         ConstrainedBox(
                           constraints: BoxConstraints(

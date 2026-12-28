@@ -1,0 +1,328 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../agent_identity.dart';
+import '../../dock_client.dart';
+import '../../dock_style.dart';
+import '../console/glow_tap.dart';
+import '../previews/preview_picture.dart';
+import 'goal.dart';
+import 'goal_parts.dart';
+
+Future<void> showGoalPage(BuildContext context, DockClient client, String consoleKey, String provider) =>
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => GoalPage(client: client, consoleKey: consoleKey, provider: provider)),
+    );
+
+/// The proof: the newest picture of the app on top, then each point with the
+/// picture that shows it.
+class GoalPage extends StatefulWidget {
+  const GoalPage({super.key, required this.client, required this.consoleKey, required this.provider});
+  final DockClient client;
+  final String consoleKey, provider;
+
+  @override
+  State<GoalPage> createState() => _GoalPageState();
+}
+
+class _GoalPageState extends State<GoalPage> {
+  late final Timer clock = Timer.periodic(const Duration(seconds: 30), (_) => setState(() {}));
+  String busy = '';
+
+  @override
+  void initState() {
+    super.initState();
+    clock;
+  }
+
+  @override
+  void dispose() {
+    clock.cancel();
+    super.dispose();
+  }
+
+  Future<bool> act(String action, Goal goal, [Map<String, dynamic> more = const {}]) async {
+    if (busy.isNotEmpty) return false;
+    setState(() => busy = action);
+    try {
+      await widget.client.request('goals.$action', {'id': goal.id, ...more});
+      return true;
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$error'.replaceFirst('Bad state: ', ''))));
+      }
+      return false;
+    } finally {
+      if (mounted) setState(() => busy = '');
+    }
+  }
+
+  Future<void> change(Goal goal) async {
+    final text = await askGoalWords(context, title: 'What should change?', action: 'Send', hint: 'Such as "The star is too small"');
+    if (text != null && mounted) await act('change', goal, {'text': text});
+  }
+
+  Future<void> close(Goal goal) async {
+    final navigator = Navigator.of(context);
+    if (await act('close', goal) && mounted) navigator.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.client,
+    builder: (context, _) {
+      final goal = Goal.ofConsole(widget.client, widget.consoleKey);
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Keep going'),
+          centerTitle: true,
+          actions: [
+            if (goal != null && !goal.running)
+              TextButton(onPressed: () => unawaited(close(goal)), child: const Text('End')),
+          ],
+        ),
+        body: SafeArea(
+          top: false,
+          child: goal == null
+              ? const Center(child: Text('This was closed.'))
+              : Column(
+                  children: [
+                    Expanded(child: _content(goal)),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+                      child: Row(spacing: 10, children: [for (final button in _buttons(goal)) Expanded(child: button)]),
+                    ),
+                  ],
+                ),
+        ),
+      );
+    },
+  );
+
+  Widget _wait(String action, IconData icon, String label) => busy == action
+      ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+      : Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 8,
+          children: [
+            Icon(icon, size: 20),
+            Flexible(child: Text(label, textAlign: TextAlign.center)),
+          ],
+        );
+
+  List<Widget> _buttons(Goal goal) => switch (goal.state) {
+    'yours' => [
+      FilledButton(style: goalQuiet, onPressed: () => unawaited(change(goal)), child: _wait('change', Icons.edit_outlined, 'Change')),
+      FilledButton(onPressed: () => unawaited(act('approve', goal)), child: _wait('approve', Icons.check, 'Looks right')),
+    ],
+    'done' => [
+      FilledButton(style: goalQuiet, onPressed: () => unawaited(change(goal)), child: _wait('change', Icons.edit_outlined, 'Change something')),
+    ],
+    'paused' => [
+      FilledButton(onPressed: () => unawaited(act('resume', goal)), child: _wait('resume', Icons.play_arrow_rounded, 'Go on')),
+    ],
+    _ => [
+      FilledButton(style: goalQuiet, onPressed: () => unawaited(act('pause', goal)), child: _wait('pause', Icons.pause_rounded, 'Pause')),
+    ],
+  };
+
+  Widget _content(Goal goal) {
+    final hero = goal.shown;
+    final proven = [for (final point in goal.points) if (point.pictures.isNotEmpty) point];
+    final others = [for (final point in goal.points) if (point.pictures.isEmpty) point];
+    final time = goal.startedAt == null ? null : (goal.endedAt ?? DateTime.now()).difference(goal.startedAt!);
+    final now = _Now(
+      goal: goal,
+      provider: goal.state == 'checking' ? goal.helper ?? widget.provider : widget.provider,
+      text: ['Round ${goal.round}', if (time != null) goalElapsed(time)].join(', '),
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        // Large text needs wider cards, or its words break.
+        final columns = (box.maxWidth / MediaQuery.textScalerOf(context).scale(170)).floor().clamp(1, 4);
+        final tall = (box.maxHeight * .42).clamp(150.0, 340.0);
+        final tile = (box.maxWidth - 28 - 10 * (columns - 1)) / columns;
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+          children: [
+            Semantics(
+              header: true,
+              child: Text(goal.text, maxLines: 4, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
+            ),
+            const SizedBox(height: 14),
+            if (hero != null)
+              GlowTap(
+                key: const ValueKey('goal-hero'),
+                onTap: () => unawaited(_open(hero)),
+                ground: const ColoredBox(color: goalCard),
+                // Pictures that belong together, such as before and after, are
+                // shown whole. A single one fills the width.
+                child: hero.pictures.length > 1
+                    ? Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: GoalPictures(client: widget.client, point: hero, height: tall, centered: true),
+                      )
+                    : SizedBox(
+                        height: tall,
+                        width: double.infinity,
+                        child: PreviewPicture(
+                          key: ValueKey(hero.pictures.last.id),
+                          client: widget.client,
+                          id: hero.pictures.last.id,
+                          label: hero.text,
+                          fit: BoxFit.cover,
+                          alignment: Alignment.topCenter,
+                        ),
+                      ),
+              ),
+            if (hero != null) const SizedBox(height: 10),
+            now,
+            const SizedBox(height: 12),
+            if (proven.isNotEmpty)
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final point in proven)
+                    SizedBox(width: tile, child: _Proof(client: widget.client, point: point, onTap: () => unawaited(_open(point)))),
+                ],
+              ),
+            const SizedBox(height: 6),
+            for (final point in others)
+              InkWell(
+                key: ValueKey('goal-row-${point.id}'),
+                borderRadius: BorderRadius.circular(DockRadius.control),
+                onTap: () => unawaited(_open(point)),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                    child: Row(
+                      spacing: 12,
+                      children: [
+                        GoalMark(point, asking: goal.state == 'yours' && point.check == GoalCheck.yours && !point.isTrue),
+                        Expanded(child: Text(point.text)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// What was tried for this point and what happened.
+  Future<void> _open(GoalPoint point) => showModalBottomSheet<void>(
+    context: context,
+    useSafeArea: true,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (context) => SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            spacing: 12,
+            children: [
+              GoalMark(point),
+              Expanded(child: Text(point.text, style: Theme.of(context).textTheme.titleMedium)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (point.note.isNotEmpty) ...[SelectableText(point.note), const SizedBox(height: 6)],
+          Text(point.how, style: const TextStyle(color: muted)),
+          if (point.pictures.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            GoalPictures(client: widget.client, point: point, height: MediaQuery.sizeOf(context).height * .6),
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
+/// Who works on what, for how long.
+class _Now extends StatelessWidget {
+  const _Now({required this.goal, required this.provider, required this.text});
+  final Goal goal;
+  final String provider, text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    decoration: BoxDecoration(color: goalCard, borderRadius: BorderRadius.circular(DockRadius.panel)),
+    child: Row(
+      spacing: 12,
+      children: [
+        AgentMark(provider, size: 30),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                liveRegion: true,
+                child: Text(goal.headline(context), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.25)),
+              ),
+              const SizedBox(height: 2),
+              Text(text, style: const TextStyle(color: muted, fontSize: 13)),
+            ],
+          ),
+        ),
+        if (const {'working', 'checking'}.contains(goal.state))
+          const SizedBox.square(dimension: 26, child: CircularProgressIndicator(strokeWidth: 3)),
+      ],
+    ),
+  );
+}
+
+/// One point with the picture that proves it, or shows what is wrong.
+class _Proof extends StatelessWidget {
+  const _Proof({required this.client, required this.point, required this.onTap});
+  final DockClient client;
+  final GoalPoint point;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GlowTap(
+    key: ValueKey('goal-proof-${point.id}'),
+    radius: DockRadius.control,
+    ground: const ColoredBox(color: goalCard),
+    onTap: onTap,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 120,
+          child: PreviewPicture(
+            key: ValueKey(point.pictures.last.id),
+            client: client,
+            id: point.pictures.last.id,
+            label: '',
+            fit: BoxFit.cover,
+            alignment: Alignment.topCenter,
+          ),
+        ),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 7, 8, 7),
+            child: Row(
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: Text(point.text, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, height: 1.25)),
+                ),
+                GoalMark(point, size: 24),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}

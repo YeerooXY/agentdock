@@ -89,6 +89,7 @@
     "steeringSupported": false,
     "chat": true,
     "said": true,
+    "keepGoing": true,
     "consoleCapabilities": {
       "input": true,
       "stop": true

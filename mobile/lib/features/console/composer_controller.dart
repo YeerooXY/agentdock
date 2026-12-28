@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../agent_dialog_parser.dart';
 import '../../console_drafts.dart';
 import '../../dock_client.dart';
+import '../goals/goal.dart';
 import 'command_target.dart';
 
 /// Runs an action and reports its failure to the user.
@@ -41,6 +42,20 @@ class ComposerController extends ChangeNotifier {
   String? draftKey;
   bool sending = false;
   bool dictating = false;
+
+  /// The drafts that say what a console should work on until it is finished.
+  final _goals = <String>{};
+  bool get asksGoal =>
+      _goals.contains(draftKey) &&
+      const [null, 'done'].contains(
+        Goal.ofConsole(client, client.selectedSession?.consoleKey)?.state,
+      );
+  void toggleGoal() {
+    final key = draftKey;
+    if (key == null || sending) return;
+    if (!_goals.remove(key)) _goals.add(key);
+    _changed();
+  }
 
   /// Uses the phone's speech screen and inserts editable text at the caret.
   Future<void> dictate(RunAction run) async {
@@ -190,7 +205,7 @@ class ComposerController extends ChangeNotifier {
       });
       return;
     }
-    if (_questionOpen) {
+    if (_questionOpen && !asksGoal) {
       await run(() async {
         throw StateError(
           'Answer or cancel the open question first. Your message stays here.',
@@ -201,12 +216,19 @@ class ComposerController extends ChangeNotifier {
     final text = editor.text;
     final sentKey = draftKey;
     // The first part of a message already counts as an answer to "needs you".
-    final taken = _takesMessages;
+    final taken = _takesMessages, goal = asksGoal, console = client.selected;
     sending = true;
     _changed();
     await run(() async {
-      await client.submit(text, canContinue: () => taken || !_questionOpen);
-      if (sentKey != null) client.drafts.recordSent(sentKey, text);
+      if (goal) {
+        await client.request('goals.start', {'consoleId': console, 'text': text});
+        _goals.remove(sentKey);
+        // The panel with the questions needs the room of the keyboard.
+        focus.unfocus();
+      } else {
+        await client.submit(text, canContinue: () => taken || !_questionOpen);
+        if (sentKey != null) client.drafts.recordSent(sentKey, text);
+      }
       if (sentKey != null && client.drafts.get(sentKey) == text) {
         client.drafts.set(sentKey, '');
       }
