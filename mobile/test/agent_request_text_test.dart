@@ -232,6 +232,29 @@ void main() {
     });
   });
 
+  testWidgets('the panel moves on to the answers it brings', (tester) async {
+    final c = console(tester, 'Claude', '', request: 'one')
+      ..asked = {'id': 'one', 'text': command};
+    var at = 0;
+    const screens = ['10--shown', '11--down1', '10--down2', '11--down3'];
+    void shown() => draw(c, claude('steps-47x${screens[at]}'), rows: 11);
+    c.onInput = (input) async {
+      at += input['data'] == '\x1b[B' ? 1 : -1;
+      shown();
+    };
+    shown();
+    await show(tester, c);
+    await tester.pumpAndSettle();
+    // The panel stands at its top, where a screen reader can press this too.
+    final more = find.widgetWithText(AgentDialogMore, 'More choices below');
+    expect(more.hitTestable(), findsNothing);
+    while (more.evaluate().isNotEmpty) {
+      tester.widget<AgentDialogMore>(more).onTap();
+      await settle(tester);
+    }
+    expect(find.text('No').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('a plan is readable before it is approved', (tester) async {
     const plan = '# Bakery pages\n\n1. Opening times at the top.';
     final c = console(

@@ -46,6 +46,7 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
 
   /// A new one for each question, which starts at its top.
   Key _place = UniqueKey();
+  final _scroll = ScrollController();
 
   final _record = AgentQuestionReader();
 
@@ -174,6 +175,7 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
     _forget();
     c.removeListener(changed);
     terminal?.removeListener(changed);
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -276,6 +278,7 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
       });
 
   /// Scrolls the CLI's list by moving its selector past the last visible row.
+  /// The panel follows, since the new rows can be below its own edge.
   Future<void> reveal(AgentDialog shown, bool down) => drive((_) async {
     final current = _pin(shown);
     final rows = shown.options.where((o) => !o.submit).toList();
@@ -286,8 +289,18 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
             ? now.selected <= now.indexOf(edge)
             : now.selected >= now.indexOf(edge))) {
       now = await _step(current, down);
-      if (now.options[now.selected].submit) return;
+      if (now.options[now.selected].submit) break;
     }
+    if (!down || !mounted) return;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || !_scroll.hasClients) return;
+    final end = _scroll.position.maxScrollExtent;
+    if (MediaQuery.disableAnimationsOf(context)) return _scroll.jumpTo(end);
+    await _scroll.animateTo(
+      end,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+    );
   });
 
   /// Presses one key of the CLI's own and waits until the screen moved on.
@@ -373,6 +386,7 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
               Flexible(
                 child: SingleChildScrollView(
                   key: _place,
+                  controller: _scroll,
                   padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
