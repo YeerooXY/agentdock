@@ -1,5 +1,5 @@
 'use strict';
-// Written by scripts/read-agent-commands.cjs from the programs' own menus.
+// Written by scripts/read-agent-commands.cjs from the programs' own menus and Antigravity's reference.
 module.exports = {
  "claude": {
   "version": "2.1.358",
@@ -343,7 +343,7 @@ module.exports = {
   ]
  },
  "codex": {
-  "version": "0.179.0",
+  "version": "0.180.0",
   "commands": [
    {
     "name": "agents",
@@ -568,6 +568,243 @@ module.exports = {
    {
     "name": "worktree",
     "about": "Start or continue a conversation in a new worktree"
+   }
+  ]
+ },
+ "antigravity": {
+  "version": "reference of 2026-12-28",
+  "commands": [
+   {
+    "name": "add-dir",
+    "about": "Add a directory path to the active workspace",
+    "follows": "<path>"
+   },
+   {
+    "name": "agents",
+    "about": "Open the Agent Manager panel to switch custom agents and monitor background subagents"
+   },
+   {
+    "name": "agy-customizations",
+    "about": "Load the customization reference so the agent can create, fix, or explain rules, skills, plugins, hooks, and MCP servers",
+    "follows": "[request]"
+   },
+   {
+    "name": "antigravity-guide",
+    "about": "Ask how to use or configure Antigravity and get an answer from the official documentation",
+    "follows": "[question]"
+   },
+   {
+    "name": "artifact",
+    "about": "Open the Artifact Review panel"
+   },
+   {
+    "name": "boost",
+    "about": "Run on-demand multi-agent deep reasoning loops",
+    "follows": "<task>"
+   },
+   {
+    "name": "browser",
+    "about": "Delegate web browsing, UI verification, and in-browser debugging to the browser subagent",
+    "follows": "<task>"
+   },
+   {
+    "name": "btw",
+    "about": "Ask a side question in the background without interrupting the main conversation",
+    "follows": "<query>"
+   },
+   {
+    "name": "changelog",
+    "about": "Open the interactive release notes viewer or print CLI changes in headless mode"
+   },
+   {
+    "name": "clear",
+    "about": "Clear the terminal and reset active conversation contexts"
+   },
+   {
+    "name": "compact",
+    "about": "Summarize the conversation into a compaction checkpoint to free context, and optionally continue with <message>",
+    "follows": "[message]"
+   },
+   {
+    "name": "config",
+    "about": "Open the interactive Settings Editor overlay"
+   },
+   {
+    "name": "context",
+    "about": "Open the context usage visualization panel"
+   },
+   {
+    "name": "copy",
+    "about": "Copy the last agent response, the n-th most recent response, or the latest /btw answer",
+    "follows": "[n|btw]"
+   },
+   {
+    "name": "credentials",
+    "about": "Manage cloud credentials and secrets in Remote Agents sessions",
+    "follows": "[list|delete <credential-id>]"
+   },
+   {
+    "name": "credits",
+    "about": "View remaining AI credits and purchase links"
+   },
+   {
+    "name": "detach",
+    "about": "Detach from the shared local CLI server, leaving active sessions running in the background"
+   },
+   {
+    "name": "diff",
+    "about": "Open the interactive diff viewer to inspect changes, turns, and commits"
+   },
+   {
+    "name": "effort",
+    "about": "Set or inspect the active model’s reasoning effort level (low through max, depending on the model)",
+    "follows": "[level]"
+   },
+   {
+    "name": "exit",
+    "about": "Close the TUI session and restore your host shell"
+   },
+   {
+    "name": "feedback",
+    "about": "Open the feedback submission panel"
+   },
+   {
+    "name": "fork",
+    "about": "Branch the active conversation into a parallel session, optionally in another project",
+    "follows": "[project_id]"
+   },
+   {
+    "name": "goal",
+    "about": "Run autonomously until the goal is verified complete, without intermediate pauses",
+    "follows": "<objective>"
+   },
+   {
+    "name": "grill-me",
+    "about": "Have the agent interview you one question at a time, with a recommended answer for each, before it starts work",
+    "follows": "[task]"
+   },
+   {
+    "name": "help",
+    "about": "Open the help panel showing commands and shortcuts"
+   },
+   {
+    "name": "hooks",
+    "about": "Browse active pre-flight and post-format script hooks"
+   },
+   {
+    "name": "keybindings",
+    "about": "Open the interactive Keyboard Shortcut Editor"
+   },
+   {
+    "name": "learn",
+    "about": "Capture session corrections as persistent rules or skills through a reviewable proposal",
+    "follows": "[instruction]"
+   },
+   {
+    "name": "logout",
+    "about": "Disconnect your profile and purge authentication tokens from the secure keyring"
+   },
+   {
+    "name": "mcp",
+    "about": "Open the Model Context Protocol (MCP) server manager"
+   },
+   {
+    "name": "migrate-agent-settings",
+    "about": "Discover and migrate MCP servers, skills, slash commands, subagents, and instruction files from Claude Code, Codex, Cursor, and Gemini CLI into one Antigravity plugin"
+   },
+   {
+    "name": "model",
+    "about": "Choose your preferred reasoning model (persists across sessions)"
+   },
+   {
+    "name": "open",
+    "about": "Open the specified path in your default system editor",
+    "follows": "<path>"
+   },
+   {
+    "name": "permissions",
+    "about": "Open the interactive tool permissions manager panel"
+   },
+   {
+    "name": "plan",
+    "about": "Explore the codebase, clarify requirements, and draft a reviewable Implementation Plan",
+    "follows": "[task]"
+   },
+   {
+    "name": "plugin",
+    "about": "Open the interactive Plugins Manager or run inline install, uninstall, enable, disable, and list commands"
+   },
+   {
+    "name": "projects",
+    "about": "Create and edit local projects, or cloud projects during Remote Agents sessions"
+   },
+   {
+    "name": "remote-control",
+    "about": "Toggle Remote Control for the active terminal session",
+    "follows": "[on/off]"
+   },
+   {
+    "name": "rename",
+    "about": "Rename the active session thread",
+    "follows": "<name>"
+   },
+   {
+    "name": "resume",
+    "about": "Open the conversation picker overlay to select and load previous threads"
+   },
+   {
+    "name": "rewind",
+    "about": "Roll back conversation history to a previous message"
+   },
+   {
+    "name": "schedule",
+    "about": "Set a one-shot timer or recurring cron schedule that wakes the agent with an instruction",
+    "follows": "<when> <task>"
+   },
+   {
+    "name": "skills",
+    "about": "Browse loaded local and global Agent Skills"
+   },
+   {
+    "name": "statusline",
+    "about": "Open the Status Bar customization overlay"
+   },
+   {
+    "name": "swarm",
+    "about": "Run a swarm of named workers and a verifier that coordinate on a shared message board",
+    "follows": "<task>"
+   },
+   {
+    "name": "tasks",
+    "about": "Open the Task Manager panel to monitor background shell execution logs"
+   },
+   {
+    "name": "teamwork",
+    "about": "Launch collaborative multi-agent teams for long-horizon projects (paid plans)",
+    "follows": "<task>"
+   },
+   {
+    "name": "theme",
+    "about": "Open the interactive Color Scheme picker, switch to a named scheme, or run import, new, and delete for custom color themes",
+    "follows": "[scheme]"
+   },
+   {
+    "name": "thinking",
+    "about": "Toggle streaming the model’s full thinking in the transcript while it thinks and keeping it expanded when done (saved as showThinking in settings.json)",
+    "follows": "[on|off]"
+   },
+   {
+    "name": "title",
+    "about": "Toggle or set terminal window title updates",
+    "follows": "[on/off]"
+   },
+   {
+    "name": "usage",
+    "about": "Display model quota usage"
+   },
+   {
+    "name": "voice",
+    "about": "Talk with the agent by voice (/voice live) or dictate a prompt (/voice dictate)"
    }
   ]
  }
