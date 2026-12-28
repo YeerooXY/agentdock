@@ -45,7 +45,7 @@ class WorkerSessions {
     const id = job.workerSession?.id || randomUUID(), consoleKey = job.workerSession?.consoleKey || randomUUID();
     item = { id, consoleKey, launchId: randomUUID(), taskId: job.parentId || job.id,
       sliceId: job.id, attemptId: job.rounds.at(-1)?.attemptId, projectId: job.projectId || job.repo,
-      name: job.subtaskId || job.title, nameMode: 'custom', cwd: job.workFolder,
+      name: job.title || job.subtaskId, nameMode: 'custom', cwd: job.workFolder,
       provider: step.provider, model: step.model, accountId: step.accountId, quotaGroupId: step.quotaGroupId,
       local: step.local === true, purpose: 'worker', state: 'open', alive: true, processAlive: false,
       steeringSupported: steeringSupported(step.provider),

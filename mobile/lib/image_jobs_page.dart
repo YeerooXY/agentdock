@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'action_row.dart';
 import 'dock_client.dart';
 import 'features/results/result_detail.dart';
 
@@ -142,8 +143,9 @@ class _ImageJobsPageState extends State<ImageJobsPage> {
                       Text('Started: ${time(job['startedAt'])}'),
                       Text('Finished: ${time(job['finishedAt'])}'),
                       Text(usage(job)),
-                      Wrap(
-                        spacing: 8,
+                      if (job['resultId'] is String || job['canResume'] == true)
+                        const SizedBox(height: 12),
+                      ActionRow(
                         children: [
                           if (job['resultId'] is String)
                             TextButton.icon(

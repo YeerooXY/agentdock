@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../account_usage.dart';
+import '../../action_row.dart';
 import '../../dock_client.dart';
 import '../../dock_style.dart';
 import 'command_target.dart';
@@ -49,7 +50,8 @@ class _LowUsageCardState extends State<LowUsageCard> {
       return const SizedBox.shrink();
     }
     // The account with the most left keeps the chat itself, so it comes first.
-    final target = session['switching'] == true || session['switchBlock'] != null
+    final target =
+        session['switching'] == true || session['switchBlock'] != null
         ? null
         : switchTargets(session, usage, now)
               .where(
@@ -60,6 +62,25 @@ class _LowUsageCardState extends State<LowUsageCard> {
               .firstOrNull;
     void act(void Function(LaunchTarget target) run) =>
         run(LaunchTarget.capture(c, session));
+    Text label(String text, bool wide) => wide
+        ? Text(text, maxLines: 1, overflow: TextOverflow.ellipsis)
+        : Text(text);
+    Widget actions({required bool wide}) => ActionRow(
+      oneLine: wide,
+      children: [
+        if (target != null)
+          TextButton(
+            onPressed: () => act(
+              (launch) => widget.onSwitch(launch, target['id'] as String),
+            ),
+            child: label('Switch to ${target['label']}', wide),
+          ),
+        TextButton(
+          onPressed: () => act(widget.onContinue),
+          child: label('Use another agent', wide),
+        ),
+      ],
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
       child: Material(
@@ -67,38 +88,46 @@ class _LowUsageCardState extends State<LowUsageCard> {
         color: const Color(0xff11131e),
         borderRadius: BorderRadius.circular(DockRadius.control),
         clipBehavior: Clip.antiAlias,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Text(allowance.text),
-                  ),
-                  if (target != null)
-                    TextButton(
-                      onPressed: () => act(
-                        (launch) =>
-                            widget.onSwitch(launch, target['id'] as String),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            // A phone on its side has the width for one line and little height.
+            final wide =
+                box.maxWidth >= 600 &&
+                MediaQuery.textScalerOf(context).scale(10) <= 13;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 14),
+                        child: Text(allowance.text),
                       ),
-                      child: Text('Switch to ${target['label']}'),
                     ),
-                  TextButton(
-                    onPressed: () => act(widget.onContinue),
-                    child: const Text('Use another agent'),
+                    if (wide)
+                      SizedBox(
+                        width: box.maxWidth * .54,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: actions(wide: true),
+                        ),
+                      ),
+                    IconButton(
+                      tooltip: 'Close limit notice',
+                      onPressed: () => setState(() => widget.closed.add(key)),
+                      icon: const Icon(Icons.close, color: muted),
+                    ),
+                  ],
+                ),
+                if (!wide)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                    child: actions(wide: false),
                   ),
-                ],
-              ),
-            ),
-            IconButton(
-              tooltip: 'Close limit notice',
-              onPressed: () => setState(() => widget.closed.add(key)),
-              icon: const Icon(Icons.close, color: muted),
-            ),
-          ],
+              ],
+            );
+          },
         ),
       ),
     );

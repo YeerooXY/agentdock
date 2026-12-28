@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'action_row.dart';
 import 'dock_client.dart';
 import 'dock_style.dart';
 import 'features/tasks/plan_view.dart';
+import 'settings_rows.dart';
 import 'state_models.dart';
 
 // Same rule as the desktop (src/project-activity.js): a task needs the owner
@@ -83,6 +85,20 @@ class _TasksPageState extends State<TasksPage> {
   // Stands for all finished tasks among the busy ones.
   static const finished = 'finished';
 
+  /// Takes the focus when a pressed button leaves the list.
+  final place = FocusNode(debugLabel: 'Tasks');
+
+  @override
+  void dispose() {
+    place.dispose();
+    super.dispose();
+  }
+
+  /// A button keeps its focus while its action runs, and ignores presses.
+  VoidCallback? idle(String id, VoidCallback action) => !widget.client.connected
+      ? null
+      : () { if (!busy.contains(id)) action(); };
+
   Future<dynamic> run(String id, String method, [Map<String, dynamic> extra = const {}]) async {
     setState(() { busy.add(id); error = ''; });
     try {
@@ -91,7 +107,13 @@ class _TasksPageState extends State<TasksPage> {
       if (mounted) setState(() => error = e.toString().replaceFirst('Bad state: ', ''));
       return null;
     } finally {
-      if (mounted) setState(() => busy.remove(id));
+      if (mounted) {
+        final focused = place.hasFocus;
+        setState(() => busy.remove(id));
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && focused && !place.hasFocus) place.requestFocus();
+        });
+      }
     }
   }
 
@@ -139,70 +161,98 @@ class _TasksPageState extends State<TasksPage> {
     appBar: AppBar(title: const Text('Tasks')),
     body: ListenableBuilder(listenable: widget.client, builder: (context, _) {
       final tasks = visibleTasks(widget.client.state['tasks']);
-      final actions = widget.client.supports('tasks.actions');
-      final stops = widget.client.supports('tasks.stop');
       final now = DateTime.now();
       final theme = Theme.of(context);
-      return ListView(padding: const EdgeInsets.all(16), children: [
+      return Focus(focusNode: place, skipTraversal: true, child: ListView(padding: const EdgeInsets.all(16), children: [
         if (error.isNotEmpty) Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Text(error, style: TextStyle(color: theme.colorScheme.error)),
         ),
-        if (widget.client.supports('tasks.closeFinished') && tasks.any((task) => task.finishedAt != null && task.state != 'plan-ready')) Align(
-          alignment: Alignment.centerRight,
-          child: TextButton.icon(
-            onPressed: busy.contains(finished) || !widget.client.connected ? null : closeFinished,
+        if (widget.client.supports('tasks.closeFinished') && tasks.any((task) => task.finishedAt != null && task.state != 'plan-ready')) Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: ActionRow(children: [TextButton.icon(
+            onPressed: idle(finished, closeFinished),
             icon: BusyIcon(Icons.done_all, busy: busy.contains(finished)),
             label: const Text('Close finished'),
-          ),
+          )]),
         ),
         if (tasks.isEmpty) const Text(
           'No open tasks. Ask an agent to hand work to another agent, or turn on Plan mode in a console\u2019s + menu.',
           style: TextStyle(color: muted, height: 1.5),
         ),
-        for (final task in tasks) Card(child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(task.title.isEmpty ? 'Untitled task' : task.title, style: theme.textTheme.titleMedium),
-            Padding(
-              padding: const EdgeInsets.only(top: 2, bottom: 6),
-              child: Text(taskStateLabel(task.state), style: TextStyle(color: taskStateColor(task), fontWeight: FontWeight.w600)),
-            ),
-            // A plan has a worker for each of its tasks. This one wrote the plan.
-            if (task.implementer?.label != null) Text('${task.kind == 'plan' ? 'Planned by' : 'Worker:'} ${task.implementer!.label}'),
-            if (task.reviewer?.label != null) Text('Reviewer: ${task.reviewer!.label}'),
-            if (taskElapsed(task, now).isNotEmpty && (taskRunning(task) || task.finishedAt != null)) Text('${taskRunning(task) ? 'Running for' : 'Took'} ${taskElapsed(task, now)}'),
-            if (task.error.isNotEmpty) Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(task.error, maxLines: 3, overflow: TextOverflow.ellipsis),
-            ),
-            if (task.stopped != null && widget.client.supports('tasks.continue')) PlanContinue(
-              task: task,
-              onChoose: busy.contains(task.id) || !widget.client.connected ? null : (how) => run(task.id, 'tasks.continue', {'how': how}),
-            ),
-            if (task.plan case final plan? when plan.items.isNotEmpty) PlanItems(id: task.id, plan: plan, open: task.state == 'plan-ready'),
-            if (stops && taskRunning(task)) TextButton(
-              onPressed: busy.contains(task.id) || !widget.client.connected ? null : () => stop(task),
-              child: Text('Stop', semanticsLabel: 'Stop ${task.title}'),
-            ),
-            if (actions && !taskRunning(task)) Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              if (task.state == 'plan-ready' && task.plan != null) FilledButton(
-                key: ValueKey('approve-${task.id}'),
-                onPressed: busy.contains(task.id) || !widget.client.connected ? null : () => run(task.id, 'tasks.approve'),
-                child: Text('Approve and start', semanticsLabel: 'Approve and start ${task.title}'),
-              ),
-              if (taskNeedsAttention(task)) TextButton(
-                onPressed: busy.contains(task.id) || !widget.client.connected ? null : () => run(task.id, 'tasks.seen'),
-                child: Text('Mark as seen', semanticsLabel: 'Mark ${task.title} as seen'),
-              ),
-              TextButton(
-                onPressed: busy.contains(task.id) || !widget.client.connected ? null : () => close(task),
-                child: Text('Close', semanticsLabel: 'Close ${task.title}'),
-              ),
-            ]),
-          ]),
-        )),
-      ]);
+        for (final task in tasks) Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Material(
+            color: settingsSurface,
+            borderRadius: BorderRadius.circular(DockRadius.panel),
+            child: Padding(padding: const EdgeInsets.all(14), child: card(task, now)),
+          ),
+        ),
+      ]));
     }),
   );
+
+  static IconData stateIcon(Task task) => switch (task.state) {
+    'plan-ready' => Icons.checklist,
+    'passed' || 'accepted' => Icons.check,
+    'failed' => Icons.priority_high,
+    _ when taskRunning(task) => Icons.smart_toy,
+    _ when taskNeedsAttention(task) => Icons.pan_tool_alt,
+    _ => Icons.stop,
+  };
+
+  Widget card(Task task, DateTime now) {
+    final c = widget.client, color = taskStateColor(task);
+    final actions = c.supports('tasks.actions'), running = taskRunning(task);
+    // A plan has a worker for each of its tasks. This one wrote the plan.
+    final lines = [
+      if (task.implementer?.label != null) '${task.kind == 'plan' ? 'Planned by' : 'Worker:'} ${task.implementer!.label}',
+      if (task.reviewer?.label != null) 'Reviewer: ${task.reviewer!.label}',
+      if (taskElapsed(task, now).isNotEmpty && (running || task.finishedAt != null)) '${running ? 'Running for' : 'Took'} ${taskElapsed(task, now)}',
+    ];
+    final buttons = [
+      if (actions && !running && task.state == 'plan-ready' && task.plan != null) FilledButton(
+        key: ValueKey('approve-${task.id}'),
+        onPressed: idle(task.id, () => run(task.id, 'tasks.approve')),
+        child: Text('Approve and start', semanticsLabel: 'Approve and start ${task.title}'),
+      ),
+      if (actions && !running && taskNeedsAttention(task)) TextButton(
+        onPressed: idle(task.id, () => run(task.id, 'tasks.seen')),
+        child: Text('Mark as seen', semanticsLabel: 'Mark ${task.title} as seen'),
+      ),
+      if (actions && !running) TextButton(
+        onPressed: idle(task.id, () => close(task)),
+        child: Text('Close', semanticsLabel: 'Close ${task.title}'),
+      ),
+      if (c.supports('tasks.stop') && running) TextButton(
+        onPressed: idle(task.id, () => stop(task)),
+        child: Text('Stop', semanticsLabel: 'Stop ${task.title}'),
+      ),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SettingsIcon(stateIcon(task), color: color),
+        const SizedBox(width: 14),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(task.title.isEmpty ? 'Untitled task' : task.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 2),
+          Text(taskStateLabel(task.state), style: TextStyle(color: color)),
+          for (final line in lines) Text(line, style: const TextStyle(color: muted, height: 1.45)),
+        ])),
+      ]),
+      if (task.error.isNotEmpty) Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Text(task.error, maxLines: 3, overflow: TextOverflow.ellipsis),
+      ),
+      if (task.stopped != null && c.supports('tasks.continue')) PlanContinue(
+        task: task,
+        onChoose: c.connected ? (how) { if (!busy.contains(task.id)) run(task.id, 'tasks.continue', {'how': how}); } : null,
+      ),
+      if (task.plan case final plan? when plan.items.isNotEmpty) PlanItems(id: task.id, plan: plan, open: task.state == 'plan-ready'),
+      if (buttons.isNotEmpty) Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: ActionRow(children: buttons),
+      ),
+    ]);
+  }
 }

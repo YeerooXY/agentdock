@@ -30,7 +30,7 @@ ThemeData buildDockTheme() {
       centerTitle: false,
       titleTextStyle: TextStyle(
         fontSize: 20,
-        color: pink,
+        color: accentText,
         fontWeight: FontWeight.w600,
       ),
     ),

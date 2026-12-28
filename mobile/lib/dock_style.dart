@@ -44,6 +44,9 @@ class DockAccent {
 
 Color get blue => DockAccent.primary;
 Color get pink => DockAccent.secondary;
+
+/// The second color for text. Redline's is too dark to read on black.
+Color get accentText => pink.computeLuminance() < .18 ? blue : pink;
 LinearGradient get dockGradient => LinearGradient(colors: [blue, pink]);
 
 Color? projectColor(Object? value) {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../action_row.dart';
 import '../../dock_client.dart';
 import '../../dock_style.dart';
 import 'document_files.dart';
@@ -224,16 +225,14 @@ class _DocumentationPageState extends State<DocumentationPage> {
         style: const TextStyle(color: muted),
       ),
       const SizedBox(height: 12),
-      OverflowBar(
-        spacing: 12,
-        overflowSpacing: 8,
+      ActionRow(
         children: [
           FilledButton.icon(
             onPressed: openPdf,
             icon: _pdfIcon,
             label: Text(busy == 'open' ? 'Making the PDF' : 'Open PDF'),
           ),
-          OutlinedButton.icon(
+          TextButton.icon(
             onPressed: () => shareDocumentation(
               context,
               client,
@@ -266,13 +265,17 @@ class _DocumentationPageState extends State<DocumentationPage> {
                     style: TextStyle(color: muted),
                   )
                 else
-                  OutlinedButton.icon(
-                    onPressed: () => write(update: true),
-                    icon: BusyIcon(
-                      Icons.refresh,
-                      busy: busy == 'update',
-                    ),
-                    label: Text('Update with ${writer.label}'),
+                  ActionRow(
+                    children: [
+                      TextButton.icon(
+                        onPressed: () => write(update: true),
+                        icon: BusyIcon(
+                          Icons.refresh,
+                          busy: busy == 'update',
+                        ),
+                        label: Text('Update with ${writer.label}'),
+                      ),
+                    ],
                   ),
               ],
             ),
@@ -361,10 +364,14 @@ class _DocumentationPageState extends State<DocumentationPage> {
                 style: const TextStyle(color: muted),
               ),
               const SizedBox(height: 10),
-              OutlinedButton.icon(
-                onPressed: stop,
-                icon: BusyIcon(Icons.stop, busy: busy == 'stop'),
-                label: const Text('Stop'),
+              ActionRow(
+                children: [
+                  TextButton.icon(
+                    onPressed: stop,
+                    icon: BusyIcon(Icons.stop, busy: busy == 'stop'),
+                    label: const Text('Stop'),
+                  ),
+                ],
               ),
             ],
           ),
@@ -400,18 +407,16 @@ class _DocumentationPageState extends State<DocumentationPage> {
         const SizedBox(height: 10),
         // The documentation has these buttons at the top once it is written.
         if (notes.isNotEmpty && data.written == null) ...[
-          OverflowBar(
-            spacing: 12,
-            overflowSpacing: 8,
+          ActionRow(
             children: [
-              OutlinedButton.icon(
+              TextButton.icon(
                 onPressed: openPdf,
                 icon: _pdfIcon,
                 label: Text(
                   busy == 'open' ? 'Making the PDF' : 'Open notes as PDF',
                 ),
               ),
-              OutlinedButton.icon(
+              TextButton.icon(
                 onPressed: () => shareDocumentation(
                   context,
                   client,

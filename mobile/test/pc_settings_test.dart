@@ -157,7 +157,7 @@ void main() {
       await showTools(tester, c, {'tools': <dynamic>[]});
       // The page around it carries the title.
       expect(find.text('Tools'), findsNothing);
-      expect(find.text('None configured.'), findsOneWidget);
+      expect(find.text('None yet'), findsOneWidget);
       expect(find.text('Waiting for you'), findsNothing);
       expect(
         find.text('Edit these settings in Paddock on your PC.'),
@@ -253,9 +253,9 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(find.text('View saved keys in Paddock on your PC.'), findsOneWidget);
-    expect(find.text('Saved keys: 2'), findsOneWidget);
+    expect(find.text('2 saved'), findsOneWidget);
     expect(find.text('null'), findsNothing);
-    expect(find.text('None configured.'), findsNothing);
+    expect(find.text('None yet'), findsNothing);
   });
 
   testWidgets('Tools and requests fit 320 px at 200 percent text size', (

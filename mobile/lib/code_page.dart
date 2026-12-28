@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'action_row.dart';
 import 'console_drafts.dart';
 import 'dock_client.dart';
 
@@ -105,8 +106,10 @@ class _CodePageState extends State<CodePage> {
                   style: const TextStyle(fontFamily: 'monospace')))),
               const SizedBox(height: 12),
               TextField(controller: note, decoration: const InputDecoration(labelText: 'Note'), maxLines: null),
-              Wrap(spacing: 8, children: [for (final label in ['Explain this', 'Look for a bug', 'Propose a fix'])
-                ActionChip(label: Text(label), onPressed: () { note.text = label; })]),
+              const SizedBox(height: 10),
+              ActionRow(children: [for (final label in ['Explain this', 'Look for a bug', 'Propose a fix'])
+                TextButton(onPressed: () { note.text = label; }, child: Text(label))]),
+              const SizedBox(height: 14),
               DropdownButtonFormField<String>(initialValue: destination, isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Console'),
                 items: [for (final target in targets) DropdownMenuItem(value: target['id'] as String,
@@ -218,7 +221,8 @@ class _CodePageState extends State<CodePage> {
       if (anchor != null) SafeArea(top: false, child: Padding(padding: const EdgeInsets.all(8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           const Text('Tap another line to extend.'),
-          Wrap(alignment: WrapAlignment.spaceBetween, children: [
+          const SizedBox(height: 8),
+          ActionRow(children: [
             TextButton(onPressed: () => setState(() { anchor = end = null; }), child: const Text('Clear selection')),
             FilledButton(onPressed: ask, child: Text('Ask agent: ${math.min(anchor!, end!)}-${math.max(anchor!, end!)}')),
           ]),

@@ -7,7 +7,8 @@ import 'package:agent_dock_mobile/console_overview.dart';
 import 'package:agent_dock_mobile/console_switcher.dart';
 import 'package:agent_dock_mobile/main.dart';
 import 'package:agent_dock_mobile/terminal_viewport.dart';
-import 'package:agent_dock_mobile/dock_style.dart' show DockFrame;
+import 'package:agent_dock_mobile/choice_bar.dart';
+import 'package:agent_dock_mobile/worker_mark.dart';
 
 import 'widget_test.dart' show FakeDock, enterChat;
 
@@ -53,6 +54,14 @@ FakeDock consoles() {
   return client;
 }
 
+/// A choice of the filter with its number.
+Finder counted(String name, int count) => find.descendant(
+  of: find.byKey(ValueKey('Show $name')),
+  matching: find.text('$count'),
+);
+String chosen(WidgetTester tester) =>
+    tester.widget<ChoiceBar>(find.byType(ChoiceBar)).value;
+
 Future<void> showOverview(WidgetTester tester) async {
   await tester.tap(find.byType(ConsoleSwitcher));
   await tester.pumpAndSettle();
@@ -96,10 +105,10 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Ready 0'), findsOneWidget);
-      expect(find.text('Working 0'), findsOneWidget);
-      expect(find.text('Needs you 3'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('console-filter-all')));
+      expect(counted('ready', 0), findsOneWidget);
+      expect(counted('working', 0), findsOneWidget);
+      expect(counted('needsYou', 3), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('Show all')));
       await tester.pumpAndSettle();
       for (final (id, status) in [
         ('one', 'Ended'),
@@ -112,14 +121,6 @@ void main() {
         expect(
           find.descendant(of: card, matching: find.text(status)),
           findsOneWidget,
-        );
-        expect(
-          tester
-              .widget<DockFrame>(
-                find.ancestor(of: card, matching: find.byType(DockFrame)),
-              )
-              .ready,
-          isFalse,
         );
       }
     },
@@ -152,18 +153,10 @@ void main() {
         client.notifyListeners();
         await tester.pumpAndSettle();
         expect(
-          tester
-              .widget<FilterChip>(
-                find.byKey(
-                  ValueKey(
-                    needsAttention
-                        ? 'console-filter-needsYou'
-                        : 'console-filter-all',
-                  ),
-                ),
-              )
-              .selected,
-          isTrue,
+          'Show ${chosen(tester)}',
+        needsAttention
+                        ? 'Show needsYou'
+                        : 'Show all',
         );
         expect(
           find.byKey(const ValueKey('console-card-one')),
@@ -197,12 +190,8 @@ void main() {
       }
       await tester.pumpWidget(overview(true));
       expect(
-        tester
-            .widget<FilterChip>(
-              find.byKey(const ValueKey('console-filter-all')),
-            )
-            .selected,
-        isTrue,
+        'Show ${chosen(tester)}',
+        'Show all',
       );
       await tester.pumpWidget(overview(false));
       client.notifyListeners();
@@ -425,7 +414,7 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.byKey(const ValueKey('console-filter-all')));
+      await tester.tap(find.byKey(const ValueKey('Show all')));
       await tester.pumpAndSettle();
       for (final (id, status) in [
         ('one', 'Ready'),
@@ -494,23 +483,19 @@ void main() {
           ),
         ),
       );
-      expect(find.text('All 7'), findsOneWidget);
-      expect(find.text('Needs you 2'), findsOneWidget);
-      expect(find.text('Working 2'), findsOneWidget);
-      expect(find.text('Ready 1'), findsOneWidget);
+      expect(counted('all', 7), findsOneWidget);
+      expect(counted('needsYou', 2), findsOneWidget);
+      expect(counted('working', 2), findsOneWidget);
+      expect(counted('ready', 1), findsOneWidget);
       expect(
-        tester
-            .widget<FilterChip>(
-              find.byKey(const ValueKey('console-filter-needsYou')),
-            )
-            .selected,
-        isTrue,
+        'Show ${chosen(tester)}',
+        'Show needsYou',
       );
       expect(find.byKey(const ValueKey('console-card-two')), findsOneWidget);
       expect(find.byKey(const ValueKey('console-card-three')), findsOneWidget);
       expect(find.byKey(const ValueKey('console-card-one')), findsNothing);
       for (final (filter, id) in [('working', 'four'), ('ready', 'one')]) {
-        await tester.tap(find.byKey(ValueKey('console-filter-$filter')));
+        await tester.tap(find.byKey(ValueKey('Show $filter')));
         await tester.pumpAndSettle();
         expect(find.byKey(ValueKey('console-card-$id')), findsOneWidget);
         expect(find.byKey(const ValueKey('console-card-two')), findsNothing);
@@ -527,12 +512,8 @@ void main() {
       await tester.pumpWidget(DockApp(client: client));
       expect(find.byType(ConsoleOverview), findsOneWidget);
       expect(
-        tester
-            .widget<FilterChip>(
-              find.byKey(const ValueKey('console-filter-all')),
-            )
-            .selected,
-        isTrue,
+        'Show ${chosen(tester)}',
+        'Show all',
       );
       await tester.tap(find.byKey(const ValueKey('console-card-one')));
       await tester.pumpAndSettle();
@@ -589,7 +570,7 @@ void main() {
           .toDouble();
       expect(secondPosition, greaterThanOrEqualTo(0));
       if (!tablet) await showOverview(tester);
-      await tester.tap(find.byKey(const ValueKey('console-filter-ready')));
+      await tester.tap(find.byKey(const ValueKey('Show ready')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('console-card-one')));
       await tester.pumpAndSettle();
@@ -612,7 +593,7 @@ void main() {
         'First draft',
       );
       if (!tablet) await showOverview(tester);
-      await tester.tap(find.byKey(const ValueKey('console-filter-needsYou')));
+      await tester.tap(find.byKey(const ValueKey('Show needsYou')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('console-card-two')));
       await tester.pumpAndSettle();
@@ -699,7 +680,7 @@ void main() {
       ),
     );
     for (final filter in ConsoleFilter.values) {
-      await tester.tap(find.byKey(ValueKey('console-filter-${filter.name}')));
+      await tester.tap(find.byKey(ValueKey('Show ${filter.name}')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
@@ -715,11 +696,62 @@ void main() {
     addTearDown(client.dispose);
     await tester.pumpWidget(DockApp(client: client));
     await showOverview(tester);
-    expect(find.text('Needs you 2'), findsOneWidget);
+    expect(counted('needsYou', 2), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.tap(find.byKey(const ValueKey('console-card-two')));
     await tester.pumpAndSettle();
     expect(client.selected, 'two');
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('workers stand below the console that started them', (tester) async {
+    viewport(tester, const Size(360, 1600));
+    final client = consoles();
+    addTearDown(client.dispose);
+    Map<String, dynamic> worker(String id, String task, String state) => {
+      'id': id, 'consoleKey': id, 'name': 'Task of $id', 'provider': 'codex', 'state': state,
+      'purpose': 'worker', 'taskId': task, 'modelName': 'gpt-6', 'projectId': r'C:\Projects\harbour',
+    };
+    client.state['sessions'] = [...client.sessions, worker('w1', 't1', 'active'), worker('w2', 't2', 'open'), worker('w3', 't1', 'needs-you')];
+    client.state['tasks'] = [{'id': 't1', 'startedBy': 'one'}, {'id': 't2'}];
+    String? opened;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(
+      body: ConsoleOverview(client: client, onSelected: (id) => opened = id, onNewConsole: () {}),
+    )));
+    await tester.pumpAndSettle();
+    // A worker counts like a console.
+    expect(counted('all', 10), findsOneWidget);
+    expect(counted('working', 3), findsOneWidget);
+    expect(counted('needsYou', 3), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('Show all')));
+    await tester.pumpAndSettle();
+    double top(String id) => tester.getTopLeft(find.byKey(ValueKey('console-card-$id'))).dy;
+    expect(top('w1'), allOf(greaterThan(top('one')), lessThan(top('two'))));
+    expect(top('w3'), allOf(greaterThan(top('w1')), lessThan(top('two'))));
+    // Nobody is known who started this one.
+    expect(find.text('Workers'), findsOneWidget);
+    expect(top('w2'), greaterThan(top('seven')));
+    expect(find.text('Worker, gpt-6'), findsNWidgets(3));
+    expect(find.text('harbour'), findsNWidgets(3));
+    expect(find.text('Waiting'), findsOneWidget);
+    expect(find.byIcon(Icons.smart_toy), findsNWidgets(3));
+    expect(find.byType(SessionMark), findsNWidgets(10));
+    await tester.tap(find.byKey(const ValueKey('console-card-w1')));
+    expect(opened, 'w1');
+    // Its console is not among the working ones, so the worker names it.
+    await tester.tap(find.byKey(const ValueKey('Show working')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('console-card-one')), findsNothing);
+    expect(find.text('Worker for Console one, gpt-6'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the robot stays on the logo in the title bar', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Center(child: SizedBox(
+      width: 56, height: 64, child: SessionMark({'provider': 'codex', 'taskId': 't1'}, size: 24),
+    ))));
+    final logo = tester.getRect(find.byType(AgentMark)), robot = tester.getRect(find.byIcon(Icons.smart_toy));
+    expect(logo.size, const Size(24, 24));
+    expect(logo.contains(robot.topLeft), isTrue);
   });
 }

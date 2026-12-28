@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
 
-/// Lets the box grow and shrink softly with its text. The line being written
-/// is in view from the start, and the box follows upwards.
+/// Lets a box grow and shrink softly with its text.
 class SoftSize extends StatelessWidget {
-  const SoftSize({super.key, required this.child});
+  const SoftSize({
+    super.key,
+    this.alignment = Alignment.bottomCenter,
+    required this.child,
+  });
+
+  /// The side that stays in view. In the message box it is the line being
+  /// written, and the box follows upwards.
+  final Alignment alignment;
   final Widget child;
 
   @override
@@ -12,7 +19,7 @@ class SoftSize extends StatelessWidget {
       : AnimatedSize(
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
-          alignment: Alignment.bottomCenter,
+          alignment: alignment,
           child: child,
         );
 }

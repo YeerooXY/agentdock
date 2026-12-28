@@ -27,6 +27,7 @@ flutter:
     - assets/textures/
     - assets/cards/
     - assets/settings-pc.webp
+    - assets/settings/
     - assets/providers/openai.png
     - assets/providers/claude.png
     - assets/providers/cursor.png

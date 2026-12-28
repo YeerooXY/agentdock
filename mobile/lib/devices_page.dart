@@ -6,6 +6,8 @@ import 'dock_style.dart';
 import 'paired_phones.dart';
 import 'saved_devices.dart';
 import 'pair_page.dart';
+import 'settings_hero.dart';
+import 'settings_rows.dart';
 
 class DevicesPage extends StatefulWidget {
   final DockClient client;
@@ -106,6 +108,46 @@ class _DevicesPageState extends State<DevicesPage> {
     }
   }
 
+  Widget _computer(Map<String, dynamic> pc) {
+    final active = pc['pin'] == c.activePC;
+    final host =
+        Uri.tryParse((pc['manualUrl'] ?? pc['url']) as String? ?? '')?.host ??
+        '';
+    return MergeSemantics(
+      child: Semantics(
+        selected: active,
+        child: ListTile(
+          contentPadding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
+          horizontalTitleGap: 16,
+          leading: SettingsIcon(active ? Icons.check : Icons.computer),
+          title: Text(SavedDevices.label(pc)),
+          subtitle: host.isEmpty
+              ? null
+              : Text(host, style: const TextStyle(color: muted)),
+          onTap: busy || active
+              ? null
+              : () => run(() async {
+                  await c.switchPC(pc['pin'] as String);
+                  if (mounted) Navigator.pop(context);
+                }),
+          trailing: PopupMenuButton<String>(
+            enabled: !busy,
+            tooltip: 'Options for ${SavedDevices.label(pc)}',
+            onSelected: (action) =>
+                action == 'rename' ? rename(pc: pc) : forget(pc),
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'rename',
+                child: Text('Rename on this phone'),
+              ),
+              PopupMenuItem(value: 'forget', child: Text('Forget computer')),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: c,
@@ -113,98 +155,58 @@ class _DevicesPageState extends State<DevicesPage> {
       appBar: AppBar(title: const Text('Devices')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
           children: [
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.smartphone, color: pink),
-              title: Text(c.phoneName),
-              subtitle: const Text('This phone'),
-              trailing: IconButton(
-                tooltip: 'Rename this phone',
-                onPressed: busy ? null : () => rename(),
-                icon: Icon(Icons.edit_outlined, color: blue),
-              ),
-            ),
-            const Divider(height: 32),
-            Text(
-              'Computers',
-              style: TextStyle(
-                fontSize: 22,
-                color: pink,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 12),
-            ...c.devices.pcs.map((pc) {
-              final active = pc['pin'] == c.activePC;
-              final host =
-                  Uri.tryParse((pc['manualUrl'] ?? pc['url']) as String? ?? '')
-                      ?.host ??
-                  '';
-              return Card(
-                margin: const EdgeInsets.only(bottom: 12),
-                shape: dockShape(
-                  side: BorderSide(
-                    color: active ? pink : blue.withValues(alpha: .4),
-                  ),
-                ),
-                child: ListTile(
-                  contentPadding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
-                  leading: Icon(
-                    active ? Icons.desktop_windows : Icons.computer,
-                    color: active ? pink : blue,
-                  ),
-                  title: Text(SavedDevices.label(pc)),
-                  subtitle: Text(
-                    '${active ? (c.connected ? 'Connected' : 'Selected. ${c.status}') : 'Saved'}\n$host',
-                  ),
-                  isThreeLine: true,
-                  onTap: busy || active
-                      ? null
-                      : () => run(() async {
-                          await c.switchPC(pc['pin'] as String);
-                          if (context.mounted) Navigator.pop(context);
-                        }),
-                  trailing: PopupMenuButton<String>(
-                    enabled: !busy,
-                    tooltip: 'Options for ${SavedDevices.label(pc)}',
-                    onSelected: (action) =>
-                        action == 'rename' ? rename(pc: pc) : forget(pc),
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(
-                        value: 'rename',
-                        child: Text('Rename on this phone'),
-                      ),
-                      PopupMenuItem(
-                        value: 'forget',
-                        child: Text('Forget computer'),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }),
-            if (c.pairing != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: OutlinedButton.icon(
-                  onPressed: () => openConnection(context, c),
-                  icon: const Icon(Icons.link),
-                  label: const Text('PC address'),
-                ),
-              ),
-            FilledButton.icon(
-              onPressed: busy
+            SettingsHero(
+              picture: 'assets/settings-pc.webp',
+              title: c.pairing == null ? 'No computer yet' : c.pcName,
+              lines: [
+                if (c.pairing != null) c.connected ? 'Connected' : c.status,
+              ],
+              action: c.pairing == null
                   ? null
-                  : () => Navigator.push(
+                  : OutlinedButton.icon(
+                      onPressed: () => openConnection(context, c),
+                      icon: const Icon(Icons.link),
+                      label: const Text('PC address'),
+                    ),
+            ),
+            SettingsGroup(
+              title: 'Computers',
+              indent: 66,
+              children: [
+                for (final pc in c.devices.pcs) _computer(pc),
+                SettingsRow(
+                  icon: Icons.add,
+                  title: 'Add computer',
+                  tint: .35,
+                  onTap: () {
+                    if (busy) return;
+                    Navigator.push(
                       context,
-                      MaterialPageRoute(
+                      MaterialPageRoute<void>(
                         builder: (_) => PairPage(client: c, adding: true),
                       ),
-                    ),
-              icon: const Icon(Icons.add),
-              label: const Text('Add computer'),
+                    );
+                  },
+                ),
+              ],
+            ),
+            SettingsGroup(
+              title: 'This phone',
+              children: [
+                ListTile(
+                  contentPadding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
+                  horizontalTitleGap: 16,
+                  leading: const SettingsIcon(Icons.smartphone, tint: 1),
+                  title: Text(c.phoneName),
+                  trailing: IconButton(
+                    tooltip: 'Rename this phone',
+                    onPressed: busy ? null : () => rename(),
+                    icon: const Icon(Icons.edit_outlined, color: muted),
+                  ),
+                ),
+              ],
             ),
             if (c.managesPhones) PairedPhones(client: c, key: ValueKey(c.activePC)),
             if (error.isNotEmpty)

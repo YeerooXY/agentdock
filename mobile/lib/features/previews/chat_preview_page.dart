@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../choice_bar.dart';
 import '../../console_drafts.dart';
 import '../../dock_client.dart';
 import '../../dock_style.dart';
@@ -416,22 +417,15 @@ class _PicturePageState extends State<_PicturePage> {
             if (pictures.length > 1)
               Padding(
                 padding: const EdgeInsets.all(10),
-                child: Wrap(
-                  spacing: 8,
-                  alignment: WrapAlignment.center,
-                  children: [
+                child: ChoiceBar(
+                  name: 'Picture',
+                  options: {
                     for (final i in pictures)
-                      ChoiceChip(
-                        label: Text(
-                          preview.choice ? ChatPreview.letter(i) : '${i + 1}',
-                        ),
-                        tooltip: preview.label(i),
-                        showCheckmark: false,
-                        materialTapTargetSize: MaterialTapTargetSize.padded,
-                        selected: i == index,
-                        onSelected: (_) => setState(() => index = i),
-                      ),
-                  ],
+                      '$i': preview.choice ? ChatPreview.letter(i) : '${i + 1}',
+                  },
+                  labels: {for (final i in pictures) '$i': preview.label(i)},
+                  value: '$index',
+                  onChanged: (value) => setState(() => index = int.parse(value)),
                 ),
               ),
           ],

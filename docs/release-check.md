@@ -36,15 +36,16 @@ On Windows, `python scripts/hidden-desktop.py 110 "node scripts/agent-programs-c
 
 ## The commands behind the slash
 
-`node scripts/read-agent-commands.cjs <paths of claude and codex>` reads the `/` menu of both programs into `electron/agent-command-list.cjs`, which the phone shows. It takes about 15 seconds, needs no account and costs nothing. Run it before a release and commit the changed list.
+`node scripts/read-agent-commands.cjs <paths of claude and codex> antigravity` reads the `/` menu of Claude Code and Codex into `electron/agent-command-list.cjs`, which the phone shows. Antigravity's commands come from its [public reference](https://antigravity.google/docs/cli/reference), because the program does not start without its account. It takes about 15 seconds, needs no account and costs nothing. Run it before a release and commit the changed list.
 
 ## The phone app on an Android emulator
 
-Seven checks start the real app with test data and drive the real phone app. They accept only a device named `emulator-…`, make no model request and delete their data folder at the end.
+Eight checks start the real app with test data and drive the real phone app. They accept only a device named `emulator-…`, make no model request and delete their data folder at the end.
 
 | Check | What it covers | Time |
 | --- | --- | --- |
 | `node scripts/phone-emulator-check.cjs` | Pairing, a project's documentation as text and PDF, sharing a copy, changed code, a choice with previews | 2 minutes |
+| `node scripts/phone-workers-check.cjs` | Workers of a task below the console that started them, their mark, the console menu | 1 minute |
 | `node scripts/phone-settings-check.cjs` | Every page of the phone's settings, Android's Back, a changed switch | 2 minutes |
 | `node scripts/phone-reconnect-check.cjs` | How long the phone needs to connect again after it was in the background, also with lost packets and without a network | 1 minute |
 | `node scripts/phone-account-check.cjs <path of claude>` | What each account has left in a new console, the chosen account, three account switches with the installed Claude Code and two invented accounts | 3 minutes |
@@ -59,4 +60,4 @@ Seven checks start the real app with test data and drive the real phone app. The
 5. Set `PADDOCK_ADB` when `adb` is not on `PATH`, and `PADDOCK_EMULATOR` when the device is not `emulator-5554`.
 6. Run the checks one after the other. On Windows, `python scripts/hidden-desktop.py 420 "node scripts/phone-emulator-check.cjs"` keeps the app's window off the screen. The number is the time limit in seconds.
 
-Pictures are saved in `artifacts/phone-emulator/`, `artifacts/phone-settings/`, `artifacts/phone-accounts/`, `artifacts/phone-projects/`, `artifacts/phone-goals/` and `artifacts/phone-questions/`.
+Pictures are saved in `artifacts/phone-emulator/`, `artifacts/phone-settings/`, `artifacts/phone-workers/`, `artifacts/phone-accounts/`, `artifacts/phone-projects/`, `artifacts/phone-goals/` and `artifacts/phone-questions/`.

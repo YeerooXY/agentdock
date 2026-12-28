@@ -24,6 +24,8 @@ The header contains the harness icon, chat name and dropdown, status dot, monito
 
 The compact message pill stays open beneath the terminal and grows within the existing height limit. Terminal keys, attachments, model/effort and dictation sit beside it. The latest-image shortcut sits inside its right edge, with Send beside the pill. Switching consoles restores that console’s draft, caret and reading position without opening the keyboard.
 
+**All consoles** has one bar with the number of consoles that need you, work or are ready. Tap a number to see only those. A worker that Paddock started for a task stands below the console that handed the task out, with a small robot on its logo. When that console is closed, the worker is under **Workers**. Tap a worker to follow it or to send it a message.
+
 Tap the chat name to switch consoles or choose **New console**. It shows every signed-in account with its plan and limits. Tap an account, then a project. Paddock names the console after its work.
 
 - Favourite projects come first, then the ones opened last. The star needs the same version on the PC.
@@ -56,9 +58,9 @@ In the reply box, **+ → Files** inserts a relative path into the draft. It doe
 
 ## Commands with a slash
 
-Type `/` at the start of a message to see the commands of Claude Code or Codex with a short explanation. Letters after it narrow the list. A tap puts the command into the message box; you add what it needs and send it. In Claude Code your own skills follow at the end.
+Type `/` at the start of a message to see the commands of Claude Code, Codex or Antigravity with a short explanation. Letters after it narrow the list. A tap puts the command into the message box; you add what it needs and send it. In Claude Code your own skills follow at the end.
 
-Commands that end the console or sign its account out are left out. The list comes with Paddock and holds the commands of the program's version at the time of the release. It needs 0.6.0-preview.74 on the PC and the phone.
+Commands that end the console or sign its account out are left out. The list comes with Paddock and holds the commands of the program's version at the time of the release. It needs 0.6.0-preview.74 on the PC and the phone, and for Antigravity 0.6.0-preview.75 on the PC.
 
 ## Model and effort
 

@@ -74,11 +74,30 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(UpdatesPage), findsOneWidget);
       expect(find.text('Check for updates'), findsOneWidget);
-      expect(find.text('All downloads'), findsOneWidget);
-      expect(find.text('0.6.0-preview.9'), findsOneWidget);
+      expect(find.text('All versions'), findsOneWidget);
+      expect(find.text('Preview 9'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
+  test('the news of a release become its headings with their points', () {
+    Map<String, dynamic> release(String v, String body, {bool draft = false}) => {'tag_name': 'v$v', 'prerelease': true, 'draft': draft, 'body': body};
+    final releases = [
+      release('0.6.0-preview.12', '## Later\n- Not yet', draft: true),
+      release('0.6.0-preview.10', '# Paddock\r\n\r\nInstall it.\r\n\r\n## Phone\r\n\r\n- Type `/` and press **Start**.\r\n- See the [guide](https://example.com/a).\r\n\r\n## Empty\r\n\r\nText only.\r\n'),
+      release('0.6.0-preview.11', '## Fixed\n\n- One thing.'),
+      release('0.6.0-preview.9', '## Old\n\n- What you have.'),
+      release('0.6.0-preview.8', '## Older\n\n- Before.'),
+    ];
+    final news = releaseNotes(releases, '0.6.0-preview.9');
+    expect(news.map((note) => note.version), ['0.6.0-preview.11', '0.6.0-preview.10']);
+    expect(news.last.parts.single.title, 'Phone');
+    expect(news.last.parts.single.points, ['Type / and press Start.', 'See the guide.']);
+    // Up to date: what the installed version brought.
+    expect(releaseNotes(releases, '0.6.0-preview.11').single.parts.single.title, 'Fixed');
+    expect(releaseNotes(releases, '0.6.0-preview.12'), hasLength(1));
+    expect(releaseNotes([{'tag_name': 'v0.6.0-preview.10', 'prerelease': true}], '0.6.0-preview.9'), isEmpty);
+  });
+
   test('Android update selection chooses the installed architecture and newer channel', () {
     Map<String, dynamic> release(String v, String arch) => {
       'tag_name': 'v$v',

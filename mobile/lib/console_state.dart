@@ -4,12 +4,18 @@ import 'account_usage.dart';
 import 'dock_client.dart';
 import 'dock_style.dart';
 import 'features/console/chat_answering.dart';
+import 'worker_mark.dart';
 
 String consoleOverviewState(Map<String, dynamic> session) {
   if (session['alive'] == false) {
     return '${session['restoreError'] ?? ''}'.isNotEmpty ? 'error' : 'ended';
   }
-  return session['state'] as String? ?? 'unknown';
+  return switch (session['state']) {
+    // A worker that stopped takes the state of its task.
+    'needs-you' || 'needs-verification' => 'attention',
+    final String state => state,
+    _ => 'unknown',
+  };
 }
 
 bool _agent(Map<String, dynamic> session) =>
@@ -33,6 +39,7 @@ bool _limited(Map<String, dynamic> session, Object? usage) =>
   return switch (state) {
     'working' || 'active' => ('Working', blue),
     'ready' => ('Ready', const Color(0xff74c69a)),
+    'open' when isWorker(session!) => ('Waiting', muted),
     'open' || 'idle' => (
       // An older PC does not say whether anything was written.
       switch (_agent(session!) ? session['said'] : null) {

@@ -16,9 +16,9 @@ let app;
   console.log('PASS the list shows the values and the installed version');
 
   for (const [row, page, name] of [
-    [/\nConnected$/, 'Add computer', 'devices'], [/^Appearance\n/, /^Phone theme/, 'appearance'],
-    [/^Notifications\n/, /^Stay connected/, 'notifications'], [/^Mobile data\n/, /^Data saver/, 'mobile-data'],
-    [/^App update\n/, 'Check for updates', 'app-update'], [/^Tools/, /^None configured|^Tools|Needs setup|Not checked|Off/, 'tools'],
+    [/\nConnected$/, 'Add computer', 'devices'], [/^Appearance\n/, /^Lighting/, 'appearance'],
+    [/^Notifications\n/, /^Alerts from your PC/, 'notifications'], [/^Mobile data\n/, /^Data saver/, 'mobile-data'],
+    [/^App update\n/, 'Check for updates', 'app-update'], [/^Tools/, /None yet|Needs setup|Not checked|Off/, 'tools'],
   ]) {
     await phone.tap(row); await phone.see(page); phone.picture(name);
     await phone.back(); await phone.see(/^Appearance\n/);
@@ -31,7 +31,7 @@ let app;
   console.log('PASS a changed switch shows in its row');
 
   await phone.up(); await phone.up(); await phone.see('Open-source licenses'); phone.picture('list-end');
-  for (const [name, page] of [['Models', /^None configured|on your PC\.$/], ['Saved keys', /on your PC\.$/], ['Instructions', /on your PC\.$/]]) {
+  for (const [name, page] of [['Models', /None yet|on your PC\.$/], ['Saved keys', /on your PC\.$/], ['Instructions', /on your PC\.$/]]) {
     await phone.tap(new RegExp(`^${name}`)); await phone.see(page); phone.picture(name.toLowerCase().replace(' ', '-'));
     await phone.back(); await phone.see('Open-source licenses');
   }

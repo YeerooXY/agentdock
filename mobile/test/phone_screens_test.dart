@@ -116,6 +116,8 @@ class BusyDock extends FakeDock {
         console(3, 'codex', 'codex:default', 'attention', 'Tests', 'shop'),
         console(4, 'claude', 'claude-side', 'open', 'Notes for the lecture on the third of January', 'notes'),
         console(5, 'shell', null, 'open', 'Shell', 'shop'),
+        {...console(6, 'codex', 'codex:default', 'active', 'Rebuild the cart summary', 'shop'), 'purpose': 'worker', 'taskId': 'cart', 'modelName': 'gpt-6.2-sol'},
+        {...console(7, 'claude', 'claude-work', 'open', 'Measure the start of the game on an old phone', 'C:\\Users\\me\\Projects\\harbour'), 'purpose': 'worker', 'taskId': 'gone', 'modelName': 'Sonnet 5.6'},
       ],
       'projects': projects,
       'usage': [
@@ -130,7 +132,7 @@ class BusyDock extends FakeDock {
           },
       ],
       'tasks': [
-        task('cart', 'Rebuild the cart summary', 'implementing', {}),
+        task('cart', 'Rebuild the cart summary', 'implementing', {'startedBy': 'key-1'}),
         task('tax', 'Add tax rates for three countries', 'needs-you', {'error': 'Choose the rate to use for shipping.', 'finishedAt': now - 60000}),
         task('plan', 'Prepare the shop for the holidays', 'plan-ready', {
           'plan': {
@@ -397,6 +399,10 @@ void main() {
       await shot('switcher');
       await tester.tap(find.text('All consoles').last);
       await shot('all-consoles');
+      await tester.tap(find.byKey(const ValueKey('Show all')));
+      await shot('all-consoles-every');
+      await tester.tap(find.byKey(const ValueKey('Show needsYou')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('console-card-session-3')));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Switch console'));
@@ -640,6 +646,7 @@ void main() {
       await tester.tap(find.byTooltip('Tasks: 3 need you'));
       await shot('tasks');
       await tester.scrollUntilVisible(find.text('Plan: 1 of 3 tasks done'), 200, scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Plan: 1 of 3 tasks done'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Add the currency switch to the header'));

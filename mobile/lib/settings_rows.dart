@@ -9,14 +9,21 @@ class SettingsGroup extends StatelessWidget {
   const SettingsGroup({
     super.key,
     this.title,
+    this.titleFocus,
     this.indent = 16,
     required this.children,
   });
   final String? title;
 
+  /// Takes the focus when a control of the group goes away.
+  final FocusNode? titleFocus;
+
   /// Where the lines between the rows begin: under the text, not the icon.
   final double indent;
   final List<Widget> children;
+
+  Widget _focusable(Widget child) =>
+      titleFocus == null ? child : Focus(focusNode: titleFocus, child: child);
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -27,15 +34,16 @@ class SettingsGroup extends StatelessWidget {
         if (title != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-            child: Semantics(
-              container: true,
-              header: true,
-              child: Text(
-                title!,
-                style: TextStyle(
-                  // Redline's second color is too dark for text on black.
-                  color: pink.computeLuminance() < .18 ? blue : pink,
-                  fontWeight: FontWeight.w600,
+            child: _focusable(
+              Semantics(
+                container: true,
+                header: true,
+                child: Text(
+                  title!,
+                  style: TextStyle(
+                    color: accentText,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
@@ -66,6 +74,33 @@ class SettingsGroup extends StatelessWidget {
 Color get settingsSurface =>
     Color.alphaBlend(blue.withValues(alpha: .07), const Color(0xff0b0c12));
 
+/// Black or white, whichever is easier to read on [back].
+Color textOn(Color back) => back.computeLuminance() < .18 ? Colors.white : ink;
+
+/// The colored mark in front of a row.
+class SettingsIcon extends StatelessWidget {
+  const SettingsIcon(this.icon, {super.key, this.tint = 0, this.color});
+  final IconData icon;
+
+  /// The place of the color between the two colors of the theme.
+  final double tint;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final ground = color ?? Color.lerp(blue, pink, tint)!;
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: ground,
+        borderRadius: BorderRadius.circular(DockRadius.inset),
+      ),
+      child: Icon(icon, size: 21, color: textOn(ground)),
+    );
+  }
+}
+
 /// A row that opens a page and shows what is chosen there.
 class SettingsRow extends StatelessWidget {
   const SettingsRow({
@@ -75,11 +110,15 @@ class SettingsRow extends StatelessWidget {
     required this.onTap,
     this.value = '',
     this.attention = false,
+    this.leaves = false,
     this.tint = 0,
   });
   final IconData icon;
   final String title, value;
   final VoidCallback onTap;
+
+  /// Opens another app.
+  final bool leaves;
 
   /// Something here waits for the person.
   final bool attention;
@@ -89,10 +128,6 @@ class SettingsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Color.lerp(blue, pink, tint)!;
-    Color on(Color back) =>
-        // Where black and white are equally easy to read.
-        back.computeLuminance() < .18 ? Colors.white : ink;
     return MergeSemantics(
       child: Semantics(
         button: true,
@@ -104,15 +139,7 @@ class SettingsRow extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
               child: Row(
                 children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: color,
-                      borderRadius: BorderRadius.circular(DockRadius.inset),
-                    ),
-                    child: Icon(icon, size: 21, color: on(color)),
-                  ),
+                  SettingsIcon(icon, tint: tint),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Wrap(
@@ -137,7 +164,7 @@ class SettingsRow extends StatelessWidget {
                                   child: Text(
                                     value,
                                     style: TextStyle(
-                                      color: on(blue),
+                                      color: textOn(blue),
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -151,7 +178,11 @@ class SettingsRow extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  const Icon(Icons.chevron_right, color: muted, size: 22),
+                  Icon(
+                    leaves ? Icons.open_in_new : Icons.chevron_right,
+                    color: muted,
+                    size: leaves ? 20 : 22,
+                  ),
                 ],
               ),
             ),
@@ -166,18 +197,22 @@ class SettingsRow extends StatelessWidget {
 class SettingsSwitch extends StatelessWidget {
   const SettingsSwitch({
     super.key,
+    this.icon,
     required this.title,
     required this.subtitle,
     required this.value,
     required this.onChanged,
   });
+  final Widget? icon;
   final String title, subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) => SwitchListTile(
-    contentPadding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
+    contentPadding: const EdgeInsets.fromLTRB(14, 6, 12, 6),
+    horizontalTitleGap: 16,
+    secondary: icon,
     title: Text(title),
     subtitle: Text(subtitle, style: const TextStyle(color: muted)),
     value: value,

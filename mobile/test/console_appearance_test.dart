@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -592,6 +593,37 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('quick changes are all saved while the first one still waits', (tester) async {
+    final writes = <Completer<void>>[];
+    final c = FakeDock(
+      appearanceStore: ConsoleAppearanceStore(
+        read: () async => null,
+        write: (_) {
+          writes.add(Completer<void>());
+          return writes.last.future;
+        },
+      ),
+    );
+    addTearDown(c.dispose);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: ConsoleAppearanceControls(client: c)))));
+    await tester.pumpAndSettle();
+    for (final name in ['Arctic', 'Wave']) {
+      await tester.ensureVisible(find.text(name));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name));
+      await tester.pump();
+    }
+    expect(writes, hasLength(1));
+    writes[0].complete();
+    await tester.pumpAndSettle();
+    expect(writes, hasLength(2));
+    writes[1].complete();
+    await tester.pumpAndSettle();
+    expect((c.appearance.themeId, c.appearance.lighting), ('icy', 'wave'));
+    // Light that moves has a speed.
+    expect(find.text('Speed'), findsOneWidget);
+  });
 
   testWidgets(
     'failed storage keeps the saved style and exposes a retryable error',

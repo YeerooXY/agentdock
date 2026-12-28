@@ -1,3 +1,4 @@
+import 'package:agent_dock_mobile/choice_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:agent_dock_mobile/features/previews/preview_picture.dart';
@@ -203,8 +204,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('A, Calm'), findsOneWidget);
     // The idea without a picture has no letter here.
-    expect(find.byType(ChoiceChip), findsNWidgets(2));
-    await tester.tap(find.widgetWithText(ChoiceChip, 'B'));
+    expect(tester.widget<ChoiceBar>(find.byType(ChoiceBar)).options, {'0': 'A', '1': 'B'});
+    await tester.tap(find.byKey(const ValueKey('Picture 1')));
     await tester.pumpAndSettle();
     expect(find.text('B, Wide hero'), findsOneWidget);
   });

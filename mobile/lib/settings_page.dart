@@ -7,6 +7,7 @@ import 'dock_client.dart';
 import 'dock_style.dart';
 import 'help_link.dart';
 import 'pc_settings_page.dart';
+import 'settings_hero.dart';
 import 'settings_rows.dart';
 import 'settings_sections.dart';
 import 'update_panel.dart';
@@ -247,20 +248,10 @@ class _PCCard extends StatelessWidget {
                     ExcludeSemantics(
                       child: Opacity(
                         opacity: connected ? 1 : .45,
-                        // The picture is grey and takes the theme's colors.
-                        child: ShaderMask(
-                          blendMode: BlendMode.modulate,
-                          shaderCallback: (bounds) => LinearGradient(
-                            colors: [
-                              Color.lerp(blue, Colors.white, .25)!,
-                              Color.lerp(pink, Colors.white, .1)!,
-                            ],
-                          ).createShader(bounds),
-                          child: Image.asset(
-                            'assets/settings-pc.webp',
-                            width: 100,
-                            height: 84,
-                          ),
+                        child: const SettingsPicture(
+                          'assets/settings-pc.webp',
+                          width: 100,
+                          height: 84,
                         ),
                       ),
                     ),

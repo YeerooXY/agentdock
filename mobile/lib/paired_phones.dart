@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'dock_client.dart';
 import 'dock_style.dart';
+import 'settings_rows.dart';
 
 /// The other phones that may use the connected PC, each with a way to end that.
 /// This phone's own access ends with "Forget computer".
@@ -86,51 +87,50 @@ class _PairedPhonesState extends State<PairedPhones> {
     if (list.isEmpty && error.isEmpty && !heading.hasFocus) {
       return const SizedBox.shrink();
     }
-    return Padding(
-      padding: const EdgeInsets.only(top: 28),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Focus(
-            focusNode: heading,
-            child: Semantics(
-              header: true,
-              child: Text(
-                'Other phones with access',
-                style: TextStyle(
-                  fontSize: 22,
-                  color: pink,
-                  fontWeight: FontWeight.w600,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SettingsGroup(
+          title: 'Other phones with access',
+          titleFocus: heading,
+          indent: 66,
+          children: [
+            if (list.isEmpty && error.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('None', style: TextStyle(color: muted)),
+              ),
+            for (final phone in list)
+              ListTile(
+                contentPadding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
+                horizontalTitleGap: 16,
+                leading: const SettingsIcon(Icons.smartphone, tint: .7),
+                title: Text('${phone['name']}'),
+                subtitle: Text(
+                  phone['connected'] == true
+                      ? 'Connected now'
+                      : 'Not connected',
+                  style: const TextStyle(color: muted),
+                ),
+                trailing: TextButton(
+                  onPressed: () => remove(phone),
+                  child: Text(
+                    removing == phone['id'] ? 'Removing…' : 'Remove',
+                    semanticsLabel: 'Remove ${phone['name']}',
+                  ),
                 ),
               ),
+          ],
+        ),
+        if (error.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 14, 8, 0),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(error, style: TextStyle(color: accentText, height: 1.5)),
             ),
           ),
-          const SizedBox(height: 8),
-          if (list.isEmpty && error.isEmpty)
-            const Text('None', style: TextStyle(color: muted, height: 1.5)),
-          for (final phone in list)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.smartphone, color: blue),
-              title: Text('${phone['name']}'),
-              subtitle: Text(
-                phone['connected'] == true ? 'Connected now' : 'Not connected',
-              ),
-              trailing: TextButton(
-                onPressed: () => remove(phone),
-                child: Text(
-                  removing == phone['id'] ? 'Removing…' : 'Remove',
-                  semanticsLabel: 'Remove ${phone['name']}',
-                ),
-              ),
-            ),
-          if (error.isNotEmpty)
-            Semantics(
-              liveRegion: true,
-              child: Text(error, style: TextStyle(color: pink, height: 1.5)),
-            ),
-        ],
-      ),
+      ],
     );
   }
 }

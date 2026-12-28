@@ -44,7 +44,8 @@ const assignment = value => value ? pick(value, ['accountId', 'provider', 'label
 function phoneTask(job) {
   return {
     id: job.id, parentId: job.parentId || null, projectId: job.projectId || null, title: text(job.title) || '', state: job.state || null,
-    workflow: job.workflow || null, split: job.split === true, startedAt: job.startedAt ?? null, finishedAt: job.finishedAt ?? null,
+    // The console whose agent handed out this task.
+    startedBy: job.originConsoleKey || null, workflow: job.workflow || null, split: job.split === true, startedAt: job.startedAt ?? null, finishedAt: job.finishedAt ?? null,
     round: Array.isArray(job.rounds) ? job.rounds.length : 0, maxRounds: job.maxRounds ?? null,
     implementer: assignment(job.implementer), reviewer: assignment(job.reviewer),
     error: text(job.error) || '', resultId: job.resultId || null, unresolved: Array.isArray(job.unresolved) ? job.unresolved.length : 0,

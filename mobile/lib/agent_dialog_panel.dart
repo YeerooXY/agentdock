@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:xterm/xterm.dart';
 
+import 'action_row.dart';
 import 'agent_dialog_parser.dart';
 import 'agent_dialog_choice.dart';
 import 'agent_question.dart';
@@ -359,8 +360,8 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
         ),
     ];
     final actions = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      child: Wrap(alignment: WrapAlignment.end, children: buttons),
+      padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+      child: ActionRow(children: buttons),
     );
     Widget more(bool down) =>
         AgentDialogMore(down: down, onTap: () => reveal(shown, down));
@@ -462,7 +463,7 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
                   padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
                   child: Semantics(
                     liveRegion: true,
-                    child: Text(error, style: TextStyle(color: pink)),
+                    child: Text(error, style: TextStyle(color: accentText)),
                   ),
                 ),
               if (!tight) actions,

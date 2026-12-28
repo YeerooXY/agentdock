@@ -141,7 +141,7 @@ const sessionIn = { id: 's1', slot: 2, name: 'Codex', provider: 'codex', alive: 
   launchId: 'l1', accountId: 'codex:default', accountLabel: 'Codex', switchTargets: [{ id: 'codex:work', label: 'Work', ready: true }], switching: false,
   purpose: 'agent', taskId: null, consoleCapabilities: { input: true, stop: true }, draftSupported: true, chat: true, said: true, request: '9f8e7d6c5b4a', cwd: 'C:/Users/me/Projects/x',
   env: { OPENAI_API_KEY: 'sk-test' }, worktree: { branch: 'feature', path: 'C:/w/feature', secretRoot: 'x' } };
-const taskIn = { id: 't1', parentId: null, projectId: 'p1', title: 'Fix tests', state: 'reviewing', workflow: 'current', startedAt: 1762000000000, finishedAt: null,
+const taskIn = { id: 't1', parentId: null, projectId: 'p1', title: 'Fix tests', state: 'reviewing', originConsoleKey: 'console-key', workflow: 'current', startedAt: 1762000000000, finishedAt: null,
   rounds: [{}, {}], maxRounds: 3, implementer: { accountId: 'codex:default', provider: 'codex', label: 'Codex', model: 'gpt-6', env: { X: '1' } },
   reviewer: null, error: '', resultId: null, unresolved: ['a'], acknowledgedAt: 1762000100000, dismissedAt: null, supersededBy: 't2', criteria: 'long private criteria', finalDiff: 'diff --git', log: ['line'] };
 const projectIn = { id: 'p1', name: 'Paddock', color: '#47c', status: 'active', progress: { done: 1, total: 4 }, lastActiveAt: 1762000000000, createdAt: 1761000000000,

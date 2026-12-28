@@ -2,10 +2,10 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import 'agent_identity.dart';
 import 'console_state.dart';
 import 'dock_client.dart';
 import 'dock_style.dart';
+import 'worker_mark.dart';
 import 'worktree_badge.dart';
 
 class ConsoleSwitcher extends StatefulWidget {
@@ -110,10 +110,15 @@ class _ConsoleSwitcherState extends State<ConsoleSwitcher> {
         ),
         const PopupMenuDivider(),
       ],
-      for (final session in widget.client.sessions.where(
-        (session) =>
-            session['projectId'] == null || activeProject(session) != null,
-      ))
+      // The workers follow the chats.
+      for (final session in [
+        ...widget.client.sessions.where(
+          (session) =>
+              !isWorker(session) &&
+              (session['projectId'] == null || activeProject(session) != null),
+        ),
+        ...widget.client.sessions.where(isWorker),
+      ])
         PopupMenuItem(
           value: session['id'] as String,
           child: Padding(
@@ -125,7 +130,7 @@ class _ConsoleSwitcherState extends State<ConsoleSwitcher> {
                     'ready',
                     'attention',
                   ].contains(session['state']),
-                  child: AgentMark(session['provider'] as String, size: 24),
+                  child: SessionMark(session, size: 24),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -144,7 +149,18 @@ class _ConsoleSwitcherState extends State<ConsoleSwitcher> {
                         fontSize: 12,
                       ),
                       if (session['worktree'] != null) WorktreeBadge(session: session),
-                      if (session['projectId'] != null) projectLabel(session),
+                      if (isWorker(session))
+                        Text(
+                          switch (workerLead(widget.client, session)) {
+                            final lead? => 'Worker for ${lead['name']}',
+                            _ => 'Worker',
+                          },
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12, color: muted),
+                        )
+                      else if (session['projectId'] != null)
+                        projectLabel(session),
                     ],
                   ),
                 ),
@@ -176,8 +192,8 @@ class _ConsoleSwitcherState extends State<ConsoleSwitcher> {
                     .where((s) => s['id'] == widget.client.selected)
                     .firstOrNull
                 case final session?) ...[
-              AgentMark(session['provider'] as String, size: 20),
-              const SizedBox(width: 5),
+              SessionMark(session, size: 20),
+              SizedBox(width: isWorker(session) ? 9 : 5),
             ],
           Flexible(
             child: LayoutBuilder(
@@ -186,7 +202,7 @@ class _ConsoleSwitcherState extends State<ConsoleSwitcher> {
                     .where((s) => s['id'] == widget.client.selected)
                     .firstOrNull;
                 final scaler = MediaQuery.textScalerOf(context);
-                final showProject = widget.showProjectName && session?['projectId'] != null &&
+                final showProject = widget.showProjectName && session != null && session['projectId'] != null && (!isWorker(session) || activeProject(session) != null) &&
                     constraints.maxWidth >= 100 &&
                     constraints.maxHeight >=
                         scaler.scale(18) * 1.3 + scaler.scale(12) * 1.3;
@@ -211,7 +227,7 @@ class _ConsoleSwitcherState extends State<ConsoleSwitcher> {
                         Flexible(child: WorktreeBadge(session: session!)),
                       ],
                     ]),
-                    if (showProject) projectLabel(session!),
+                    if (showProject) projectLabel(session),
                   ],
                 );
               },

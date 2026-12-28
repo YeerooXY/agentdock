@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:xterm/xterm.dart';
 
+import 'action_row.dart';
 import 'dock_style.dart';
 
 Uri? terminalLinkUri(String value) {
@@ -183,7 +184,7 @@ class _LinkCardState extends State<_LinkCard> {
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
               uri?.authority ?? 'Web link',
@@ -196,8 +197,8 @@ class _LinkCardState extends State<_LinkCard> {
               overflow: expanded ? null : TextOverflow.ellipsis,
               style: const TextStyle(color: muted, fontSize: 13),
             ),
-            Wrap(
-              spacing: 8,
+            const SizedBox(height: 10),
+            ActionRow(
               children: [
                 TextButton.icon(
                   onPressed: widget.enabled && !busy && uri != null
@@ -213,14 +214,18 @@ class _LinkCardState extends State<_LinkCard> {
                   icon: Icon(Icons.copy, color: pink),
                   label: const Text('Copy'),
                 ),
-                TextButton(
+                TextButton.icon(
                   onPressed: () => setState(() => expanded = !expanded),
-                  child: Text(expanded ? 'Less' : 'Full link'),
+                  icon: Icon(expanded ? Icons.unfold_less : Icons.unfold_more),
+                  label: Text(expanded ? 'Less' : 'Full link'),
                 ),
               ],
             ),
             if (message.isNotEmpty)
-              Text(message, style: TextStyle(color: pink)),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(message, style: TextStyle(color: accentText)),
+              ),
           ],
         ),
       ),

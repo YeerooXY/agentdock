@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:xterm/xterm.dart' show Terminal;
 
+import '../../action_row.dart';
 import '../../agent_dialog_parser.dart';
 import '../../console_drafts.dart';
 import '../../dock_client.dart';
@@ -453,9 +454,7 @@ class _ConsoleChatViewState extends State<ConsoleChatView> {
               style: const TextStyle(color: muted),
             ),
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              alignment: WrapAlignment.center,
+            ActionRow(
               children: [
                 if (retry)
                   FilledButton(

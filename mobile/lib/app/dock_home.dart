@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../agent_dialog_panel.dart';
-import '../agent_identity.dart';
 import '../build_counts.dart';
 import '../code_page.dart';
 import '../console_overview.dart';
@@ -37,6 +36,7 @@ import '../projects_page.dart';
 import '../settings_page.dart';
 import '../usage_page.dart';
 import '../terminal_keys.dart';
+import '../worker_mark.dart';
 import 'home_chrome.dart';
 import '../update_panel.dart';
 
@@ -395,7 +395,7 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
               child:
                   page != HomePages.console || overviewShown || current == null
                   ? const DockMark()
-                  : AgentMark(current['provider'] as String, size: 24),
+                  : SessionMark(current, size: 24),
             ),
             title: page == HomePages.console
                 ? ConsoleTitle(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../action_row.dart';
 import '../../dock_style.dart';
 import '../../state_models.dart';
 
@@ -107,12 +108,12 @@ class PlanContinue extends StatelessWidget {
       final press = onChoose == null ? null : () => onChoose!(how);
       final text = Text(label, semanticsLabel: '$label: ${stopped.task.isEmpty ? task.title : stopped.task}');
       final key = ValueKey('$how-${task.id}');
-      return main ? FilledButton(key: key, onPressed: press, child: text) : OutlinedButton(key: key, onPressed: press, child: text);
+      return main ? FilledButton(key: key, onPressed: press, child: text) : TextButton(key: key, onPressed: press, child: text);
     }
     return Padding(
       padding: const EdgeInsets.only(top: 12, bottom: 4),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Wrap(spacing: 8, runSpacing: 4, children: switch (stopped.kind) {
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ActionRow(children: switch (stopped.kind) {
           'failed' => [
             if (other != null) choice('other', 'Give it to $other', main: true),
             choice('same', 'Try again', main: other == null),

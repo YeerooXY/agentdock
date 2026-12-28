@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../action_row.dart';
 import '../../console_state.dart';
 import '../../dock_style.dart';
 import 'console_chat_items.dart';
@@ -332,26 +333,26 @@ class ChatElsewhere extends StatelessWidget {
   final bool question;
 
   @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.centerRight,
-    child: Semantics(
-      liveRegion: true,
-      child: Wrap(
-        alignment: WrapAlignment.end,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 12,
-        children: [
-          Text(
-            'The ${question ? 'question' : 'answer'} is in the terminal.',
-            style: const TextStyle(color: muted, fontSize: 14),
-          ),
-          OutlinedButton.icon(
-            onPressed: onShowTerminal,
-            icon: const Icon(Icons.terminal),
-            label: const Text('Show terminal'),
-          ),
-        ],
-      ),
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'The ${question ? 'question' : 'answer'} is in the terminal.',
+          style: const TextStyle(color: muted, fontSize: 14),
+        ),
+        const SizedBox(height: 8),
+        ActionRow(
+          children: [
+            TextButton.icon(
+              onPressed: onShowTerminal,
+              icon: const Icon(Icons.terminal),
+              label: const Text('Show terminal'),
+            ),
+          ],
+        ),
+      ],
     ),
   );
 }
