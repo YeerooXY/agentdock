@@ -5,12 +5,16 @@ import 'agent_dialog.dart';
 class AgentQuestion {
   final String question, header;
   final bool multiple;
+
+  /// An answer in the person's own words counts too.
+  final bool typed;
   final List<({String label, String description})> options;
   const AgentQuestion(
     this.question,
     this.options, {
     this.header = '',
     this.multiple = false,
+    this.typed = true,
   });
 
   static List<AgentQuestion> parse(Object? value) {
@@ -33,6 +37,7 @@ class AgentQuestion {
           ],
           header: '${q['header'] ?? ''}',
           multiple: q['multiple'] == true,
+          typed: q['typed'] != false,
         ),
       );
     }
@@ -128,9 +133,8 @@ class AgentQuestionReader {
       final n = o.number;
       return n == null ||
           n > q.options.length ||
-          _plain('${o.label}${o.detail}').startsWith(
-            _plain(q.options[n - 1].label),
-          );
+          _plain('${o.label}${o.detail}')
+              .startsWith(_plain(q.options[n - 1].label));
     });
   }
 }

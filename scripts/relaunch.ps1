@@ -6,13 +6,14 @@
 #   ... -Hours 16      explicitly keep Paddock running for this long (default 0: switch once)
 #   ... -Fallback      also accepts "none" to skip the fallback copy
 #   ... -DelaySeconds  wait before stopping Paddock (lets an agent finish its reply)
+#   ... -Anyway        also restart while other chats still work
 #
 # Nothing is stopped until the new code has built. The switch itself runs as a
 # Windows scheduled task (scripts\paddock-supervisor.ps1), so it continues after
 # Paddock and the console that started it have closed. Results are written to
 # .build\relaunch\<time>\status.json and supervisor.log; create a file named
 # "stop" there to end supervision early.
-param([string]$Fallback = '', [double]$Hours = 0, [int]$DelaySeconds = 0)
+param([string]$Fallback = '', [double]$Hours = 0, [int]$DelaySeconds = 0, [switch]$Anyway)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $exe = Join-Path $repo 'node_modules\electron\dist\electron.exe'
@@ -20,6 +21,23 @@ $node = (Get-Command node -ErrorAction Stop).Source
 $runs = Join-Path $repo '.build\relaunch'; New-Item -ItemType Directory -Force -Path $runs | Out-Null
 $lastGoodFile = Join-Path $runs 'last-good.txt'
 function RepoGit { & git.exe -C $repo @args; if ($LASTEXITCODE) { throw "git $args failed." } }
+
+# A restart ends every chat with all its commands, also one whose reply is finished while a command still runs.
+# Paddock lists the chats that still work in running.json. The chat that runs this script is left out.
+function Assert-Quiet {
+  if ($Anyway) { return }
+  $file = Join-Path $env:APPDATA 'Paddock\running.json'
+  $note = try { Get-Content $file -Raw -Encoding utf8 | ConvertFrom-Json } catch { $null }
+  $paddock = if ($note.paddock) { Get-Process -Id $note.paddock -ErrorAction SilentlyContinue }
+  # A program that started after the note was written only got the number that Paddock had before.
+  if (-not $paddock -or $paddock.StartTime -gt (Get-Item $file).LastWriteTime) { return }
+  $own = @(); $id = $PID
+  while ($id -and $own -notcontains $id) { $own += $id; $id = (Get-CimInstance Win32_Process -Filter "ProcessId = $id" -ErrorAction SilentlyContinue).ParentProcessId }
+  $does = @{ active = 'writes a reply'; attention = 'waits for an answer'; background = 'runs a command in the background' }
+  $busy = @($note.chats | Where-Object { $own -notcontains $_.pid } | ForEach-Object { "$($_.name) $($does[$_.state])" })
+  if ($busy) { throw "Paddock was left running, because a restart would stop this: $($busy -join '; '). Wait until it is done, or add -Anyway." }
+}
+Assert-Quiet
 
 if (-not (Test-Path $exe)) { throw 'Electron is not installed in node_modules. Run npm install first.' }
 $newCommit = (RepoGit rev-parse --short HEAD).Trim()
@@ -48,6 +66,8 @@ foreach ($file in 'electron\main.cjs', 'electron\sessions.cjs', 'electron\mobile
 if ($LASTEXITCODE) { throw 'The new code did not start against a copy of your data. Paddock was left running.' }
 if ($fallbackFolder) { & $node (Join-Path $PSScriptRoot 'relaunch-preflight.cjs') --app $fallbackFolder; if ($LASTEXITCODE) { Write-Host 'Warning: the fallback copy did not start against your data; it will not help if the new code fails.' } }
 
+# Building and checking took a while.
+Assert-Quiet
 $data = Join-Path $env:APPDATA 'Paddock'
 $mobile = try { Get-Content (Join-Path $data 'mobile.json') -Raw | ConvertFrom-Json } catch { $null }
 $run = Join-Path $runs (Get-Date -Format 'yyyyMMdd-HHmmss'); New-Item -ItemType Directory -Path $run | Out-Null

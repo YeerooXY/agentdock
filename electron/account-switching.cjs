@@ -328,7 +328,7 @@ class AccountSwitching {
         h.items.set(id, stageSession); h.pendingStages.delete(stageLaunchId); committed = true;
         h.emit('changed');
         h.emit('output', { id, launchId: stageSession.launchId, data: stageSession.buffer, sequence: stageSession.sequence, reset: true });
-        try { source.terminal.kill(); } catch {}
+        h.endProgram(source).catch(() => {});
         // The console opened with a question, so the chat goes on only after its answer.
         staged = { ...publicSession(stageSession), ...(targetDraft === null ? { asks: true } : {}) };
       } catch (error) {

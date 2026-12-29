@@ -53,7 +53,7 @@ The [user guide](docs/guide.md) explains every page.
 
 **Shared tools.** Set up an MCP server or an API once and every agent can use it. You choose which tools need your approval. Blender, Unity, Meshy AI and others are ready to connect.
 
-**Phone.** Read and answer your consoles, start new ones, check allowances and tasks, and get an alert when an agent needs you. Claude Code, Codex and Antigravity look like a chat there.
+**Phone.** Read and answer your consoles, start new ones, check allowances and tasks, and get an alert when an agent needs you. Claude Code, Codex, Antigravity and OpenCode look like a chat there.
 
 ![The phone app: a chat with Claude Code, its question before a change, and the choice of another agent for the same chat](docs/images/phone.webp)
 

@@ -46,7 +46,7 @@ class Goals extends EventEmitter {
   // Agreeing on the list
   start({ consoleId, text } = {}) {
     const session = this.getSessions().items.get(consoleId), words = typeof text === 'string' ? text.trim() : '';
-    if (!plan.canKeepGoing(session)) throw new Error('This console cannot keep going by itself. Use a Claude Code, Codex or Antigravity console.');
+    if (!plan.canKeepGoing(session)) throw new Error('This console cannot keep going by itself. Use a Claude Code, Codex, Antigravity or OpenCode console.');
     if (!words) throw new Error('Write what should be finished.');
     if (words.length > 4000) throw new Error('Keep it below 4,000 characters.');
     const consoleKey = session.consoleKey || session.id, before = this.items.find(goal => goal.consoleKey === consoleKey);

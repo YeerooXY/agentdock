@@ -16,6 +16,7 @@ import '../previews/chat_preview_page.dart';
 import 'chat_answering.dart';
 import 'console_chat_items.dart';
 import 'console_chat_steps.dart';
+import 'still_running.dart';
 
 /// The console's conversation as chat: messages, and the steps between them.
 /// The PC reads the agent's own record when asked. This view asks when the
@@ -110,6 +111,7 @@ class _ConsoleChatViewState extends State<ConsoleChatView> {
   /// change when an answer is given.
   void _lookForQuestion() {
     if (widget.terminal != null &&
+        widget.session['ask'] == null &&
         unfinishedStep(widget.session['state']) == 'waiting' &&
         _list.any((x) => x['status'] == 'running') &&
         _question == null) {
@@ -354,11 +356,15 @@ class _ConsoleChatViewState extends State<ConsoleChatView> {
       if (_unread || _silent && state != 'active' && _question == null)
         ChatElsewhere(question: _unread, onShowTerminal: _showAnswer),
       if (state == 'active')
-        ChatAnswering(provider: '${widget.session['provider']}'),
+        ChatAnswering(provider: '${widget.session['provider']}')
+      else if (onlyStillRunning(widget.session))
+        ChatStillRunning(names: stillRunning(widget.session)),
     ];
     final first = _earlier ? 1 : 0;
     final goal = Goal.ofConsole(widget.client, widget.session['consoleKey']);
-    final round = _list.where((x) => x['kind'] == 'user' && isGoalRound(x['text'])).lastOrNull?['id'];
+    final round = _list
+        .where((x) => x['kind'] == 'user' && isGoalRound(x['text']))
+        .lastOrNull?['id'];
     void toggle(String id) => setState(() {
       if (!_open.remove(id)) _open.add(id);
     });

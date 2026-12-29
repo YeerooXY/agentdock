@@ -40,7 +40,7 @@ function validate(adapter, file) {
   check(plain(adapter.settings), id, 'settings must be an object');
   only(adapter.settings, ['strategy', 'resumeFlag'], id, 'settings');
   check(SETTINGS_STRATEGIES.includes(adapter.settings.strategy), id, 'unknown settings strategy');
-  check(adapter.settings.resumeFlag === undefined || (['cli', 'antigravity'].includes(adapter.settings.strategy) && text(adapter.settings.resumeFlag) && /^--[a-z][a-z-]*$/.test(adapter.settings.resumeFlag)), id, 'resumeFlag needs a CLI strategy and a long flag');
+  check(adapter.settings.resumeFlag === undefined || (['cli', 'antigravity', 'opencode'].includes(adapter.settings.strategy) && text(adapter.settings.resumeFlag) && /^--[a-z][a-z-]*$/.test(adapter.settings.resumeFlag)), id, 'resumeFlag needs a CLI strategy and a long flag');
   if (adapter.session !== undefined) {
     check(plain(adapter.session), id, 'session must be an object');
     only(adapter.session, Object.keys(SESSION_DEFAULTS), id, 'session');

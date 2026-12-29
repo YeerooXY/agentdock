@@ -23,6 +23,8 @@ const commonRuntime = Object.freeze({
   // what lets the next launch in the same tick see its slot.
   prepareTracking: () => '',
   sessionFields: () => ({}),
+  // Whether this is the name that the program gives a saved chat. It becomes part of the command that goes on with it.
+  isChatId: id => /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id),
   loginExecutable: ({ provider, agent, cliSetup, findProgram }) => cliSetup?.executable(provider) || findProgram(agent?.command),
   loginLaunch({ executable, args, programLaunch }) { return programLaunch(executable, args, { bypass: true }); },
   confirmResumeIdentity: (deps, session, expectedId, timeout) => deps.awaitEventIdentity(session, expectedId, timeout),
@@ -43,6 +45,8 @@ const commonRuntime = Object.freeze({
   afterTurn: async () => ({}),
   // Whether the screen shows a menu that the program opened because a limit is used up.
   limitMenu: () => false,
+  // How the program tells what goes on after a reply, see background.cjs, or null.
+  background: () => null,
   // The terminal in which a replacement starts and is checked, before it takes over the console.
   stageSize: () => ({ cols: 110, rows: 30 }),
   // A clearer message for a failed replacement, or null to keep the original.

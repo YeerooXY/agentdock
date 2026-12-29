@@ -1,5 +1,6 @@
 'use strict';
 const { ordinaryConsole } = require('./worker-sessions.cjs');
+const { workOf } = require('./running-work.cjs');
 
 async function endSession(id, { sessions, getSettings, persistSettings, dialog, window, testMode, worktrees, forceConfirmation = false }) {
   const open = session => !session.dismissed && (session.alive || session.restoreError);
@@ -18,13 +19,14 @@ async function endSession(id, { sessions, getSettings, persistSettings, dialog, 
     const treeDetail = !target.worktree ? '' : removable
       ? `\n\nIts worktree has no uncommitted changes. Removing it keeps the branch ${target.worktree.branch}${tree.ahead ? ` and its ${tree.ahead} commit${tree.ahead === 1 ? '' : 's'}` : ''} for merging.`
       : `\n\nIts worktree ${tree ? 'has uncommitted changes, so Paddock keeps it' : 'stays'} at ${target.worktree.path} on branch ${target.worktree.branch}.`;
+    const work = workOf(target);
     const { response } = await dialog.showMessageBox(window, {
       type: 'question',
       buttons: [savedOnly ? 'Keep saved console' : 'Keep running', savedOnly ? 'Remove saved console' : 'End console', ...(removable ? ['End and remove worktree'] : [])],
       defaultId: 0,
       cancelId: 0,
       message: `${savedOnly ? 'Remove' : 'End'} “${target.name}”?`,
-      detail: (savedOnly ? 'This removes the saved console details. No process is running.' : 'This stops the console and any agent running inside it.') + treeDetail
+      detail: (savedOnly ? 'This removes the saved console details. No process is running.' : work ? `Still working: ${work}.\n\nThis stops with the console.` : 'This stops the console and any agent running inside it.') + treeDetail
     });
     if (response !== 1 && response !== 2) return false;
     removeWorktree = response === 2;

@@ -1,6 +1,7 @@
 'use strict';
 const path = require('node:path');
 const { commonRuntime, plainTerminalText, setupNeeded } = require('./common.cjs');
+const { codexBackground } = require('./background.cjs');
 const UUID_TEXT = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
 function hasCodexFolderTrustPrompt(value) {
   const text = plainTerminalText(value).toLowerCase();
@@ -42,6 +43,7 @@ function codexAdapter() {
   return {
     ...commonRuntime,
     switchMethod: 'resume', native: true, label: 'Codex',
+    background: () => codexBackground,
     prepareEditor: ({ account }) => ({ editorRoots: account?.configDir ? [path.join(account.configDir, 'editor')] : [], tempRoot: null }),
     // `hold` reserves the console's layout cell while the startup hook runs.
     prepareTracking({ purpose, login, executable, args, account, prepareSession, hold, options }) {

@@ -51,7 +51,9 @@ class Session {
       switchBlock,
       // Set while Claude Code waits for an answer: the ID of the call it asks
       // about, or empty for a question of its own.
-      request;
+      request,
+      // The question or wish of an agent that the PC can pass an answer to.
+      ask;
   final Map<String, dynamic>? remote, consoleCapabilities, switchOffer;
   final String? worktreeBranch, worktreePath;
   final List<SwitchTarget> switchTargets;
@@ -87,6 +89,7 @@ class Session {
     this.switchStep,
     this.switchBlock,
     this.request,
+    this.ask,
     this.remote,
     this.consoleCapabilities,
     this.switchOffer,
@@ -128,6 +131,7 @@ class Session {
       switchStep: _str(j['switchStep']),
       switchBlock: _str(j['switchBlock']),
       request: _str(j['request']),
+      ask: _str(j['ask']),
       remote: _map(j['remote']),
       consoleCapabilities: _map(j['consoleCapabilities']),
       switchOffer: _map(j['switchOffer']),

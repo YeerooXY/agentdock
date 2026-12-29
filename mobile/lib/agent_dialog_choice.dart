@@ -109,11 +109,13 @@ class AgentDialogChoice extends StatelessWidget {
   final AgentDialogOption option;
   final bool selected;
   final VoidCallback onTap;
+  final FocusNode? focusNode;
   const AgentDialogChoice({
     super.key,
     required this.option,
     required this.selected,
     required this.onTap,
+    this.focusNode,
   });
 
   @override
@@ -160,6 +162,7 @@ class AgentDialogChoice extends StatelessWidget {
               type: MaterialType.transparency,
               child: InkWell(
                 onTap: tap,
+                focusNode: focusNode,
                 borderRadius: radius,
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 48),

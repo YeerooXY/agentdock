@@ -4,6 +4,7 @@ import 'account_usage.dart';
 import 'dock_client.dart';
 import 'dock_style.dart';
 import 'features/console/chat_answering.dart';
+import 'features/console/still_running.dart';
 import 'worker_mark.dart';
 
 String consoleOverviewState(Map<String, dynamic> session) {
@@ -40,6 +41,7 @@ bool _limited(Map<String, dynamic> session, Object? usage) =>
               session?['limitReached'] == true)) {
     return ('Limit reached', const Color(0xffffa869));
   }
+  if (onlyStillRunning(session)) return ('Still running', runningColor);
   return switch (state) {
     'working' || 'active' => ('Working', blue),
     'ready' => ('Ready', const Color(0xff74c69a)),

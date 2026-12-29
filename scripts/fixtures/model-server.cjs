@@ -32,16 +32,16 @@ const answers = {
   },
   opencode(response, asked, said, id) {
     const reply = { id: `chat_${id}`, created: 1, model: asked.model }, usage = { prompt_tokens: 10, completion_tokens: 8, total_tokens: 18 }, finish_reason = said.tool ? 'tool_calls' : 'stop';
-    const message = { role: 'assistant', ...(said.tool ? { tool_calls: [{ index: 0, id: `call_${id}`, type: 'function', function: { name: said.tool, arguments: JSON.stringify(said.input) } }] } : { content: said }) };
+    const message = { role: 'assistant', ...(said.tool ? { tool_calls: [{ index: 0, id: `call_${id}`, type: 'function', function: { name: said.tool, arguments: JSON.stringify(said.input) } }] } : { content: said.text ?? said }) };
     if (!asked.stream) return whole(response, { ...reply, object: 'chat.completion', choices: [{ index: 0, message, finish_reason }], usage });
     const part = { ...reply, object: 'chat.completion.chunk' };
-    events(response, [['', { ...part, choices: [{ index: 0, delta: message, finish_reason: null }] }], ['', { ...part, choices: [{ index: 0, delta: {}, finish_reason }], usage }]]);
+    events(response, [...(said.think ? [['', { ...part, choices: [{ index: 0, delta: { role: 'assistant', reasoning_content: said.think }, finish_reason: null }] }]] : []), ['', { ...part, choices: [{ index: 0, delta: message, finish_reason: null }] }], ['', { ...part, choices: [{ index: 0, delta: {}, finish_reason }], usage }]]);
   }
 };
 const PATHS = [[/\/v1\/messages$/, 'claude', 'messages'], [/\/responses$/, 'codex', 'input'], [/\/chat\/completions$/, 'opencode', 'messages']];
 const RESULT = /"type":"(?:tool_result|function_call_output|custom_tool_call_output)"|"role":"tool"/g;
 
-/** `answer(request)` returns a text, or { tool, input } to call a tool, and may take its time; `request.asked` is the whole request. One without tools, such as one for a title, gets "ok". */
+/** `answer(request)` returns a text, or { tool, input } to call a tool, and may take its time. For OpenCode { think, text } or { think, tool, input } comes with a thought; `request.asked` is the whole request. One without tools, such as one for a title, gets "ok". */
 async function modelServer(answer) {
   const requests = [];
   const server = http.createServer(async (request, response) => {

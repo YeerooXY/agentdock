@@ -5,6 +5,7 @@ const { creativeTools } = require('./creative-tools.cjs');
 const { catalog: recommendedTools } = require('./mcp-catalog.cjs');
 const { catalog: cliCatalog } = require('./cli-catalog.cjs');
 const { NO_VALUE } = require('./command-result.cjs');
+const { endingAll } = require('./running-work.cjs');
 
 function desktopSystemCommands(h) {
   const { snapshot, workbench,
@@ -15,7 +16,7 @@ function desktopSystemCommands(h) {
     'meshy.auth': async () => { const auth = workbench.concepts.auth || { state: 'unchecked' }; return { ...auth }; },
     'restart.normal': async () => {
       if (sessions.list().some(item => item.alive) && !testMode) {
-        const { response } = await dialog.showMessageBox(getWindow(), { type: 'question', message: 'End open consoles and restart normally?', detail: 'Consoles opened in safe mode are not saved.', buttons: ['Keep running', 'Restart normally'], defaultId: 0, cancelId: 0 });
+        const { response } = await dialog.showMessageBox(getWindow(), { type: 'question', message: 'End open consoles and restart normally?', detail: endingAll(sessions.list(), 'This stops with the restart.', 'Consoles opened in safe mode are not saved.'), buttons: ['Keep running', 'Restart normally'], defaultId: 0, cancelId: 0 });
         if (response !== 1) return NO_VALUE;
       }
       restart(false); return NO_VALUE;
@@ -30,7 +31,7 @@ function desktopSystemCommands(h) {
       const file = await updates.verifiedFile();
       if (getApiBusy()) throw new Error('Wait for API work to finish before installing. The download is saved.');
       if (sessions.list().some(x => x.alive)) {
-        const answer = await dialog.showMessageBox(getWindow(), { type: 'question', buttons: ['Keep working', 'Install update'], defaultId: 0, cancelId: 0, message: 'Install the downloaded update?', detail: 'Running console tasks will stop. Your saved panels can reopen after installation.' });
+        const answer = await dialog.showMessageBox(getWindow(), { type: 'question', buttons: ['Keep working', 'Install update'], defaultId: 0, cancelId: 0, message: 'Install the downloaded update?', detail: endingAll(sessions.list(), 'This stops with the installation.', 'Your saved panels can reopen afterwards.') });
         if (answer.response !== 1) return NO_VALUE;
       }
       if (process.platform === 'linux' && process.env.APPIMAGE) {

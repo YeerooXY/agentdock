@@ -11,6 +11,7 @@ import '../console_overview.dart';
 import '../console_switcher.dart';
 import '../core/widgets/dock_mark.dart';
 import '../dock_client.dart';
+import '../features/console/ask_panel.dart';
 import '../features/console/command_menu.dart';
 import '../features/console/attachment_controller.dart';
 import '../features/console/command_target.dart';
@@ -569,6 +570,18 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
                                 client: c,
                                 session: session,
                                 run: run,
+                              ),
+                            ),
+                          if (!SwitchCover.shownFor(session))
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxHeight: room.maxHeight,
+                              ),
+                              child: AskPanel(
+                                client: c,
+                                session: session,
+                                composer: composer,
+                                onTypeAnswer: showMessageBox,
                               ),
                             ),
                           if (!SwitchCover.shownFor(session))

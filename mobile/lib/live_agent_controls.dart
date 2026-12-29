@@ -10,6 +10,7 @@ import 'dock_style.dart';
 import 'features/console/effort_look.dart';
 import 'features/console/effort_slider.dart';
 import 'features/console/model_choices.dart';
+import 'features/console/still_running.dart';
 
 class LiveAgentControls extends StatefulWidget {
   final DockClient client;
@@ -164,6 +165,16 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
     }
     if (!idle) {
       setState(() => error = wait);
+      return;
+    }
+    // Without the chat the sheet says so by itself.
+    if (!await mayRestart(
+          context,
+          session,
+          title: 'Change the model of ${session['name']}?',
+          action: 'Change model',
+        ) ||
+        !current) {
       return;
     }
     setState(() {

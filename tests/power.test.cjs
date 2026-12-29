@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { WorkPower } = require('../electron/power.cjs');
+const { WorkPower, LEFT_RUNNING_MS } = require('../electron/power.cjs');
 
 function fixture() {
   const active = new Set(), started = [], stopped = [];
@@ -27,6 +27,15 @@ test('keeps one sleep request until the last working console finishes', () => {
   }
   a.state = 'active'; a.alive = false; update(); assert.equal(active.size, 0);
   b.state = 'active'; b.dismissed = true; update(); assert.equal(active.size, 0);
+});
+
+test('a command that goes on after the reply keeps the PC awake until it ends', () => {
+  const { power, active } = fixture(), at = 1_000_000, session = { alive: true, state: 'ready', background: ['Read the food pages'], updatedAt: at }, update = (now = at) => power.update({ enabled: true, sessions: [session], now });
+  update(); assert.equal(active.size, 1); session.background = []; update(); assert.equal(active.size, 0);
+  session.background = ['Read the food pages']; session.alive = false; update(); assert.equal(active.size, 0);
+  session.alive = true; update(at + LEFT_RUNNING_MS - 1); assert.equal(active.size, 1, 'a whole night counts');
+  update(at + LEFT_RUNNING_MS); assert.equal(active.size, 0, 'a forgotten test server does not count for days');
+  session.updatedAt = at + LEFT_RUNNING_MS; update(at + LEFT_RUNNING_MS); assert.equal(active.size, 1, 'something new came in the chat');
 });
 
 test('turning the setting off releases immediately and turning it on follows current work', () => {

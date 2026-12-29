@@ -2,6 +2,8 @@
 
 `npm run relaunch` (or `powershell -ExecutionPolicy Bypass -File scripts\relaunch.ps1`) restarts Paddock from this folder with the latest code. With `-Hours` it also keeps it running for that time.
 
+A restart ends every chat with all its commands. The script refuses it while another chat writes a reply, waits for an answer or still runs a command after its reply, and names these chats. It reads them from `running.json` in the data folder, which Paddock keeps up to date, and leaves out the chat that calls the script. `-Anyway` restarts all the same; a script that runs in Git Bash can then go on unseen, because Windows no longer knows that it came from Paddock.
+
 1. Builds the renderer and syntax-checks the main files, then starts the new code against a copy of the real data in test mode (`scripts\relaunch-preflight.cjs`: no consoles, phone port or credential changes). If any of that fails, Paddock is left running and nothing else happens. The fallback copy gets the same check; a failure there is reported as a warning.
 2. Prepares a fallback copy: a detached worktree of a known-good commit in `.build\rollback-<commit>`, sharing `node_modules`. The default is the last version that came up healthy (`.build\relaunch\last-good.txt`); `-Fallback <commit>` picks another, `-Fallback none` skips it.
 3. Starts `scripts\paddock-supervisor.ps1` as a Windows scheduled task, outside Paddock's process tree, so it survives Paddock closing. It runs without a window. The finished tasks of earlier relaunches are removed from the Task Scheduler.

@@ -316,7 +316,7 @@ function receive(next, knownSlices) {
   syncIntegrationJobs(state);
   tools.afterReceive();
   if (['overview', 'consoles', 'usage', 'agent-settings'].includes(view.page) &&
-    (knownSlices ? (view.page === 'consoles' ? changedSlices.some(slice => ['sessions', 'panels', 'preferences', 'projects', 'accounts', 'usage', 'agents', 'shell', 'queues', 'prompts', 'delegations'].includes(slice)) : changedSlices.length > 0) : (changedSlices.length || !['usage', 'agent-settings'].includes(view.page)))) renderPage();
+    (knownSlices ? (view.page === 'consoles' ? changedSlices.some(slice => ['sessions', 'panels', 'imageJobs', 'preferences', 'projects', 'accounts', 'usage', 'agents', 'shell', 'queues', 'prompts', 'delegations'].includes(slice)) : changedSlices.length > 0) : (changedSlices.length || !['usage', 'agent-settings'].includes(view.page)))) renderPage();
   terminals.disposeClosed(state);
   for (const [id, effect] of sessionEffects) {
     const panel = [...document.querySelectorAll('.session-grid .session-card[data-console-id]')].find(item => item.dataset.consoleId === id);

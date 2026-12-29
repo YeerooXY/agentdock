@@ -2,11 +2,11 @@
 // Main-process only. Reuse the selected native login in memory; never copy it
 // into Paddock storage, renderer state, worker environments, arguments or logs.
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const { openCodeFolder } = require('./opencode-auth.cjs');
 function failure(code, message) { return Object.assign(new Error(message), { code }); }
 function validSecret(value) { return typeof value === 'string' && value.length > 0 && value.length <= 16384 && !/[\r\n]/.test(value); }
 function openCodeAllowanceCredential({ home = os.homedir(), env = process.env, now = Date.now(), openDatabase } = {}) {
-  const base = env.XDG_DATA_HOME && path.isAbsolute(env.XDG_DATA_HOME) ? env.XDG_DATA_HOME : path.join(home, '.local', 'share');
-  const folder = path.join(base, 'opencode'), file = path.join(folder, 'opencode.db');
+  const folder = openCodeFolder({ env, home }), file = path.join(folder, 'opencode.db');
   if (fs.existsSync(file)) {
     let database, account;
     try {

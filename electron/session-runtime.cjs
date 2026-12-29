@@ -5,6 +5,7 @@ const { readJson } = require('./storage.cjs');
 const { sessionPolicy } = require('./providers/index.cjs');
 const { settingsAdapter } = require('./provider-settings.cjs');
 const { screenText, menuOpen, keepOutput } = require('./terminal-screen.cjs');
+const { BackgroundWork } = require('./background-work.cjs');
 
 // Arrow keys, focus reports and the terminal's own replies. Every other key can answer an open question.
 const NO_ANSWER = /^(?:\x1b\[[A-DIO]|\x1bO[A-D]|\x1b\[[?>\d;]*[cRn]|\x1b[\]P][^\x07\x1b]*(?:\x07|\x1b\\))+$/;
@@ -17,7 +18,8 @@ const limitReached = item => !!item.stoppedBy && !(item.stoppedBy.resetsAt <= Da
 // Owns PTY callbacks and file-based provider events. The host exposes only the
 // session maps, provider services and notifications needed by this runtime.
 class SessionEventRuntime {
-  constructor(host) { this.host = host; this.signs = new WeakMap(); this.worked = new WeakMap(); this.reports = new WeakMap(); this.pasted = new WeakSet(); this.answered = new WeakSet(); }
+  constructor(host) { this.host = host; this.signs = new WeakMap(); this.worked = new WeakMap(); this.reports = new WeakMap(); this.pasted = new WeakSet(); this.answered = new WeakSet();
+    this.background = new BackgroundWork({ redact: value => host.getHub?.()?.redact?.(value) ?? value }); }
 
   bindAgent(session, { resumeId = null } = {}) {
     const h = this.host, { id, launchId, terminal } = session;
@@ -31,7 +33,7 @@ class SessionEventRuntime {
     });
     terminal.onExit(({ exitCode }) => {
       h.getHub()?.revoke(id, launchId); h.getDraftBridge()?.unregister(id, launchId);
-      session.alive = false; session.exitCode = exitCode; session.updatedAt = Date.now();
+      session.alive = false; session.exitCode = exitCode; session.updatedAt = Date.now(); delete session.background;
       if (h.pendingStages.get(launchId) === session) h.pendingStages.delete(launchId);
       if (session.purpose === 'setup' && h.setupAccounts.get(session.accountId) === session) h.setupAccounts.delete(session.accountId);
       if (h.items.get(id) !== session) { session.state = 'ended'; session.exitResolve?.(); h.emit('changed'); return; }
@@ -220,7 +222,8 @@ class SessionEventRuntime {
       if (event.state === 'active' && item.request) return changed;
       item.state = event.state; item.updatedAt = event.at;
       // The reminder that Claude Code sends a few seconds after its question names no call.
-      if (event.state !== 'attention') delete item.request; else if (typeof event.request === 'string') item.request = event.request;
+      // `ask` names a question that Paddock can answer for the person, see providers/strategies/opencode-asks.cjs.
+      for (const field of ['request', 'ask']) if (event.state !== 'attention') delete item[field]; else if (typeof event[field] === 'string') item[field] = event[field];
       changed = true;
       if (['ready', 'attention'].includes(event.state)) h.emit('attention', { ...h.listItem(item.id), turnId: event.turnId || null, summary: typeof event.summary === 'string' ? event.summary.slice(0, 200) : '' });
     }
@@ -262,6 +265,13 @@ class SessionEventRuntime {
     }
     if (changed) h.emit('changed');
     for (const item of h.items.values()) await this.settle(item).catch(() => {});
+    await this.lookBehind();
+  }
+
+  /** What goes on in each chat although its reply is finished. */
+  async lookBehind() {
+    const h = this.host, looks = [...h.items.values()].filter(item => this.tracked(item)).map(item => this.background.look(item).catch(() => false));
+    if ((await Promise.all(looks)).some(Boolean)) h.emit('changed');
   }
 
   updateUsage(recent) {

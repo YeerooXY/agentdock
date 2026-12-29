@@ -94,16 +94,21 @@ class ChatUserMessage extends StatelessWidget {
   }
 }
 
-/// The agent's reply, rendered as Markdown.
+/// The agent's reply, rendered as Markdown. Its thoughts have a quieter [color].
 class ChatAgentMessage extends StatelessWidget {
-  const ChatAgentMessage({super.key, required this.item});
+  const ChatAgentMessage({
+    super.key,
+    required this.item,
+    this.color = consoleText,
+  });
   final Map<String, dynamic> item;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final body = theme.textTheme.bodyMedium!.copyWith(
-      color: consoleText,
+      color: color,
       fontSize: 15,
       height: 1.45,
     );
@@ -121,7 +126,7 @@ class ChatAgentMessage extends StatelessWidget {
         listBullet: body,
         a: body.copyWith(color: blue, decoration: TextDecoration.underline),
         code: _mono.copyWith(
-          color: consoleText,
+          color: color,
           backgroundColor: const Color(0x33ffffff),
         ),
         codeblockDecoration: BoxDecoration(

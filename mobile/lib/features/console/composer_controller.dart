@@ -57,6 +57,18 @@ class ComposerController extends ChangeNotifier {
     _changed();
   }
 
+  /// Takes the next message as the answer to the open question, while that
+  /// question allows an answer in the person's own words.
+  Future<void> Function(String text)? get answers => _answers;
+  set answers(Future<void> Function(String text)? value) {
+    if (_answers == value) return;
+    _answers = value;
+    // The hint of the message box changes with it, and a build can set it.
+    scheduleMicrotask(_changed);
+  }
+
+  Future<void> Function(String text)? _answers;
+
   /// Uses the phone's speech screen and inserts editable text at the caret.
   Future<void> dictate(RunAction run) async {
     if (sending || dictating || draftKey == null) return;
@@ -179,6 +191,7 @@ class ComposerController extends ChangeNotifier {
   /// its Enter as a yes: Codex runs the command it asks about.
   bool get _questionOpen {
     final session = client.selectedSession;
+    if (session?.ask != null) return true;
     final screen = client.screens[client.selected]?.terminal;
     if (session == null ||
         session.taskId != null ||
@@ -205,7 +218,10 @@ class ComposerController extends ChangeNotifier {
       });
       return;
     }
-    if (_questionOpen && !asksGoal) {
+    final answer = asksGoal || client.selectedSession?.ask == null
+        ? null
+        : answers;
+    if (_questionOpen && !asksGoal && answer == null) {
       await run(() async {
         throw StateError(
           'Answer or cancel the open question first. Your message stays here.',
@@ -221,10 +237,15 @@ class ComposerController extends ChangeNotifier {
     _changed();
     await run(() async {
       if (goal) {
-        await client.request('goals.start', {'consoleId': console, 'text': text});
+        await client.request('goals.start', {
+          'consoleId': console,
+          'text': text,
+        });
         _goals.remove(sentKey);
         // The panel with the questions needs the room of the keyboard.
         focus.unfocus();
+      } else if (answer != null) {
+        await answer(text);
       } else {
         await client.submit(text, canContinue: () => taken || !_questionOpen);
         if (sentKey != null) client.drafts.recordSent(sentKey, text);

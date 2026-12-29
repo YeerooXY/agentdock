@@ -34,6 +34,7 @@ const SCREENS = {
   'goal-asks': [['[data-goal-open]']], 'goal-list': [['[data-goal-open]']], 'goal-failed': [['[data-goal-open]']], 'goal-planning': [['[data-goal-open]']],
   'goal-bar': [], 'goal-proof': [['[data-goal-open]']], 'goal-yours': [['[data-goal-open]']],
   'account-menu': [['[data-console-id="session-1"] [data-account-menu-toggle]']],
+  'still-running': [['[data-console-id="session-2"] .panel-status button']],
   'continue-chat': [['[data-console-id="session-1"] [data-account-menu-toggle]'], ['.account-menu-items:popover-open [data-action="continue-chat"]']],
   'more-tools': [['[data-console-id="session-1"] .console-more-tools > button']],
   chooser: [['.session-card.empty [data-action="new"]', { button: 'right' }]],

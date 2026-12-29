@@ -5,6 +5,7 @@ const os = require('node:os');
 const { checkedRoot, candidates, matchingId, inside, UUID } = require('./account-history.cjs');
 const { ChatLog } = require('./chat-log.cjs');
 const { antigravityRecord } = require('./chat-antigravity.cjs');
+const { readOpenCode, firstOpenCode } = require('./chat-opencode.cjs');
 const { requestsFile, readRequests } = require('./request-digest.cjs');
 const { screenText, asksAbout } = require('./terminal-screen.cjs');
 
@@ -16,7 +17,9 @@ const FIRST = 200;
 const TAIL = 16 * 1024 * 1024, READ_LIMIT = 16 * 1024 * 1024, RETRY_MS = 3000;
 // Enough for a long chat, and for the start of one that does not fit.
 const WHOLE = 4000, START = 1024 * 1024;
-const PROVIDERS = new Set(['claude', 'codex', 'antigravity']);
+const PROVIDERS = new Set(['claude', 'codex', 'antigravity', 'opencode']);
+// All accounts of these share one folder, and their consoles for signing in have no conversation.
+const SHARED = new Set(['antigravity', 'opencode']);
 
 /** The console's conversation file, found with the account switcher's checks. */
 async function findTranscript(configDir, provider, sessionId, home = os.homedir()) {
@@ -47,14 +50,13 @@ async function agentRecord(file, sessionId, agent) {
   return found;
 }
 
-/** Consoles whose agent keeps a conversation record on this PC. Claude Code in WSL keeps its own there. All accounts of
- *  Antigravity share one folder, and its consoles for signing in have no conversation. */
+/** Consoles whose agent keeps a conversation record on this PC. Claude Code in WSL keeps its own there. */
 const chatAvailable = session => PROVIDERS.has(session?.provider) && !session.remote && session.claudeTarget?.kind !== 'wsl'
-  && (session.provider === 'antigravity' ? !['login', 'setup'].includes(session.purpose) : !!session.accountConfigDir);
+  && (SHARED.has(session.provider) ? !['login', 'setup'].includes(session.purpose) : !!session.accountConfigDir);
 
 class ChatTranscripts {
-  constructor({ root = '', find = findTranscript, redact = value => value } = {}) {
-    this.root = root; this.find = find; this.redact = redact; this.logs = new Map();
+  constructor({ root = '', find = findTranscript, redact = value => value, home } = {}) {
+    this.root = root; this.find = find; this.redact = redact; this.home = home; this.logs = new Map();
   }
   async open(session) {
     if (!session.providerSessionId) return null;
@@ -72,6 +74,8 @@ class ChatTranscripts {
   /** What the permission question on the screen is about, or null when that is not certain. Several can be open: Claude
    *  Code shows the oldest, and the hook of each one names only its own call. */
   async request(session) {
+    const ask = session.asks?.open(session.ask);
+    if (ask) return ask.questions ? null : { id: ask.id, title: ask.title, text: this.redact(ask.text), always: this.redact(ask.always) };
     const id = session.request, main = id && chatAvailable(session) && await this.open(session);
     if (!main) return null;
     const asked = await fs.readFile(requestsFile(this.root, session.id, session.launchId), 'utf8').catch(() => ''), open = new Map();
@@ -93,8 +97,8 @@ class ChatTranscripts {
   /** The question the agent is waiting on, in full, or null. A short terminal
    *  hides some of its options, so the phone cannot read them off the screen. */
   async question(session) {
-    const asked = (await this.openCalls(session)).findLast(call => call.questions);
-    return asked ? asked.questions.map(x => ({ ...x, question: this.redact(x.question), header: this.redact(x.header),
+    const asked = session.asks ? session.asks.open(session.ask) : (await this.openCalls(session)).findLast(call => call.questions);
+    return asked?.questions ? asked.questions.map(x => ({ ...x, question: this.redact(x.question), header: this.redact(x.header),
       options: x.options.map(y => ({ label: this.redact(y.label), description: this.redact(y.description) })) })) : null;
   }
   /** The whole chat at once, for another agent that goes on with it, or null without a record. Nothing of it is kept. */
@@ -106,12 +110,16 @@ class ChatTranscripts {
     const items = log.order.map(id => log.items.get(id)), written = list => list.find(item => item.kind === 'user')?.text;
     let first = written(items);
     if (log.cut || log.n > items.length) {
-      const start = new ChatLog('', session.cwd, session.createdAt), handle = await fs.open(log.file, 'r');
-      try { const { buffer, bytesRead } = await handle.read(Buffer.alloc(START), 0, START, 0); start.parse(buffer.subarray(0, bytesRead), session.provider, 0); }
-      finally { await handle.close(); }
-      first = written([...start.items.values()]) || first;
+      first = (session.provider === 'opencode' ? firstOpenCode(session.providerSessionId, this.home) : written(await this.start(log, session))) || first;
     }
     return { items: items.filter(item => item.n > (log.notes?.n || 0)), first: first || '', notes: log.notes?.text || '' };
+  }
+  /** The items at the start of a record that is too long to read whole. */
+  async start(log, session) {
+    const start = new ChatLog('', session.cwd, session.createdAt), handle = await fs.open(log.file, 'r');
+    try { const { buffer, bytesRead } = await handle.read(Buffer.alloc(START), 0, START, 0); start.parse(buffer.subarray(0, bytesRead), session.provider, 0); }
+    finally { await handle.close(); }
+    return [...start.items.values()];
   }
   async read(session, { epoch, after = 0 } = {}) {
     if (!chatAvailable(session)) return { available: false, reason: 'unsupported' };
@@ -125,6 +133,11 @@ class ChatTranscripts {
       items: items.map(item => ({ ...item, ...['text', 'summary', 'detail', 'output'].reduce((out, field) => item[field] ? { ...out, [field]: this.redact(item[field]) } : out, {}) })) };
   }
   async load(log, session, find = () => this.find(session.accountConfigDir, session.provider, session.providerSessionId)) {
+    if (session.provider === 'opencode') {
+      // A busy database is read with the next request.
+      try { if (!readOpenCode(log, session.providerSessionId, this.home)) this.logs.delete(session.id); } catch {}
+      return;
+    }
     if (!log.file) {
       if (Date.now() - log.failedAt < RETRY_MS) return;
       try {
@@ -157,4 +170,4 @@ class ChatTranscripts {
   prune(exists) { for (const id of this.logs.keys()) if (!exists(id)) this.logs.delete(id); }
 }
 
-module.exports = { ChatTranscripts, ChatLog, chatAvailable };
+module.exports = { ChatTranscripts, ChatLog, chatAvailable, findTranscript };

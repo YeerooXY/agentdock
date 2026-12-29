@@ -6,6 +6,7 @@ import 'choice_bar.dart';
 import 'console_state.dart';
 import 'dock_client.dart';
 import 'dock_style.dart';
+import 'features/console/still_running.dart';
 import 'settings_rows.dart';
 import 'worker_mark.dart';
 import 'worktree_badge.dart';
@@ -35,8 +36,11 @@ enum ConsoleFilter {
   bool matches(Map<String, dynamic> session) => switch (this) {
     all => true,
     needsYou => ['attention', 'error'].contains(consoleOverviewState(session)),
-    working => ['working', 'active'].contains(consoleOverviewState(session)),
-    ready => consoleOverviewState(session) == 'ready',
+    working =>
+      ['working', 'active'].contains(consoleOverviewState(session)) ||
+          onlyStillRunning(session),
+    ready =>
+      consoleOverviewState(session) == 'ready' && !onlyStillRunning(session),
   };
 }
 

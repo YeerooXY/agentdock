@@ -49,7 +49,9 @@ function localProfile(profiles) {
 function strataConfig(profiles) {
   const profile = localProfile(profiles);
   // An unknown size gets a cautious value, so OpenCode shortens the chat early.
-  const context = profile.model ? profile.context || 32768 : STRATA_CONTEXT, output = Math.min(16384, Math.floor(context / 4));
+  const context = profile.model ? profile.context || 32768 : STRATA_CONTEXT;
+  // Strata lets the thoughts take three quarters of a reply, so a long file would not fit after them. It takes a limit.
+  const thoughts = profile.model ? 0 : 12288, output = thoughts * 2 || Math.min(16384, Math.floor(context / 4));
   return {
     // Restrict this console's model selection to the local server; supply no vault credentials.
     model: STRATA_MODEL, small_model: STRATA_MODEL, enabled_providers: ['strata'], share: 'disabled', autoupdate: false,
@@ -58,7 +60,8 @@ function strataConfig(profiles) {
     provider: { strata: { npm: '@ai-sdk/openai-compatible', name: `${modelName(profile)} (local)`,
       options: { baseURL: `${profile.origin}/v1` },
       // Strata answers to any model name; other servers need their own.
-      models: { local: { ...(profile.model ? { id: profile.model } : {}), name: `${modelName(profile)} (${contextLabel(context)})`, tool_call: true, reasoning: true, limit: { context, input: context - output, output } } } } }
+      models: { local: { ...(profile.model ? { id: profile.model } : {}), name: `${modelName(profile)} (${contextLabel(context)})`, tool_call: true, reasoning: true,
+        ...(thoughts ? { options: { reasoning_budget_tokens: thoughts } } : {}), limit: { context, input: context - output, output } } } } }
   };
 }
 function strataModels(profiles) {

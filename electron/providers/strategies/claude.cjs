@@ -1,6 +1,7 @@
 'use strict';
 const path = require('node:path');
 const { commonRuntime, envValue, setupNeeded } = require('./common.cjs');
+const { claudeBackground } = require('./background.cjs');
 // The Paddock tools that read or only name the chat. dock_call can reach mutation tools, so it keeps its prompt.
 const NO_QUESTION_TOOLS = ['mcp__paddock__dock_context', 'mcp__paddock__dock_tools', 'mcp__paddock__name_chat'];
 const WSL_AGENT_VARIABLES = ['PADDOCK_DATA_DIR', 'PADDOCK_SESSION_ID', 'PADDOCK_LAUNCH_ID', 'PADDOCK_ACCOUNT_ID', 'PADDOCK_BRIDGE_URL', 'PADDOCK_BRIDGE_TOKEN', 'PADDOCK_INSTRUCTIONS/p', 'PADDOCK_MCP_CONFIG/p', 'CLAUDE_CODE_NO_FLICKER'];
@@ -10,6 +11,7 @@ function claudeAdapter() {
     switchMethod: 'resume', native: true, label: 'Claude Code',
     // Claude Code names a conversation at once but saves it with the first message. Until then it starts again under its name.
     namesUnused: true,
+    background: () => claudeBackground,
     resolveInstall({ claudeTarget, getClaude, findProgram }) {
       const install = claudeTarget || getClaude() || { kind: 'native', path: findProgram('claude') };
       return { install, wsl: install.kind === 'wsl' };

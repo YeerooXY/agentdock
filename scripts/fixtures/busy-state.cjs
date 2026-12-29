@@ -57,7 +57,7 @@ function busyState(base, now = Date.now()) {
   });
   state.sessions = [
     console(1, 'claude', 'claude:default', 'active', 'Checkout page', 'p-shop'),
-    console(2, 'claude', 'claude-work', 'ready', 'Level editor', 'p-game'),
+    { ...console(2, 'claude', 'claude-work', 'ready', 'Level editor', 'p-game'), background: ['Build the third level', 'Copy the finished pictures of every level to the website of the game'] },
     console(3, 'codex', 'codex:default', 'attention', 'Tests', 'p-shop'),
     console(4, 'claude', 'claude-side', 'open', 'Notes', 'p-notes'),
     console(5, 'shell', null, 'open', 'Shell', 'p-shop')

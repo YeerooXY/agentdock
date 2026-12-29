@@ -42,7 +42,7 @@ class ChatLog {
     this.agent = false;
     // How many items stay, and the notes the agent made in place of older ones.
     this.keep = KEEP; this.notes = null;
-    this.file = null; this.offset = 0; this.cut = false; this.failedAt = 0; this.reading = null;
+    this.file = null; this.offset = 0; this.parts = 0; this.cut = false; this.failedAt = 0; this.reading = null;
   }
   put(id, fields) {
     let item = this.items.get(id);

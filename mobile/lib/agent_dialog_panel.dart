@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:xterm/xterm.dart';
 
-import 'action_row.dart';
 import 'agent_dialog_parser.dart';
 import 'agent_dialog_choice.dart';
+import 'agent_dialog_frame.dart';
 import 'agent_question.dart';
 import 'dock_client.dart';
 import 'dock_style.dart';
@@ -344,10 +344,6 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
       _place = UniqueKey();
     }
     _shown = shown;
-    // Small screens and large text keep the room for the choices.
-    final height = MediaQuery.sizeOf(context).height;
-    final tight =
-        height < 600 || MediaQuery.textScalerOf(context).scale(10) > 13;
     final buttons = [
       TextButton(
         onPressed: () => _press(shown, shown.fullView ? 'q' : '\x1b'),
@@ -359,118 +355,78 @@ class _AgentDialogPanelState extends State<AgentDialogPanel> {
           child: const Text('Terminal keys'),
         ),
     ];
-    final actions = Padding(
-      padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
-      child: ActionRow(children: buttons),
-    );
     Widget more(bool down) =>
         AgentDialogMore(down: down, onTap: () => reveal(shown, down));
     final request = _request?.id == _requestId ? _request?.text : null;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
-      child: Material(
-        color: const Color(0xff11131e),
-        borderRadius: BorderRadius.circular(DockRadius.panel),
-        clipBehavior: Clip.antiAlias,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: height * (tight ? 0.56 : 0.46),
+    return AgentDialogFrame(
+      busy: busy,
+      error: error,
+      place: _place,
+      scroll: _scroll,
+      buttons: buttons,
+      children: [
+        if (shown.tabs.length > 1)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+            child: AgentDialogProgress(tabs: shown.tabs),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                height: 2,
-                child: busy ? const LinearProgressIndicator() : null,
-              ),
-              Flexible(
-                child: SingleChildScrollView(
-                  key: _place,
-                  controller: _scroll,
-                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (shown.tabs.length > 1)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
-                          child: AgentDialogProgress(tabs: shown.tabs),
-                        ),
-                      if (shown.fullView)
-                        Semantics(
-                          liveRegion: true,
-                          child: ChatCode(text: shown.title, wrap: true),
-                        )
-                      else if (shown.title.isNotEmpty || request != null)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
-                          child: AgentDialogTitle(
-                            shown.title,
-                            request: request ?? '',
-                            cutOff: shown.cutOff,
-                          ),
-                        ),
-                      if (shown.clipped && provider == 'codex')
-                        TextButton.icon(
-                          onPressed: () => _press(shown, '\x01'),
-                          icon: const Icon(Icons.unfold_more, size: 20),
-                          label: const Text('Show the whole request'),
-                        )
-                      else if (shown.clipped && request == '')
-                        const Padding(
-                          padding: EdgeInsets.fromLTRB(6, 0, 6, 8),
-                          child: Text(
-                            'This console is too small to show the whole request. Make it larger on the PC to read it.',
-                            style: TextStyle(color: muted),
-                          ),
-                        ),
-                      if (shown.unsupported != null)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          child: Text(
-                            shown.unsupported!,
-                            style: const TextStyle(color: muted),
-                          ),
-                        ),
-                      if (shown.moreAbove) more(false),
-                      for (final (i, option) in shown.options.indexed) ...[
-                        if (option.submit && shown.moreBelow) more(true),
-                        AgentDialogChoice(
-                          key: ValueKey(
-                            'choice-${option.submit ? 'submit' : option.number ?? option.label}',
-                          ),
-                          option: option,
-                          selected: i == shown.selected,
-                          onTap: () => choose(shown, option),
-                        ),
-                      ],
-                      if (shown.fullView && shown.moreBelow)
-                        AgentDialogMore(
-                          down: true,
-                          label: 'More below',
-                          onTap: () => _press(shown, '\x1b[6~'),
-                        )
-                      else if (shown.moreBelow && !shown.options.last.submit)
-                        more(true),
-                      if (tight) actions,
-                    ],
-                  ),
-                ),
-              ),
-              if (error.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(error, style: TextStyle(color: accentText)),
-                  ),
-                ),
-              if (!tight) actions,
-            ],
+        if (shown.fullView)
+          Semantics(
+            liveRegion: true,
+            child: ChatCode(text: shown.title, wrap: true),
+          )
+        else if (shown.title.isNotEmpty || request != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+            child: AgentDialogTitle(
+              shown.title,
+              request: request ?? '',
+              cutOff: shown.cutOff,
+            ),
           ),
-        ),
-      ),
+        if (shown.clipped && provider == 'codex')
+          TextButton.icon(
+            onPressed: () => _press(shown, '\x01'),
+            icon: const Icon(Icons.unfold_more, size: 20),
+            label: const Text('Show the whole request'),
+          )
+        else if (shown.clipped && request == '')
+          const Padding(
+            padding: EdgeInsets.fromLTRB(6, 0, 6, 8),
+            child: Text(
+              'This console is too small to show the whole request. Make it larger on the PC to read it.',
+              style: TextStyle(color: muted),
+            ),
+          ),
+        if (shown.unsupported != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Text(
+              shown.unsupported!,
+              style: const TextStyle(color: muted),
+            ),
+          ),
+        if (shown.moreAbove) more(false),
+        for (final (i, option) in shown.options.indexed) ...[
+          if (option.submit && shown.moreBelow) more(true),
+          AgentDialogChoice(
+            key: ValueKey(
+              'choice-${option.submit ? 'submit' : option.number ?? option.label}',
+            ),
+            option: option,
+            selected: i == shown.selected,
+            onTap: () => choose(shown, option),
+          ),
+        ],
+        if (shown.fullView && shown.moreBelow)
+          AgentDialogMore(
+            down: true,
+            label: 'More below',
+            onTap: () => _press(shown, '\x1b[6~'),
+          )
+        else if (shown.moreBelow && !shown.options.last.submit)
+          more(true),
+      ],
     );
   }
 }

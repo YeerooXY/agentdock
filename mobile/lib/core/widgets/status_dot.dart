@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../dock_style.dart';
+import '../../features/console/still_running.dart';
 
 /// Connection or console state as a small dot. Reachable states pulse unless
 /// the platform asks for reduced motion.
@@ -40,12 +41,17 @@ class _StatusDotState extends State<StatusDot>
         TickerMode.valuesOf(context).enabled;
     if (animate && !pulse.isAnimating) pulse.repeat(reverse: true);
     if (!animate && pulse.isAnimating) pulse.stop();
-    final color = reachable
+    final running = widget.state == 'running';
+    final color = running
+        ? runningColor
+        : reachable
         ? const Color(0xff8ee6aa)
         : working
         ? blue
         : const Color(0xffef777f);
-    final label = working
+    final label = running
+        ? 'Still running'
+        : working
         ? 'Working'
         : reachable
         ? 'Connected'

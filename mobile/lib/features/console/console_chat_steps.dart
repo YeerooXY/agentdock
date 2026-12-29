@@ -233,7 +233,9 @@ class ChatToolRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (detail.isNotEmpty)
+                  if (name == 'Thinking')
+                    ChatAgentMessage(item: {'text': detail}, color: muted)
+                  else if (detail.isNotEmpty)
                     ChatCode(
                       text: detail,
                       wrap: const {
@@ -258,7 +260,9 @@ class ChatToolRow extends StatelessWidget {
                 fontWeight: FontWeight.w600,
               ),
             ),
-            TextSpan(text: '  $summary'),
+            // An open thought begins with the same line.
+            if (summary.isNotEmpty && (!open || name != 'Thinking'))
+              TextSpan(text: '  $summary'),
           ],
         ),
         maxLines: 2,

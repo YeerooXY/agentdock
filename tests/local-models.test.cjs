@@ -61,8 +61,10 @@ test('selected Strata console routes both primary and small models locally and k
   assert.equal(config.model, STRATA_MODEL); assert.equal(config.small_model, STRATA_MODEL);
   assert.deepEqual(config.enabled_providers, ['strata']);
   assert.equal(config.share, 'disabled');
-  const { limit } = config.provider.strata.models.local;
+  const { limit, options: { reasoning_budget_tokens: thoughts } } = config.provider.strata.models.local;
   assert.equal(limit.context, 262144);
+  assert.ok(limit.output - thoughts >= 12000, 'a long file fits into a reply after the thoughts');
+  assert.equal(strataConfig([{ ...profile, model: 'qwen', context: 131072 }]).provider.strata.models.local.options, undefined, 'other servers do not know this limit');
   // A turn must fit OpenCode's tool prompt and a long reasoning reply without compacting.
   assert.ok(limit.context - config.compaction.buffer - limit.output > 200000);
   assert.equal(config.provider.strata.options.apiKey, undefined);

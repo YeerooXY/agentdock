@@ -112,7 +112,7 @@ class BusyDock extends FakeDock {
       ],
       'sessions': [
         console(1, 'claude', 'claude:default', 'active', 'Checkout page', 'shop'),
-        console(2, 'claude', 'claude-work', 'ready', 'Level editor', 'game'),
+        {...console(2, 'claude', 'claude-work', 'ready', 'Level editor', 'game'), 'background': ['Build the third level']},
         console(3, 'codex', 'codex:default', 'attention', 'Tests', 'shop'),
         console(4, 'claude', 'claude-side', 'open', 'Notes for the lecture on the third of January', 'notes'),
         console(5, 'shell', null, 'open', 'Shell', 'shop'),
@@ -534,12 +534,12 @@ void main() {
       await question('question-codex', 'session-3', 'codex-0.179/request-47x9--shown');
       await question('question-codex-all', 'session-3', 'codex-0.179/request-47x9--view');
       // The chat of a console at work, with a message that it has not read, and one after a command of the program.
-      Future<void> chat(String name, String state, List<Map<String, dynamic>> more, String sent) async {
+      Future<void> chat(String name, String state, List<Map<String, dynamic>> more, String sent, {List<String> background = const []}) async {
         busy.selected = 'session-1';
         busy.screens['session-1']!.terminal.write('\x1b[2J\x1b[3J\x1b[H');
         busy.chat = [busy.chat.first, for (final (index, item) in more.indexed) {'id': '$name-$index', 'n': index + 2, ...item}];
         busy.state['sessions'] = [
-          for (final x in settled) x['id'] == 'session-1' ? {...x, 'state': state, 'chat': true} : x,
+          for (final x in settled) x['id'] == 'session-1' ? {...x, 'state': state, 'chat': true, 'background': background} : x,
         ];
         busy.notifyListeners();
         await tester.pump(const Duration(seconds: 1));
@@ -563,6 +563,14 @@ void main() {
         step('Output', '42 tests'),
         {'kind': 'assistant', 'text': 'All 42 tests pass.'},
       ], '/status');
+      await chat('chat-still-running', 'ready', [
+        step('Bash', 'Read the food pages'),
+        {'kind': 'assistant', 'text': 'I am reading the pages of all shops. I tell you when the prices are in.'},
+      ], 'Please finish the bakery pages.', background: ['Read the food pages', 'Publish the new prices on the website of the shop and wait until every page answers']);
+      await tester.tap(find.text('Switch to Work'));
+      await shot('switch-still-running');
+      await tester.tap(find.text('Keep running'));
+      await tester.pumpAndSettle();
       busy.selected = 'session-1';
       busy.state['sessions'] = settled;
       busy.notifyListeners();

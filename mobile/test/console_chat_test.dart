@@ -7,8 +7,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:agent_dock_mobile/dock_client.dart';
+import 'package:agent_dock_mobile/dock_style.dart';
 import 'package:agent_dock_mobile/main.dart';
 import 'package:agent_dock_mobile/features/console/chat_answering.dart';
+import 'package:agent_dock_mobile/features/console/console_chat_items.dart';
 
 import 'widget_test.dart' show FakeDock;
 
@@ -283,6 +285,25 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('a thought is a row that opens to its text', (tester) async {
+    final c = ChatDock()..pages.add(page([
+      {'id': 't1', 'n': 1, 'kind': 'tool', 'name': 'Thinking', 'summary': 'The runner never waits.', 'detail': 'The runner never waits.\n\n## Why\n- Waiting gives the other side **one more block**.\n+ It costs a turn.', 'output': '', 'status': 'done'},
+      {'id': 't2', 'n': 2, 'kind': 'tool', 'name': 'Thinking', 'summary': '', 'detail': '', 'output': '', 'status': 'running'},
+    ]));
+    addTearDown(c.dispose);
+    await tester.pumpWidget(DockApp(client: c));
+    await tester.pumpAndSettle();
+    expect(find.text('Why', findRichText: true), findsNothing);
+    await tester.tap(row('Thinking  The runner never waits.'));
+    await tester.pumpAndSettle();
+    expect(find.text('Why', findRichText: true), findsOneWidget, reason: 'it reads like an answer');
+    expect(find.text('The runner never waits.', findRichText: true), findsOneWidget, reason: 'its first line stands there once');
+    expect(row('Thinking'), findsNWidgets(2));
+    expect(find.descendant(of: find.byKey(const ValueKey('console-chat-list')), matching: find.byType(ChatCode)), findsNothing);
+    expect(tester.widget<ChatAgentMessage>(find.byType(ChatAgentMessage)).color, muted);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('new output fetches only changes after the cursor', (tester) async {
     final c = ChatDock()..pages.addAll([first(), {

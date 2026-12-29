@@ -435,6 +435,8 @@ class _ComposerField extends StatelessWidget {
             ? 'Worker message'
             : composer.asksGoal
             ? 'What should be finished?'
+            : composer.answers != null
+            ? 'Your own answer'
             : 'Message',
         hintMaxLines: 1,
         isDense: true,

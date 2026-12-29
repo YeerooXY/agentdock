@@ -95,7 +95,7 @@ function jsonOf(answer) {
   try { return JSON.parse(String(answer).slice(from, to + 1)); } catch { throw new Error('The answer is no valid JSON.'); }
 }
 // These programs tell Paddock when their turn ends. Without that nobody would know when to check.
-const REPORTS = new Set(['claude', 'codex', 'antigravity']);
+const REPORTS = new Set(['claude', 'codex', 'antigravity', 'opencode']);
 const canKeepGoing = item => !!item?.alive && REPORTS.has(item.provider) && !item.kind && !item.taskId && !item.remote && !['login', 'setup'].includes(item.purpose);
 
 module.exports = { canKeepGoing, KINDS, MAX_POINTS, CHECKED, ANSWER, text, command, isLocal, appOf, pointsOf, planPrompt, parsePlan, firstMessage, roundMessage, againMessage, changeMessage, jsonOf };

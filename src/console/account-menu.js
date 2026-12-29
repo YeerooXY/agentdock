@@ -153,7 +153,8 @@ export function installAccountMenus({ call, toast, renderPage }) {
     try {
       menu.showPopover(); placeAccountPopover(toggle, menu);
       toggle.setAttribute('aria-expanded', 'true');
-      menu.querySelector('[role="menuitem"]:not(:disabled)')?.focus({ preventScroll: true });
+      // A list without buttons takes the focus itself, so it closes with Escape and Tab like a menu.
+      (menu.querySelector('[role="menuitem"]:not(:disabled)') || menu).focus({ preventScroll: true });
     } catch { toast('The account menu could not be opened.'); }
   }, true);
   document.addEventListener('toggle', event => {
@@ -200,12 +201,13 @@ export function installAccountMenus({ call, toast, renderPage }) {
     // The console names each step of a change on a cover of its own.
     async 'use-model'(button) {
       const { id, launchId, model, label } = button.dataset; leaveAccountMenu(button);
-      await call('session.settings', { id, launchId, model, confirmConversationReload: true });
+      if ((await call('session.settings', { id, launchId, model, confirmConversationReload: true }))?.kept) return;
       toast(`Now using ${label}.`);
     },
     async 'account-switch'(button) {
       const { id, launchId, targetAccountId, label } = button.dataset; leaveAccountMenu(button);
       const switched = await call('session.switch', { id, launchId, targetAccountId });
+      if (switched?.kept) return;
       toast(switched?.asks ? `${label} asks a question. Answer it in the console to continue.` : `Switched to ${label}.`);
     },
     async 'account-setup'(button) {

@@ -4,6 +4,7 @@ import '../../console_switcher.dart';
 import '../../core/widgets/status_dot.dart';
 import '../../dock_client.dart';
 import '../../dock_style.dart';
+import 'still_running.dart';
 
 /// App bar title on the console page: console switcher, state and PC name.
 class ConsoleTitle extends StatelessWidget {
@@ -45,6 +46,8 @@ class ConsoleTitle extends StatelessWidget {
           StatusDot(
             state: !c.connected
                 ? 'disconnected'
+                : onlyStillRunning(current)
+                ? 'running'
                 : current?['state'] as String? ?? 'active',
           ),
         // The PC's name matters only when there is another one to confuse it with.

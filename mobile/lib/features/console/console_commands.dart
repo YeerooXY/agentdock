@@ -8,6 +8,7 @@ import '../../dock_style.dart';
 import 'command_target.dart';
 import 'composer_controller.dart';
 import 'continue_chat_sheet.dart';
+import 'still_running.dart';
 
 /// Console changes confirmed in a dialog: create, close, rename, project and
 /// account switching.
@@ -152,20 +153,27 @@ class ConsoleCommands {
       }
       if (!context.mounted || !current()) return;
     }
+    final running = stillRunning(session);
+    final ends = tree != null
+        ? 'This ends the console and its running task. ${status?['dirty'] == false
+              ? 'The worktree is clean. Removing the folder keeps branch ${tree['branch']} and its commits.'
+              : status?['dirty'] == true
+              ? 'The worktree has uncommitted changes and will be kept at ${tree['path']}.'
+              : 'Worktree status is unavailable. The folder will be kept at ${tree['path']}.'}'
+        : session['remote'] != null
+        ? 'This ends the remote tmux session, including its running task. SSH-key login is required.'
+        : 'This ends the console on your PC, including any running task.';
     final choice = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Close ${session['name']}?'),
+        scrollable: true,
         content: Text(
-          tree != null
-              ? 'This ends the console and its running task. ${status?['dirty'] == false
-                    ? 'The worktree is clean. Removing the folder keeps branch ${tree['branch']} and its commits.'
-                    : status?['dirty'] == true
-                    ? 'The worktree has uncommitted changes and will be kept at ${tree['path']}.'
-                    : 'Worktree status is unavailable. The folder will be kept at ${tree['path']}.'}'
-              : session['remote'] != null
-              ? 'This ends the remote tmux session, including its running task. SSH-key login is required.'
-              : 'This ends the console on your PC, including any running task.',
+          [
+            if (running.isNotEmpty)
+              'Still running in this chat: ${running.join(', ')}.',
+            ends,
+          ].join('\n\n'),
         ),
         actions: [
           TextButton(
@@ -340,6 +348,24 @@ class ConsoleCommands {
     required ValueChanged<String> onSetup,
   }) async {
     if (!context.mounted) return;
+    final session = client.sessions
+        .where((item) => item['id'] == target.id)
+        .firstOrNull;
+    final label = target.launch.switchTargets
+        .where((item) => item.id == accountId)
+        .firstOrNull
+        ?.label;
+    final other = label == null || label.isEmpty ? 'the other account' : label;
+    if (session != null &&
+            !await mayRestart(
+              context,
+              session,
+              title: 'Switch ${session['name']} to $other?',
+              action: 'Switch account',
+            ) ||
+        !context.mounted) {
+      return;
+    }
     if (!target.isSameAccount(client)) {
       _tell(context, 'Console changed. Open its account menu again.');
       return;
@@ -352,14 +378,7 @@ class ConsoleCommands {
       // The question of the other account is on the screen. A notice would
       // cover its answers.
       if (!context.mounted || result is Map && result['asks'] == true) return;
-      final label = target.launch.switchTargets
-          .where((item) => item.id == accountId)
-          .firstOrNull
-          ?.label;
-      _tell(
-        context,
-        'Switched to ${label == null || label.isEmpty ? 'the other account' : label}.',
-      );
+      _tell(context, 'Switched to $other.');
     } catch (error) {
       if (!context.mounted) return;
       // The PC names its own menu for an account that first asks something.

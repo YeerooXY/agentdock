@@ -55,6 +55,7 @@ const { APP_ID, taskbarIcon, developmentShortcuts } = require('./windows-identit
 const { CodePanel } = require('./code-panel.cjs');
 const { Screenshots, clipboardReader } = require('./screenshots.cjs');
 const { endMobileSession } = require('./session-end.cjs');
+const { endingAll, RunningNote } = require('./running-work.cjs');
 const { Worktrees } = require('./worktrees.cjs');
 const { PromptLibrary } = require('./prompt-library.cjs');
 const { isLocal } = require('./web-preview.cjs');
@@ -456,7 +457,7 @@ const limitAccountId = accountIdForLimit;
 async function quit() {
   const active = sessions.list().filter(x => x.alive).length;
   if (active && !testMode) {
-    const result = await dialog.showMessageBox(window, { type: 'question', buttons: ['Keep running', 'End consoles and quit'], defaultId: 0, cancelId: 0, message: `End ${active} open console${active === 1 ? '' : 's'} and quit?`, detail: settings.restoreConsoles ? 'Your panels will reopen next time. Running tasks stop when you quit.' : 'Close the window to keep your sessions running in the system tray.' });
+    const result = await dialog.showMessageBox(window, { type: 'question', buttons: ['Keep running', 'End consoles and quit'], defaultId: 0, cancelId: 0, message: `End ${active} open console${active === 1 ? '' : 's'} and quit?`, detail: endingAll(sessions.list(), 'This stops when you quit.', settings.restoreConsoles ? 'Your panels will reopen next time.' : 'Close the window to keep your sessions running in the system tray.') });
     if (result.response !== 1) return;
   }
   quitting = true; app.quit();
@@ -677,6 +678,7 @@ app.whenReady().then(() => guardStartup(async () => {
   sessions.on('changed', () => capacityReservations.drain());
   workPower = new WorkPower(powerSaveBlocker);
   sessions.on('changed', updatePower);
+  if (!testMode) new RunningNote(root, sessions);
   // Shell output does not change session state; recheck so a running build keeps the PC awake.
   setInterval(() => responsiveness.time('Power check', updatePower), 30000).unref();
   sessions.on('name-changed', item => {

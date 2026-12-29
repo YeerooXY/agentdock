@@ -2,7 +2,7 @@
 import { escapeHtml as escape } from '../html-escape.js';
 
 export const number = value => Number.isFinite(value) ? Intl.NumberFormat('en', { notation: value >= 10000 ? 'compact' : 'standard', maximumFractionDigits: 1 }).format(value) : '—';
-export const statusLabels = { open: 'Open', active: 'Thinking', ready: 'Ready', attention: 'Needs you', error: 'Error', limit: 'Limit reached', ended: 'Ended', recent: 'Recent', interrupted: 'Interrupted' };
+export const statusLabels = { open: 'Open', active: 'Thinking', ready: 'Ready', attention: 'Needs you', error: 'Error', limit: 'Limit reached', running: 'Still running', ended: 'Ended', recent: 'Recent', interrupted: 'Interrupted' };
 export function age(at) {
   if (!at) return 'Not connected';
   const minutes = Math.max(0, Math.floor((Date.now() - at) / 60000));

@@ -334,6 +334,8 @@ input::placeholder,textarea::placeholder { color:#7f849b }
 .consoles-only .session-card.ready { border:1px solid #62d99a; background:#010504; box-shadow:0 0 12px #62d99a16 }
 .status.ready { color:#83e5ad; background:none }
 .status.ready .dot,.dot.ready { background:#62d99a }
+.status.running { color:#6cd5ef }
+.status.running .dot { background:#35c3e6 }
 .status.active { color:#b2b2ff }
 .status.active .dot,.dot.active { background:#9787f5 }
 .consoles-only .session-card.attention { border-color:#c9a05d; background:#0c0b08 }

@@ -4,9 +4,11 @@ const { randomUUID } = require('node:crypto');
 const { selectModel } = require('./routing-models.cjs');
 const { redactText } = require('./delegation.cjs');
 const { jsonOf, ANSWER } = require('./goal-plan.cjs');
+const { STRATA_MODEL } = require('./local-models.cjs');
 
 const SEES = new Set(['claude', 'codex', 'antigravity']);
-const MINUTES = 10, KEEP_ROUNDS = 40;
+// A model on this PC reads and writes more slowly.
+const MINUTES = 10, LOCAL_MINUTES = 40, KEEP_ROUNDS = 40;
 
 class GoalHelper {
   constructor({ getLoop }) { this.getLoop = getLoop; this.jobs = new Map(); }
@@ -53,12 +55,12 @@ class GoalHelper {
     throw new Error(tries ? `The second agent gave no usable answer. ${redactText(String(failure?.message || ''))}`.trim().slice(0, 300) : 'No account is free for the second agent. Look at Usage or sign in to another agent.');
   }
   async turn(goal, account, prompt, images, signal) {
-    const loop = this.getLoop();
+    const loop = this.getLoop(), minutes = account.model === STRATA_MODEL ? LOCAL_MINUTES : MINUTES;
     if (!loop || loop.closing) throw new Error('Paddock is closing.');
     const step = { ...account, role: 'planner', state: 'running', startedAt: loop.now() }, job = this.job(goal, step);
     job.images = images; loop.changed(job);
     const stop = () => { loop.cancel(job, 'stopped', 'The check was stopped.').catch(() => {}); };
-    const timer = setTimeout(() => { loop.cancel(job, 'failed', `The second agent took longer than ${MINUTES} minutes.`).catch(() => {}); }, MINUTES * 60000); timer.unref?.();
+    const timer = setTimeout(() => { loop.cancel(job, 'failed', `The second agent took longer than ${minutes} minutes.`).catch(() => {}); }, minutes * 60000); timer.unref?.();
     signal?.addEventListener('abort', stop, { once: true });
     try {
       const reply = await loop.providerTurn(job, step, prompt, true);

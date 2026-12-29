@@ -325,9 +325,9 @@ class Workbench {
       }
       case 'dock/console_stop':
         return require('./console-control.cjs').stopConsole({ sessions: this.getSessions(), caller: session,
-          confirm: async ({ name, action }) => (await this.electron.dialog.showMessageBox(this.getWindow(), {
+          confirm: async ({ name, action, work }) => (await this.electron.dialog.showMessageBox(this.getWindow(), {
             type: 'question', buttons: ['Keep running', action === 'stop' ? 'Stop console' : 'Interrupt'], defaultId: 0, cancelId: 0,
-            message: `${action === 'stop' ? 'Stop' : 'Interrupt'} ${name}?`, detail: 'An agent requested this action. Files are kept.'
+            message: `${action === 'stop' ? 'Stop' : 'Interrupt'} ${name}?`, detail: `An agent requested this action. Files are kept.${work ? `\n\nStill working: ${work}. This stops with the console.` : ''}`
           })).response === 1 }, args);
       case 'dock/show_preview': return this.previews.add(args, session, context);
       case 'dock/write_documentation': {

@@ -21,6 +21,14 @@
 .account-menu-current { padding-bottom:10px; margin-bottom:4px; border-bottom:1px solid #ffffff17; color:#aab2c8 }
 .account-menu-more { display:grid; margin-top:4px; padding-top:4px; border-top:1px solid #ffffff17 }
 .account-menu-more button { color:#aab2c8 }
+/* What still runs in a chat after its reply. */
+.console-panel-header button.status { justify-content:center; min-width:28px; padding:0 6px; border:0; border-radius:var(--radius-md); background:none; font-family:inherit; cursor:pointer }
+.console-panel-header button.status:is(:hover,[aria-expanded=true]) { background:#35c3e624 }
+.running-list strong { display:none; padding:4px 8px 2px; color:#aab2c8; font-size:12px; font-weight:500 }
+.running-list:focus-visible { outline:2px solid transparent }
+.running-row { display:grid; grid-template-columns:18px 1fr; gap:9px; align-items:start; margin:0; padding:7px 8px; color:#e1e6f4; font-size:13px; line-height:1.4; overflow-wrap:anywhere }
+.running-row svg { width:16px; height:18px; stroke:#6cd5ef }
+@container console (max-width:625px) { .running-list strong { display:block } }
 /* The amount of another account stands at the right of its name. */
 .account-menu-items button:has(>b) { grid-template-columns:1fr auto; column-gap:12px }
 .account-menu-items button>b { color:#8fd0f5; font-variant-numeric:tabular-nums }

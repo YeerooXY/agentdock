@@ -137,4 +137,4 @@ const FINISHED = {
 };
 const finishedStep = (item, cwd) => Object.hasOwn(FINISHED, item?.type) ? FINISHED[item.type](item, cwd) : null;
 
-module.exports = { TEXT, clip, resultText, outputText, printedStep, askedQuestions, givenAnswers, planText, requestText, previewId, toolStep, codexStep, finishedStep, shortPath };
+module.exports = { TEXT, clip, firstLine, resultText, outputText, printedStep, askedQuestions, givenAnswers, planText, requestText, previewId, toolStep, codexStep, finishedStep, shortPath };

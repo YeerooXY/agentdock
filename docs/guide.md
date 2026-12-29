@@ -41,11 +41,15 @@ Closing the window keeps the consoles running in the system tray. **Quit Paddock
 
 A narrow console keeps the buttons that do not fit under **More tools**.
 
-The dot and the border show the state: working, ready for you, or needs you. The red mark on the agent's icon stays until you look at the console. **Settings → General** turns the Windows notification on and off, and lists every shortcut.
+The dot and the border show the state: working, ready for you, or needs you. The red mark on the agent's icon stays until you look at the console.
+
+**Still running** means that the reply is finished and something it started goes on, such as a download, a watcher or another agent. Click it to see what. Closing the console, switching its account or model, and restarting or quitting Paddock would stop it, so Paddock names it and asks first. Claude Code and Codex on this PC tell Paddock about such work; other agents do not.
+
+**Settings → General** turns the Windows notification on and off, and lists every shortcut.
 
 **Settings → Consoles** holds the defaults and the grid size, from 2 × 2 to 8 × 8. **Permissions** has two choices. **Agent defaults** leaves the agent's own prompts on. **Unrestricted** starts it without them, so it can change any file you can.
 
-After a restart Paddock opens your consoles again. Claude Code, Codex and Antigravity continue their chat; other agents and shells start new. **Settings → General → Restore previous consoles** turns this off.
+After a restart Paddock opens your consoles again. Claude Code, Codex, Antigravity and OpenCode continue their chat; other agents and shells start new. **Settings → General → Restore previous consoles** turns this off.
 
 Consoles can also run on a Linux computer over SSH. See [Linux hosts](ssh-hosts.md).
 
@@ -57,7 +61,7 @@ An agent names its chat after the task it works on and changes the name when you
 
 Any agent can go on with the chat of any other. The list shows each agent and account on this PC with what it has left. Your choice opens as a new console in the same folder and project, reads the chat and goes on where it stopped. The old console stays open. Stop it first if it is still working, or both change the same files. Consoles over SSH do not offer it.
 
-- **What the new agent gets.** From Claude Code, Codex and Antigravity it is the record of the chat: your messages, the answers and one line for each step, without pictures and command output. A long chat is shortened to your first message, the agent's notes, your later messages and the newest part. From other agents it is what their console showed last.
+- **What the new agent gets.** From Claude Code, Codex, Antigravity and OpenCode it is the record of the chat: your messages, the answers and one line for each step, without pictures and command output. A long chat is shortened to your first message, the agent's notes, your later messages and the newest part. From other agents it is what their console showed last.
 - **What it may ask first.** Some agents ask whether they may work in the folder or read the chat. Kimi Code keeps the first message in its box until you press Enter.
 
 ### Pictures and choices in a chat
@@ -68,13 +72,13 @@ On the phone they appear above the message box. **Settings → Devices → Show 
 
 ### Keep going until finished
 
-Claude Code, Codex and Antigravity can work on something until it is really finished. Press the endless loop in a console's header, or in the message box on the phone, and say in one sentence what you want.
+Claude Code, Codex, Antigravity and OpenCode can work on something until it is really finished. Press the endless loop in a console's header, or in the message box on the phone, and say in one sentence what you want.
 
 - **Agree on the list.** A second agent reads your project, asks up to three questions with answers to tap, and writes down what has to be true at the end. Change, remove or add points, then press **Start**. Nothing starts before that. The list also shows the commands Paddock will run.
 - **Who checks.** When the agent stops, Paddock tries each point itself: it opens the app in a hidden browser, presses the buttons, restarts it and takes pictures. It also runs your tests. The second agent judges the pictures and reads the code. What is not true yet goes back to the agent as its next message.
 - **Follow it.** The bar shows how many points are true. Press it for the pictures. A point about taste waits for you at the end: press **Looks right**, or say what should change.
 - **When it stops by itself.** After the time you set, after three rounds without progress, when the agent has a question, and when its console closes. **Go on** continues. When a limit is used up it waits and continues after the reset.
-- **What it costs.** The agent and the second agent both use your plans. An account that is paid per use never becomes the second agent.
+- **What it costs.** The agent and the second agent both use your plans. An account that is paid per use never becomes the second agent. With a model on this PC as both, it costs nothing and takes longer.
 - **What it can open.** Only apps on this PC, at a local address or as a page in your project. For other programs it runs the tests and reads the code.
 
 ## Accounts and usage
@@ -130,7 +134,7 @@ A model on your PC can run OpenCode consoles, small tasks and short text jobs. P
 
 The Android app shows your consoles, projects, tasks and allowances, and tells you when an agent needs you. It reaches the PC only through [Tailscale](https://tailscale.com/download), at home or away, with no open router port. Pairing uses a QR code and a six-digit check on both screens.
 
-Consoles of Claude Code, Codex and Antigravity open as a chat: messages, short rows for what the agent did, plans and questions with their answers to tap. **⋮ → Show terminal** shows the terminal instead, for example to answer a question of Antigravity, and **⋮ → View options → Text & display** sets the view for every console.
+Consoles of Claude Code, Codex, Antigravity and OpenCode open as a chat: messages, short rows for what the agent did, plans and questions with their answers to tap. **⋮ → Show terminal** shows the terminal instead, for example to answer a question of Antigravity, and **⋮ → View options → Text & display** sets the view for every console.
 
 A paired phone can type into your consoles. **Settings → Devices** removes a phone at once.
 

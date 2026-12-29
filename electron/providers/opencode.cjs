@@ -1,7 +1,8 @@
 'use strict';
 module.exports = {
   id: 'opencode',
-  settings: { strategy: 'cli' },
+  settings: { strategy: 'opencode', resumeFlag: '--session' },
+  session: { persistConversation: true },
   console: { modelChoices: true, liveModelMenu: true },
   catalog: {
     name: 'OpenCode',

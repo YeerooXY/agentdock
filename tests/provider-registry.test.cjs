@@ -77,7 +77,7 @@ test('two providers cannot claim the same fixed account', () => {
 test('session policies are immutable, serializable and safe for unknown providers', () => {
   assert.equal(registry.sessionPolicy('codex').focusReports, false);
   assert.equal(registry.sessionPolicy('antigravity').identityEvents, 'tagged-uuid');
-  assert.deepEqual(registry.ids.filter(id => registry.sessionPolicy(id).persistConversation), ['codex', 'claude', 'antigravity']);
+  assert.deepEqual(registry.ids.filter(id => registry.sessionPolicy(id).persistConversation), ['codex', 'claude', 'antigravity', 'opencode']);
   assert.deepEqual(registry.sessionPolicy('copilot').instructionFiles, ['PADDOCK.md', 'AGENTS.md']);
   assert.deepEqual(registry.ids.filter(id => registry.sessionPolicy(id).titles), ['codex', 'claude']);
   assert.equal(registry.sessionPolicy('__proto__').identityEvents, 'none');

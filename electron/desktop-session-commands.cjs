@@ -15,11 +15,18 @@ const { freshSession, continueChat } = require('./console-handoff.cjs');
 const { NO_VALUE } = require('./command-result.cjs');
 const { noteShownModel, withLimitGroups } = require('./provider-settings.cjs');
 const { screenText } = require('./terminal-screen.cjs');
+const { mayRestart } = require('./running-work.cjs');
 
 function desktopSessionCommands(h) {
   const { sessions, accounts, projects, worktrees, getSettings, persistSettings, publish, dialog, getWindow, cliSetup,
     codePanel, prompts, clipboard, Menu, screenshots, shell, workbench, ownerConsoles, codexAccounts,
     credentialSwitch, root, getLimits, setLimits, setStorageError, limitAccountId, newFolder, continuedChats } = h;
+  // A chat gets another account or model by a new start of its program, which ends what that still runs.
+  async function restarts(payload, question, button, change) {
+    const session = sessions.items.get(payload?.id);
+    if (!h.testMode && !await mayRestart(session, { dialog, getWindow, question, button })) return { kept: true };
+    return change(payload);
+  }
   function setupDefaults(payload) {
     if (payload?.cwd && payload.cwd === newFolder()) fs.mkdirSync(payload.cwd);
     return validateConsoleDefaults(payload);
@@ -107,7 +114,7 @@ function desktopSessionCommands(h) {
       noteShownModel(session, await screenText(session), models);
       return models;
     },
-    'session.settings': async payload => sessions.switchSettings(payload),
+    'session.settings': async payload => restarts(payload, name => `Change the model of “${name}”?`, 'Change model', value => sessions.switchSettings(value)),
     'grid.configure': async payload => { sessions.setGrid(payload); return NO_VALUE; },
     'session.layout.preview': async payload => sessions.previewLayout({ id: payload?.id, slot: payload?.slot, width: payload?.width, height: payload?.height }),
     'session.move': async payload => layoutSession({ id: payload?.id, slot: payload?.slot }),
@@ -127,7 +134,7 @@ function desktopSessionCommands(h) {
       if (typeof payload !== 'string' || payload.length > 1024 * 1024) throw new Error('Select up to 1 MB of text to copy.');
       Menu.buildFromTemplate([{ label: 'Copy', enabled: !!payload, click: () => clipboard.writeText(payload) }]).popup({ window: getWindow() }); return NO_VALUE;
     },
-    'session.switch': async payload => sessions.switchAccount(payload),
+    'session.switch': async payload => restarts(payload, name => `Switch “${name}” to another account?`, 'Switch account', value => sessions.switchAccount(value)),
     'screenshot.path': async payload => screenshots.pathFor(sessions.items.get(payload?.id)),
     'screenshot.clipboard': async payload => screenshots.paste(sessions.items.get(payload?.id)),
     'screenshot.attach': async payload => screenshots.attachment(sessions.items.get(payload?.id), payload?.clipboard === true),

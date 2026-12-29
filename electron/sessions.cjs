@@ -24,6 +24,8 @@ const { SessionEventRuntime, limitReached } = require('./session-runtime.cjs');
 const { AccountSwitching, switchBlock } = require('./account-switching.cjs');
 const { sessionPolicy } = require('./providers/index.cjs');
 const { chatAvailable } = require('./mobile-chat.cjs');
+const { canKeepGoing } = require('./goal-plan.cjs');
+const { endProgram } = require('./end-program.cjs');
 
 const isPanel = item => ['code', 'web', 'review'].includes(item?.kind);
 // The window draws the same size, also when the console has less room. In a terminal below ten rows Codex 0.179
@@ -56,6 +58,8 @@ class Sessions extends EventEmitter {
   constructor(root, dependencies = {}) {
     super(); this.root = realRoot(root); this.items = new Map(); this.eventTimes = new Map(); this.starting = new Map(); this.codexIdentities = new Map();
     this.pty = dependencies.pty || require('node-pty');
+    // Only a real terminal has a program with commands of its own.
+    this.endProgram = dependencies.endProgram || (dependencies.pty ? async session => session.terminal.kill() : endProgram);
     this.findProgram = dependencies.findProgram || findProgram;
     this.nativeCodex = dependencies.nativeCodex || nativeCodex;
     this.codexScrollback = dependencies.codexScrollback || (() => true);
@@ -110,7 +114,7 @@ class Sessions extends EventEmitter {
       loginAccounts: this.loginAccounts, setupAccounts: this.setupAccounts, launcher: this.launcher,
       getAccounts: () => this.accounts, getHub: () => this.hub, getDraftBridge: () => this.draftBridge,
       agentHome: this.agentHome, getModels: (...args) => this.getModels(...args), getThreadModel: (...args) => this.getThreadModel(...args), isBusy: id => this.isBusy(id),
-      getDraftQuietMs: () => this.draftQuietMs, emit: (...args) => this.emit(...args), refreshContextFile: item => this.refreshContextFile(item)
+      getDraftQuietMs: () => this.draftQuietMs, emit: (...args) => this.emit(...args), refreshContextFile: item => this.refreshContextFile(item), endProgram: session => this.endProgram(session)
     };
   }
   getAccountSwitching() {
@@ -127,7 +131,7 @@ class Sessions extends EventEmitter {
     consoleCapabilities: consoleCapabilities(item, this.ownerConsoles, !!this.workerBridge),
     switchMethod: item.remote || item.taskId ? 'none' : settingsAdapter(item.provider).switchMethod,
     // Only here is the account's folder known. It never leaves this list.
-    chat: chatAvailable(item),
+    chat: chatAvailable(item), keepGoing: canKeepGoing(item),
     leastSize: item.taskId ? null : leastSize(item),
     limitGroup: settingsAdapter(item.provider).limitGroup(item), limitReached: limitReached(item),
     ...(this.accounts && !item.taskId && changesModel(item.provider) && !['login', 'setup'].includes(item.purpose) ? {
@@ -280,7 +284,7 @@ class Sessions extends EventEmitter {
       }
     }
     if (!draft && (data === '\x1b' || !data.startsWith('\x1b'))) item.lastInputAt = Date.now();
-    if (ownerTurn && !item.request && cliAgents.has(item.provider) && !item.remote) {
+    if (ownerTurn && !item.request && !item.ask && cliAgents.has(item.provider) && !item.remote) {
       // Enter during a turn often answers a permission question; between turns it sends a message.
       if (!item.turnEvents || !['active', 'attention'].includes(item.state)) this.emit('owner-message', item);
       item.state = 'active'; item.updatedAt = Date.now(); this.emit('changed');
@@ -400,9 +404,11 @@ class Sessions extends EventEmitter {
     }).catch(() => { throw new Error('Could not end the remote job. It may still be running. Reconnect and exit it in the terminal.'); });
     item.dismissed = true; delete item.restoreError;
     this.cancelPendingStages(id);
-    if (item.alive) item.terminal.kill();
+    let ended;
+    if (item.alive) ended = this.endProgram(item).catch(() => {});
     else this.items.delete(id);
     this.emit('changed');
+    return ended;
   }
   scanEvents() { this.eventRuntime.scanEvents(); }
   pollEvents() { return this.eventRuntime.pollEvents(); }
@@ -419,14 +425,16 @@ class Sessions extends EventEmitter {
       try { item.terminal.kill(); } catch {}
     }
     if (!active.length && !staged.length) return;
+    let ended;
     await new Promise(resolve => {
       const finish = () => { clearTimeout(timeout); this.off('changed', check); resolve(); };
       const check = () => { if ([...active, ...staged].every(x => !x.alive)) finish(); };
       const timeout = setTimeout(finish, 5000);
       this.on('changed', check);
-      for (const item of active) { try { item.terminal.kill(); } catch {} }
+      ended = active.map(item => this.endProgram(item).catch(() => {}));
       check();
     });
+    await Promise.all(ended);
   }
 }
 module.exports = { Sessions, psQuote, validateConsoleDefaults };

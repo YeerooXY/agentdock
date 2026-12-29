@@ -34,13 +34,15 @@ Do not run Node or browsers in the authoring sandbox. Run validation and the wal
 
 On Windows, `python scripts/hidden-desktop.py 110 "node scripts/agent-programs-check.cjs <paths>"` keeps the app's window off the screen. Write the paths with forward slashes.
 
+`node scripts/background-work-check.cjs <paths of claude and codex>` opens six chats that leave something running after their reply: a command, two commands, a watcher, another agent, a command of Codex and a chat with nothing. Each name must show in the header while it runs and disappear at its end. The check opens the list with the keyboard, looks at the focus and takes pictures into `artifacts/background-work`. It takes one minute. Claude Code and Codex tell what still runs in files of their own, so run it after one of them was updated.
+
 ## The commands behind the slash
 
 `node scripts/read-agent-commands.cjs <paths of claude and codex> antigravity` reads the `/` menu of Claude Code and Codex into `electron/agent-command-list.cjs`, which the phone shows. Antigravity's commands come from its [public reference](https://antigravity.google/docs/cli/reference), because the program does not start without its account. It takes about 15 seconds, needs no account and costs nothing. Run it before a release and commit the changed list.
 
 ## The phone app on an Android emulator
 
-Ten checks start the real app with test data and drive the real phone app. They accept only a device named `emulator-…`, make no model request and delete their data folder at the end.
+Twelve checks start the real app with test data and drive the real phone app. They accept only a device named `emulator-…`, make no model request and delete their data folder at the end. One more, `local-goal-check.cjs`, needs no phone.
 
 | Check | What it covers | Time |
 | --- | --- | --- |
@@ -49,9 +51,12 @@ Ten checks start the real app with test data and drive the real phone app. They 
 | `node scripts/phone-settings-check.cjs` | Every page of the phone's settings, Android's Back, a changed switch | 2 minutes |
 | `node scripts/phone-reconnect-check.cjs` | How long the phone needs to connect again after it was in the background, also with lost packets and without a network | 1 minute |
 | `node scripts/phone-account-check.cjs <path of claude>` | What each account has left in a new console, the chosen account, three account switches with the installed Claude Code and two invented accounts | 3 minutes |
+| `node scripts/phone-running-check.cjs <path of claude>` | A command that goes on after the reply: its name in the chat, the question before an account switch, **Keep running**, the switch, and a command that ends by itself | 2 minutes |
 | `node scripts/phone-project-look-check.cjs` | The projects of a new console, a favourite, a row image from Android's photo picker, and a console opened afterwards | 1 minute |
 | `node scripts/phone-background-check.cjs` | The Christmas theme and its effects in a console, a picture of one's own from Android's photo picker, dragging it, a restart of the app and Remove | 3 minutes, or half of it for each part |
 | `node scripts/phone-model-check.cjs <path of claude>` | The slider of the effort, another model from the list, and the model and effort that the next message really asks for | 2 minutes |
+| `python scripts/hidden-desktop.py 90 "node scripts/local-goal-check.cjs <path of opencode.exe>"` | Keep going with a model on this PC as agent and as second agent, in the real window: the list, a failed test that goes back, a question of the agent, the end. Then the phone's chat of it, and the same chat after a restart of Paddock | 1 minute |
+| `node scripts/phone-opencode-check.cjs <path of opencode.exe>` | A chat of OpenCode with a model on this PC: a thought that opens, a step, a question and a command answered with a tap, and the same chat after a restart of Paddock | 3 minutes |
 | `node scripts/phone-goals-check.cjs <path of claude or codex>` | Keep going: the sentence, the question, the list, a point that is not true and goes back to the agent, its repair, and the last word of the person | 2 minutes |
 | `node scripts/phone-question-check.cjs <paths of codex and claude>` | The chat of both programs while they work and afterwards. Requests for permission, plans and questions, read in full and answered with a tap and with own words. A message never approves anything. Run it after one of the programs was updated | 4 to 6 minutes for each program |
 
@@ -62,4 +67,4 @@ Ten checks start the real app with test data and drive the real phone app. They 
 5. Set `PADDOCK_ADB` when `adb` is not on `PATH`, and `PADDOCK_EMULATOR` when the device is not `emulator-5554`.
 6. Run the checks one after the other. On Windows, `python scripts/hidden-desktop.py 420 "node scripts/phone-emulator-check.cjs"` keeps the app's window off the screen. The number is the time limit in seconds.
 
-Pictures are saved in `artifacts/phone-emulator/`, `artifacts/phone-settings/`, `artifacts/phone-workers/`, `artifacts/phone-accounts/`, `artifacts/phone-projects/`, `artifacts/phone-backgrounds/`, `artifacts/phone-models/`, `artifacts/phone-goals/` and `artifacts/phone-questions/`.
+Pictures are saved in `artifacts/phone-emulator/`, `artifacts/phone-settings/`, `artifacts/phone-workers/`, `artifacts/phone-accounts/`, `artifacts/phone-projects/`, `artifacts/phone-backgrounds/`, `artifacts/phone-models/`, `artifacts/phone-goals/`, `artifacts/phone-opencode/` and `artifacts/phone-questions/`.

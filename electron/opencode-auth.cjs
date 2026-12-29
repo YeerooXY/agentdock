@@ -5,9 +5,11 @@ const { programLaunch } = require('./platform.cjs');
 // Provider keys live in auth.json; a console sign-in lives in OpenCode's database, so ask `console orgs`.
 // Neither check reads or keeps credential values. The console check runs in the background and is cached.
 const consoleState = { signedIn: false, checked: 0, running: false };
-function credentialsFile({ env = process.env, home = os.homedir() } = {}) {
-  const data = env.XDG_DATA_HOME && path.isAbsolute(env.XDG_DATA_HOME) ? env.XDG_DATA_HOME : path.join(home, '.local', 'share');
-  try { return fs.statSync(path.join(data, 'opencode', 'auth.json')).isFile(); } catch { return false; }
+/** Where OpenCode keeps its keys and its chats. */
+const openCodeFolder = ({ env = process.env, home = os.homedir() } = {}) =>
+  path.join(env.XDG_DATA_HOME && path.isAbsolute(env.XDG_DATA_HOME) ? env.XDG_DATA_HOME : path.join(home, '.local', 'share'), 'opencode');
+function credentialsFile(options) {
+  try { return fs.statSync(path.join(openCodeFolder(options), 'auth.json')).isFile(); } catch { return false; }
 }
 function refreshConsole(executable, { run = execFile, now = Date.now(), maxAge = 5 * 60_000 } = {}) {
   if (!executable || consoleState.running || now - consoleState.checked < maxAge) return;
@@ -25,4 +27,4 @@ function openCodeSignedIn({ executable, env, home, run, now } = {}) {
   try { refreshConsole(executable, { run, now }); } catch {}
   return credentialsFile({ env, home }) || consoleState.signedIn;
 }
-module.exports = { openCodeSignedIn, consoleState };
+module.exports = { openCodeFolder, openCodeSignedIn, consoleState };

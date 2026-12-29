@@ -20,7 +20,7 @@ async function sendMessage(sessions, find, text, { pause = wait, then = 'then tr
     await pause(500);
     screen = await readScreen(session);
   }
-  if (menuOpen(screen.text) || limitMenu(screen.text)) throw new Error(`Answer the open question in this chat first, ${then}.`);
+  if (session.ask || menuOpen(screen.text) || limitMenu(screen.text)) throw new Error(`Answer the open question in this chat first, ${then}.`);
   const launchId = session.launchId, message = typed(text);
   sessions.acknowledge(session.id);
   sessions.write(session.id, screen.bracketedPaste ? `\x1b[200~${message}\x1b[201~` : message.replaceAll('\n', ' '));
