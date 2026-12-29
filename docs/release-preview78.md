@@ -17,7 +17,7 @@ Install the new version on the PC and on the phone.
 
 ## Keep going with a model on your PC
 
-- **Keep going until finished** also works in OpenCode consoles, with a model that runs on your own PC as well. The same model then checks the work as the second agent. That needs no account and costs nothing.
+- **Keep going until finished** also works in OpenCode consoles, with a model that runs on your own PC as well. A signed-in agent with limit left checks the work. Without one the same model does it, which needs no account and costs nothing.
 - **One point at a time.** Such a model gets a new chat for each point of the list, with a share of the time and the notes of the chats before. The bar names the point in work. Point by point it keeps its aim, and its server no longer reads one long chat again after every check.
 - OpenCode consoles now show Working, Ready and Needs you, and tell you when they are done or ask something.
 
