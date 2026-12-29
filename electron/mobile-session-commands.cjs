@@ -6,7 +6,9 @@ function mobileSessionCommands(h) {
   return {
     'subscribe': async (client, payload) => {
       if (payload.id && !h.sessions.items.has(payload.id)) throw new Error('This console is no longer open.');
-      client.selected = payload.id || ''; client.sequence = Number.isSafeInteger(payload.sequence) ? payload.sequence : -1; client.epoch = Number.isSafeInteger(payload.epoch) ? payload.epoch : 0; client.saver = payload.saver !== false; client.lastFlush = 0; return true;
+      client.selected = payload.id || ''; client.sequence = Number.isSafeInteger(payload.sequence) ? payload.sequence : -1; client.epoch = Number.isSafeInteger(payload.epoch) ? payload.epoch : 0; client.saver = payload.saver !== false; client.lastFlush = 0;
+      if (payload.id) h.sessions.effort?.show(h.sessions.items.get(payload.id));
+      return true;
     },
     'input': async (client, payload) => {
       if (client.selected !== payload.id || !h.sessions.items.get(payload.id)?.alive) throw new Error('Select an open console first.');

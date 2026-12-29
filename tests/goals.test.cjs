@@ -2,38 +2,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const { EventEmitter } = require('node:events');
 const { Goals } = require('../electron/goals.cjs');
-const { Results } = require('../electron/results.cjs');
 const plan = require('../electron/goal-plan.cjs');
 const { goalCommands } = require('../electron/goal-commands.cjs');
-
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
-const tick = (ms = 5) => new Promise(resolve => setTimeout(resolve, ms));
-const until = async (check, what) => { for (let i = 0; i < 300; i++) { if (check()) return; await tick(); } assert.fail(`Never happened: ${what || check}`); };
-const LIST = { app: { url: 'http://localhost:5173/', start: 'npm run dev' }, points: [{ text: 'The star saves a recipe', check: 'try' }, { text: 'You like how it looks', check: 'you' }, { text: 'Everything old still works', check: 'test', command: 'npm test' }] };
-
-/** A console whose agent does what the test says, a second agent with prepared answers and prepared check results. */
-function fixture(t, { answers = [LIST], checks = [], limits = [] } = {}) {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-goals-')));
-  const f = { root, sent: [], alerts: [], asked: [], checked: [], checks, answers, limits, time: 1_000_000 };
-  f.session = { id: 'one', consoleKey: 'key', launchId: 'l1', name: 'Recipe app', provider: 'claude', accountId: 'claude:default', cwd: root, alive: true, terminal: {}, state: 'open', buffer: '\x1b[?2004h> ', cols: 90, rows: 20 };
-  f.sessions = Object.assign(new EventEmitter(), { items: new Map([['one', f.session]]), acknowledge: () => {},
-    write: (id, data) => { if (data === '\r' || data === '\x1b') { f.session.lastInputAt = (f.session.lastInputAt || 0) + 1; f.session.state = data === '\r' ? 'active' : 'open'; if (data === '\x1b') f.sent.push('ESC'); f.sessions.emit('changed'); } else f.sent.push(data.replace(/\x1b\[20[01]~/g, '')); } });
-  f.results = new Results(root, { trash: async dir => fs.rmSync(dir, { recursive: true, force: true }) });
-  const helper = { ask: async (goal, session, prompt, { read, signal }) => { f.asked.push(prompt); const answer = f.answers.shift(); await tick(); if (signal.aborted) throw new Error('Stopped.'); if (answer instanceof Error) throw answer; return { value: read(answer), by: { label: 'Codex', provider: 'codex' } }; } };
-  const check = async ({ points, missing, signal }) => { f.checked.push(points.map(point => point.id)); await tick(); const next = f.checks.shift() || {}; if (next instanceof Error) throw next; if (next.wait) await until(() => signal.aborted, 'the check was stopped');
-    return { missing: missing && next.missing || [], results: new Map(points.flatMap(point => next[point.id] === null ? [] : [[point.id, { ok: next[point.id] === undefined, note: next[point.id] || '', pictures: next.pictures || [] }]])) }; };
-  f.options = { getSessions: () => f.sessions, getLoop: () => ({ git: async () => 'abc\n', getLimits: () => f.limits }), results: f.results, alerts: { send: item => f.alerts.push(item) }, chat: async () => 'They want stars.', helper, check, pause: async () => {}, settleMs: 5, now: () => f.time };
-  f.goals = new Goals(root, f.options); f.sessions.on('changed', () => f.goals.watch());
-  t.after(() => { f.goals.stop(); fs.rmSync(root, { recursive: true, force: true }); });
-  f.stop = state => { f.session.state = state || 'ready'; f.sessions.emit('changed'); };
-  f.goal = () => f.goals.list()[0];
-  f.go = async () => { const id = f.goals.start({ consoleId: 'one', text: 'People can save recipes as favourites.' }); await until(() => f.goal().state === 'draft'); await f.goals.begin({ id }); return id; };
-  return f;
-}
+const { fixture, until, tick, PNG, LIST } = require('./fixtures/goal-console.cjs');
 
 test('unclear requests get questions first, and no answer means the suggested one', async t => {
   const f = fixture(t, { answers: [{ questions: [{ question: 'Where do favourites show?', options: ['On their own page', 'On top of the list'] }, { question: 'No choice?', options: ['One'] }] }, LIST] });
@@ -127,6 +99,28 @@ test('it pauses after three rounds without progress, and when the time is over',
   f.time += 24 * 3600_000; f.stop();
   await until(() => f.goal().state === 'paused');
   assert.equal(f.goal().reason, '4 hours are over.');
+});
+
+test('when the time is over the agent comes to an end, and a last check says how far it is', async t => {
+  const f = fixture(t, { checks: [{ p2: '2 of 9 fail.' }, {}] }), timers = [], { after } = f.goals; f.goals.after = (goal, ms, action) => { if (ms > 1000) timers.push({ ms, action }); else after.call(f.goals, goal, ms, action); };
+  const id = await f.go(), [limit] = timers; assert.equal(limit.ms, 4 * 3600_000);
+  f.time += limit.ms; await limit.action(); assert.match(f.sent[1], /^The time for this task is over\. Start nothing new .* Then stop, and say what is done/); assert.equal(f.goal().state, 'working');
+  f.stop('active'); assert.equal(timers.at(-1).ms, 600_000); timers.at(-1).action(); assert.equal(f.sent.at(-1), 'ESC', 'it did not come to an end by itself');
+  await until(() => f.goal().state === 'paused'); assert.deepEqual([f.goal().reason, f.goal().points.map(point => point.status), f.sent.length], ['4 hours are over.', ['ok', 'bad', 'wait'], 3]);
+  // An open question ends it at once, because nobody works.
+  await f.goals.resume({ id }); f.stop('attention'); const again = timers.at(-1); assert.equal(again.ms, 3600_000); f.time += again.ms; await again.action();
+  assert.deepEqual([f.goal().state, f.goal().reason, f.sent.length], ['paused', '4 hours are over.', 4]);
+});
+
+test('a pause does not use up the time, and neither does a pause while it waits', async t => {
+  const f = fixture(t, { checks: [{}] }), id = await f.go(), { stopAt } = f.goal();
+  f.time += 3600_000; f.goals.pauseGoal({ id }); f.time += 5 * 3600_000; await f.goals.resume({ id });
+  assert.equal(f.goal().stopAt, stopAt + 5 * 3600_000); assert.equal('pausedAt' in f.goal(), false, 'the screens do not need it');
+  f.limits = [{ accountId: 'claude:default', observedAt: f.time, windows: [{ key: 'five', usedPercent: 100, resetsAt: f.time + 3600_000 }] }];
+  f.stop('error'); await until(() => f.goal().state === 'waiting'); f.time += 1800_000; f.goals.pauseGoal({ id }); f.limits = [];
+  f.time += 1800_000; await f.goals.resume({ id }); assert.equal(f.goal().stopAt, stopAt + 6 * 3600_000);
+  // With little left there is still an hour, or all of a shorter time.
+  f.time = f.goal().stopAt - 60_000; f.goals.pauseGoal({ id }); await f.goals.resume({ id }); assert.equal(f.goal().stopAt, f.time + 3600_000);
 });
 
 test('a used up limit waits for its reset, and the waiting does not count as work', async t => {

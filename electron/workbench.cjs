@@ -124,7 +124,7 @@ class Workbench {
     this.previews = new ChatPreviews(root, { results: this.results, getSessions, getProject: id => this.projects?.get?.(id), alerts: this.alerts,
       drawPage: electron.BrowserWindow ? (file, options) => require('./page-picture.cjs').drawPage(electron, file, options) : null });
     this.goals = new Goals(root, { getSessions, getLoop: () => this.getTasks?.(), results: this.results, alerts: this.alerts,
-      chat: async (session, agent) => this.continuedChats?.read(session, agent), busy: session => this.previews.announced(session) });
+      chat: async (session, agent) => this.continuedChats?.read(session, agent), said: async session => await this.continuedChats?.said(session) || [], busy: session => this.previews.announced(session) });
     this.goalCommands = goalCommands(() => this.goals);
     for (const service of [this.results, this.concepts, this.previews, this.documents, this.goals]) service.on('changed', onChange);
   }

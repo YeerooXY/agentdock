@@ -29,6 +29,8 @@ class GoalMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final (color, icon, label) = point.isTrue
         ? (goalGreen, Icons.check_rounded, 'True')
+        : point.isNow
+        ? (blue, Icons.play_arrow_rounded, 'Working on this now')
         : point.failed
         ? (goalAmber, Icons.close_rounded, 'Not true yet')
         : point.check == GoalCheck.yours
@@ -71,7 +73,10 @@ class GoalProgress extends StatelessWidget {
   final Goal goal;
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
+  Widget build(BuildContext context) => Semantics(
+    // Read out where the words beside it name the point.
+    label: goal.points.any((point) => point.isNow) ? goal.count : null,
+    excludeSemantics: true,
     child: Row(
       spacing: 5,
       children: [
@@ -83,6 +88,8 @@ class GoalProgress extends StatelessWidget {
               decoration: BoxDecoration(
                 color: point.isTrue
                     ? goalGreen
+                    : point.isNow
+                    ? blue
                     : point.failed
                     ? goalAmber
                     : const Color(0xff2b3245),

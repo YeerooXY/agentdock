@@ -13,6 +13,8 @@
 .goal-progress i { flex:1 1 0; height:5px; border-radius:3px; background:#2b3245; transition:background-color .3s ease-out }
 .goal-progress i[data-status="ok"] { background:#7bd3a3 }
 .goal-progress i[data-status="bad"] { background:#f2bd77 }
+.goal-progress i[data-status="now"] { background:#8ab8ff; animation:goal-now 2.4s ease-in-out infinite }
+@keyframes goal-now { 50% { opacity:.45 } }
 .session-card .goal-bar .icon-button { flex:0 0 44px; width:44px; height:44px }
 [data-goal-tool][data-on] { background:color-mix(in srgb, var(--frame-a, #89b4ff) 30%, transparent) }
 
@@ -59,14 +61,22 @@
 .goal-shown .preview-picture .preview-frame { max-height:none; aspect-ratio:var(--ratio, 1.6) }
 .goal-points { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap:12px }
 .goal-points li { display:flex; flex-direction:column; min-width:0; overflow:hidden; border-radius:var(--radius-lg); background:#100e17 }
-.goal-points li > div { display:flex; align-items:flex-start; gap:10px; padding:12px }
+.goal-points li > :is(div, [data-goal="notes"]) { display:flex; align-items:flex-start; gap:10px; padding:12px }
+.goal-points [data-goal="notes"] { min-height:48px; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; transition:background-color .15s ease-out }
+.goal-points [data-goal="notes"]:is(:hover, :focus-visible) { outline:0; background:color-mix(in srgb, var(--accent-blue) 24%, #100e17) }
+.goal-points [data-goal="notes"] > span:not(.goal-mark) { flex:1 1 auto; min-width:0 }
+.goal-points [data-goal="notes"] > .icon { flex:none; width:20px; height:24px; transition:transform .15s ease-out }
+.goal-points [data-goal="notes"][aria-expanded="true"] > .icon { transform:rotate(180deg) }
+.goal-points section { padding:0 12px 12px 46px }
+.goal-points h3 { margin:0 0 4px; font-size:12px; font-weight:600; color:#bcb5cd }
+.goal-points section p { margin:0; font-size:13px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere }
 .goal-points strong { font-size:14px; font-weight:600; line-height:1.35; overflow-wrap:anywhere }
 .goal-points .preview-picture { border-radius:0 }
 .goal-points .preview-picture .preview-frame { aspect-ratio:auto; height:130px }
 .goal-points .preview-picture img { object-fit:cover; object-position:top }
 .goal-mark { flex:0 0 24px; height:24px; display:grid; place-items:center; border-radius:50%; box-sizing:border-box; border:2px solid #6b7389 }
 .goal-mark:not([data-mark="wait"]) { border:0; background:var(--mark) }
-.goal-mark[data-mark="ok"] { --mark:#7bd3a3 } .goal-mark[data-mark="bad"] { --mark:#f2bd77 } .goal-mark[data-mark="you"] { --mark:#b9a8ff }
+.goal-mark[data-mark="ok"] { --mark:#7bd3a3 } .goal-mark[data-mark="bad"] { --mark:#f2bd77 } .goal-mark[data-mark="you"] { --mark:#b9a8ff } .goal-mark[data-mark="now"] { --mark:#8ab8ff }
 .goal-mark .icon { width:16px; height:16px; stroke:#0a0f16; stroke-width:2.4 }
 @media (max-width:520px) { .goal-below { flex-wrap:wrap } .goal-below > .goal-line { flex-basis:100% } }
-@media (prefers-reduced-motion:reduce) { .goal-open, .goal-option, .goal-progress i { transition:none } .goal-option:is(:hover, :focus-visible) { transform:none } }
+@media (prefers-reduced-motion:reduce) { .goal-open, .goal-option, .goal-progress i, .goal-points [data-goal="notes"], .goal-points [data-goal="notes"] > .icon { transition:none; animation:none } .goal-option:is(:hover, :focus-visible) { transform:none } }

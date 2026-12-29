@@ -23,11 +23,15 @@ function withLimitGroups(provider, models) {
   const { limitGroup } = settingsAdapter(provider);
   return models.map(model => { const group = limitGroup({ modelId: model.id }); return group ? { ...model, limitGroup: group } : model; });
 }
+/** Whether the program's log names the model of this console. Codex's is read for the main account only. */
+const logNamesModel = ({ provider, accountId }) => !!settingsAdapter(provider).effort?.logsLater
+  && (!registry.sessionPolicy(provider).recentUsageDefaultOnly || !accountId || accountId === `${provider}:default`);
 /** Some programs name the current model only on their screen. It is noted, so that a change of the model keeps the effort. */
 function noteShownModel(session, screen, models) {
+  if (logNamesModel(session) && session.modelId) return null;
   const shown = settingsAdapter(session.provider).currentModel(screen, models);
-  if (shown) { Object.assign(session, { model: shown.model, modelId: shown.model, effort: shown.effort, settingsAt: Date.now() }); delete session.shownModel; }
+  if (shown) { Object.assign(session, { model: shown.name || shown.model, modelId: shown.model, effort: shown.effort, settingsAt: Date.now() }); delete session.shownModel; }
   return shown;
 }
-module.exports = { settingsAdapter, changesModel, withLimitGroups, noteShownModel, codexAdapter: strategies.codexAdapter,
+module.exports = { settingsAdapter, changesModel, withLimitGroups, logNamesModel, noteShownModel, codexAdapter: strategies.codexAdapter,
   claudeAdapter: strategies.claudeAdapter, cliAdapter };

@@ -45,6 +45,13 @@ test('app keeps running after its PowerShell launcher is closed', { skip: proces
   assert.ok(beats() > before);
 });
 
+test('the restart asks Windows whether a program fills the screen, and Paddock then starts in the tray', { skip: process.platform !== 'win32' }, () => {
+  const source = fs.readFileSync(path.resolve(__dirname, '../scripts/paddock-supervisor.ps1'), 'utf8').replaceAll('\r\n', '\n'), check = /^function ScreenIsTaken \{\n[\s\S]*?\n\}/m.exec(source)[0];
+  const { stdout, stderr } = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `$ErrorActionPreference = 'Stop'; ${check.replace('catch { return $false }', 'catch { throw }')}\nScreenIsTaken; ScreenIsTaken`], { encoding: 'utf8', windowsHide: true });
+  assert.match(stdout.trim(), /^(True|False)\s+(True|False)$/, stderr);
+  assert.match(source, /if \(ScreenIsTaken\) \{ \$more = @\('--in-tray'\)/); assert.match(source, /launch-detached\.cjs'\) \$config\.exe \$folder @more\n/);
+});
+
 test('failed detached launch returns an error without reporting an app PID', () => {
   const result = spawnSync(process.execPath, [helper, path.join(os.tmpdir(), 'paddock-missing-executable', 'missing.exe'), os.tmpdir()], { encoding: 'utf8', windowsHide: true });
   assert.equal(result.status, 1);

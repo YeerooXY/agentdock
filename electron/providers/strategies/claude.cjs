@@ -5,6 +5,22 @@ const { claudeBackground } = require('./background.cjs');
 // The Paddock tools that read or only name the chat. dock_call can reach mutation tools, so it keeps its prompt.
 const NO_QUESTION_TOOLS = ['mcp__paddock__dock_context', 'mcp__paddock__dock_tools', 'mcp__paddock__name_chat'];
 const WSL_AGENT_VARIABLES = ['PADDOCK_DATA_DIR', 'PADDOCK_SESSION_ID', 'PADDOCK_LAUNCH_ID', 'PADDOCK_ACCOUNT_ID', 'PADDOCK_BRIDGE_URL', 'PADDOCK_BRIDGE_TOKEN', 'PADDOCK_INSTRUCTIONS/p', 'PADDOCK_MCP_CONFIG/p', 'CLAUDE_CODE_NO_FLICKER'];
+// The slider that "/effort" opens: a scale with a mark or, in a narrow console, the level between two arrows. Its last line
+// names the key that keeps a level for this chat alone: "s", and Enter at the highest one, which new chats never get. Before
+// version 2.1.257 there was none.
+const KEYS_LINE = /←\/→ to adjust/, flat = text => String(text || '').replace(/\s+/g, ' ');
+function sliderKey(screen) {
+  const rows = String(screen || '').split('\n'), key = /\b(s|enter) to use this session only\b/.exec(flat(rows.slice(rows.findLastIndex(row => KEYS_LINE.test(row))).join(' ')))?.[1];
+  return key === 'enter' ? '\r' : key || null;
+}
+const sliderKeep = (screen, level) => sliderKey(screen) === (level === 'max' ? '\r' : 's') ? sliderKey(screen) : null;
+function sliderLevel(screen) {
+  const rows = String(screen || '').split('\n'), keys = rows.findLastIndex(row => KEYS_LINE.test(row));
+  if (keys < 0) return null;
+  const above = rows.slice(Math.max(0, rows.findLastIndex((row, at) => at < keys && row.trim() === 'Effort')), keys), scale = above.findLastIndex(row => row.includes('▲')), mark = above[scale]?.indexOf('▲');
+  const away = found => Math.abs(found.index + found[0].length / 2 - mark), levels = scale < 0 ? [] : [...above[scale + 1].matchAll(/\b(?:low|medium|high|xhigh|max)\b/g)];
+  return /‹ (\w+) ›/.exec(above.join('\n'))?.[1] || levels.sort((a, b) => away(a) - away(b))[0]?.[0] || 'unknown';
+}
 function claudeAdapter() {
   return {
     ...commonRuntime,
@@ -12,6 +28,14 @@ function claudeAdapter() {
     // Claude Code names a conversation at once but saves it with the first message. Until then it starts again under its name.
     namesUnused: true,
     background: () => claudeBackground,
+    // The keys change only this chat and leave a draft alone. Claude Code has them since version 2.1.311, not with every
+    // account, and they stop below the highest level. Its slider can do the same from an empty message box. A level typed
+    // behind the command would also become the one of new chats, so that is only for older versions.
+    // The line that names the level is Paddock's own, from agent-event.cjs. Where it does not fit, a sign of Claude Code
+    // beside the empty message box does.
+    effort: { up: '\x1b[1;2A', down: '\x1b[1;2B', keysEnd: 'xhigh', command: level => `/effort ${level}`, listed: true,
+      slider: { open: '/effort\r', left: '\x1b[D', right: '\x1b[C', at: sliderLevel, forChat: screen => !!sliderKey(screen), keep: sliderKeep, took: (screen, level) => flat(screen).includes(`Set effort level to ${level} (`) },
+      shown: screen => [...screen.matchAll(/^\s*Paddock \| .+?, (low|medium|high|xhigh|max)\b|[○◐●◉◈] (low|medium|high|xhigh|max) · \/effort/gm)].map(([, line, sign]) => line || sign).at(-1) || null },
     resolveInstall({ claudeTarget, getClaude, findProgram }) {
       const install = claudeTarget || getClaude() || { kind: 'native', path: findProgram('claude') };
       return { install, wsl: install.kind === 'wsl' };
@@ -126,4 +150,4 @@ function claudeAdapter() {
 }
 
 
-module.exports = { claudeAdapter, NO_QUESTION_TOOLS };
+module.exports = { sliderLevel, claudeAdapter, NO_QUESTION_TOOLS };

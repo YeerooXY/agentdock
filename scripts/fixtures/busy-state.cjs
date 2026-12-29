@@ -188,6 +188,9 @@ const shownGoal = (session, state) => ({ id: 'goal-1', consoleKey: session.conso
   points: state === 'planning' || state === 'asking' || state === 'failed' ? [] : goalPoints(state === 'draft' ? [] : ['yours', 'done'].includes(state) ? ['ok', 'ok', 'ok', 'ok', 'ok'] : ['ok', 'bad', 'ok', '', 'ok']),
   questions: state === 'asking' ? [{ question: 'Where should favourites show?', options: ['On their own page', 'On top of the recipe list', 'Both'] }, { question: 'Do favourites stay on this phone only?', options: ['Yes, on this phone', 'No, on all my devices'] }] : [],
   app: { url: 'http://localhost:5173/', start: 'npm run dev' }, helper: { label: 'Codex', provider: 'codex' }, stage: state === 'checking' ? 'app' : '', startedAt: Date.now() - 72 * 60000, stopAt: null, waitUntil: state === 'waiting' ? Date.now() + 3600000 : null, endedAt: null });
+// The same with a model on this PC: one point after the other, each with notes for the next chat.
+const goalSteps = session => ({ ...shownGoal(session, 'working'), now: 'p4', helper: { label: 'Strata', provider: 'opencode' }, points: goalPoints(['ok', 'bad', 'ok', '', 'ok']).map(point => point.status === 'wait' ? point : { ...point,
+  wrote: 'src/favourites.js keeps them in one file next to the recipes.\nThe page reads it once and follows its changes.\nRun: npm test -- favourites\nOpen: the star is empty for a second after a restart.' }) });
 // News that arrives while a person is looking: other states, readings and running jobs with each step.
 function moveOn(state, step, now = Date.now()) {
   const odd = step % 2 === 1, turns = ['active', 'ready', 'attention', 'open'];
@@ -215,4 +218,4 @@ const terminalText = {
   'session-5': `PS C:\\Projects\\corner-shop> npm run dev\r\n\r\n  ${good('ready')} in 412 ms\r\n  Local: http://localhost:5173/\r\n`
 };
 
-module.exports = { busyState, busyCommands, moveOn, terminalText, shownPreviews, shownGoal };
+module.exports = { busyState, busyCommands, moveOn, terminalText, shownPreviews, shownGoal, goalSteps };

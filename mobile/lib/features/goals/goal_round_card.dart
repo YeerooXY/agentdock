@@ -7,9 +7,42 @@ import 'goal_parts.dart';
 
 const _checked = 'Paddock checked the work. Not true yet:';
 const _rules = '\n\nPaddock checks this list each time you stop';
+const _task = 'Your task in this chat:', _timeUp = 'The time for this task is over.';
 
 /// Whether Paddock sent this message after a check, in the person's name.
 bool isGoalRound(Object? text) => '$text'.startsWith(_checked);
+
+/// Whether Paddock gave the agent one point of the list, or told it that its
+/// time for that is over.
+bool isGoalTask(Object? text) => '$text'.startsWith(_task) || '$text'.startsWith(_timeUp);
+
+/// One of these in the chat, without what only the agent needs.
+class GoalTaskCard extends StatelessWidget {
+  const GoalTaskCard(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final over = text.startsWith(_timeUp);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 11, 12, 12),
+      decoration: BoxDecoration(color: goalCard, borderRadius: BorderRadius.circular(DockRadius.control)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 10,
+        children: [
+          ExcludeSemantics(child: Icon(over ? Icons.schedule_rounded : Icons.all_inclusive, color: blue)),
+          Expanded(
+            child: Text(
+              over ? _timeUp : text.substring(_task.length).trimLeft().split('\n').first,
+              style: const TextStyle(color: consoleText, fontSize: 15, fontWeight: FontWeight.w600, height: 1.4),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// The first message without the rules for the agent, which are the same each
 /// time.

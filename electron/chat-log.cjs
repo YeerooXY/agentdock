@@ -39,7 +39,7 @@ class ChatLog {
     this.items = new Map(); this.order = []; this.tools = new Map(); this.rev = 0; this.n = 0;
     this.calls = new Map(); this.done = new Set(); this.cells = new Map(); this.unfilled = new Set(); this.current = null;
     // Whether this is the record of another agent that the main one started.
-    this.agent = false;
+    this.agent = false; this.slid = false;
     // How many items stay, and the notes the agent made in place of older ones.
     this.keep = KEEP; this.notes = null;
     this.file = null; this.offset = 0; this.parts = 0; this.cut = false; this.failedAt = 0; this.reading = null;
@@ -82,6 +82,7 @@ class ChatLog {
     if (entry.type === 'system') {
       const own = entry.subtype === 'local_command' ? ownCommand(String(entry.content)) : null, note = entry.subtype === 'informational' ? String(entry.content || '') : '';
       const [, unknown] = /^Unknown command: (\/\S+)/.exec(note) || [];
+      if (own && this.moved(own)) return;
       if (own || unknown) this.put(`${at}:0`, own || { kind: 'user', text: unknown });
       // Such as a reached limit and when the program goes on.
       if (unknown || note && entry.level === 'notice') this.put(`${at}:1`, { kind: 'assistant', text: clip(note, TEXT) });
@@ -113,13 +114,18 @@ class ChatLog {
       }
     });
   }
+  /** The slider of the effort, which Paddock moves too. The button beside the message box has its level, so it is no message. */
+  moved({ kind, text }) {
+    const { slid } = this; this.slid = kind === 'user' && text === '/effort';
+    return this.slid || slid && /^(?:Set effort level to|Cancelled)\b/.test(text);
+  }
   /** What the person wrote, with the number of pictures. */
   said(blocks, at, person) {
     const images = blocks.filter(x => x?.type === 'image').length;
     blocks.forEach((block, index) => {
       if (block?.type !== 'text' || !block.text?.trim()) return;
-      const own = /^\s*</.test(block.text) && ownCommand(block.text) || written(block.text, person) && { kind: 'user', text: clip(unmarked(block.text), TEXT), ...(images ? { images } : {}) };
-      if (own) this.put(`${at}:${index}`, own);
+      const own = /^\s*</.test(block.text) && ownCommand(block.text), item = own || written(block.text, person) && { kind: 'user', text: clip(unmarked(block.text), TEXT), ...(images ? { images } : {}) };
+      if (item && !(own && this.moved(own))) this.put(`${at}:${index}`, item);
     });
   }
   codex(entry, at) {

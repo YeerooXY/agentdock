@@ -5,7 +5,7 @@
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http');
 const { chromium, webkit, devices } = require('playwright');
 const { slicesFromLegacy } = require('../electron/projections.cjs');
-const { busyState, busyCommands, terminalText, shownPreviews, shownGoal } = require('./fixtures/busy-state.cjs');
+const { busyState, busyCommands, terminalText, shownPreviews, shownGoal, goalSteps } = require('./fixtures/busy-state.cjs');
 const { samplePlan } = require('./fixtures/sample-plans.cjs');
 const { changeDocument, RUN } = require('./fixtures/sample-document.cjs');
 const root = path.resolve(__dirname, '..'), dist = path.join(root, 'dist'), out = path.join(root, 'artifacts/busy-workspace');
@@ -33,6 +33,7 @@ const SCREENS = {
   'goal-new': [['[data-console-id="session-1"] .console-more-tools > button'], ['[role="menuitem"]:has-text("Keep going")']],
   'goal-asks': [['[data-goal-open]']], 'goal-list': [['[data-goal-open]']], 'goal-failed': [['[data-goal-open]']], 'goal-planning': [['[data-goal-open]']],
   'goal-bar': [], 'goal-proof': [['[data-goal-open]']], 'goal-yours': [['[data-goal-open]']],
+  'goal-steps': [], 'goal-notes': [['[data-goal-open]'], ['.goal-points li:nth-child(2) [data-goal="notes"]']],
   'account-menu': [['[data-console-id="session-1"] [data-account-menu-toggle]']],
   'still-running': [['[data-console-id="session-2"] .panel-status button']],
   'continue-chat': [['[data-console-id="session-1"] [data-account-menu-toggle]'], ['.account-menu-items:popover-open [data-action="continue-chat"]']],
@@ -74,12 +75,13 @@ const WITHOUT = { small: ['goal-new', 'account-menu', 'continue-chat', 'more-too
 // Screens that need another state than the busy one.
 const withPreviews = state => { state.workbench.previews = shownPreviews(state.sessions); };
 const withGoal = step => state => { state.sessions[0].keepGoing = true; if (step) state.workbench.goals = [shownGoal(state.sessions[0], step)]; };
+const withSteps = state => { withGoal()(state); state.workbench.goals = [goalSteps(state.sessions[0])]; };
 const withPlan = stage => state => { state.tasks = [samplePlan(stage), ...state.tasks]; };
 const documented = run => state => { state.settings.knowledgeMode = 'read'; if (run) changeDocument(state, 'p-shop', { run }); };
 const CHANGES = {
   project: documented(), 'project-part': documented(), 'project-copy': documented(), 'project-again': documented(), 'project-new-document': documented(), 'project-off': documented(), 'project-writing': documented({ ...RUN, update: true }),
   'chat-previews': withPreviews, 'chat-preview': withPreviews, 'chat-preview-ideas': withPreviews,
-  'goal-new': withGoal(), 'goal-asks': withGoal('asking'), 'goal-list': withGoal('draft'), 'goal-failed': withGoal('failed'), 'goal-planning': withGoal('planning'), 'goal-bar': withGoal('working'), 'goal-proof': withGoal('checking'), 'goal-yours': withGoal('yours'),
+  'goal-new': withGoal(), 'goal-asks': withGoal('asking'), 'goal-list': withGoal('draft'), 'goal-failed': withGoal('failed'), 'goal-planning': withGoal('planning'), 'goal-bar': withGoal('working'), 'goal-proof': withGoal('checking'), 'goal-yours': withGoal('yours'), 'goal-steps': withSteps, 'goal-notes': withSteps,
   'plan-ready': withPlan('ready'), 'plan-running': withPlan('running'), 'plan-stopped': withPlan('stopped'),
   'first-run': state => { state.settings.setupComplete = false; },
   // A new PC: no Projects folder, no agents and no Git.

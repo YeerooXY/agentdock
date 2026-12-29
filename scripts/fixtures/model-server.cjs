@@ -15,7 +15,7 @@ function events(response, list) {
 }
 const answers = {
   claude(response, asked, said, id) {
-    const stop = said.tool ? 'tool_use' : 'end_turn', message = { id: `msg_${id}`, type: 'message', role: 'assistant', model: asked.model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 1 } };
+    const stop = said.tool ? 'tool_use' : 'end_turn', message = { id: `msg_${id}`, type: 'message', role: 'assistant', model: asked.model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 1, ...said.usage } }; if (said.text) said = said.text;
     const block = said.tool ? { type: 'tool_use', id: `toolu_${id}`, name: said.tool, input: said.input } : { type: 'text', text: said };
     if (!asked.stream) return whole(response, { ...message, content: [block], stop_reason: stop });
     events(response, [['message_start', { message }], ['content_block_start', { index: 0, content_block: said.tool ? { ...block, input: {} } : { type: 'text', text: '' } }],
@@ -52,9 +52,11 @@ async function modelServer(answer) {
     // Claude Code ends its first request with notes about the computer.
     const last = messages.findLast(message => message.role !== 'system') || '';
     const seen = { agent, model: asked.model, tools, text: JSON.stringify(messages), last: JSON.stringify(last), results: (JSON.stringify(messages).match(RESULT) || []).length };
-    if (tools.length) requests.push(seen);
+    // Codex sends no list of tools for its newer models, which know them.
+    const works = tools.length > 0 || agent === 'codex' && !asked.tools && !!asked.tool_choice;
+    if (works) requests.push(seen);
     const id = requests.length;
-    answers[agent](response, asked, tools.length ? await answer({ ...seen, asked }) : 'ok', id);
+    answers[agent](response, asked, works ? await answer({ ...seen, asked }) : 'ok', id);
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   return { url: `http://127.0.0.1:${server.address().port}`, requests, close() { server.close(); server.closeAllConnections(); } };

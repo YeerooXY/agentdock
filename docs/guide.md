@@ -77,9 +77,10 @@ Claude Code, Codex, Antigravity and OpenCode can work on something until it is r
 - **Agree on the list.** A second agent reads your project, asks up to three questions with answers to tap, and writes down what has to be true at the end. Change, remove or add points, then press **Start**. Nothing starts before that. The list also shows the commands Paddock will run.
 - **Who checks.** When the agent stops, Paddock tries each point itself: it opens the app in a hidden browser, presses the buttons, restarts it and takes pictures. It also runs your tests. The second agent judges the pictures and reads the code. What is not true yet goes back to the agent as its next message.
 - **Follow it.** The bar shows how many points are true. Press it for the pictures. A point about taste waits for you at the end: press **Looks right**, or say what should change.
-- **When it stops by itself.** After the time you set, after three rounds without progress, when the agent has a question, and when its console closes. **Go on** continues. When a limit is used up it waits and continues after the reset.
+- **When it stops by itself.** After the time you set, after three rounds without progress, when the agent has a question, and when its console closes. At the end of the time the agent has up to ten minutes to come to an end, and a last check shows how far it is. **Go on** continues. When a limit is used up it waits and continues after the reset.
 - **What it costs.** The agent and the second agent both use your plans. An account that is paid per use never becomes the second agent. With a model on this PC as both, it costs nothing and takes longer.
 - **What it can open.** Only apps on this PC, at a local address or as a page in your project. For other programs it runs the tests and reads the code.
+- **With a model on this PC** it takes one point after the other. Each gets a chat of its own in the same console, an equal share of the time that is left (15 to 60 minutes) and the notes that the earlier chats wrote at their end. A point that is not true by then waits until the others had their turn. The bar names the point in work, and the phone shows all these chats as one.
 
 ## Accounts and usage
 
@@ -135,6 +136,8 @@ A model on your PC can run OpenCode consoles, small tasks and short text jobs. P
 The Android app shows your consoles, projects, tasks and allowances, and tells you when an agent needs you. It reaches the PC only through [Tailscale](https://tailscale.com/download), at home or away, with no open router port. Pairing uses a QR code and a six-digit check on both screens.
 
 Consoles of Claude Code, Codex, Antigravity and OpenCode open as a chat: messages, short rows for what the agent did, plans and questions with their answers to tap. **⋮ → Show terminal** shows the terminal instead, for example to answer a question of Antigravity, and **⋮ → View options → Text & display** sets the view for every console.
+
+Tap the effort beside the model to change it in the open chat, also while the agent works. It counts from your next message. Tap the name of the model for another one.
 
 A paired phone can type into your consoles. **Settings → Devices** removes a phone at once.
 

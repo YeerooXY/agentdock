@@ -69,6 +69,7 @@
     "model": "gpt-6",
     "modelName": "GPT-6",
     "effort": "high",
+    "efforts": [],
     "settingsAt": 1762000000000,
     "requestedSettings": null,
     "launchId": "l1",

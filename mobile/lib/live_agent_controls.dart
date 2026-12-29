@@ -10,6 +10,7 @@ import 'dock_style.dart';
 import 'features/console/effort_look.dart';
 import 'features/console/effort_slider.dart';
 import 'features/console/model_choices.dart';
+import 'features/console/model_controls.dart';
 import 'features/console/still_running.dart';
 
 class LiveAgentControls extends StatefulWidget {
@@ -70,10 +71,15 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
   };
   bool get hasEffort =>
       models.any((x) => (x['efforts'] as List? ?? []).isNotEmpty);
-  bool get unchanged =>
-      (model == initial.model ||
-          initial.model != null && chosen?['resolvedModel'] == initial.model) &&
-      effort == initial.effort;
+  bool get sameModel =>
+      model == initial.model ||
+      initial.model != null && chosen?['resolvedModel'] == initial.model;
+  bool get unchanged => sameModel && effort == initial.effort;
+
+  /// Only another effort, which the open chat takes at once, also while the
+  /// agent works.
+  bool get atOnce =>
+      sameModel && !unchanged && openEfforts(session).contains(effort);
   Map<String, dynamic> get identity => {
     'id': id,
     'launchId': launch,
@@ -163,6 +169,7 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
       Navigator.pop(context);
       return;
     }
+    if (atOnce) return applyAtOnce();
     if (!idle) {
       setState(() => error = wait);
       return;
@@ -200,6 +207,23 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
     } catch (e) {
       if (mounted) {
         setState(() => error = e.toString().replaceFirst('Bad state: ', ''));
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> applyAtOnce() async {
+    setState(() {
+      busy = true;
+      error = '';
+    });
+    try {
+      await changeEffort(c, session, effort!);
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        setState(() => error = '$e'.replaceFirst('Bad state: ', ''));
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -248,7 +272,12 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (!loading && models.isNotEmpty) ...[
-                      if (!idle && !busy) _note(wait),
+                      if (!idle && !busy)
+                        _note(
+                          sameModel && openEfforts(session).isNotEmpty
+                              ? 'Another effort counts from your next message.'
+                              : wait,
+                        ),
                       const SizedBox(height: 14),
                       if (hasEffort) ...[
                         // The glow of the knob needs a little room.
@@ -280,11 +309,11 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
                       ),
                       // Always there, so that nothing moves while the finger
                       // slides.
-                      const Padding(
-                        padding: EdgeInsets.only(top: 14),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 14),
                         child: Text(
-                          'After a change the chat reads its earlier messages again, which can use extra tokens.',
-                          style: TextStyle(
+                          'With another ${openEfforts(session).isEmpty ? 'choice' : 'model'} the chat reads its earlier messages again, which can use extra tokens.',
+                          style: const TextStyle(
                             fontSize: 13,
                             height: 1.35,
                             letterSpacing: 0,
@@ -316,7 +345,7 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
                   !loading &&
                       !busy &&
                       supported &&
-                      (idle || unchanged) &&
+                      (idle || unchanged || atOnce) &&
                       current &&
                       chosen != null
                   ? apply
@@ -326,6 +355,8 @@ class _LiveAgentControlsState extends State<LiveAgentControls> {
                     ? 'Changing…'
                     : unchanged
                     ? 'Done'
+                    : atOnce
+                    ? 'Use ${effortLabel(effort!)}'
                     : 'Use ${title.isEmpty ? 'this model' : title}',
                 textAlign: TextAlign.center,
               ),

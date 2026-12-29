@@ -48,9 +48,9 @@ function deviceName(value) {
 function mobileSession(item, sessions) {
   const { id, slot, name, provider, alive, state, cols, rows, consoleKey, projectId, remote, updatedAt,
     providerSessionId, model, modelId, effort, settingsAt, requestedSettings, launchId, accountId, accountLabel, switchTargets,
-    switching, switchTitle, switchStep, switchBlock, purpose, draftSupported, worktree, taskId, sliceId, steeringState, steeringSupported, switchMethod, request, ask, chat, said, background } = item;
+    switching, switchTitle, switchStep, switchBlock, purpose, draftSupported, worktree, taskId, sliceId, steeringState, steeringSupported, switchMethod, request, ask, chat, said, background, efforts } = item;
   return { id, slot, name, provider, alive, state, cols, rows, consoleKey, projectId, remote, updatedAt, providerSessionId, switchMethod: switchMethod || 'none',
-    model: modelId || model || null, modelName: model || null, effort: effort || null, settingsAt: settingsAt || null,
+    model: modelId || model || null, modelName: model || null, effort: effort || null, efforts: efforts || [], settingsAt: settingsAt || null,
     requestedSettings: requestedSettings || null,
     launchId: launchId || null, accountId: accountId || null, accountLabel: accountLabel || null,
     switchTargets: switchTargets || [], switching: !!switching, switchTitle: switchTitle || null, switchStep: switchStep || null, switchBlock: switchBlock || null, background: background || [], purpose: purpose || 'agent', taskId: taskId || null, chat: chat === true, said: said === true, keepGoing: canKeepGoing(item),

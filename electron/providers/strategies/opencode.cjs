@@ -6,12 +6,31 @@ const { randomUUID } = require('node:crypto');
 const { cliAdapter } = require('./cli.cjs');
 const { openAsk, answerTo } = require('./opencode-asks.cjs');
 
-const HOST = '127.0.0.1', PORT = '%PADDOCK_PORT%', START_TRIES = 240, AGAIN_TRIES = 10, PAUSE_MS = 500, ANSWER_MS = 10000;
+const HOST = '127.0.0.1', PORT = '%PADDOCK_PORT%', START_TRIES = 240, AGAIN_TRIES = 10, PAUSE_MS = 500, ANSWER_MS = 10000, DRAWN_MS = 400;
 const wait = ms => new Promise(resolve => { setTimeout(resolve, ms).unref?.(); });
 const freePort = () => new Promise((resolve, reject) => {
   const server = net.createServer().once('error', reject);
   server.listen(0, HOST, () => { const { port } = server.address(); server.close(() => resolve(port)); });
 });
+
+const letters = text => text.replace(/[^\p{L}\p{N}]+/gu, '');
+/** The row under the message box names the model and its level. In a narrow console each part goes on below itself. */
+function shownModel(screen) {
+  const rows = String(screen || '').split('\n'), end = rows.findLastIndex(row => /^\s*╹/.test(row)), empty = row => /^\s*┃?\s*$/.test(row || '');
+  let last = end - 1; while (last > 0 && empty(rows[last])) last--;
+  let first = last; while (first > 0 && !empty(rows[first - 1])) first--;
+  const dots = [...(rows[first] || '').matchAll(/·/g)].map(dot => dot.index);
+  if (end < 1 || !dots.length) return null;
+  const part = (from, to) => rows.slice(first, last + 1).map(row => row.slice(from + 1, to).trim()).join('');
+  return { name: letters(part(dots[0], dots[1])), effort: dots[1] ? part(dots[1]) : 'default' };
+}
+
+/** In a very narrow console the next part can hide a letter of the name, so the closest one counts. */
+function named(models, name) {
+  const label = model => letters(`${model.name}${model.provider}`), within = whole => [...whole].reduce((at, letter) => at + (letter === name[at]), 0) === name.length;
+  return models.find(model => label(model) === name)
+    || models.filter(model => within(label(model)) && name.length > label(model).length * .8).sort((a, b) => label(a).length - label(b).length)[0];
+}
 
 /** Turns the reports of one console into its state. Helpers of the agent have chats of their own, which do not count.
  *  `asked` keeps what waits for the person, the oldest first. */
@@ -49,17 +68,31 @@ function reader(report, asked = new Map()) {
 }
 
 /** Listens until the program ends. A program that never opened its address keeps its console without a state.
- *  `asks` gets the way to read and answer what waits for the person. */
-async function follow({ port, password, report, asks = {}, load = fetch, pause = () => wait(PAUSE_MS) }) {
+ *  `link` gets what Paddock can do in it for the person: read and answer a question, open an empty chat, stop a turn. */
+async function follow({ port, password, report, link = {}, load = fetch, pause = () => wait(PAUSE_MS) }) {
   const headers = { Authorization: `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}` }, asked = new Map(), read = reader(report, asked);
-  asks.open = id => asked.get(id) || null;
-  asks.answer = async ({ request, answers, reply }) => {
+  const post = (place, body = {}) => load(`http://${HOST}:${port}/${place}`, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(ANSWER_MS) })
+    .then(response => response.ok ? response : null, () => null);
+  link.ask = id => asked.get(id) || null;
+  link.answer = async ({ request, answers, reply }) => {
     const ask = asked.get(request);
     if (!ask) throw new Error('This question is already answered.');
-    const [place, body] = answerTo(ask, { answers, reply });
-    const response = await load(`http://${HOST}:${port}/${place}`, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(ANSWER_MS) }).catch(() => null);
-    if (!response?.ok) throw new Error('OpenCode did not take the answer. Try again, or answer in the terminal.');
+    if (!await post(...answerTo(ask, { answers, reply }))) throw new Error('OpenCode did not take the answer. Try again, or answer in the terminal.');
     return true;
+  };
+  /** Opens an empty chat in the console, for its next message, and returns its ID. With a title of its own the model writes none. */
+  link.newChat = async title => {
+    const made = await post('session', { title }), { id } = made ? await made.json() : {};
+    if (!id || !await post('tui/select-session', { sessionID: id })) throw new Error('OpenCode did not open a new chat.');
+    // It answers before it has drawn the empty chat, and the next message is typed into what is on the screen.
+    await wait(DRAWN_MS);
+    return id;
+  };
+  link.stop = async chat => !!await post(`session/${chat}/abort`);
+  /** The models of this console, each with its levels in the order of the program's key. 'default' leaves it to the model. */
+  link.models = async () => {
+    const { providers = [] } = await (await load(`http://${HOST}:${port}/config/providers`, { headers, signal: AbortSignal.timeout(ANSWER_MS) })).json();
+    return providers.flatMap(({ id, name, models }) => Object.values(models).map(model => ({ id: `${id}/${model.id}`, name: model.name, provider: name, efforts: ['default', ...Object.keys(model.variants || {})] })));
   };
   for (let tries = START_TRIES; tries > 0; tries--, await pause()) {
     try {
@@ -81,10 +114,16 @@ async function follow({ port, password, report, asks = {}, load = fetch, pause =
 function openCodeAdapter(options) {
   const cli = cliAdapter(options);
   return {
-    ...cli,
+    ...cli, label: 'OpenCode',
+    // It keeps the level of each model by itself, also for new chats.
+    effort: { next: '\x14', listed: true, models: session => session.link?.models(), shown: screen => shownModel(screen)?.effort || null },
+    currentModel(screen, models) {
+      const shown = shownModel(screen), found = shown && named(models, shown.name);
+      return found ? { model: found.id, name: found.name, effort: shown.effort === 'default' ? null : shown.effort } : null;
+    },
     isChatId: id => /^ses_[A-Za-z0-9]{8,64}$/.test(id),
     launchArgs: ctx => cli.launchArgs(ctx.purpose === 'agent' ? { ...ctx, firstArgs: ['--port', PORT, '--hostname', HOST, ...ctx.firstArgs || []] } : ctx),
-    prepareTracking({ args, hold, options: { env, report, asks } = {} }) {
+    prepareTracking({ args, hold, options: { env, report, link } = {} }) {
       const place = (args || []).findIndex(arg => String(arg).includes(PORT));
       if (place < 0) return '';
       return (async () => {
@@ -92,11 +131,11 @@ function openCodeAdapter(options) {
         try {
           const port = await freePort(), password = env.OPENCODE_SERVER_PASSWORD = randomUUID();
           args[place] = args[place].replace(PORT, port);
-          void follow({ port, password, report, asks });
+          void follow({ port, password, report, link });
           return '';
         } finally { release(); }
       })();
     }
   };
 }
-module.exports = { openCodeAdapter, follow, reader };
+module.exports = { openCodeAdapter, follow, reader, shownModel };

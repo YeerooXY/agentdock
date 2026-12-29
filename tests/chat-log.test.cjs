@@ -58,6 +58,11 @@ test('a command that the person ran reads like a message, with what it printed b
     { type: 'system', subtype: 'informational', level: 'warning', content: 'Unknown command: /bake' }]);
   assert.deepEqual(lines(claude), ['user: !npm test', 'Output | 12 tests | done', 'user: !ls /none', 'Output | ls: cannot access | done', 'user: /context',
     'assistant: ````\nContext usage\n* 5%\n````', 'user: /bake', 'assistant: Unknown command: /bake']);
+  // The slider of the effort shows its level beside the message box. What else it says stays.
+  const slider = '<command-name>/effort</command-name>\n<command-args></command-args>', answer = text => local(`<local-command-stdout>${text}</local-command-stdout>`), notice = { type: 'system', subtype: 'informational', level: 'notice', content: 'Usage limit reached' };
+  assert.deepEqual(lines(read('claude', [local(slider), answer('Set effort level to \x1b[1mhigh\x1b[22m (this session only): Comprehensive'), local(slider), notice, answer('Cancelled'), answer('Cancelled'), local(slider), answer('This model has no effort')])),
+    ['assistant: Usage limit reached', 'assistant: Cancelled', 'assistant: This model has no effort']);
+  assert.deepEqual(lines(read('claude', [says('Bake'), says(slider), says('<local-command-stdout>Set effort level to high (this session only)</local-command-stdout>'), says('/effort')])), ['user: Bake', 'user: /effort'], 'newer versions write it as a message');
   assert.equal(items(claude)[1].output, '12 tests\n12 passed');
   const codex = read('codex', [shell('npm test', 0, '12 tests\r\n12 passed\r\n'), { type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: '<user_shell_command>\nnpm test\n</user_shell_command>' }] } },
     shell('mkdir a', 0, ''), shell('exit 3', 3, '')]);

@@ -44,11 +44,21 @@ function StopAll {
   for ($i = 0; $i -lt 30 -and @(MainProcesses).Count; $i++) { Start-Sleep -Seconds 2 }
   if (@(MainProcesses).Count) { Log 'An old Paddock process is still visible; continuing anyway.' }
 }
+# Windows knows when a game, a film or a presentation fills the screen.
+function ScreenIsTaken {
+  try {
+    $shell = Add-Type -PassThru -Namespace Paddock -Name Shell -MemberDefinition '[DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int found);'
+    $found = 0; [void]$shell::SHQueryUserNotificationState([ref]$found)
+    return $found -in 2, 3, 4
+  } catch { return $false }
+}
 function Launch {
-  $folder = AppFolder
+  $folder = AppFolder; $more = @()
+  # Nothing may cover it, so the new window waits in the tray.
+  if (ScreenIsTaken) { $more = @('--in-tray'); Log 'A program fills the screen, so Paddock starts in the tray.' }
   try {
     $node = if ($config.node) { $config.node } else { (Get-Command node -ErrorAction Stop).Source }
-    $appProcessId = & $node (Join-Path $PSScriptRoot 'launch-detached.cjs') $config.exe $folder
+    $appProcessId = & $node (Join-Path $PSScriptRoot 'launch-detached.cjs') $config.exe $folder @more
     if ($LASTEXITCODE -ne 0) { throw 'Detached app launch failed.' }
     $state.launches++; $state.lastLaunchAt = (Get-Date).ToString('o'); Log "Launched $($state.mode) copy ($folder) as process $appProcessId."; Save
   } catch { Log "Launch failed: $($_.Exception.Message)" }

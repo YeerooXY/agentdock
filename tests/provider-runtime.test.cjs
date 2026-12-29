@@ -47,7 +47,19 @@ test('adapter metadata is frozen and JSON-safe after load', () => {
 test('every provider and console type exposes the complete runtime interface', () => {
   for (const id of [...registry.ids, 'shell', 'custom', '__unknown__']) {
     const strategy = settingsAdapter(id);
-    for (const hook of Object.keys(commonRuntime)) assert.equal(typeof strategy[hook], 'function', `${id}.${hook}`);
+    for (const hook of Object.keys(commonRuntime)) if (hook !== 'effort') assert.equal(typeof strategy[hook], 'function', `${id}.${hook}`);
+  }
+});
+
+test('a program that can change its effort in the open chat says how, and what its screen names', () => {
+  const known = ['up', 'down', 'keysEnd', 'next', 'command', 'slider', 'last', 'logsLater', 'idle', 'listed', 'models', 'shown'];
+  const able = [...registry.ids, 'shell', 'custom', '__unknown__'].filter(id => settingsAdapter(id).effort);
+  assert.deepEqual(able.sort(), ['antigravity', 'claude', 'codex', 'opencode']);
+  for (const id of able) {
+    const { effort } = settingsAdapter(id);
+    assert.deepEqual(Object.keys(effort).filter(key => !known.includes(key)), [], id);
+    assert.equal(effort.shown(''), null, id); assert.ok(effort.up && effort.down || effort.next || effort.command, id);
+    if (effort.slider) { assert.equal(effort.slider.at(''), null, id); assert.equal(effort.slider.keep(''), null, id); for (const key of ['open', 'left', 'right']) assert.equal(typeof effort.slider[key], 'string', `${id}.${key}`); }
   }
 });
 

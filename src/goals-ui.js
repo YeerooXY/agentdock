@@ -1,7 +1,7 @@
 // Keep going: a console works on something until all of a list is true. The button in the console's
 // header asks for one sentence, the dialog agrees on the list, and a bar under the console shows how far it is.
 import { setBusy } from './ui/busy.js';
-import { goalView, headline, newGoal, progress, running, settingUp } from './goals-view.js';
+import { barLine, goalView, newGoal, progress, running, settingUp } from './goals-view.js';
 
 export function goalsUi({ call, getState, escape: e, icon, toast, openPicture, focusConsole }) {
   const dialog = document.createElement('dialog');
@@ -9,7 +9,7 @@ export function goalsUi({ call, getState, escape: e, icon, toast, openPicture, f
   document.body.append(dialog);
   // The console whose goal is open, its half-written sentences and the answers given so far.
   let opened = null, drawn = '';
-  const wishes = new Map(), asked = new Map(), pictures = new Map();
+  const wishes = new Map(), asked = new Map(), pictures = new Map(), unfolded = new Set();
   const ofConsole = key => (getState()?.workbench?.goals || []).find(goal => goal.consoleKey === key);
   const keyOf = session => session.consoleKey || session.id;
   const console_ = key => (getState()?.sessions || []).find(session => keyOf(session) === key && session.alive);
@@ -28,7 +28,7 @@ export function goalsUi({ call, getState, escape: e, icon, toast, openPicture, f
     let bar = panel.querySelector('.goal-bar');
     if (!goal) { const hadFocus = bar?.contains(document.activeElement); bar?.remove(); if (hadFocus) focusConsole(session.id); return; }
     const [action, label, picture] = goal.state === 'paused' ? ['resume', 'Go on', 'play'] : running(goal) ? ['pause', 'Pause', 'pause'] : ['close', settingUp(goal) ? 'Discard this list' : 'End', 'close'];
-    const text = headline(goal), stamp = JSON.stringify([goal.id, goal.state, text, goal.points.map(point => point.status)]);
+    const text = barLine(goal), stamp = JSON.stringify([goal.id, goal.state, text, goal.now, goal.points.map(point => point.status)]);
     if (bar?.dataset.stamp === stamp) return;
     if (!bar) {
       bar = document.createElement('div'); bar.className = 'goal-bar';
@@ -64,7 +64,7 @@ export function goalsUi({ call, getState, escape: e, icon, toast, openPicture, f
     const goal = ofConsole(opened), session = console_(opened);
     // Ended here, on the phone, or with its console.
     if (!goal && (!session || (dialog.dataset.step || 'new') !== 'new')) { dialog.close(); return; }
-    const view = goal ? goalView(goal, session?.provider || 'custom', goal.state === 'asking' ? answers(goal) : null) : newGoal(wishes.get(opened) || '');
+    const view = goal ? goalView(goal, session?.provider || 'custom', goal.state === 'asking' ? answers(goal) : null, unfolded) : newGoal(wishes.get(opened) || '');
     const stamp = JSON.stringify([view, goal?.state]); if (stamp === drawn) return;
     drawn = stamp;
     const active = document.activeElement, field = dialog.contains(active) && active !== dialog ? active : null;
@@ -118,6 +118,7 @@ export function goalsUi({ call, getState, escape: e, icon, toast, openPicture, f
     if (action === 'option') return answer(goal, goal.questions[answers(goal).at].options[Number(button.dataset.index)], button);
     if (action === 'own') return value('goal-own') ? answer(goal, value('goal-own'), button) : dialog.querySelector('[name="goal-own"]').focus();
     if (action === 'before') { answers(goal).at--; return render(); }
+    if (action === 'notes') { if (!unfolded.delete(button.dataset.id)) unfolded.add(button.dataset.id); return render(); }
     if (action === 'decide') return send(button, 'answer', { id, answers: answers(goal).answers });
     if (action === 'remove') return send(button, 'edit', { id, points: listed(goal).filter(point => point.id !== button.dataset.id) });
     if (action === 'add') {
@@ -133,7 +134,7 @@ export function goalsUi({ call, getState, escape: e, icon, toast, openPicture, f
   dialog.addEventListener('close', () => {
     // The bar that opened it can be gone by now.
     const session = console_(opened); if (session && document.activeElement === document.body) focusConsole(session.id);
-    opened = null; drawn = ''; delete dialog.dataset.step; dialog.replaceChildren();
+    opened = null; drawn = ''; unfolded.clear(); delete dialog.dataset.step; dialog.replaceChildren();
   });
   dialog.addEventListener('click', event => { const target = event.target.closest('[data-goal]'); if (target && target.getAttribute('aria-disabled') !== 'true') void act(target.dataset.goal, target); });
   dialog.addEventListener('input', event => { if (event.target.name === 'goal-text') wishes.set(opened, event.target.value); });

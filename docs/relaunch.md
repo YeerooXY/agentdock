@@ -11,7 +11,7 @@ A restart ends every chat with all its commands. The script refuses it while ano
 The supervisor then:
 
 - stops every Paddock main process of either copy, waits up to a minute for Windows to release them and continues regardless;
-- starts the new code and waits until the process stays up and owns the phone listener (only checked when the Tailscale address exists on this PC);
+- starts the new code, in the tray when a game, a film or a presentation fills the screen, and waits until the process stays up and owns the phone listener (only checked when the Tailscale address exists on this PC);
 - after two failed starts, switches to the fallback copy;
 - for `-Hours` (default 0, which ends the supervision here), checks every minute and starts Paddock again if it is not running; three stops of the new code within 30 minutes switch to the fallback;
 - after five failed starts in a row, tries every ten minutes instead of every minute;

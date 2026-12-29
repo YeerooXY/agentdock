@@ -9,6 +9,8 @@ const TIMES = [30, 60, 120, 240, 480, 720];
 const time = minutes => minutes < 60 ? `${minutes} minutes` : minutes === 60 ? '1 hour' : `${minutes / 60} hours`;
 const elapsed = goal => usageSpan((goal.endedAt || Date.now()) - goal.startedAt, Math.floor);
 const isTrue = point => point.status === 'ok';
+// With one point at a time: the one that the agent has now.
+const isNow = (goal, point) => goal.now === point.id && !isTrue(point);
 const button = (action, label, look = 'secondary', more = '') => `<button type="button" class="${look}" data-goal="${action}" ${more}>${label}</button>`;
 const picture = (item, label) => `<span class="preview-frame"><span class="spinner" aria-hidden="true"></span><img data-picture="${e(item.id)}" alt="${e(label)}"><span class="preview-missing">Picture unavailable</span></span>`;
 
@@ -17,7 +19,6 @@ export const running = goal => ['working', 'checking', 'waiting'].includes(goal.
 
 /** What happens now, in a few words. */
 export function headline(goal) {
-  const found = goal.points.filter(isTrue).length;
   if (goal.state === 'planning') return 'Writing down when it is finished';
   if (goal.state === 'asking') return goal.questions.length === 1 ? 'One question before it starts' : `${goal.questions.length} questions before it starts`;
   if (goal.state === 'draft') return 'The list is ready to start';
@@ -27,13 +28,18 @@ export function headline(goal) {
   if (goal.state === 'paused') return goal.reason || 'Paused';
   if (goal.state === 'yours') return 'Ready for you to look at';
   if (goal.state === 'done') return 'Finished';
-  return found ? `${found} of ${goal.points.length} are true` : 'Working on it';
+  return goal.points.some(isTrue) ? count(goal) : 'Working on it';
 }
 
-export const progress = goal => `<span class="goal-progress" aria-hidden="true">${goal.points.map(point => `<i data-status="${e(point.status)}"></i>`).join('')}</span>`;
+/** The same for the bar under the console, where nothing else says which point it is. */
+export const barLine = goal => goal.state === 'working' && goal.points.find(point => isNow(goal, point))?.text || headline(goal);
 
-function mark(point, asking) {
-  const [name, picture, label] = isTrue(point) ? ['ok', 'check', 'True'] : point.status === 'bad' ? ['bad', 'close', 'Not true yet']
+const count = goal => `${goal.points.filter(isTrue).length} of ${goal.points.length} are true`;
+/** One short bar for each point. It is read out where the words beside it name the point. */
+export const progress = goal => `<span class="goal-progress" ${goal.points.some(point => isNow(goal, point)) ? `role="img" aria-label="${count(goal)}"` : 'aria-hidden="true"'}>${goal.points.map(point => `<i data-status="${isNow(goal, point) ? 'now' : e(point.status)}"></i>`).join('')}</span>`;
+
+function mark(point, asking, now) {
+  const [name, picture, label] = isTrue(point) ? ['ok', 'check', 'True'] : now ? ['now', 'play', 'Working on this now'] : point.status === 'bad' ? ['bad', 'close', 'Not true yet']
     : point.check === 'you' ? ['you', 'person', asking ? 'You decide now' : 'You decide at the end'] : ['wait', '', 'Not checked yet'];
   return `<span class="goal-mark" data-mark="${name}" role="img" aria-label="${label}">${picture ? icon(picture) : ''}</span>`;
 }
@@ -64,18 +70,25 @@ const agrees = goal => ({ title: 'Finished when all of this is true',
     ${goal.app?.start ? `<p>Paddock opens the app with <code>${e(goal.app.start)}</code></p>` : ''}`,
   below: `<label class="goal-time">Stop after<select name="goal-minutes">${TIMES.map(value => `<option value="${value}"${value === goal.minutes ? ' selected' : ''}>${time(value)}</option>`).join('')}</select></label>${button('begin', 'Start', 'primary')}` });
 
-function proof(goal, provider) {
+/** One point with its mark and the last finding. With notes for the chats after it, a click shows them below. */
+function pointText(point, marked, open) {
+  const text = `${marked}<span><strong>${e(point.text)}</strong>${point.note ? `<small>${e(point.note)}</small>` : ''}</span>`;
+  if (!point.wrote) return `<div>${text}</div>`;
+  return `<button type="button" data-goal="notes" data-id="${e(point.id)}" aria-expanded="${open}">${text}${icon('down')}</button>${open ? `<section aria-label="Notes of the agent"><h3>Notes of the agent</h3><p>${e(point.wrote)}</p></section>` : ''}`;
+}
+
+function proof(goal, provider, unfolded) {
   const shown = goal.points.find(point => point.status === 'bad' && point.pictures?.length) || goal.points.findLast(point => point.pictures?.length);
   const asking = goal.state === 'yours', worker = goal.state === 'checking' ? goal.helper?.provider || provider : provider;
   const frames = (point, list) => list.map((item, index) => `<button type="button" class="preview-picture" data-goal="picture" data-id="${e(item.id)}"${item.ratio ? ` style="--ratio:${Number(item.ratio)}"` : ''} aria-label="Enlarge ${e(point.text)}, picture ${index + 1}">${picture(item, '')}</button>`).join('');
   return { title: goal.text, wide: true,
     body: `${shown ? `<div class="goal-shown">${frames(shown, shown.pictures)}</div>` : ''}
       <div class="goal-now">${accountMark(worker)}<div role="status"><strong>${e(headline(goal))}</strong><span>Round ${goal.round}, ${elapsed(goal)}</span></div>${['working', 'checking'].includes(goal.state) ? '<span class="spinner" aria-hidden="true"></span>' : ''}</div>
-      <ul class="goal-points">${goal.points.map(point => `<li>${point.pictures?.length ? frames(point, point.pictures.slice(-1)) : ''}<div>${mark(point, asking)}<span><strong>${e(point.text)}</strong>${point.note ? `<small>${e(point.note)}</small>` : ''}</span></div></li>`).join('')}</ul>`,
+      <ul class="goal-points">${goal.points.map(point => `<li>${point.pictures?.length ? frames(point, point.pictures.slice(-1)) : ''}${pointText(point, mark(point, asking, isNow(goal, point)), unfolded.has(point.id))}</li>`).join('')}</ul>`,
     below: running(goal) ? button('pause', 'Pause')
       : goal.state === 'paused' ? `${button('close', 'End')}${button('resume', 'Go on', 'primary')}`
       : `<div class="goal-line"><input name="goal-change" maxlength="2000" autocomplete="off" aria-label="What should change?" placeholder="What should change?">${button('change', 'Send')}</div>${asking ? button('approve', 'Looks right', 'primary') : button('close', 'End')}` };
 }
 
 /** The dialog for this goal: a title, what it shows, and the controls below. */
-export const goalView = (goal, provider, asked) => goal.state === 'asking' ? asks(goal, asked) : goal.state === 'draft' ? agrees(goal) : settingUp(goal) ? waits(goal) : proof(goal, provider);
+export const goalView = (goal, provider, asked, unfolded = new Set()) => goal.state === 'asking' ? asks(goal, asked) : goal.state === 'draft' ? agrees(goal) : settingUp(goal) ? waits(goal) : proof(goal, provider, unfolded);

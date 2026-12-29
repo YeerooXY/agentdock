@@ -236,6 +236,12 @@ class _GoalPageState extends State<GoalPage> {
           const SizedBox(height: 10),
           if (point.note.isNotEmpty) ...[SelectableText(point.note), const SizedBox(height: 6)],
           Text(point.how, style: const TextStyle(color: muted)),
+          if (point.wrote.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text('Notes of the agent', style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 4),
+            SelectableText(point.wrote),
+          ],
           if (point.pictures.isNotEmpty) ...[
             const SizedBox(height: 14),
             GoalPictures(client: widget.client, point: point, height: MediaQuery.sizeOf(context).height * .6),

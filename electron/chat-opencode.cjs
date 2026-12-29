@@ -9,11 +9,11 @@ const MOST = 2000, THOUGHT = 8000;
 // What OpenCode adds to a message in the person's name is marked as synthetic.
 const WRITTEN = "json_extract(p.data, '$.type') = 'text' AND json_extract(p.data, '$.synthetic') IS NOT 1";
 // The rows are chosen by their keys alone, as a step can hold a long output.
-const PARTS = `WITH chosen AS (SELECT p.id FROM part p JOIN message m ON m.id = p.message_id WHERE p.session_id = ? AND max(p.time_updated, m.time_updated) >= ? ORDER BY p.message_id DESC, p.id DESC LIMIT ?)
+const PARTS = `WITH chosen AS (SELECT p.id FROM part p JOIN message m ON m.id = p.message_id WHERE p.session_id IN (SELECT value FROM json_each(?)) AND max(p.time_updated, m.time_updated) >= ? ORDER BY p.message_id DESC, p.id DESC LIMIT ?)
   SELECT p.id, p.message_id AS message, p.time_updated AS at, p.data, m.time_updated AS told, m.data AS info,
   CASE WHEN json_extract(m.data, '$.role') = 'user' THEN (SELECT count(*) FROM part f WHERE f.message_id = m.id AND json_extract(f.data, '$.mime') LIKE 'image/%') END AS images
   FROM chosen JOIN part p ON p.id = chosen.id JOIN message m ON m.id = p.message_id`;
-const FAILURES = "SELECT id AS message, '~' AS id, time_updated AS told, data AS info FROM message WHERE session_id = ? AND time_updated >= ? AND json_extract(data, '$.error') IS NOT NULL ORDER BY id DESC LIMIT ?";
+const FAILURES = "SELECT id AS message, '~' AS id, time_updated AS told, data AS info FROM message WHERE session_id IN (SELECT value FROM json_each(?)) AND time_updated >= ? AND json_extract(data, '$.error') IS NOT NULL ORDER BY id DESC LIMIT ?";
 const FIRST = `SELECT json_extract(p.data, '$.text') AS text FROM part p JOIN message m ON m.id = p.message_id WHERE p.session_id = ? AND json_extract(m.data, '$.role') = 'user' AND ${WRITTEN} ORDER BY p.message_id, p.id LIMIT 1`;
 
 const edits = list => ({ old_string: list.map(x => x?.oldString ?? '').join('\n'), new_string: list.map(x => x?.newString ?? '').join('\n') });
@@ -81,15 +81,16 @@ function open(home) {
   if (!fs.existsSync(file)) return null;
   return { file, database: new (require('node:sqlite').DatabaseSync)(file, { readOnly: true }) };
 }
-/** Adds what the chat gained since the last read. False when a part of it is gone, so that it has to be read again. */
-function readOpenCode(log, chat, home) {
+/** Adds what the chats gained since the last read. Several belong to one piece of work, the oldest first. False when a part
+ *  is gone, so that they have to be read again. */
+function readOpenCode(log, list, home) {
   const found = open(home);
   if (!found) return true;
   try {
-    const { database, file } = found, since = log.offset, limit = log.file ? -1 : Math.min(MOST, log.keep * 2);
-    const { count } = database.prepare('SELECT count(*) AS count FROM part WHERE session_id = ?').get(chat);
+    const { database, file } = found, since = log.offset, limit = log.file ? -1 : Math.min(MOST, log.keep * 2), chats = JSON.stringify(list);
+    const { count } = database.prepare('SELECT count(*) AS count FROM part WHERE session_id IN (SELECT value FROM json_each(?))').get(chats);
     if (count < log.parts) return false;
-    const rows = [...database.prepare(PARTS).all(chat, since, limit), ...database.prepare(FAILURES).all(chat, since, limit)];
+    const rows = [...database.prepare(PARTS).all(chats, since, limit), ...database.prepare(FAILURES).all(chats, since, limit)];
     rows.sort((a, b) => a.message < b.message || a.message === b.message && a.id < b.id ? -1 : 1);
     if (!log.file) log.cut = count > limit;
     log.file = file; log.parts = count;

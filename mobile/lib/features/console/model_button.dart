@@ -28,7 +28,23 @@ class ModelButton extends StatelessWidget {
     required this.model,
     required this.effort,
     required this.onPressed,
+    this.split = false,
+    this.showsModel = true,
+    this.open = false,
+    this.onEffort,
+    this.effortNode,
   });
+
+  /// The effort is a button of its own, because the open chat can change it.
+  final bool split;
+
+  /// Without it only the effort can be changed, and stands alone.
+  final bool showsModel;
+
+  /// What [onEffort] shows is open.
+  final bool open;
+  final VoidCallback? onEffort;
+  final FocusNode? effortNode;
 
   /// Null while no model is known.
   final String? model;
@@ -38,6 +54,7 @@ class ModelButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     followTheme(context);
+    if (split) return _Halves(this);
     final level = effort, name = model ?? 'Choose model';
     return Opacity(
       opacity: onPressed == null ? .5 : 1,
@@ -68,10 +85,9 @@ class ModelButton extends StatelessWidget {
           return EffortMotion(
             level: level,
             builder: (context, turn) => GlowTap(
+              key: const ValueKey('composer-model'),
               radius: DockRadius.control,
-              glow: level == null
-                  ? null
-                  : effortColor(level, .2).withValues(alpha: .28),
+              glow: _glow(level),
               ground: CustomPaint(painter: _Frame(level, turn, blue)),
               onTap: onPressed,
               child: Semantics(
@@ -128,6 +144,153 @@ class ModelButton extends StatelessWidget {
       ),
     );
   }
+}
+
+Color? _glow(String? level) =>
+    level == null ? null : effortColor(level, .2).withValues(alpha: .28);
+
+/// The model on the left and its effort on the right, in one frame.
+class _Halves extends StatelessWidget {
+  const _Halves(this.button);
+  final ModelButton button;
+
+  @override
+  Widget build(BuildContext context) {
+    final level = button.effort, name = button.model ?? 'Choose model';
+    final word = level == null ? 'Default' : effortLabel(level);
+    return Opacity(
+      opacity: button.onPressed == null ? .5 : 1,
+      child: LayoutBuilder(
+        builder: (context, room) {
+          // A little smaller is better than cut. Then the word goes, and the
+          // sign and the frame still show the effort.
+          const least = .88;
+          final edges = 9 + 12 + (button.showsModel ? 12 + 9 + 1 : 3);
+          final letters =
+              (button.showsModel ? textWidth(context, name, _name) : 0) +
+              _sign +
+              textWidth(context, word, _word);
+          final size = (room.maxWidth - edges - 5) / letters;
+          final full = size >= least, scale = full && size < 1 ? size : 1.0;
+          TextStyle sized(TextStyle style) =>
+              style.copyWith(fontSize: style.fontSize! * scale);
+          return EffortMotion(
+            level: level,
+            builder: (context, turn) => DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(DockRadius.control),
+                boxShadow: [
+                  if (_glow(level) case final glow?)
+                    BoxShadow(color: glow, blurRadius: 24),
+                ],
+              ),
+              child: CustomPaint(
+                painter: _Frame(level, turn, blue),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (button.showsModel) ...[
+                      Flexible(
+                        child: _half(
+                          const ValueKey('composer-model'),
+                          onTap: button.onPressed,
+                          label: button.model == null ? name : 'Model, $name',
+                          padding: const EdgeInsets.only(left: 12, right: 9),
+                          child: Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: sized(_name),
+                          ),
+                        ),
+                      ),
+                      // Its place stays, so that nothing moves.
+                      Container(
+                        width: 1,
+                        height: 22,
+                        color: button.open
+                            ? null
+                            : effortColor(level, .2).withValues(alpha: .4),
+                      ),
+                    ],
+                    _half(
+                      const ValueKey('composer-effort'),
+                      onTap: button.onEffort,
+                      node: button.effortNode,
+                      open: button.open,
+                      label: 'Effort, $word',
+                      padding: EdgeInsets.only(
+                        left: button.showsModel ? 9 : 12,
+                        right: 12,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (level != null)
+                            EffortSign(level, size: _sign * scale, turn: turn)
+                          else
+                            Icon(
+                              Icons.tune,
+                              size: _sign * scale,
+                              color: effortColor(null),
+                            ),
+                          if (full) ...[
+                            const SizedBox(width: 5),
+                            if (level != null)
+                              EffortWord(level, style: sized(_word), turn: turn)
+                            else
+                              Text(
+                                word,
+                                maxLines: 1,
+                                style: sized(_word)
+                                    .copyWith(color: effortColor(null)),
+                              ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _half(
+    Key key, {
+    required VoidCallback? onTap,
+    required String label,
+    required EdgeInsets padding,
+    required Widget child,
+    FocusNode? node,
+    bool? open,
+  }) => GlowTap(
+    key: key,
+    radius: DockRadius.control,
+    focusNode: node,
+    onTap: onTap,
+    ground: open == true
+        ? ColoredBox(
+            color: effortColor(button.effort, .2).withValues(alpha: .18),
+          )
+        : null,
+    child: Semantics(
+      label: label,
+      expanded: open,
+      excludeSemantics: true,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        child: Padding(
+          padding: padding,
+          child: Center(widthFactor: 1, heightFactor: 1, child: child),
+        ),
+      ),
+    ),
+  );
 }
 
 /// Makes the content smaller where it is a little too wide.

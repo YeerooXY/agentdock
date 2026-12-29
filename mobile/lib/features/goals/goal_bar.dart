@@ -52,7 +52,7 @@ class GoalBar extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      goal.headline(context),
+                      goal.barLine(context),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.w600, height: 1.25),

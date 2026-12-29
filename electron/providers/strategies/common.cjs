@@ -39,6 +39,20 @@ const commonRuntime = Object.freeze({
   asksPerChat: () => false,
   // The model that the screen of a running console names, as one of the listed models, or null.
   currentModel: () => null,
+  // How the open chat changes its effort without a restart, for ConsoleEffort in console-effort.cjs, or null:
+  //   shown(screen)     the level that the screen names now, or null
+  //   up, down          the keys that change it by one, up to `keysEnd` when they stop below the highest
+  //   next              the key that goes through all levels of the model and starts again
+  //   command(level)    what sets it from the message box
+  //   slider            the program's own list from the message box: its keys, `at(screen)` for the level it stands at,
+  //                     `forChat(screen)` whether it can keep one for this chat alone, `keep(screen, level)` for the key
+  //                     that does it, and `took(screen, level)` for its answer
+  //   last              the highest level that works without the program's own list
+  //   logsLater         its log names a new level only with the next message
+  //   idle              only while the agent rests
+  //   listed            the levels are read when a phone opens the chat, before the person asks for them
+  //   models(session)   the list of the running program, where the account has none. Its screen names the model in use
+  effort: null,
   // The group of models whose allowance a console uses, for an account that has several, or null.
   limitGroup: () => null,
   // What only the screen or the program's own log says once a turn is over, as { model, limit }.

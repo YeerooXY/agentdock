@@ -12,7 +12,10 @@ const swipe = (...places) => execFileSync(process.env.PADDOCK_ADB || 'adb', ['-s
 
 (async () => {
   const phone = emulator(path.join(__dirname, '../artifacts/phone-models')), { profile, repo, remove } = testProfile('phone-models', { consoleDefaults: { provider: 'claude', name: 'Baker' } });
-  const asked = [], server = await modelServer(({ asked: { model, output_config: output } }) => { asked.push([model, output?.effort]); return 'Fine.'; });
+  const asked = [], server = await modelServer(async ({ text, results, asked: { model, output_config: output } }) => {
+    asked.push([model, output?.effort]); if (!text.includes('LONGWORK') || results >= 12) return 'Fine.';
+    await wait(1500); return { tool: 'Read', input: { file_path: path.join(repo, 'main.py'), offset: 1, limit: results + 1 } };
+  });
   let app;
   try {
     const accountId = testAccount(new AccountProfiles(profile), 'claude', 'Baker', server.url, repo);
@@ -37,5 +40,19 @@ const swipe = (...places) => execFileSync(process.env.PADDOCK_ADB || 'adb', ['-s
     await say('and now'); console.log(`After the change it was asked for ${asked.at(-1)}. The button says "${button.label}".`);
     assert.match(asked.at(-1)[0], /sonnet/);
     console.log('PASS the effort can be slid, another version is used by the next message, and the box shows both');
+
+    // The other half of the button changes the effort in the open chat: at rest to the weakest level, while it works to the strongest.
+    const session = async () => (await call('state')).sessions.find(item => item.id === id), scale = /, Effort$/;
+    const slide = async (end, level, note) => {
+      // The card closes by itself a moment after the change.
+      if (!phone.shows(scale)) await phone.tap(/^Effort, /, 40);
+      if (note) { await phone.see(note); phone.picture('note'); } const { x, y } = await phone.see(scale); await wait(500); swipe(x, y - 20, end, y - 20, 500); await phone.see(new RegExp(`^Effort, ${level}$`));
+      for (let i = 0; i < 40 && (await session()).effort !== level.toLowerCase(); i++) await wait(250); assert.equal((await session()).effort, level.toLowerCase());
+    };
+    const { launchId } = await session(); await slide(30, 'Low'); phone.picture('open-chat'); await say('hello again'); assert.equal(asked.at(-1)[1], 'low');
+    await say('LONGWORK please'); await slide(1060, 'Max', /^Counts from your next message\.$/); phone.picture('while-it-works'); assert.equal((await session()).state, 'active', 'its work goes on');
+    for (let i = 0; i < 80 && (await session()).state !== 'ready'; i++) await wait(500); await say('and then'); assert.equal(asked.at(-1)[1], 'max'); assert.equal((await session()).launchId, launchId, 'it is the same chat');
+    assert.ok(!phone.shows(/effort level|\/effort|Cancelled/), 'the chat shows no commands'); phone.picture('no-commands');
+    console.log('PASS the open chat changes its effort at rest and while it works, and the next message has it');
   } catch (problem) { phone.picture('failed'); throw problem; } finally { await app?.close().catch(() => {}); server.close(); await wait(1000); remove(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

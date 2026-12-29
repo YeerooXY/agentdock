@@ -28,7 +28,7 @@ function phoneSession(item) {
     cols: item.cols ?? null, rows: item.rows ?? null, consoleKey: item.consoleKey || null, projectId: item.projectId || null,
     remote: item.remote ? pick(item.remote, ['hostId', 'name', 'label', 'host', 'folder', 'tmux']) : null,
     updatedAt: item.updatedAt ?? null, providerSessionId: item.providerSessionId || null,
-    model: item.modelId || item.model || null, modelName: item.model || null, effort: item.effort || null, settingsAt: item.settingsAt || null,
+    model: item.modelId || item.model || null, modelName: item.model || null, effort: item.effort || null, efforts: item.efforts || [], settingsAt: item.settingsAt || null,
     requestedSettings: item.requestedSettings && typeof item.requestedSettings === 'object' ? pick(item.requestedSettings, ['model', 'resolvedModel', 'effort', 'at', 'status']) : null,
     launchId: item.launchId || null, accountId: item.accountId || null, accountLabel: item.accountLabel || null, switchMethod: item.switchMethod || 'none',
     switchTargets: (item.switchTargets || []).map(target => pick(target, ['id', 'label', 'ready'])),

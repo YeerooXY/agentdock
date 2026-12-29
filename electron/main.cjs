@@ -38,7 +38,7 @@ const { registryFromRouting } = require('./worker-registry.cjs');
 const { Turns } = require('./turns.cjs');
 const { MobileCompanion } = require('./mobile.cjs');
 const { DockNotifications } = require('./notifications.cjs');
-const { showWindow, windowPlacement } = require('./window-visibility.cjs');
+const { hideWindow, showWindow } = require('./window-visibility.cjs');
 const { completionNotice } = require('./completion-notice.cjs');
 const { limitNotice } = require('./providers/strategies/antigravity-limits.cjs');
 const { WorkPower } = require('./power.cjs');
@@ -142,7 +142,7 @@ async function startupStep(name, fn, options = {}) {
   return result;
 }
 function restart(safe, immediate = false) {
-  const args = process.argv.slice(1).filter(arg => arg !== '--safe-mode' && !isStudyLaunch(arg) && !arg.startsWith('--study-data-dir='));
+  const args = process.argv.slice(1).filter(arg => !['--safe-mode', '--in-tray'].includes(arg) && !isStudyLaunch(arg) && !arg.startsWith('--study-data-dir='));
   if (safe) args.push('--safe-mode');
   app.relaunch({ args }); quitting = true;
   if (immediate) app.exit(1); else app.quit();
@@ -281,8 +281,7 @@ function hideToTray() {
   if (!tray) { window.minimize(); return; }
   if (trayHidden) return;
   ++modeSequence; modeTarget = null; modeTask = null; transitioning = false; windowDrag = null;
-  hiddenPlacement = windowPlacement(window, windowMaximized);
-  trayHidden = true; window.hide(); window.setSkipTaskbar(true); publish();
+  trayHidden = true; hiddenPlacement = hideWindow(window, windowMaximized); publish();
 }
 function dragWindow(action, point) {
   if (!['start', 'move', 'end'].includes(action)) throw new Error('Invalid window action.');
@@ -810,7 +809,8 @@ app.whenReady().then(() => guardStartup(async () => {
   const finishWindow = async () => {
     if (!readyShown || !startupComplete || crashing || windowReady) return;
     try {
-      await setMode('dashboard');
+      // The restart script asks for this while a game or a film fills the screen.
+      if (process.argv.includes('--in-tray')) { trayHidden = true; hiddenPlacement = hideWindow(window); } else await setMode('dashboard');
       crash.ready(); windowReady = true;
       setImmediate(() => {
         startConsoleRestore();
@@ -836,6 +836,7 @@ app.whenReady().then(() => guardStartup(async () => {
       tray.on('click', revealWindow); tray.on('double-click', revealWindow);
       tray.on('balloon-click', () => notifications?.balloonClick?.());
     }, { optional: true, skipInSafeMode: false });
+    if (trayHidden && !tray) revealWindow();
     void startupStep('Keyboard shortcuts', () => {
       shortcutAvailable = !testMode && globalShortcut.register('CommandOrControl+Alt+Space', () => trayHidden ? revealWindow() : hideToTray());
       for (let i = 1; !testMode && i <= 9; i++) globalShortcut.register(`CommandOrControl+Alt+${i}`, () => {

@@ -7,6 +7,13 @@ function windowPlacement(window, minimizedMaximized) {
   return { bounds: minimized || maximized ? window.getNormalBounds() : window.getBounds(), maximized };
 }
 
+/** Returns the placement that showWindow needs to bring the window back. */
+function hideWindow(window, minimizedMaximized) {
+  const placement = windowPlacement(window, minimizedMaximized);
+  window.hide(); window.setSkipTaskbar(true);
+  return placement;
+}
+
 function showWindow(window, hiddenPlacement, minimizedMaximized) {
   const minimized = window.isMinimized();
   const placement = hiddenPlacement || (minimized ? windowPlacement(window, minimizedMaximized) : null);
@@ -25,4 +32,4 @@ function showWindow(window, hiddenPlacement, minimizedMaximized) {
   window.focus();
 }
 
-module.exports = { showWindow, windowPlacement };
+module.exports = { hideWindow, showWindow, windowPlacement };

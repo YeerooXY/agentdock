@@ -40,6 +40,8 @@ function antigravityAdapter(settings) {
       return { file };
     },
     confirmResumeIdentity,
+    // Its list belongs to a sign-in that only the person should use, so it is not read before they open it.
+    effort: { command: level => `/effort ${level}`, idle: true, shown: screen => shownModel(screen)?.effort || null },
     currentModel(screen, models) {
       const shown = shownModel(screen), found = shown && models.find(model => model.name === shown.name);
       return found ? { model: found.id, effort: found.efforts.includes(shown.effort) ? shown.effort : null } : null;

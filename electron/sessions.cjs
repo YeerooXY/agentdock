@@ -22,6 +22,7 @@ const { SessionLauncher, publicSession } = require('./session-launch.cjs');
 const { shownName } = require('./chat-title.cjs');
 const { SessionEventRuntime, limitReached } = require('./session-runtime.cjs');
 const { AccountSwitching, switchBlock } = require('./account-switching.cjs');
+const { ConsoleEffort } = require('./console-effort.cjs');
 const { sessionPolicy } = require('./providers/index.cjs');
 const { chatAvailable } = require('./mobile-chat.cjs');
 const { canKeepGoing } = require('./goal-plan.cjs');
@@ -32,6 +33,8 @@ const isPanel = item => ['code', 'web', 'review'].includes(item?.kind);
 // (up to 7 rows, and at 9) and Claude Code 2.1 (at 5) lose answers for good.
 const leastSize = item => ({ cols: 20, rows: item.provider === 'shell' ? 5 : 10 });
 const MODEL_ID = /^[a-zA-Z0-9][a-zA-Z0-9._:/\[\]@+-]{0,199}$/;
+// So many chats of one piece of work stay together.
+const EARLIER_CHATS = 50;
 const lastTypingInteraction = new WeakMap();
 // A model applied through switchSettings stays with the console across restores
 // until the provider reports a different one (an in-CLI change or a fallback).
@@ -105,6 +108,7 @@ class Sessions extends EventEmitter {
       codexScrollback: () => this.codexScrollback(), studyContext: (...args) => this.studyContext(...args), playtimeDirectory
     });
     this.accountSwitching = new AccountSwitching(this.accountSwitchingHost());
+    this.effort = new ConsoleEffort({ find: id => this.items.get(id), write: (...args) => this.write(...args), expectCommand: session => this.eventRuntime.expectCommand(session), getModels: (...args) => this.getModels(...args), isBusy: id => this.isBusy(id), changed: () => this.emit('changed') });
   }
 
   accountSwitchingHost() {
@@ -126,7 +130,7 @@ class Sessions extends EventEmitter {
 
   layoutItems() { return [...this.items.values()].filter(item => !item.hidden); }
   list() { return [...this.items.values()].filter(item => !isPanel(item)).map(item => ({
-    ...publicSession(item),
+    ...publicSession(item), ...this.effortOf(item),
     name: shownName(item),
     consoleCapabilities: consoleCapabilities(item, this.ownerConsoles, !!this.workerBridge),
     switchMethod: item.remote || item.taskId ? 'none' : settingsAdapter(item.provider).switchMethod,
@@ -139,6 +143,8 @@ class Sessions extends EventEmitter {
       switchBlock: switchBlock(item, this.isBusy(item.id))
     } : {})
   })).sort((a, b) => a.slot - b.slot); }
+  // An agent that never got a choice works with the level of its model.
+  effortOf(item) { const known = this.effort?.of(item); return known ? { efforts: known.levels, effort: item.effort || known.standard } : {}; }
   codePanels() { return [...this.items.values()].filter(item => isPanel(item) && item.alive).map(publicSession); }
   createReviewPanel(job) {
     if (this.stopping) return null;
@@ -188,6 +194,7 @@ class Sessions extends EventEmitter {
       ...(x.handoff ? { handoff: x.handoff } : {}),
       ...(selectedModel(x) ? { selection: selectedModel(x) } : {}),
       ...(x.said ? { said: true } : {}),
+      ...(x.earlierChats ? { earlierChats: x.earlierChats } : {}),
       ...(x.title ? { title: x.title } : {})
     })).sort((a, b) => a.slot - b.slot);
   }
@@ -240,6 +247,13 @@ class Sessions extends EventEmitter {
     return opened;
   }
   createOne(raw, options) { return this.launcher.createOne(raw, options); }
+  /** An empty chat in the same console, for the next part of a longer piece of work. The phone shows it below the ones before it. */
+  async newChat(id, title) {
+    const session = this.items.get(id), chat = await session?.link?.newChat(title);
+    if (!chat) return;
+    if (session.said && session.providerSessionId) session.earlierChats = [...session.earlierChats || [], session.providerSessionId].slice(-EARLIER_CHATS);
+    session.providerSessionId = chat; this.emit('changed');
+  }
   createLoginConsole(accountId, cwd) { return this.launcher.createLoginConsole(accountId, cwd); }
   createRemote(raw) { return this.launcher.createRemote(raw); }
   createSetupConsole(payload) { return this.getAccountSwitching().createSetupConsole(payload); }
@@ -262,6 +276,7 @@ class Sessions extends EventEmitter {
   captureNativeDraft(...args) { return this.getAccountSwitching().captureNativeDraft(...args); }
   awaitResumeIdentity(...args) { return this.getAccountSwitching().awaitResumeIdentity(...args); }
   confirmCodexResumeIdentity(...args) { return this.getAccountSwitching().confirmCodexResumeIdentity(...args); }
+  changeEffort(payload) { return this.effort.change(payload); }
   switchSettings(payload) { return this.getAccountSwitching().switchSettings(payload); }
   switchAccount(payload, settingsSelection) { return this.getAccountSwitching().switchAccount(payload, settingsSelection); }
 

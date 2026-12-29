@@ -72,6 +72,11 @@ class ContinuedChats {
     const screen = session.lastInputAt || session.providerSessionId ? await lastLines(session) : '';
     return screen ? this.redact(chatText({ ...about, screen })) : '';
   }
+  /** What the person and the agent wrote, in order. An answer to a question comes with the question. */
+  async said(session) {
+    const { items = [] } = await this.transcripts.whole(session) || {}, question = id => items.find(item => `${item.id}:answer` === id)?.summary;
+    return items.filter(item => ['user', 'assistant'].includes(item.kind)).map(({ id, kind, text }) => ({ kind, text: this.redact([question(id), text].filter(Boolean).join(' ')) }));
+  }
   keep(consoleKey, text) { this.texts.set(consoleKey, text); }
   forget(consoleKey) { this.texts.delete(consoleKey); }
   /** What the agent of this console reads, or an empty text when it goes on with no chat. */

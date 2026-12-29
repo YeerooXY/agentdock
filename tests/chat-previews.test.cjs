@@ -211,5 +211,6 @@ test('an open question is told apart from the message box and from work in progr
   assert.equal(menuOpen(`       the broken rows\n \u2191 7 more lines \u00b7 +4 more options\n  enter to select \u00b7 esc to cancel`), true, 'the marked answer of a question is above the screen');
   assert.equal(menuOpen(`\u25cf Notes\n \u2191 3 more lines\n  esc to interrupt`), false, 'work in a low console');
   assert.equal(menuOpen('/ E X E C / / / /\nnpm run publish\n~\n\u2500\u2500\u2500\u2500 100% \u2500\n \u2191/\u2193 to scroll \u00b7 pgup/pgdn to page\n q close'), true, 'the full request in Codex');
-  assert.deepEqual(await readScreen({ buffer: '\x1b[?2004hHel\x1b[1;4Hlo', cols: 40, rows: 5 }), { text: 'Hello', bracketedPaste: true });
+  assert.deepEqual(await readScreen({ buffer: '\x1b[?2004hHel\x1b[1;4Hlo', cols: 40, rows: 5 }), { text: 'Hello', visible: 'Hello', bracketedPaste: true });
+  const { text, visible } = await readScreen({ buffer: 'one\r\ntwo\r\nthree', cols: 40, rows: 2 }, { scrollback: 5 }); assert.deepEqual([text, visible], ['one\ntwo\nthree', 'two\nthree'], 'the rows above are not visible');
 });

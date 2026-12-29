@@ -13,6 +13,9 @@ class GlowTap extends StatefulWidget {
 
   /// Takes the focus when it appears.
   final bool autofocus;
+
+  /// Where the focus returns to it from somewhere else.
+  final FocusNode? focusNode;
   const GlowTap({
     super.key,
     required this.child,
@@ -22,6 +25,7 @@ class GlowTap extends StatefulWidget {
     this.radius = DockRadius.panel,
     this.glow,
     this.autofocus = false,
+    this.focusNode,
   });
 
   @override
@@ -30,7 +34,8 @@ class GlowTap extends StatefulWidget {
 
 class _GlowTapState extends State<GlowTap> {
   bool focused = false, hovered = false;
-  final node = FocusNode();
+  final _own = FocusNode();
+  FocusNode get node => widget.focusNode ?? _own;
 
   @override
   void initState() {
@@ -46,7 +51,7 @@ class _GlowTapState extends State<GlowTap> {
 
   @override
   void dispose() {
-    node.dispose();
+    _own.dispose();
     super.dispose();
   }
 

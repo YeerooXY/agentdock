@@ -8,6 +8,15 @@ function hasCodexFolderTrustPrompt(value) {
   return /folder\s*access/.test(text) && /trust\s*this\s*folder/.test(text);
 }
 const shownSession = screen => [...screen.matchAll(new RegExp(`^[\\s│]*Session:\\s*(${UUID_TEXT})`, 'gim'))].at(-1)?.[1].toLowerCase();
+// The line under the message box says "GPT-6.1 Sol medium · ~\\project", or "default" before a choice. Max arrives in moving letters.
+function shownModel(screen) {
+  for (const line of screen.split('\n').map(text => text.trim()).filter(Boolean).slice(-3).reverse()) {
+    if (/^M\s+A\s+X\b/.test(line)) return { effort: 'max' };
+    const [, name, effort] = /^([^›·]+?)\s(default|none|minimal|low|medium|high|xhigh|max|ultra)(?:\s+fast)?(?:\s+·|$)/.exec(line) || [];
+    if (effort) return { name, effort };
+  }
+  return null;
+}
 async function press(session, keys, waitForOutputIdle) {
   const afterSequence = session.sequence;
   session.terminal.write(keys);
@@ -44,6 +53,15 @@ function codexAdapter() {
     ...commonRuntime,
     switchMethod: 'resume', native: true, label: 'Codex',
     background: () => codexBackground,
+    // Alt with a point and a comma, for this chat only. Ultra is in the program's own list of models.
+    effort: { up: '\x1b.', down: '\x1b,', last: 'max', logsLater: true, listed: true, shown: screen => shownModel(screen)?.effort || null },
+    // Its log is only read for the main account.
+    currentModel(screen, models) {
+      // The list writes "GPT-6.1-Sol" where the line says "GPT-6.1 Sol".
+      const plain = name => String(name || '').toLowerCase().replace(/[\s-]+/g, ' ').trim();
+      const shown = shownModel(screen), found = shown?.name && models.find(model => [model.name, model.id].some(name => plain(name) === plain(shown.name)));
+      return found ? { model: found.id, effort: shown.effort === 'default' ? found.defaultEffort || null : shown.effort } : null;
+    },
     prepareEditor: ({ account }) => ({ editorRoots: account?.configDir ? [path.join(account.configDir, 'editor')] : [], tempRoot: null }),
     // `hold` reserves the console's layout cell while the startup hook runs.
     prepareTracking({ purpose, login, executable, args, account, prepareSession, hold, options }) {
@@ -109,4 +127,4 @@ function codexAdapter() {
 }
 
 
-module.exports = { codexAdapter, hasCodexFolderTrustPrompt };
+module.exports = { codexAdapter, hasCodexFolderTrustPrompt, shownModel };

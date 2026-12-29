@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show listEquals;
@@ -22,6 +23,9 @@ class EffortSlider extends StatefulWidget {
     required this.value,
     required this.none,
     required this.onChanged,
+    this.onSettled,
+    this.offersDefault = true,
+    this.autofocus = false,
   });
 
   /// Its logo stands on the knob while the agent decides.
@@ -32,6 +36,15 @@ class EffortSlider extends StatefulWidget {
   /// Stands below the empty line when the chosen model has no levels.
   final String none;
   final ValueChanged<String?>? onChanged;
+
+  /// The finger left the line, or no other key came for a moment.
+  final ValueChanged<String?>? onSettled;
+
+  /// Whether the first step leaves the choice to the agent.
+  final bool offersDefault;
+
+  /// Takes the focus when it was opened with the keyboard.
+  final bool autofocus;
 
   @override
   State<EffortSlider> createState() => _EffortSliderState();
@@ -44,12 +57,28 @@ class _EffortSliderState extends State<EffortSlider> {
   /// Where the finger holds the knob.
   double? _drag;
 
+  /// What the keys chose last.
+  Timer? _keys;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.autofocus) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          FocusManager.instance.highlightMode ==
+              FocusHighlightMode.traditional) {
+        _node.requestFocus();
+      }
+    });
+  }
+
   List<String?> get _steps {
     final levels = [...widget.levels]
       ..sort(
         (a, b) => effortLevels.indexOf(a).compareTo(effortLevels.indexOf(b)),
       );
-    return [null, ...levels];
+    return [if (widget.offersDefault) null, ...levels];
   }
 
   int get _at => math.max(0, _steps.indexOf(widget.value));
@@ -59,6 +88,7 @@ class _EffortSliderState extends State<EffortSlider> {
 
   @override
   void dispose() {
+    _keys?.cancel();
     _node.dispose();
     super.dispose();
   }
@@ -92,7 +122,14 @@ class _EffortSliderState extends State<EffortSlider> {
         ),
       );
     }
-    void move(int by) => _choose(at + by);
+    void move(int by) {
+      _choose(at + by);
+      _keys?.cancel();
+      _keys = Timer(const Duration(milliseconds: 450), () {
+        if (mounted) widget.onSettled?.call(widget.value);
+      });
+    }
+
     return Semantics(
       container: true,
       slider: true,
@@ -151,8 +188,15 @@ class _EffortSliderState extends State<EffortSlider> {
       onTapUp: widget.onChanged == null
           ? null
           : (tap) {
-              _node.requestFocus();
-              _choose(nearest(tap.localPosition.dx));
+              // A message being written keeps its keyboard.
+              final writes = primaryFocus?.context
+                  ?.findAncestorStateOfType<EditableTextState>();
+              if (writes == null) {
+                _node.requestFocus();
+              }
+              final step = nearest(tap.localPosition.dx);
+              _choose(step);
+              widget.onSettled?.call(steps[step]);
             },
       onHorizontalDragStart: widget.onChanged == null
           ? null
@@ -160,7 +204,11 @@ class _EffortSliderState extends State<EffortSlider> {
       onHorizontalDragUpdate: widget.onChanged == null
           ? null
           : (drag) => hold(drag.localPosition.dx),
-      onHorizontalDragEnd: (_) => setState(() => _drag = null),
+      onHorizontalDragEnd: (_) {
+        final step = _drag == null ? at : nearest(_drag!);
+        setState(() => _drag = null);
+        widget.onSettled?.call(steps[step]);
+      },
       onHorizontalDragCancel: () => setState(() => _drag = null),
       child: TweenAnimationBuilder<double>(
         tween: Tween(end: _drag ?? _knob / 2 + gap * at),

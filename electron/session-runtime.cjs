@@ -11,6 +11,8 @@ const { BackgroundWork } = require('./background-work.cjs');
 const NO_ANSWER = /^(?:\x1b\[[A-DIO]|\x1bO[A-D]|\x1b\[[?>\d;]*[cRn]|\x1b[\]P][^\x07\x1b]*(?:\x07|\x1b\\))+$/;
 // Every message from the phone is a paste. Claude Code keeps it, with the Enter that sends it, for after its open question.
 const PASTE = /^\x1b\[200~[\s\S]*\x1b\[201~$/;
+// How long a command of Paddock can mark the title. Measured: up to 0.4 seconds.
+const COMMAND_MS = 2000;
 
 /** Whether a used-up limit ended the last turn, and the console still has a model that counts against it. */
 const limitReached = item => !!item.stoppedBy && !(item.stoppedBy.resetsAt <= Date.now()) && item.stoppedBy.group === settingsAdapter(item.provider).limitGroup(item);
@@ -18,7 +20,7 @@ const limitReached = item => !!item.stoppedBy && !(item.stoppedBy.resetsAt <= Da
 // Owns PTY callbacks and file-based provider events. The host exposes only the
 // session maps, provider services and notifications needed by this runtime.
 class SessionEventRuntime {
-  constructor(host) { this.host = host; this.signs = new WeakMap(); this.worked = new WeakMap(); this.reports = new WeakMap(); this.pasted = new WeakSet(); this.answered = new WeakSet();
+  constructor(host) { this.host = host; this.signs = new WeakMap(); this.worked = new WeakMap(); this.reports = new WeakMap(); this.quiet = new WeakMap(); this.pasted = new WeakSet(); this.answered = new WeakSet();
     this.background = new BackgroundWork({ redact: value => host.getHub?.()?.redact?.(value) ?? value }); }
 
   bindAgent(session, { resumeId = null } = {}) {
@@ -97,12 +99,16 @@ class SessionEventRuntime {
     const title = rules && [...data.matchAll(/\x1b\][02];([^\x07\x1b]*)/g)].at(-1)?.[1];
     if (typeof title !== 'string') return;
     const state = rules.asks && title.includes(rules.asks) ? 'attention' : new RegExp(rules.works).test(title) ? 'active' : 'idle';
+    if (state === 'active' && Date.now() < this.quiet.get(session)) return;
     if (this.signs.get(session)?.state === state) return;
     this.sign(session, state);
     if (state === 'active') { delete session.request; this.answered.delete(session); if (session.lastInputAt) session.said = true; }
     // A program that only starts has nothing to report.
     if (state !== 'idle' && session.lastInputAt && session.state !== state && session.alive && this.tracked(session)) this.setState(session, state);
   }
+
+  /** Paddock types a command into a resting chat. Claude Code marks its title as working for that moment, without an end. */
+  expectCommand(session) { if (this.signs.get(session)?.state !== 'active') this.quiet.set(session, Date.now() + COMMAND_MS); }
 
   /** What the program itself showed last: that it works, waits for the person or does nothing. */
   sign(session, state) {
@@ -196,6 +202,8 @@ class SessionEventRuntime {
     let changed = false;
     if (event.providerSessionId && event.providerSessionId !== item.providerSessionId) {
       item.providerSessionId = event.providerSessionId;
+      // The person went to another chat, so what stands above this one does not belong to it.
+      delete item.earlierChats;
       delete item.model; delete item.modelId; delete item.effort; delete item.settingsAt;
       changed = true;
     }
@@ -204,7 +212,8 @@ class SessionEventRuntime {
     if (event.cleared) { delete item.said; delete item.title; }
     if (event.usage) { item.usage = event.usage; if (event.usage.total > 0) item.said = true; changed = true; }
     if (event.messageUsage) h.emit('message-usage', { session: item, messages: [event.messageUsage] });
-    if (event.model) {
+    // The person can have chosen another effort since this report.
+    if (event.model && !(event.at < item.settingsAt)) {
       item.model = event.model; item.modelId = event.modelId || event.model; item.effort = event.effort || null; item.settingsAt = event.at;
       changed = true;
     }

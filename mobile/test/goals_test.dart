@@ -45,6 +45,12 @@ final all = points({
   'p5': {'status': 'ok'},
 });
 
+/// One point after the other, as with a model on the PC: the fourth has its turn.
+final steps = [
+  for (final point in half) {...point, if (point['status'] != 'wait') 'wrote': 'src/favourites.js keeps them in one file.\nRun: npm test -- favourites'},
+];
+String task(String text) => 'Your task in this chat:\n$text\n\nIt is one part of this request:\n\n$wish\n\nHow this works:\n- Save each check as a test file.';
+
 class GoalDock extends FakeDock {
   GoalDock() {
     state['capabilities'] = ['console.chat.v2', 'console.goals'];
@@ -59,9 +65,11 @@ class GoalDock extends FakeDock {
   int cursor = 0;
 
   void show(String goalState, {String session = 'open', Map<String, dynamic> more = const {}, List<Map<String, dynamic>>? list}) {
-    (state['sessions'] as List).first['state'] = session;
+    // The PC sends a new state each time.
+    final [first as Map<String, dynamic>, ...others] = state['sessions'] as List;
     state = {
       ...state,
+      'sessions': [{...first, 'state': session}, ...others],
       'goals': goalState.isEmpty ? [] : [
         {
           'id': 'g', 'consoleKey': 'key', 'text': wish, 'state': goalState, 'minutes': 240, 'round': 4, 'questions': [], 'points': list ?? [],
@@ -80,7 +88,6 @@ class GoalDock extends FakeDock {
       return {'image': 'data:image/png;base64,${capture ? base64Encode(file.readAsBytesSync()) : _pixel}'};
     }
     if (method == 'console.chat') {
-      calls.add(method);
       return {'available': true, 'epoch': 'e${chat.length}', 'cursor': ++cursor, 'reset': true, 'items': chat};
     }
     final value = await super.request(method, payload);
@@ -270,6 +277,51 @@ void main() {
     expect(find.textContaining('True so far'), findsNothing);
   });
 
+  testWidgets('with one point at a time the bar names it, and a point has the notes of the agent', (tester) async {
+    // Tall enough for the whole chat.
+    tester.view.physicalSize = const Size(393, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final names = tester.ensureSemantics();
+    final c = GoalDock()
+      ..chat = [
+        {'id': 'u1', 'n': 1, 'kind': 'user', 'text': task('Favourites have their own page')},
+        {'id': 'a1', 'n': 2, 'kind': 'assistant', 'text': 'It is there.'},
+        {'id': 'u2', 'n': 3, 'kind': 'user', 'text': 'The time for this task is over. Save what you have now.'},
+        {'id': 'a2', 'n': 4, 'kind': 'assistant', 'text': 'Saved.'},
+        {'id': 'u3', 'n': 5, 'kind': 'user', 'text': task('It fits small phones, light and dark')},
+      ];
+    addTearDown(c.dispose);
+    c.show('working', session: 'active', list: steps, more: {'now': 'p4'});
+    await tester.pumpWidget(DockApp(client: c));
+    await wait(tester);
+    expect(find.byType(GoalTaskCard), findsNWidgets(3));
+    expect(find.text('Favourites have their own page'), findsOneWidget);
+    expect(find.text('The time for this task is over.'), findsOneWidget);
+    expect(find.text('It fits small phones, light and dark'), findsNWidgets(2), reason: 'the bar and the newest task');
+    expect(find.textContaining('one part of this request'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('3 of 6 are true')), findsOneWidget, reason: 'the short bars say it aloud');
+
+    await tester.tap(find.byKey(const ValueKey('goal-bar')));
+    await wait(tester);
+    expect(find.text('3 of 6 are true'), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('goal-row-p4')), 200, scrollable: find.byType(Scrollable).last);
+    expect(find.bySemanticsLabel(RegExp('Working on this now')), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('goal-row-p5')), 200, scrollable: find.byType(Scrollable).last);
+    await tester.tap(find.byKey(const ValueKey('goal-row-p5')));
+    await wait(tester);
+    expect(find.text('Notes of the agent'), findsOneWidget);
+    expect(find.textContaining('npm test -- favourites'), findsOneWidget);
+    names.dispose();
+
+    // While it is checked, the point is not in work.
+    await tester.tapAt(const Offset(200, 20));
+    await wait(tester);
+    c.show('checking', list: steps, more: {'now': 'p4', 'stage': 'code'});
+    await wait(tester);
+    expect(find.text('Reading the code'), findsWidgets);
+  });
+
   testWidgets('keys reach every control of the setup', (tester) async {
     final c = await open(tester);
     c.show('asking', more: questions);
@@ -337,9 +389,28 @@ void main() {
       await shot('5-page');
       c.show('yours', list: all);
       await shot('6-yours');
+      c.show('working', session: 'active', list: steps, more: {'now': 'p4'});
+      await shot('6-steps');
       final rows = find.byKey(const ValueKey('goal-row-p6'));
       await tester.scrollUntilVisible(rows, 200, scrollable: find.byType(Scrollable).last);
       await shot('7-end');
+      await tester.tap(find.byKey(const ValueKey('goal-row-p5')));
+      await shot('8-notes');
+      c.chat = [
+        {'id': 'u1', 'n': 1, 'kind': 'user', 'text': task('Favourites have their own page')},
+        {'id': 'a1', 'n': 2, 'kind': 'assistant', 'text': 'The page is there. `src/favourites.js` keeps them in one file.'},
+        {'id': 'u3', 'n': 5, 'kind': 'user', 'text': task('It fits small phones, light and dark')},
+      ];
+      await tester.tapAt(const Offset(20, 20));
+      await wait(tester);
+      await tester.tap(find.byTooltip('Back'));
+      c.show('checking', list: steps, more: {'now': 'p3'});
+      await wait(tester);
+      c.show('working', session: 'active', list: steps, more: {'now': 'p4'});
+      // The chat is read again a moment after the console changed.
+      await tester.pump(const Duration(seconds: 3));
+      await wait(tester);
+      await shot('9-tasks');
     });
   }
 }

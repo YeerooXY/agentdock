@@ -40,6 +40,19 @@ test('messages, thoughts and steps of OpenCode become a chat, and what it adds i
   assert.equal(items[0].images, 1); assert.match(items[1].detail, /I read it\.$/); assert.equal(items[2].output, 'bread'); assert.equal(items[4].detail, '- old\n+ new'); assert.equal(items[5].output, 'Not allowed');
 });
 
+test('the chats of one piece of work read as one, and a new one goes on below', async t => {
+  const f = fixture(t), next = 'ses_d3d4f0c40ffe81QIjeevZKgSZw', ask = { questions: [{ question: 'Rye or wheat?', options: [{ label: 'Rye' }, { label: 'Wheat' }] }] };
+  f.user('Bake bread'); const answer = f.message({ role: 'assistant' }); f.part(answer, tool('question', ask, { metadata: { answers: [['Rye']] } })); f.part(answer, { type: 'text', text: 'It is in the oven.' });
+  const first = await f.chat.read(f.session); f.message({ role: 'user' }, undefined, 'ses_somebody000');
+  Object.assign(f.session, { earlierChats: [CHAT], providerSessionId: next });
+  const task = f.message({ role: 'user' }, undefined, next); f.part(task, { type: 'text', text: 'Now cakes' }, undefined, next);
+  const then = await f.chat.read(f.session, { epoch: first.epoch, after: first.cursor }); assert.deepEqual([then.reset, shown(then.items)], [false, [['user', 'Now cakes']]], 'the phone keeps what it has');
+  const reply = f.message({ role: 'assistant' }, undefined, next); f.part(reply, { type: 'text', text: 'With cherries.' }, undefined, next);
+  const chats = new ContinuedChats({ redact: text => text.replace('cherries', '[hidden]'), transcripts: new ChatTranscripts({ home: f.home }) });
+  assert.deepEqual(await chats.said(f.session), [['user', 'Bake bread'], ['user', 'Rye or wheat? Rye'], ['assistant', 'It is in the oven.'], ['user', 'Now cakes'], ['assistant', 'With [hidden].']].map(([kind, text]) => ({ kind, text })));
+  assert.equal((await chats.transcripts.whole(f.session)).first, 'Bake bread'); assert.deepEqual(await chats.said({ ...f.session, providerSessionId: null }), []);
+});
+
 test('a step and a thought show as soon as they start and finish in place', async t => {
   const f = fixture(t); f.user('Go'); const answer = f.message({ role: 'assistant' });
   const think = f.part(answer, { type: 'reasoning', text: '', time: { start: 1 } }), first = await f.chat.read(f.session);

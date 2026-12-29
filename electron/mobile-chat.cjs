@@ -54,6 +54,9 @@ async function agentRecord(file, sessionId, agent) {
 const chatAvailable = session => PROVIDERS.has(session?.provider) && !session.remote && session.claudeTarget?.kind !== 'wsl'
   && (SHARED.has(session.provider) ? !['login', 'setup'].includes(session.purpose) : !!session.accountConfigDir);
 
+/** The chats in which a console went on with one piece of work, the oldest first. */
+const chatsOf = session => [...session.earlierChats || [], session.providerSessionId];
+
 class ChatTranscripts {
   constructor({ root = '', find = findTranscript, redact = value => value, home } = {}) {
     this.root = root; this.find = find; this.redact = redact; this.home = home; this.logs = new Map();
@@ -61,7 +64,7 @@ class ChatTranscripts {
   async open(session) {
     if (!session.providerSessionId) return null;
     // After an account switch the conversation goes on in the other account's folder, and after a restart in the same one.
-    const key = `${session.provider}:${session.accountConfigDir}:${session.providerSessionId}:${session.launchId}`;
+    const key = `${session.provider}:${session.accountConfigDir}:${chatsOf(session)[0]}:${session.launchId}`;
     let log = this.logs.get(session.id);
     if (!log || log.key !== key) { log = new ChatLog(key, session.cwd, session.createdAt); this.logs.set(session.id, log); }
     // One read at a time per console; a second request shares it.
@@ -74,7 +77,7 @@ class ChatTranscripts {
   /** What the permission question on the screen is about, or null when that is not certain. Several can be open: Claude
    *  Code shows the oldest, and the hook of each one names only its own call. */
   async request(session) {
-    const ask = session.asks?.open(session.ask);
+    const ask = session.link?.ask(session.ask);
     if (ask) return ask.questions ? null : { id: ask.id, title: ask.title, text: this.redact(ask.text), always: this.redact(ask.always) };
     const id = session.request, main = id && chatAvailable(session) && await this.open(session);
     if (!main) return null;
@@ -97,7 +100,7 @@ class ChatTranscripts {
   /** The question the agent is waiting on, in full, or null. A short terminal
    *  hides some of its options, so the phone cannot read them off the screen. */
   async question(session) {
-    const asked = session.asks ? session.asks.open(session.ask) : (await this.openCalls(session)).findLast(call => call.questions);
+    const asked = session.link ? session.link.ask(session.ask) : (await this.openCalls(session)).findLast(call => call.questions);
     return asked?.questions ? asked.questions.map(x => ({ ...x, question: this.redact(x.question), header: this.redact(x.header),
       options: x.options.map(y => ({ label: this.redact(y.label), description: this.redact(y.description) })) })) : null;
   }
@@ -110,7 +113,7 @@ class ChatTranscripts {
     const items = log.order.map(id => log.items.get(id)), written = list => list.find(item => item.kind === 'user')?.text;
     let first = written(items);
     if (log.cut || log.n > items.length) {
-      first = (session.provider === 'opencode' ? firstOpenCode(session.providerSessionId, this.home) : written(await this.start(log, session))) || first;
+      first = (session.provider === 'opencode' ? firstOpenCode(chatsOf(session)[0], this.home) : written(await this.start(log, session))) || first;
     }
     return { items: items.filter(item => item.n > (log.notes?.n || 0)), first: first || '', notes: log.notes?.text || '' };
   }
@@ -135,7 +138,7 @@ class ChatTranscripts {
   async load(log, session, find = () => this.find(session.accountConfigDir, session.provider, session.providerSessionId)) {
     if (session.provider === 'opencode') {
       // A busy database is read with the next request.
-      try { if (!readOpenCode(log, session.providerSessionId, this.home)) this.logs.delete(session.id); } catch {}
+      try { if (!readOpenCode(log, chatsOf(session), this.home)) this.logs.delete(session.id); } catch {}
       return;
     }
     if (!log.file) {

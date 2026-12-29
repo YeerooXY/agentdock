@@ -37,7 +37,7 @@ function savedProjectFolder(projects, projectId, cwd) {
   const same = item => { try { return canonical(fs.realpathSync.native(item.path)) === canonical(real); } catch { return false; } };
   return project.folders?.some(same) ? real : null;
 }
-function publicSession({ terminal, buffer, command, claudeTarget, switchOperation, accountConfigDir, editorRoots, asks, ...session }) { return session; }
+function publicSession({ terminal, buffer, command, claudeTarget, switchOperation, accountConfigDir, editorRoots, link, ...session }) { return session; }
 function terminalEnvironment() {
   const env = { ...process.env };
   for (const key of Object.keys(env)) {
@@ -154,11 +154,11 @@ class SessionLauncher {
       return () => { if (!stage) h.starting.delete(id); };
     };
     // For a program that Paddock listens to itself. The others write this file through agent-event.cjs.
-    const asks = {}, report = ({ state, text, chat = null, ask }) => {
+    const link = {}, report = ({ state, text, chat = null, ask }) => {
       atomicJson(path.join(h.root, 'events', `${id}.${launchId}.state.json`), { session: id, launchId, accountId: selectedAccountId, at: Date.now(), providerSessionId: chat, state, ask, summary: summarize(text) });
       h.events.scanEvents();
     };
-    const tracking = strategy.prepareTracking({ purpose, login, executable, args, account, hold, prepareSession: (...values) => h.prepareCodexSession(...values), options: { node, helper, root: h.root, session: id, launchId, cwd, env, report, asks } });
+    const tracking = strategy.prepareTracking({ purpose, login, executable, args, account, hold, prepareSession: (...values) => h.prepareCodexSession(...values), options: { node, helper, root: h.root, session: id, launchId, cwd, env, report, link } });
     const trackingWarning = typeof tracking === 'string' ? tracking : await tracking;
     if (cancelCheck?.()) { h.getHub()?.revoke(id, launchId); h.getDraftBridge()?.unregister(id, launchId); throw new Error('The console changed before the selected account could open. The original console is still available.'); }
     if (h.isStopping()) { h.getHub()?.revoke(id, launchId); h.getDraftBridge()?.unregister(id, launchId); throw new Error('Paddock is closing.'); }
@@ -171,8 +171,9 @@ class SessionLauncher {
     const consoleKey = /^[a-f0-9-]{36}$/i.test(raw.consoleKey || '') ? raw.consoleKey : id;
     const session = { id, consoleKey, projectId: raw.projectId || null, ...(cleanWorktree(raw.worktree) ? { worktree: cleanWorktree(raw.worktree) } : {}), slot, width, height, name, nameMode, cwd, provider: raw.provider, permissions, launchModel: resumeModel || model, command: raw.provider === 'custom' ? raw.command : '', accountId: selectedAccountId, accountLabel: account?.label || null, accountConfigDir: account?.configDir || null, launchId, purpose, switching: false, draftSupported: !!bridge, ...strategy.sessionFields({ install: claudeInstall, wsl: isWsl }), editorRoots, state: 'open', alive: true, ...size, createdAt: Date.now(), updatedAt: Date.now(), terminal, buffer: '', sequence: 0, usage: null, providerSessionId: resumeId };
     session.launchEffort = resumeEffort;
-    if (asks.answer) session.asks = asks;
+    if (link.answer) session.link = link;
     if (resumeId && !fresh) session.said = true;
+    if (resumeId && Array.isArray(raw.earlierChats)) session.earlierChats = raw.earlierChats.filter(id => typeof id === 'string' && strategy.isChatId(id));
     if (clean(raw.title)) session.title = clean(raw.title);
     if (raw.handoff) session.handoff = raw.handoff;
     if (raw.continues) session.continues = raw.continues;

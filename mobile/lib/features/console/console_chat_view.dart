@@ -405,6 +405,9 @@ class _ConsoleChatViewState extends State<ConsoleChatView> {
                       text: '${item['text']}',
                       goal: item['id'] == round ? goal : null,
                     ),
+                    'user' when isGoalTask(item!['text']) => GoalTaskCard(
+                      '${item['text']}',
+                    ),
                     'user' => ChatUserMessage(
                       item: {
                         ...item!,

@@ -34,6 +34,9 @@ class ComposerController extends ChangeNotifier {
   /// Keeps the message field and its keyboard when the box changes its rows.
   final field = GlobalKey();
 
+  /// Where the card for the effort stands above the message box.
+  final box = LayerLink();
+
   /// The Terminal keyboard button, which takes focus when that keyboard closes.
   final keyboardButton = FocusNode(debugLabel: 'Terminal keyboard');
   final scroll = ScrollController();

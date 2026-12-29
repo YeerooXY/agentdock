@@ -63,8 +63,8 @@ function mobileConsoleCommands(h) {
     'console.chat': (client, payload) => fromChat(client, payload, session => h.chat.read(session, { epoch: payload.epoch, after: payload.after })),
     'console.question': (client, payload) => fromChat(client, payload, async session => ({ questions: await h.chat.question(session), request: await h.chat.request(session) })),
     'console.answer': (client, payload) => fromChat(client, payload, session => {
-      if (!session.asks || !session.alive) throw new Error('Answer this question in the terminal.');
-      return session.asks.answer(payload);
+      if (!session.link || !session.alive) throw new Error('Answer this question in the terminal.');
+      return session.link.answer(payload);
     }),
     'console.skills': async (client, payload) => {
       const session = h.sessions.items.get(payload.id);
@@ -83,6 +83,12 @@ function mobileConsoleCommands(h) {
       const session = h.sessions.items.get(payload.id);
       if (client.selected !== payload.id || !session?.alive || session.launchId !== payload.launchId || session.consoleKey !== payload.consoleKey || session.accountId !== payload.accountId) throw new Error('This console changed. Reopen the model choices.');
       return h.sessions.switchSettings({ id: payload.id, launchId: payload.launchId, model: payload.model, effort: payload.effort, confirmConversationReload: payload.confirmConversationReload });
+    },
+    // Only the effort, in the open chat. A choice of another model starts the program again, see console.settings.
+    'console.effort': async (client, payload) => {
+      const session = h.sessions.items.get(payload.id);
+      if (client.selected !== payload.id || !session?.alive || session.launchId !== payload.launchId || session.consoleKey !== payload.consoleKey || session.accountId !== payload.accountId) throw new Error('This chat changed. Open it again, then choose the effort.');
+      return h.sessions.changeEffort({ id: payload.id, launchId: payload.launchId, effort: payload.effort });
     },
     'console.switch': async (client, payload) => {
       const session = h.sessions.items.get(payload.id);
@@ -117,6 +123,7 @@ function mobileConsoleCommands(h) {
       if (session && (client.selected !== payload.id || h.sessions.items.get(payload.id) !== session || session.launchId !== payload.launchId || !session.alive)) throw new Error('This console changed. Reopen the model choices.');
       h.sessions.mobileModels ||= new Map();
       h.sessions.mobileModels.set(payload.provider, new Set(models.map(x => x.id)));
+      if (session) h.sessions.effort?.keep(session, models);
       const shown = session && noteShownModel(session, await screenText(session), models);
       return { models, ...(shown ? { current: shown } : {}), livePicker: true, settingsSupported: typeof h.sessions.switchSettings === 'function', reloadsConversation: true };
     },

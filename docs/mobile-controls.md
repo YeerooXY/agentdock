@@ -64,11 +64,19 @@ Commands that end the console or sign its account out are left out. The list com
 
 ## Model and effort
 
-The message box shows the model of the chat and its effort, each level in a color of its own. Tap it, slide to an effort at the top and choose a version in the row of its model family, then **Use** with its name. **Default** at the start of the slider leaves the effort to the agent. Closing the list changes nothing. On a screen with little height, such as a phone on its side, the model is under **+ → Model and effort**.
+The message box shows the model of the chat and its effort, each level in a color of its own. On a screen with little height, such as a phone on its side, both are under **+ → Model and effort**.
 
-Models and effort levels come from the PC. The PC opens the saved conversation again with the new model and keeps the unsent draft. The agent then reads the earlier messages again, which can use extra tokens. A change waits until the agent is done and its question is answered. If it fails, the console goes on as it was.
+**Change the effort.** Tap the level, slide and let go. The chat stays open and is not read again, so this also works while the agent works. It counts from your next message, and a text you are writing stays. Claude Code, Codex, OpenCode and Antigravity can do it, for models whose levels they name. Antigravity takes it when it is done.
 
-This works for Claude Code, Codex and Antigravity. Antigravity has one signed-in account at a time, so its chats change the model but not the account. With a PC before 0.6.0-preview.72 the button opens Antigravity's own list in the terminal instead.
+- Claude Code keeps the level for this chat only. For **Max** it needs an empty message box in its terminal, and older models can ask you first.
+- Codex has **Ultra** only in the list of models.
+- OpenCode remembers the level for its model, also in new chats. **Default** leaves it to the model.
+
+This needs 0.6.0-preview.78 on the PC and the phone.
+
+**Change the model.** Tap its name and choose a version in the row of its model family, then **Use** with its name. The list has the effort as well; **Default** at the start of its slider leaves the effort to the agent. Closing the list changes nothing. The PC opens the saved conversation again with the new model and keeps the unsent draft. The agent then reads the earlier messages again, which can use extra tokens. A change waits until the agent is done and its question is answered. If it fails, the console goes on as it was.
+
+The list works for Claude Code, Codex and Antigravity. Antigravity has one signed-in account at a time, so its chats change the model but not the account. With a PC before 0.6.0-preview.72 the button opens Antigravity's own list in the terminal instead.
 
 Antigravity counts its Gemini models apart from its Claude and GPT models. The list has a card for each group with what is left of it. When the models of a chat are used up, the console says **Limit reached** and the card above the message box offers **Change model**. This needs 0.6.0-preview.76 on the PC and the phone.
 

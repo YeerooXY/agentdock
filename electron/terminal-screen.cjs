@@ -1,15 +1,24 @@
 'use strict';
-// What a console shows now, as plain lines, with the rows above it when asked. Programs repaint
-// only the characters that changed, so the raw output alone can miss letters.
-async function readScreen({ buffer = '', cols, rows } = {}, { scrollback = 0 } = {}) {
+// What a console shows now, as plain lines, with the rows above it when asked; `visible` never has those. Programs
+// repaint only the characters that changed, so the raw output alone can miss letters.
+async function readScreen({ buffer = '', cols, rows } = {}, { scrollback = 0, box = false } = {}) {
   const { Terminal } = require('@xterm/headless');
   const term = new Terminal({ allowProposedApi: true, cols: cols || 110, rows: rows || 30, scrollback });
   try {
     await new Promise(resolve => term.write(buffer, resolve));
     const shown = term.buffer.active;
-    const text = Array.from({ length: shown.baseY + term.rows }, (_, row) => shown.getLine(row)?.translateToString(true) || '').join('\n').trimEnd();
-    return { text, bracketedPaste: term.modes.bracketedPasteMode };
+    const lines = Array.from({ length: shown.baseY + term.rows }, (_, row) => shown.getLine(row)?.translateToString(true) || ''), from = row => lines.slice(row).join('\n').trimEnd();
+    return { text: from(0), visible: from(shown.baseY), bracketedPaste: term.modes.bracketedPasteMode, ...(box ? { draft: hasDraft(shown, term.rows) } : {}) };
   } finally { term.dispose(); }
+}
+/** Whether the message box has a text of the person. A hint in it is dim, and its first letter stands under the cursor. */
+function hasDraft(shown, height) {
+  const lines = Array.from({ length: height }, (_, row) => shown.getLine(shown.baseY + row)).filter(Boolean), said = lines.map(line => line.translateToString(true));
+  const start = said.findLastIndex(line => /^\s*[❯›>](\s|$)/.test(line));
+  if (start < 0) return false;
+  const end = said.findIndex((line, row) => row > start && /^\s*[─━]{8,}/.test(line));
+  return lines.slice(start, end < 0 ? start + 1 : end).some((line, row) => Array.from({ length: line.length }, (_, column) => line.getCell(column))
+    .slice(row ? 0 : said[start].search(/[❯›>]/) + 1).some(cell => cell.getChars().trim() && !cell.isDim() && !cell.isInverse()));
 }
 const screenText = async session => (await readScreen(session)).text;
 

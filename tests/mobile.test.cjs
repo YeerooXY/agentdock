@@ -981,6 +981,22 @@ test('mobile idle settings and model choices stay pinned to the selected launch 
   assert.deepEqual(f.sessions.writes, []);
 });
 
+test('the phone changes the effort only in the chat it shows, and that chat stays open', async t => {
+  const f = await fixture(t), paired = await f.pair(), c = client(f, paired.data.token);
+  await once(c.ws, 'open'); t.after(() => c.ws.terminate());
+  const source = f.sessions.items.get('console-1'); Object.assign(source, { provider: 'claude', launchId: 'launch-a', consoleKey: 'console-a', accountId: 'claude:named' });
+  const shown = [], changes = [];
+  f.sessions.effort = { show: item => shown.push(item?.id), keep() {} };
+  f.sessions.changeEffort = async payload => { changes.push(payload); return { effort: payload.effort }; };
+  const pin = { id: source.id, launchId: source.launchId, consoleKey: source.consoleKey, accountId: source.accountId, effort: 'high' };
+  await assert.rejects(c.call('console.effort', pin), /This chat changed/);
+  await c.call('subscribe', { id: source.id }); assert.deepEqual(shown, [source.id], 'its levels are read when the phone opens it');
+  assert.deepEqual(await c.call('console.effort', pin), { effort: 'high' });
+  for (const old of [{ launchId: 'stale' }, { accountId: 'claude:default' }, { consoleKey: 'another' }]) await assert.rejects(c.call('console.effort', { ...pin, ...old }), /This chat changed/);
+  source.alive = false; await assert.rejects(c.call('console.effort', pin), /This chat changed/);
+  assert.deepEqual(changes, [{ id: source.id, launchId: 'launch-a', effort: 'high' }]);
+});
+
 test('the model list says which limit of the account each model uses', async t => {
   const f = await fixture(t), paired = await f.pair(), c = client(f, paired.data.token);
   await once(c.ws, 'open'); t.after(() => c.ws.terminate());

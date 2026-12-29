@@ -9,9 +9,16 @@ Install the new version on the PC and on the phone.
 - **Keep PC awake while agents work** covers such work too.
 - Claude Code and Codex on this PC tell Paddock about it. Other agents do not.
 
+## Effort in the open chat
+
+- On the phone, tap the level beside the model, slide and let go. The chat stays open, also while the agent works, and the next message has the new level.
+- For Claude Code, Codex, OpenCode and Antigravity. Until now every change started the agent again and it read the whole chat once more.
+- The name of the model still opens the list with all models. When you change only the effort there, it applies at once too.
+
 ## Keep going with a model on your PC
 
 - **Keep going until finished** also works in OpenCode consoles, with a model that runs on your own PC as well. The same model then checks the work as the second agent. That needs no account and costs nothing.
+- **One point at a time.** Such a model gets a new chat for each point of the list, with a share of the time and the notes of the chats before. The bar names the point in work. Point by point it keeps its aim, and its server no longer reads one long chat again after every check.
 - OpenCode consoles now show Working, Ready and Needs you, and tell you when they are done or ask something.
 
 ## OpenCode as a chat
@@ -24,6 +31,8 @@ Install the new version on the PC and on the phone.
 ## Fixed
 
 - On the PC the endless loop of **Keep going** is in the header of its consoles. It was missing since preview 74, so the work could only be started on the phone.
+- At the end of the time you set, **Keep going** lets the agent come to an end within ten minutes and checks once more how far it is. Until now it said Paused while the agent went on.
+- A pause no longer uses up the time of **Keep going**. Until now a run of four hours could have only one left after a long pause.
 - The bar of **Keep going** on the PC follows the work. It stayed on an old step until something else in the window changed.
 - Commands of Claude Code end with their console. They went on unseen after a console was ended, an account was switched or Paddock was closed.
 

@@ -26,18 +26,26 @@ enum GoalCheck {
 
 /// One thing that has to be true at the end.
 class GoalPoint {
-  GoalPoint(Map value)
+  GoalPoint(Map value, {bool now = false})
     : id = '${value['id']}',
       text = '${value['text'] ?? ''}',
       check = GoalCheck.of(value['check']),
       command = '${value['command'] ?? ''}',
       status = '${value['status'] ?? 'wait'}',
       note = '${value['note'] ?? ''}',
+      wrote = '${value['wrote'] ?? ''}',
+      isNow = now && value['status'] != 'ok',
       pictures = [
         for (final item in (value['pictures'] as List? ?? []).whereType<Map>())
           (id: '${item['id']}', ratio: (item['ratio'] as num?)?.toDouble() ?? .46),
       ];
   final String id, text, command, status, note;
+
+  /// What the agent left for the chats after this one.
+  final String wrote;
+
+  /// With one point at a time: the agent has this one now.
+  final bool isNow;
   final GoalCheck check;
   final List<({String id, double ratio})> pictures;
 
@@ -68,7 +76,7 @@ class Goal {
         for (final item in (value['questions'] as List? ?? []).whereType<Map>())
           (question: '${item['question']}', options: [for (final option in item['options'] as List? ?? []) '$option']),
       ],
-      points = [for (final item in (value['points'] as List? ?? []).whereType<Map>()) GoalPoint(item)];
+      points = [for (final item in (value['points'] as List? ?? []).whereType<Map>()) GoalPoint(item, now: item['id'] == value['now'])];
 
   final String id, consoleKey, text, state, reason, stage, startCommand;
   final int round, minutes;
@@ -103,8 +111,15 @@ class Goal {
     'paused' => reason.isEmpty ? 'Paused' : reason,
     'yours' => 'Ready for you to look at',
     'done' => 'Finished',
-    _ => trueCount == 0 ? 'Working on it' : '$trueCount of ${points.length} are true',
+    _ => trueCount == 0 ? 'Working on it' : count,
   };
+
+  String get count => '$trueCount of ${points.length} are true';
+
+  /// The same for the bar above the chat, where nothing else says which point
+  /// it is.
+  String barLine(BuildContext context) =>
+      (state == 'working' ? points.where((point) => point.isNow).firstOrNull?.text : null) ?? headline(context);
 
   static Goal? ofConsole(DockClient client, Object? consoleKey) {
     for (final value in (client.state['goals'] as List? ?? []).whereType<Map>()) {

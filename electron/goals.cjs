@@ -12,18 +12,19 @@ const { settingsAdapter } = require('./provider-settings.cjs');
 const { screenText, menuOpen } = require('./terminal-screen.cjs');
 const { GoalHelper } = require('./goal-helper.cjs');
 const { checkGoal } = require('./goal-check.cjs');
+const { GoalSteps, oneByOne, nextPoint } = require('./goal-steps.cjs');
 const plan = require('./goal-plan.cjs');
 
-const MINUTES = [30, 60, 120, 240, 480, 720], KEEP = 30, STALE_ROUNDS = 3, SETTLE_MS = 5000, RETRY_MS = [60_000, 300_000, 900_000];
+const MINUTES = [30, 60, 120, 240, 480, 720], KEEP = 30, STALE_ROUNDS = 3, SETTLE_MS = 5000, WRAP_UP_MS = 10 * 60_000, RETRY_MS = [60_000, 300_000, 900_000];
 const RUNS = new Set(['working', 'checking', 'waiting']), HELPING = new Set(['planning', 'checking']), OVER = new Set(['done', 'stopped']);
 const hours = minutes => minutes < 60 ? `${minutes} minutes` : minutes === 60 ? 'One hour' : `${minutes / 60} hours`;
 
 class Goals extends EventEmitter {
-  constructor(root, { getSessions, getLoop, results, alerts, chat = async () => '', helper = new GoalHelper({ getLoop }), check = checkGoal, pause, busy = () => false, now = Date.now, settleMs = SETTLE_MS } = {}) {
+  constructor(root, { getSessions, getLoop, results, alerts, chat = async () => '', said, helper = new GoalHelper({ getLoop }), check = checkGoal, pause, busy = () => false, now = Date.now, settleMs = SETTLE_MS } = {}) {
     super();
     Object.assign(this, { file: path.join(root, 'goals.json'), getSessions, getLoop, results, alerts, chat, helper, check, pause, busy, now, settleMs });
     // What only this run of Paddock knows: running checks, timers and whether the agent was seen at work.
-    this.live = new Map();
+    this.live = new Map(); this.steps = new GoalSteps(this, { said });
     const saved = readJson(this.file, [], { recoverCorrupt: true });
     this.items = (Array.isArray(saved) ? saved : []).filter(goal => goal?.id && goal.consoleKey && Array.isArray(goal.points)).map(goal =>
       RUNS.has(goal.state) ? { ...goal, state: 'paused', reason: 'Paddock was closed.', stage: '', waitUntil: null } : goal.state === 'planning' ? { ...goal, state: 'failed', reason: 'Paddock was closed.' } : goal);
@@ -36,7 +37,7 @@ class Goals extends EventEmitter {
   /** Whether this console can keep going: a local agent that says when it has stopped. */
   list() {
     const open = new Set([...(this.getSessions?.()?.items.values() || [])].filter(item => !item.dismissed).map(item => item.consoleKey || item.id));
-    return this.items.filter(goal => open.has(goal.consoleKey)).map(({ cwd, projectId, base, fails, added, ...goal }) => goal);
+    return this.items.filter(goal => open.has(goal.consoleKey)).map(({ cwd, projectId, base, fails, added, steps, leaveAt, pausedAt, said, points, ...goal }) => ({ ...goal, points: points.map(({ turn, broke, wish, ...point }) => point) }));
   }
   /** The agent stopped, but the work goes on, so its own "is ready" would be wrong. */
   holds(session) { return session.state === 'ready' && this.items.some(goal => goal.consoleKey === (session.consoleKey || session.id) && RUNS.has(goal.state)); }
@@ -52,7 +53,7 @@ class Goals extends EventEmitter {
     const consoleKey = session.consoleKey || session.id, before = this.items.find(goal => goal.consoleKey === consoleKey);
     if (before && RUNS.has(before.state)) throw new Error('This console is already working on something. Stop that first.');
     if (before) this.drop(before);
-    const goal = { id: randomUUID(), consoleKey, projectId: session.projectId || null, cwd: session.cwd, text: words, state: 'planning', reason: '', at: this.now(), minutes: 240, round: 0, points: [], questions: [], app: null, helper: null, stage: '', startedAt: null, stopAt: null, waitUntil: null };
+    const goal = { id: randomUUID(), consoleKey, projectId: session.projectId || null, cwd: session.cwd, text: words, state: 'planning', reason: '', at: this.now(), minutes: 240, round: 0, points: [], questions: [], app: null, helper: null, stage: '', startedAt: null, stopAt: null, waitUntil: null, ...(oneByOne(session) ? { steps: true, now: null } : {}) };
     this.items = [goal, ...this.items]; for (const old of this.items.slice(KEEP)) this.drop(old);
     this.save();
     void this.plan(goal);
@@ -63,7 +64,7 @@ class Goals extends EventEmitter {
     try {
       const answers = goal.questions.length ? goal.questions : null;
       const chat = answers || !session ? '' : String(await this.chat(session, agents.get(session.provider)?.name || 'the agent').catch(() => '')).slice(-12_000);
-      const { value, by } = await this.helper.ask(goal, session || {}, plan.planPrompt({ request: goal.text, chat, answers }), { signal, read: raw => plan.parsePlan(raw, { questions: !answers }) });
+      const { value, by } = await this.helper.ask(goal, session || {}, plan.planPrompt({ request: goal.text, chat, answers, steps: goal.steps }), { signal, read: raw => plan.parsePlan(raw, { questions: !answers }) });
       if (signal.aborted) return;
       if (value.questions) this.update(goal, { state: 'asking', questions: value.questions, helper: by });
       else this.update(goal, { state: 'draft', app: value.app, points: value.points.map((point, index) => ({ id: `p${index + 1}`, ...point, status: 'wait', note: '', pictures: [] })), helper: by });
@@ -106,12 +107,12 @@ class Goals extends EventEmitter {
     const base = await Promise.resolve(this.getLoop?.()?.git?.(goal.cwd, ['rev-parse', 'HEAD'])).then(value => String(value || '').trim(), () => '');
     if (goal.state !== 'draft') return;
     this.update(goal, { state: 'working', round: 1, startedAt: this.now(), stopAt: this.now() + goal.minutes * 60_000, base, fails: 0 });
-    try { await this.say(goal, plan.firstMessage(goal)); }
+    try { await (goal.steps ? this.steps.turn(goal, nextPoint(goal), { fresh: false }) : this.say(goal, plan.firstMessage(goal))); }
     catch (error) { this.update(goal, { state: 'draft', round: 0, startedAt: null, stopAt: null }); throw error; }
     this.watchTime(goal);
   }
   async say(goal, text) {
-    const live = Object.assign(this.state(goal), { active: false, ended: false, presses: 0 });
+    const live = Object.assign(this.state(goal), { active: false, ended: false, presses: 0, cut: false });
     await sendMessage(this.getSessions(), () => this.session(goal), text, { ...(this.pause ? { pause: this.pause } : {}), then: 'then go on' });
     live.sentAt = this.session(goal)?.lastInputAt;
   }
@@ -147,6 +148,7 @@ class Goals extends EventEmitter {
       } else if (goal.state === 'working' && live.active && !live.ended) {
         if (['ready', 'error'].includes(session.state)) this.ended(goal, session.state);
         else if (session.state === 'open' && session.unsent && session.unsent === live.sentAt) void this.press(goal, session);
+        else if (session.state === 'open' && live.cut) this.ended(goal, 'ready');
         else if (session.state === 'open') this.halt(goal, 'You stopped the agent.', false);
       }
     }
@@ -164,18 +166,21 @@ class Goals extends EventEmitter {
     });
   }
   async look(goal) {
-    const signal = this.begun(goal), live = this.state(goal), session = this.session(goal); live.check = this.checking(goal);
+    const signal = this.begun(goal), live = this.state(goal), session = this.session(goal); live.check = this.checking(goal); live.stumbles = 0;
     this.update(goal, { state: 'checking', stage: '' });
     const onStage = ({ stage, by }) => { if (!signal.aborted) this.update(goal, { ...(stage ? { stage } : {}), ...(by ? { helper: by } : {}) }); };
     try {
+      if (goal.steps) await this.steps.takeNotes(goal);
       const before = new Set(goal.points.filter(point => point.status === 'ok').map(point => point.id));
-      const mine = goal.points.filter(point => point.check !== 'you'), open = mine.filter(point => point.status !== 'ok' || point.check === 'test');
+      const mine = goal.points.filter(point => point.check !== 'you'), open = goal.steps ? this.steps.toCheck(goal) : mine.filter(point => point.status !== 'ok' || point.check === 'test');
       const run = (points, missing) => this.check({ goal, points, session, helper: this.helper, signal, missing, onStage, git: (cwd, args) => this.getLoop().git(cwd, args) });
       let { results, missing } = await run(open, open.length === mine.length && !goal.added);
       if (signal.aborted) return;
       await this.keep(goal, results);
+      // With one point at a time the others wait because nobody has worked on them.
+      if (goal.steps) for (const point of open) if (point.status === 'wait') this.unsure(point);
       // Later work can break what was true before, so the end needs one look at everything.
-      if (open.length < mine.length && mine.every(point => point.status === 'ok')) {
+      if (open.length < mine.length && mine.every(point => point.status === 'ok' || point.check === 'you')) {
         ({ results, missing } = await run(mine, !goal.added));
         if (signal.aborted) return;
         await this.keep(goal, results);
@@ -193,26 +198,28 @@ class Goals extends EventEmitter {
     for (const point of goal.points) {
       const result = results.get(point.id); if (!result) continue;
       const old = point.pictures.map(picture => picture.id);
-      Object.assign(point, { status: result.ok ? 'ok' : 'bad', note: result.note, pictures: (result.pictures || []).flatMap(buffer => {
+      Object.assign(point, { broke: !result.ok && (point.status === 'ok' || point.broke === true), status: result.ok ? 'ok' : 'bad', note: result.note, pictures: (result.pictures || []).flatMap(buffer => {
         try { return [{ id: this.results.add({ buffer, ext: '.png', title: point.text, kind: 'preview', groupId: goal.id }, { project: goal.cwd, projectId: goal.projectId, consoleKey: goal.consoleKey, trusted: true }).id, ratio: this.results.ratio(buffer) || null }]; } catch { return []; }
       }) });
       if (old.length) await this.results.remove(old).catch(() => {});
     }
     this.save();
   }
+  /** What nobody could check by itself is for the person, who sees it with the rest. */
+  unsure(point) { Object.assign(point, { check: 'you', note: 'The second agent could not check this.' }); }
   next(goal, before) {
-    const mine = goal.points.filter(point => point.check !== 'you'), unsure = mine.filter(point => point.status === 'wait');
-    if (mine.every(point => point.status !== 'bad')) {
-      // What nobody could check by itself is for the person, who sees it with the rest.
-      for (const point of unsure) Object.assign(point, { check: 'you', note: 'The second agent could not check this.' });
+    const mine = goal.points.filter(point => point.check !== 'you');
+    if (mine.every(point => point.status === 'ok' || !goal.steps && point.status === 'wait')) {
+      for (const point of mine) if (point.status === 'wait') this.unsure(point);
       const yours = goal.points.some(point => point.check === 'you' && point.status !== 'ok');
-      this.quiet(goal); this.update(goal, { state: yours ? 'yours' : 'done', stage: '', endedAt: this.now() });
+      this.quiet(goal); this.update(goal, { state: yours ? 'yours' : 'done', stage: '', endedAt: this.now(), ...(goal.steps ? { now: null } : {}) });
       this.alert(goal, yours ? `${this.name(goal)} is ready for you to look at` : `${this.name(goal)} is finished`, goal.text.slice(0, 200), 'ready');
       return;
     }
     const better = goal.points.some(point => point.status === 'ok' && !before.has(point.id));
-    goal.fails = better ? 0 : (goal.fails || 0) + 1;
     if (this.now() >= goal.stopAt) return this.halt(goal, `${hours(goal.minutes)} are over.`);
+    if (goal.steps) return this.steps.next(goal, better);
+    goal.fails = better ? 0 : (goal.fails || 0) + 1;
     if (goal.fails >= STALE_ROUNDS) return this.halt(goal, `${STALE_ROUNDS} rounds in a row brought nothing new.`);
     goal.round++;
     void this.push(goal, plan.roundMessage(goal));
@@ -236,9 +243,10 @@ class Goals extends EventEmitter {
   waited(goal) {
     const live = this.state(goal), session = this.session(goal), again = session && this.limitEnds(session);
     // Waiting is no work, so it does not use up the time.
-    goal.stopAt += this.now() - live.waits.since;
+    const waited = this.now() - live.waits.since; goal.stopAt += waited; if (goal.leaveAt) goal.leaveAt += waited;
     if (again) return this.waitFor(goal, again);
-    this.watchTime(goal); void this.push(goal, plan.againMessage(goal));
+    this.watchTime(goal); if (goal.steps) this.steps.watchTime(goal);
+    void this.push(goal, plan.againMessage(goal));
   }
   /** The program ended its turn with an error, mostly a short failure of its service. */
   stumble(goal) {
@@ -247,25 +255,49 @@ class Goals extends EventEmitter {
     this.after(goal, delay, () => { if (goal.state === 'working' && live.ended && this.session(goal)?.state !== 'active') void this.push(goal, plan.againMessage(goal)); });
   }
   halt(goal, reason, tell = true) {
-    this.quiet(goal); this.update(goal, { state: 'paused', reason, stage: '', waitUntil: null });
+    // Neither a pause nor the waiting before it is work, so they do not use up the time.
+    const pausedAt = goal.state === 'waiting' ? this.state(goal).waits?.since : this.now();
+    this.quiet(goal); this.update(goal, { state: 'paused', reason, stage: '', waitUntil: null, pausedAt });
     if (tell) this.alert(goal, `${this.name(goal)} is paused`, reason, 'question');
   }
-  watchTime(goal) { const stopAt = goal.stopAt; this.after(goal, stopAt - this.now(), () => { if (goal.stopAt === stopAt && goal.state === 'working') this.halt(goal, `${hours(goal.minutes)} are over.`); }); }
+  watchTime(goal) {
+    const { stopAt } = goal, live = Object.assign(this.state(goal), { leaving: false });
+    this.after(goal, stopAt - this.now(), async () => {
+      if (goal.stopAt !== stopAt || goal.state !== 'working' || live.leaving || await this.timeUp(goal, () => goal.stopAt === stopAt)) return;
+      // A turn that has just ended is checked in a moment. Otherwise nothing works, for example at a question to the person.
+      if (!live.ended || this.session(goal)?.state === 'error') this.halt(goal, `${hours(goal.minutes)} are over.`);
+    });
+  }
+  /** The agent hears with its next step that its time is over, and Paddock stops it when it does not come to an end then.
+   *  The check afterwards says how far it came. `same` tells whether this still is the time that counts. */
+  async timeUp(goal, same) {
+    const live = this.state(goal), works = () => goal.state === 'working' && same() && this.session(goal)?.state === 'active';
+    live.leaving = true;
+    if (!works()) return false;
+    await this.say(goal, plan.timeUpMessage(goal)).catch(() => {});
+    this.after(goal, WRAP_UP_MS, () => { if (works()) { live.cut = true; this.stopTurn(this.session(goal)); } });
+    return true;
+  }
   pauseGoal({ id } = {}) {
     const goal = this.get(id); if (!RUNS.has(goal.state)) throw new Error('This is not running.');
     const session = this.session(goal), busy = session?.state === 'active';
     this.halt(goal, '', false);
-    if (busy) this.getSessions().write(session.id, '\x1b');
+    if (busy) this.stopTurn(session);
   }
+  /** OpenCode wants a second Escape before it stops, so Paddock tells it on its own address. */
+  stopTurn(session) { if (session.link) void session.link.stop(session.providerSessionId); else this.getSessions().write(session.id, '\x1b'); }
   async resume({ id } = {}) {
     const goal = this.get(id); if (goal.state !== 'paused') throw new Error('This is not paused.');
     if (!this.session(goal)) throw new Error('Open the console again first.');
-    const busy = this.session(goal).state === 'active';
-    this.update(goal, { fails: 0, stopAt: Math.max(goal.stopAt || 0, this.now() + Math.min(goal.minutes, 60) * 60_000), round: goal.round + 1 });
+    const busy = this.session(goal).state === 'active', now = this.now(), left = (goal.stopAt || 0) - (goal.pausedAt || now);
+    this.update(goal, { fails: 0, stopAt: now + Math.max(left, Math.min(goal.minutes, 60) * 60_000), pausedAt: null, round: goal.round + 1 });
     this.state(goal).stumbles = 0; this.watchTime(goal);
     // It is at work already, so its next stop is the time to check.
+    const message = goal.steps ? this.steps.again(goal) : plan.againMessage(goal);
     if (busy) { this.update(goal, { state: 'working', reason: '' }); return this.watch(); }
-    await this.push(goal, plan.againMessage(goal));
+    if (message) await this.push(goal, message);
+    else if (nextPoint(goal)) await this.steps.go(goal, nextPoint(goal));
+    else return void this.look(goal);
     if (goal.state === 'paused') throw new Error(goal.reason);
   }
   approve({ id } = {}) {
@@ -277,10 +309,12 @@ class Goals extends EventEmitter {
     const goal = this.get(id), wish = plan.text(text, 1000); if (!['yours', 'done'].includes(goal.state)) throw new Error('This is not ready yet.');
     if (!wish) throw new Error('Write what should change.');
     const last = Math.max(...goal.points.map(point => Number(point.id.slice(1)))), points = goal.points.map(point => point.check === 'you' ? { ...point, status: 'wait' } : point);
-    const added = { id: `p${last + 1}`, text: wish.slice(0, 120), check: goal.app ? 'look' : 'read', status: 'wait', note: '', pictures: [] };
-    await this.say(goal, plan.changeMessage(wish));
+    const added = { id: `p${last + 1}`, text: wish.slice(0, 120), check: goal.app ? 'look' : 'read', status: 'wait', note: '', pictures: [], ...(goal.steps ? { wish } : {}) };
+    if (!goal.steps) await this.say(goal, plan.changeMessage(wish));
     this.update(goal, { state: 'working', round: goal.round + 1, fails: 0, stopAt: this.now() + goal.minutes * 60_000, points: [...points.filter(point => point.check !== 'you'), added, ...points.filter(point => point.check === 'you')] });
-    this.watchTime(goal); this.watch();
+    this.watchTime(goal);
+    if (goal.steps) { await this.steps.go(goal, added); if (goal.state === 'paused') throw new Error(goal.reason); }
+    this.watch();
   }
   async close({ id } = {}) { const goal = this.get(id); if (RUNS.has(goal.state) && goal.state !== 'waiting') this.pauseGoal({ id }); this.drop(goal); this.save(); }
   drop(goal) {

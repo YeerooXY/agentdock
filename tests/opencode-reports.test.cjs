@@ -76,7 +76,7 @@ function consoles(t) {
     launches.push(args); tell = null;
     const program = http.createServer((request, response) => {
       assert.equal(request.headers.authorization, `Basic ${Buffer.from(`opencode:${env.OPENCODE_SERVER_PASSWORD}`).toString('base64')}`);
-      if (request.method === 'POST') { let body = ''; request.on('data', part => { body += part; }).on('end', () => { posts.push([request.url, JSON.parse(body)]); response.writeHead(request.url.includes('gone') ? 404 : 200).end('true'); }); return; }
+      if (request.method === 'POST') { let body = ''; request.on('data', part => { body += part; }).on('end', () => { posts.push([request.url, JSON.parse(body)]); response.writeHead(request.url.includes('gone') ? 404 : 200).end(request.url === '/session' ? `{"id":"ses_new0000${posts.length}"}` : 'true'); }); return; }
       response.writeHead(200, { 'Content-Type': 'text/event-stream' }); tell = event => response.write(`data: ${JSON.stringify(event)}\n\n`); tell({ type: 'server.connected', properties: {} });
     }).listen(Number(args[args.indexOf('--port') + 1]), '127.0.0.1');
     return { onData() {}, onExit(fn) { this.exit = fn; }, write() {}, kill() { program.closeAllConnections(); program.close(); this.exit({ exitCode: 0 }); } };
@@ -97,6 +97,21 @@ test('after a restart a console of OpenCode goes on with its chat', async t => {
   assert.equal(args[args.indexOf('--session') + 1], 'ses_d3dc29754ffeFqxSQD3qmjWhY3'); assert.equal(args[args.indexOf('--model') + 1], 'strata/local');
   assert.equal(item.providerSessionId, 'ses_d3dc29754ffeFqxSQD3qmjWhY3'); assert.equal(item.alive, true);
   const broken = await open().restore({ ...saved, providerSessionId: '--fork' }); assert.match(broken.restoreError, /conversation ID is invalid/); assert.equal(launches.length, 2);
+});
+
+test('a longer piece of work gets new chats in the same console, and they stay together', async t => {
+  const { root, open, posts, until, listens, tell } = consoles(t), first = open(), { id } = await first.create({ provider: 'opencode', cwd: root, model: 'strata/local' }), item = () => first.items.get(id);
+  const [one, two, three, own] = ['ses_first0000', 'ses_new00001', 'ses_new00003', 'ses_other0000']; await listens();
+  await first.newChat(id, 'Before anything was said'); assert.equal(item().providerSessionId, two); assert.equal(item().earlierChats, undefined, 'an empty chat is not kept'); posts.length = 0;
+  tell(status(one, 'busy')); await until(() => item().providerSessionId === one); tell(idle(one)); await until(() => item().state === 'ready');
+  await first.newChat(id, 'The paper has proofs');
+  assert.deepEqual(posts, [['/session', { title: 'The paper has proofs' }], ['/tui/select-session', { sessionID: two }]]); assert.deepEqual([item().providerSessionId, item().earlierChats], [two, [one]]);
+  posts.push(null); tell(status(two, 'busy')); await until(() => item().state === 'active'); tell(idle(two)); await until(() => item().state === 'ready');
+  posts.length = 2; await first.newChat(id, 'The rules'); assert.deepEqual([item().providerSessionId, item().earlierChats], [three, [one, two]]);
+  assert.equal(await item().link.stop(three), true); assert.equal(posts.at(-1)[0], `/session/${three}/abort`);
+  const [saved] = JSON.parse(JSON.stringify(first.savedConsoles())); await first.stop();
+  const next = open(), back = await next.restore({ ...saved, earlierChats: [...saved.earlierChats, '--fork', 7] }); assert.deepEqual(next.items.get(back.id).earlierChats, [one, two], 'also after a restart');
+  await listens(); tell(status(own, 'busy')); await until(() => next.items.get(back.id).providerSessionId === own); assert.equal(next.items.get(back.id).earlierChats, undefined, 'the person went to another chat');
 });
 
 test('a console of OpenCode takes its state from the reports and can keep going', async t => {
@@ -123,7 +138,7 @@ test('a question goes to the phone in full, and its answer back to OpenCode', as
   await listens(); tell(status('a', 'busy'));
   await until(() => item().state === 'active'); await assert.rejects(give({ request: 'que_1', answers: [['Red'], []] }), /already answered/);
   tell({ type: 'question.asked', properties: colours }); await until(() => item().ask === 'que_1');
-  assert.equal(phoneSession(item()).ask, 'que_1'); assert.equal('asks' in item(), false, 'the way back to OpenCode stays on the PC');
+  assert.equal(phoneSession(item()).ask, 'que_1'); assert.equal('link' in item(), false, 'the way back to OpenCode stays on the PC');
   const asked = await question(client, { id, launchId });
   assert.deepEqual(asked, { request: null, questions: [{ question: 'Red or blue?', header: 'Colour', multiple: false, typed: true, options: [{ label: 'Red', description: 'Like [hidden]' }, { label: 'Blue', description: '' }] },
     { question: 'Which rooms?', header: 'Rooms', multiple: true, typed: false, options: [{ label: 'Kitchen', description: '' }, { label: 'Hall', description: '' }] }] });
