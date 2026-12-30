@@ -24,7 +24,7 @@ class Goals extends EventEmitter {
     super();
     Object.assign(this, { file: path.join(root, 'goals.json'), getSessions, getLoop, results, alerts, chat, helper, check, pause, busy, now, settleMs });
     // What only this run of Paddock knows: running checks, timers and whether the agent was seen at work.
-    this.live = new Map(); this.steps = new GoalSteps(this, { said });
+    this.live = new Map(); this.lastCheckers = new Map(); this.steps = new GoalSteps(this, { said });
     const saved = readJson(this.file, [], { recoverCorrupt: true });
     this.items = (Array.isArray(saved) ? saved : []).filter(goal => goal?.id && goal.consoleKey && Array.isArray(goal.points)).map(goal =>
       RUNS.has(goal.state) ? { ...goal, state: 'paused', reason: 'Paddock was closed.', stage: '', waitUntil: null } : goal.state === 'planning' ? { ...goal, state: 'failed', reason: 'Paddock was closed.' } : goal);
@@ -34,10 +34,14 @@ class Goals extends EventEmitter {
   get(id) { const goal = this.items.find(item => item.id === id); if (!goal) throw new Error('This was closed already.'); return goal; }
   state(goal) { if (!this.live.has(goal.id)) this.live.set(goal.id, { timers: new Set() }); return this.live.get(goal.id); }
   session(goal) { return [...this.getSessions().items.values()].find(item => (item.consoleKey || item.id) === goal.consoleKey && item.alive && !item.dismissed) || null; }
-  /** Whether this console can keep going: a local agent that says when it has stopped. */
+  /** Who can check the work of this console. The chosen one stays in the list when its limit is used up. */
+  checkers(session, goal) {
+    const ready = this.helper.choices?.(session) || [], chosen = goal?.checkers?.find(item => item.id === goal.checker);
+    return !chosen || ready.some(item => item.id === chosen.id) ? ready : [...ready, chosen];
+  }
   list() {
     const open = new Set([...(this.getSessions?.()?.items.values() || [])].filter(item => !item.dismissed).map(item => item.consoleKey || item.id));
-    return this.items.filter(goal => open.has(goal.consoleKey)).map(({ cwd, projectId, base, fails, added, steps, leaveAt, pausedAt, said, points, ...goal }) => ({ ...goal, points: points.map(({ turn, broke, wish, ...point }) => point) }));
+    return this.items.filter(goal => open.has(goal.consoleKey)).map(({ cwd, projectId, base, fails, added, steps, leaveAt, pausedAt, said, points, ...goal }) => ({ ...goal, points: points.map(({ turn, broke, seconds, wish, ...point }) => point) }));
   }
   /** The agent stopped, but the work goes on, so its own "is ready" would be wrong. */
   holds(session) { return session.state === 'ready' && this.items.some(goal => goal.consoleKey === (session.consoleKey || session.id) && RUNS.has(goal.state)); }
@@ -53,7 +57,8 @@ class Goals extends EventEmitter {
     const consoleKey = session.consoleKey || session.id, before = this.items.find(goal => goal.consoleKey === consoleKey);
     if (before && RUNS.has(before.state)) throw new Error('This console is already working on something. Stop that first.');
     if (before) this.drop(before);
-    const goal = { id: randomUUID(), consoleKey, projectId: session.projectId || null, cwd: session.cwd, text: words, state: 'planning', reason: '', at: this.now(), minutes: 240, round: 0, points: [], questions: [], app: null, helper: null, stage: '', startedAt: null, stopAt: null, waitUntil: null, ...(oneByOne(session) ? { steps: true, now: null } : {}) };
+    const last = this.lastCheckers.get(consoleKey) || {};
+    const goal = { id: randomUUID(), consoleKey, projectId: session.projectId || null, cwd: session.cwd, text: words, state: 'planning', reason: '', at: this.now(), minutes: 240, round: 0, points: [], questions: [], app: null, helper: null, checker: last.checker || '', checkers: this.checkers(session, last), stage: '', startedAt: null, stopAt: null, waitUntil: null, ...(oneByOne(session) ? { steps: true, now: null } : {}) };
     this.items = [goal, ...this.items]; for (const old of this.items.slice(KEEP)) this.drop(old);
     this.save();
     void this.plan(goal);
@@ -71,6 +76,12 @@ class Goals extends EventEmitter {
       this.alert(goal, value.questions ? `${this.name(goal)} has a question` : `${this.name(goal)} can start`, value.questions ? value.questions[0].question : `The list for "${goal.text.slice(0, 80)}" is ready.`, 'question');
     } catch (error) { if (!signal.aborted) this.update(goal, { state: 'failed', reason: error.message }); }
     finally { this.finished(goal, signal); }
+  }
+  /** Who checks from now on. Nobody in particular means the best one that has something left of its limit. */
+  chooseChecker({ id, checker = '' } = {}) {
+    const goal = this.get(id), checkers = this.checkers(this.session(goal), goal);
+    if (checker && !checkers.some(item => item.id === checker)) { this.update(goal, { checkers }); throw new Error('This one cannot check now. Choose another one.'); }
+    this.update(goal, { checker, checkers }); this.lastCheckers.set(goal.consoleKey, { checker, checkers });
   }
   answer({ id, answers } = {}) {
     const goal = this.get(id);
@@ -90,7 +101,7 @@ class Goals extends EventEmitter {
       if (!Array.isArray(points) || !points.length || points.length > plan.MAX_POINTS) throw new Error(`Keep between one and ${plan.MAX_POINTS} points.`);
       let last = Math.max(0, ...goal.points.map(point => Number(point.id.slice(1))));
       next = points.map(raw => {
-        const words = plan.text(raw?.text, 120), known = goal.points.find(point => point.id === raw?.id);
+        const words = plan.pointText(raw?.text), known = goal.points.find(point => point.id === raw?.id);
         if (!words) throw new Error('A point needs words.');
         // Only the words change. Commands come from the list that the person has read.
         return known ? { ...known, text: words } : { id: `p${++last}`, text: words, check: goal.app ? 'try' : 'read', status: 'wait', note: '', pictures: [] };
@@ -177,8 +188,9 @@ class Goals extends EventEmitter {
       let { results, missing } = await run(open, open.length === mine.length && !goal.added);
       if (signal.aborted) return;
       await this.keep(goal, results);
-      // With one point at a time the others wait because nobody has worked on them.
-      if (goal.steps) for (const point of open) if (point.status === 'wait') this.unsure(point);
+      // With one point at a time the others wait because nobody has worked on them. After a failed test nobody has looked at this one either.
+      const looked = !open.some(point => point.check === 'test' && results.get(point.id)?.ok === false);
+      if (goal.steps && looked) for (const point of open) if (point.status === 'wait') this.unsure(point);
       // Later work can break what was true before, so the end needs one look at everything.
       if (open.length < mine.length && mine.every(point => point.status === 'ok' || point.check === 'you')) {
         ({ results, missing } = await run(mine, !goal.added));
@@ -198,15 +210,16 @@ class Goals extends EventEmitter {
     for (const point of goal.points) {
       const result = results.get(point.id); if (!result) continue;
       const old = point.pictures.map(picture => picture.id);
-      Object.assign(point, { broke: !result.ok && (point.status === 'ok' || point.broke === true), status: result.ok ? 'ok' : 'bad', note: result.note, pictures: (result.pictures || []).flatMap(buffer => {
+      Object.assign(point, { broke: result.ok === false && (point.status === 'ok' ? goal.now || true : point.broke || false), ...(result.seconds ? { seconds: result.seconds } : {}), status: result.ok ? 'ok' : result.ok === null ? 'wait' : 'bad', note: result.note, pictures: (result.pictures || []).flatMap(buffer => {
         try { return [{ id: this.results.add({ buffer, ext: '.png', title: point.text, kind: 'preview', groupId: goal.id }, { project: goal.cwd, projectId: goal.projectId, consoleKey: goal.consoleKey, trusted: true }).id, ratio: this.results.ratio(buffer) || null }]; } catch { return []; }
       }) });
       if (old.length) await this.results.remove(old).catch(() => {});
+      if (result.ok === null) this.unsure(point);
     }
     this.save();
   }
   /** What nobody could check by itself is for the person, who sees it with the rest. */
-  unsure(point) { Object.assign(point, { check: 'you', note: 'The second agent could not check this.' }); }
+  unsure(point) { Object.assign(point, { check: 'you', note: point.note || 'The second agent could not check this.' }); }
   next(goal, before) {
     const mine = goal.points.filter(point => point.check !== 'you');
     if (mine.every(point => point.status === 'ok' || !goal.steps && point.status === 'wait')) {
@@ -257,7 +270,7 @@ class Goals extends EventEmitter {
   halt(goal, reason, tell = true) {
     // Neither a pause nor the waiting before it is work, so they do not use up the time.
     const pausedAt = goal.state === 'waiting' ? this.state(goal).waits?.since : this.now();
-    this.quiet(goal); this.update(goal, { state: 'paused', reason, stage: '', waitUntil: null, pausedAt });
+    this.quiet(goal); this.update(goal, { state: 'paused', reason, stage: '', waitUntil: null, pausedAt, checkers: this.checkers(this.session(goal), goal) });
     if (tell) this.alert(goal, `${this.name(goal)} is paused`, reason, 'question');
   }
   watchTime(goal) {
@@ -309,7 +322,7 @@ class Goals extends EventEmitter {
     const goal = this.get(id), wish = plan.text(text, 1000); if (!['yours', 'done'].includes(goal.state)) throw new Error('This is not ready yet.');
     if (!wish) throw new Error('Write what should change.');
     const last = Math.max(...goal.points.map(point => Number(point.id.slice(1)))), points = goal.points.map(point => point.check === 'you' ? { ...point, status: 'wait' } : point);
-    const added = { id: `p${last + 1}`, text: wish.slice(0, 120), check: goal.app ? 'look' : 'read', status: 'wait', note: '', pictures: [], ...(goal.steps ? { wish } : {}) };
+    const added = { id: `p${last + 1}`, text: plan.pointText(wish), check: goal.app ? 'look' : 'read', status: 'wait', note: '', pictures: [], ...(goal.steps ? { wish } : {}) };
     if (!goal.steps) await this.say(goal, plan.changeMessage(wish));
     this.update(goal, { state: 'working', round: goal.round + 1, fails: 0, stopAt: this.now() + goal.minutes * 60_000, points: [...points.filter(point => point.check !== 'you'), added, ...points.filter(point => point.check === 'you')] });
     this.watchTime(goal);

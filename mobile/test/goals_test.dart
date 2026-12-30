@@ -45,6 +45,13 @@ final all = points({
   'p5': {'status': 'ok'},
 });
 
+/// Who can check, best first.
+const checkers = [
+  {'id': 'codex:default', 'label': 'Codex', 'provider': 'codex'},
+  {'id': 'second', 'label': 'Antigravity (Second account)', 'provider': 'antigravity'},
+  {'id': 'local', 'label': 'Qwen3.8-Flash-Next-125B-Q2 (local)', 'provider': 'opencode'},
+];
+
 /// One point after the other, as with a model on the PC: the fourth has its turn.
 final steps = [
   for (final point in half) {...point, if (point['status'] != 'wait') 'wrote': 'src/favourites.js keeps them in one file.\nRun: npm test -- favourites'},
@@ -256,6 +263,44 @@ void main() {
     expect(find.text('Keep going'), findsNothing);
   });
 
+  testWidgets('who checks is chosen in the list and while it works, and a PC without the choice shows none', (tester) async {
+    final c = await open(tester);
+    final row = find.byKey(const ValueKey('goal-checker'));
+    c.show('draft', list: points());
+    await wait(tester);
+    expect(row, findsNothing);
+
+    c.show('draft', list: points(), more: {'checker': '', 'checkers': checkers});
+    await wait(tester);
+    await tester.scrollUntilVisible(row, 200, scrollable: find.byType(Scrollable).last);
+    expect(find.descendant(of: row, matching: find.text('Any agent')), findsOneWidget);
+    await tester.tap(row);
+    await wait(tester);
+    await tester.tap(find.text('Codex').last);
+    await wait(tester);
+    expect(c.calls.last, 'goals.checker');
+    expect(c.payloads.last, {'id': 'g', 'checker': 'codex:default'});
+
+    c.show('working', session: 'active', list: half, more: {'checker': 'codex:default', 'checkers': checkers});
+    await wait(tester);
+    await tester.tap(find.byKey(const ValueKey('goal-bar')));
+    await wait(tester);
+    await tester.scrollUntilVisible(row, 200, scrollable: find.byType(Scrollable).last);
+    expect(find.descendant(of: row, matching: find.text('Codex')), findsOneWidget);
+    // The one that is chosen already changes nothing, and the way back is there too.
+    final before = c.calls.length;
+    await tester.tap(row);
+    await wait(tester);
+    await tester.tap(find.widgetWithText(ListTile, 'Codex'));
+    await wait(tester);
+    expect(c.calls.skip(before).where((call) => call == 'goals.checker'), isEmpty);
+    await tester.tap(row);
+    await wait(tester);
+    await tester.tap(find.widgetWithText(ListTile, 'Any agent'));
+    await wait(tester);
+    expect(c.payloads.last, {'id': 'g', 'checker': ''});
+  });
+
   testWidgets('a console or PC that cannot do it has no button', (tester) async {
     final c = await open(tester);
     expect(find.byKey(const ValueKey('composer-goal')), findsOneWidget);
@@ -381,7 +426,7 @@ void main() {
       await shot('1-writes');
       c.show('asking', more: questions);
       await shot('2-asking');
-      c.show('draft', list: points());
+      c.show('draft', list: points(), more: {'checker': '', 'checkers': checkers});
       await shot('3-list');
       c.show('working', session: 'active', list: half);
       await shot('4-working');
@@ -389,8 +434,14 @@ void main() {
       await shot('5-page');
       c.show('yours', list: all);
       await shot('6-yours');
-      c.show('working', session: 'active', list: steps, more: {'now': 'p4'});
+      c.show('working', session: 'active', list: steps, more: {'now': 'p4', 'checker': 'local', 'checkers': checkers});
       await shot('6-steps');
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('goal-checker')), 200, scrollable: find.byType(Scrollable).last);
+      await shot('6-checker');
+      await tester.tap(find.byKey(const ValueKey('goal-checker')));
+      await shot('6-choices');
+      await tester.tapAt(const Offset(20, 20));
+      await wait(tester);
       final rows = find.byKey(const ValueKey('goal-row-p6'));
       await tester.scrollUntilVisible(rows, 200, scrollable: find.byType(Scrollable).last);
       await shot('7-end');

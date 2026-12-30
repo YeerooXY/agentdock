@@ -175,7 +175,7 @@ async function main() {
           const errors = [], { context, page } = await openWorkspace(browser, options, url, errors, CHANGES[screen]);
           let findings;
           try {
-            for (const [selector, click] of SCREENS[screen]) await page.locator(selector).first().click({ timeout: 4000, ...click });
+            for (const [selector, click] of SCREENS[screen]) await page.locator(selector).first().click({ timeout: 12000, ...click });
             await page.mouse.move(2, 200); await page.waitForTimeout(450);
             await page.screenshot({ path: path.join(out, `${screen}--${profile}.png`), animations: 'disabled' });
             findings = await page.evaluate(measure, !!options.hasTouch);

@@ -5,13 +5,19 @@
 const plan = require('./goal-plan.cjs');
 const { STRATA_MODEL } = require('./local-models.cjs');
 
-const LEAST = 15, MOST = 60, TRIES = 3, NOTES = 1200, WORDS = 400, SAID = 10;
+const LEAST = 15, MOST = 60, CHECK = 8, TRIES = 3, NOTES = 1200, WORDS = 400, SAID = 10;
 const oneByOne = session => session.launchModel === STRATA_MODEL;
 const open = goal => goal.points.filter(point => point.check !== 'you' && point.status !== 'ok');
-// What worked before is quick to repair. A point that did not get done waits until the others had their turn.
-const nextPoint = goal => open(goal).find(point => point.broke) || open(goal).sort((a, b) => (a.turn || 0) - (b.turn || 0))[0];
-/** An equal share of the time that is left. */
-const minutesFor = (goal, now) => Math.round(Math.min(MOST, Math.max(LEAST, (goal.stopAt - now) / 60_000 / open(goal).length)));
+// What a point broke is repaired in the chat of that point, so it is no task of its own.
+const tasks = goal => open(goal).filter(point => !plan.breaker(goal.points, point));
+// Every point gets a first turn before any gets a second one. Then what worked before comes first, as it is quick to repair.
+const place = ({ turn, broke }) => !turn ? 0 : broke ? 0.5 : turn;
+const nextPoint = goal => tasks(goal).sort((a, b) => place(a) - place(b))[0] || open(goal)[0];
+/** An equal share of the time that is left, first for those that had no turn yet. Its end and the check after it take some too. */
+function minutesFor(goal, now) {
+  const all = tasks(goal), first = all.filter(point => !point.turn), count = (first.length ? first : all).length || 1;
+  return Math.round(Math.min(MOST, Math.max(LEAST, (goal.stopAt - now) / 60_000 / count - CHECK)));
+}
 
 class GoalSteps {
   /** `said` returns what the person and the agent wrote in the chats of this work, in order. */
@@ -22,8 +28,9 @@ class GoalSteps {
   async turn(goal, point, { fresh = true } = {}) {
     const { goals } = this, live = goals.state(goal), session = goals.session(goal);
     if (fresh) await this.takeNotes(goal);
-    point.turn = goal.round; Object.assign(live, { tries: 0, leaving: false, cut: false });
-    goals.update(goal, { state: 'working', stage: '', reason: '', waitUntil: null, now: point.id, leaveAt: goals.now() + minutesFor(goal, goals.now()) * 60_000 });
+    const leaveAt = goals.now() + minutesFor(goal, goals.now()) * 60_000;
+    Object.assign(point, { turn: goal.round, broke: false }); Object.assign(live, { tries: 0, leaving: false, cut: false });
+    goals.update(goal, { state: 'working', stage: '', reason: '', waitUntil: null, now: point.id, leaveAt });
     // Without a new chat the work goes on in the old one.
     if (fresh && session) await goals.getSessions().newChat(session.id, point.text).catch(() => {});
     if (goal.state !== 'working' || goal.now !== point.id) return;

@@ -37,7 +37,8 @@ test('a point that stays false waits until the others had their turn, and comes 
   await until(() => f.sent.length === 2);
   assert.equal(f.sent[1], `${plan.CHECKED}\n- The solver is right: It crashes.\n\nTrue so far: 0 of 4. Find the cause, fix it and go on. End with the lines for the next chat again.`);
   f.stop(); await until(() => f.sent.length === 3); assert.deepEqual(f.chats, [], 'the same chat repairs it first'); f.stop();
-  await until(() => f.sent.length === 4); assert.equal(task(f.sent[3]), 'The paper has proofs'); assert.match(f.sent[3], /each gets one of its own:\n- The solver is right\n/);
+  await until(() => f.sent.length === 4); assert.equal(task(f.sent[3]), 'The paper has proofs'); assert.match(f.sent[3], /each gets one of its own:\n- The solver is right \(not finished, and gets another chat later\. Do your task with what is there\)\n- The rules/);
+  assert.match(f.sent[3], /\n- Waiting uses up your time\. Try each script on the smallest cases first, and give none more than 3 minutes unless/);
   f.stop(); await until(() => f.sent.length === 5); assert.equal(task(f.sent[4]), 'The rules are in one place'); f.stop();
   await until(() => f.sent.length === 6); assert.equal(task(f.sent[5]), 'The solver is right'); assert.match(f.sent[5], /The last check of it said:\nWrong for two exits\./);
   f.stop(); await until(() => f.goal().state === 'yours');
@@ -65,11 +66,26 @@ test('when its time is over the agent hears that, and is stopped when it does no
 test('a test that a later point breaks is repaired in that chat, and a point that broke before the end comes first', async t => {
   const f = local(t, { checks: [{}, { p1: '2 of 9 fail.' }, {}, {}, { p2: 'A proof is gone.' }, {}, {}] }); await f.go(); f.stop();
   await until(() => f.sent.length === 2); f.stop(); await until(() => f.sent.length === 3);
-  assert.match(f.sent[2], /Not true yet:\n- The solver is right: 2 of 9 fail\.\n\nTrue so far: 1 of 4/); assert.equal(f.chats.length, 1);
+  assert.match(f.sent[2], /Not true yet:\n- The solver is right: 2 of 9 fail\.\n- The paper has proofs\n\nTrue so far: 0 of 4/, 'nobody has looked at the paper yet'); assert.equal(f.chats.length, 1);
   f.stop(); await until(() => f.sent.length === 4); assert.equal(task(f.sent[3]), 'The rules are in one place'); f.stop();
   await until(() => f.sent.length === 5); assert.match(f.sent[4], /Not true yet:\n- The paper has proofs: A proof is gone\./, 'the look at everything found it');
   f.stop(); await until(() => f.goal().state === 'yours');
-  assert.deepEqual(f.checked, [['p1'], ['p1', 'p2'], ['p1'], ['p1', 'p3'], ['p1', 'p2', 'p3'], ['p1', 'p2'], ['p1', 'p2', 'p3']]);
+  assert.deepEqual(f.checked, [['p1'], ['p1', 'p2'], ['p1', 'p2'], ['p1', 'p3'], ['p1', 'p2', 'p3'], ['p1', 'p2'], ['p1', 'p2', 'p3']]);
+});
+
+// The night of 29 December 2026: the tests of point 1 failed over the paper, its chat was not the one to repair that, and
+// it got every turn that was left. The simulator never got one.
+test('a point whose time is over with failing tests keeps them, and the others get their first turn before its second', async t => {
+  const f = local(t, { checks: [{}, { p1: '2 of 9 fail.' }, {}, {}, {}] }); await f.go(); f.stop(); await until(() => f.sent.length === 2);
+  assert.match(f.sent[1], /\n- All tests together have to end within 5 minutes, because they run after every step\./); assert.doesNotMatch(f.sent[0], /All tests together/, 'nobody knows yet how long they take');
+  const share = f.timers.at(-1); f.time += share.ms; share.action(); await until(() => f.sent.length === 3); assert.match(f.sent[2], /A test that fails because the work is wrong stays\./); f.stop();
+  await until(() => f.sent.length === 4); assert.equal(task(f.sent[3]), 'The rules are in one place');
+  assert.deepEqual(f.goals.items[0].points.slice(0, 2).map(({ check, status, broke }) => [check, status, broke]), [['test', 'bad', 'p2'], ['read', 'wait', false]], 'the paper is still for the agent, not for the person');
+  assert.match(f.sent[3], /each gets one of its own:\n- The solver is right \(fails now, and the chat that broke it repairs it\)\n- The paper has proofs\n/); f.stop();
+  await until(() => f.sent.length === 5); assert.equal(task(f.sent[4]), 'The paper has proofs');
+  assert.match(f.sent[4], /That work broke what was true before\. Repair it here too:\n- The solver is right: 2 of 9 fail\.\n\nIt is one part/); assert.doesNotMatch(f.sent[4], /each gets one of its own/);
+  f.stop(); await until(() => f.goal().state === 'yours'); assert.equal('seconds' in f.goal().points[0], false);
+  assert.deepEqual(f.checked, [['p1'], ['p1', 'p2'], ['p3'], ['p1', 'p2'], ['p1', 'p2', 'p3']], 'what failed before says nothing about the third point');
 });
 
 test('it pauses when two tries at each open point brought nothing', async t => {
@@ -97,7 +113,7 @@ test('after a pause it goes on with the point, or with the next one, and what th
 test('a wish after the end is a task of its own, in full', async t => {
   const f = local(t, { answers: [{ app: null, points: [{ text: 'One', check: 'read' }, { text: 'You like it', check: 'you' }] }] }), id = await f.go(); f.stop(); await until(() => f.goal().state === 'yours');
   const wish = `Make the walls darker. ${'And calmer. '.repeat(20)}`.trim(); await f.goals.change({ id, text: wish });
-  assert.equal(task(f.sent.at(-1)), wish); assert.equal(f.chats.length, 1); assert.deepEqual(f.goal().points.map(point => [point.id, point.text.length <= 120]), [['p1', true], ['p3', true], ['p2', true]]);
+  assert.equal(task(f.sent.at(-1)), wish); assert.equal(f.chats.length, 1); assert.deepEqual(f.goal().points.map(point => [point.id, point.text.length <= 140]), [['p1', true], ['p3', true], ['p2', true]]);
   f.stop(); await until(() => f.goal().state === 'yours'); assert.deepEqual(f.checked.slice(-2), [['p3'], ['p1', 'p3']]);
 });
 
@@ -110,11 +126,22 @@ test('without a new chat the work goes on in the old one, and errors of the prog
 
 test('the time is shared among what is open, and nobody waits behind a point that does not get done', () => {
   const goal = { stopAt: 240 * 60_000, points: [{ id: 'p1', check: 'test', status: 'bad', turn: 1 }, { id: 'p2', check: 'read', status: 'ok' }, { id: 'p3', check: 'read', status: 'wait' }, { id: 'p4', check: 'try', status: 'bad', turn: 4 }, { id: 'p5', check: 'you', status: 'wait' }] };
-  assert.deepEqual([0, 120, 230, 300].map(minute => minutesFor(goal, minute * 60_000)), [60, 40, 15, 15]);
-  assert.equal(nextPoint(goal).id, 'p3'); goal.points[2].turn = 5; assert.equal(nextPoint(goal).id, 'p1'); goal.points[3].broke = true; assert.equal(nextPoint(goal).id, 'p4');
+  const minutes = () => [0, 120, 230, 300].map(minute => minutesFor(goal, minute * 60_000)), [first, , third, fourth] = goal.points;
+  assert.deepEqual([nextPoint(goal).id, minutes()], ['p3', [60, 60, 15, 15]], 'the only one without a turn shares with nobody'); fourth.broke = true; assert.equal(nextPoint(goal).id, 'p3');
+  third.turn = 5; assert.deepEqual([nextPoint(goal).id, minutes()], ['p4', [60, 32, 15, 15]], 'what worked before is quick to repair, and the check of each needs time too');
+  fourth.broke = 'p1'; assert.deepEqual([nextPoint(goal).id, minutes()], ['p1', [60, 52, 15, 15]], 'the first one repairs what it broke'); first.status = 'ok'; assert.equal(nextPoint(goal).id, 'p4');
 });
 
 test('other consoles still get the whole list at once', async t => {
   const f = fixture(t, { answers: [structuredClone(POINTS)] }); await f.go();
   assert.match(f.sent[0], /It is finished when all of this is true:\n1\. The solver is right\n/); assert.match(f.asked[0], /the most important first/); assert.equal('now' in f.goal(), false); await tick();
+});
+
+test('a text gets a chat that tries to disprove it, and the ones before it hear about that', async t => {
+  const f = local(t, { answers: [{ app: { folder: '.' }, points: [{ text: 'The paper has proofs', check: 'read' }, { text: 'Every claim in it holds', check: 'claim' }, { text: 'Both sides can be played', check: 'try' }] }] }); await f.go();
+  assert.match(f.sent[0], /\n- Another chat will try to disprove what you write\. Write "proved" only where every step holds for every case\./);
+  f.stop(); await until(() => f.sent.length === 2);
+  assert.match(f.sent[1], /\n- Some of the text is wrong, and you did not write it\. Find out what\.\n- Begin with what it calls proved[^\n]+with a script, on all small cases one after the other[^\n]+\n- As soon as a claim falls, correct it/); assert.doesNotMatch(f.sent[1], /Another chat will try/);
+  f.stop(); await until(() => f.sent.length === 3); assert.match(f.sent[2], /\n- Paddock presses every button of the page in every choice\./);
+  assert.match(plan.firstMessage({ text: 'x', points: [{ text: 'It holds', check: 'claim' }] }), /When the text is written, try to disprove each claim/); assert.doesNotMatch(plan.firstMessage({ text: 'x', points: [{ text: 'It works', check: 'read' }] }), /disprove/);
 });

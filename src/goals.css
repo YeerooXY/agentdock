@@ -44,17 +44,17 @@
 .goal-list li > div { flex:1 1 auto; min-width:0 }
 .goal-dialog .goal-list textarea { field-sizing:content; display:block; margin:0; min-height:36px; padding:7px 8px; font-size:14px; line-height:1.4; resize:none; background:none; border-color:transparent!important }
 .goal-dialog .goal-list textarea:is(:hover, :focus) { background:#1f1b36 }
-.goal-list small, .goal-points small { display:block; color:#bcb5cd; font-size:12px; line-height:1.4; overflow-wrap:anywhere }
+.goal-list small, .goal-points small { display:block; color:#bcb5cd; font-size:12px; line-height:1.4; overflow-wrap:anywhere; white-space:pre-line }
 .goal-list small { padding:0 9px 3px }
 .goal-list .icon-button { flex:0 0 44px; width:44px; height:44px }
 .goal-kind { flex:0 0 34px; height:34px; display:grid; place-items:center; border-radius:var(--radius-md); background:color-mix(in srgb, var(--kind, #8ab8ff) 18%, transparent) }
-.goal-kind[data-kind="look"], .goal-kind[data-kind="read"] { --kind:#f2bd77 } .goal-kind[data-kind="test"] { --kind:#7bd3a3 } .goal-kind[data-kind="you"] { --kind:#b9a8ff }
+.goal-kind[data-kind="look"], .goal-kind[data-kind="read"], .goal-kind[data-kind="claim"] { --kind:#f2bd77 } .goal-kind[data-kind="test"] { --kind:#7bd3a3 } .goal-kind[data-kind="you"] { --kind:#b9a8ff }
 .goal-kind .icon { width:19px; height:19px; stroke:var(--kind, #8ab8ff) }
-.goal-below { position:sticky; bottom:0; display:flex; align-items:center; justify-content:flex-end; gap:12px; margin-top:12px; padding:12px 0 16px; background:#050409 }
+.goal-below { position:sticky; bottom:0; display:flex; align-items:center; justify-content:flex-end; gap:12px; margin-top:12px; padding:12px 0 16px; background:#050409; box-shadow:0 2px #050409 }
 .goal-dialog { padding-bottom:0!important }
 .goal-count { flex:1 1 auto; font-size:13px; color:#bcb5cd }
-.goal-time { flex:1 1 auto; display:flex; align-items:center; gap:10px; margin:0; font-size:13px; color:#d9d3e6 }
-.goal-time select { width:auto; height:44px; margin:0; font-size:14px }
+.goal-time { flex:1 1 auto; min-width:0; display:flex; align-items:center; gap:10px; margin:0; font-size:13px; color:#d9d3e6; white-space:nowrap }
+.goal-time select { flex:0 1 auto; width:auto; min-width:0; max-width:230px; height:44px; margin:0; font-size:14px; text-overflow:ellipsis }
 .goal-shown { display:flex; justify-content:center; gap:14px; padding:14px; border-radius:var(--radius-lg); background:#100e17 }
 .goal-shown { --tall:clamp(150px, 42dvh, 460px); align-items:flex-start }
 .goal-shown .preview-picture { flex:0 1 calc(var(--tall) * var(--ratio, 1.6)); min-width:0 }

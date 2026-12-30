@@ -8,12 +8,19 @@ const { usageEnvironment } = require('./subscription-usage.cjs');
 const { killTree } = require('./delegation.cjs');
 const { inside } = require('./results.cjs');
 const { isLocal } = require('./goal-plan.cjs');
+const { pressEverything, faultInWords } = require('./goal-press.cjs');
+const { inspectInterface } = require('./ui-rules.cjs');
+const { inspectContent } = require('./ui-content-rules.cjs');
 
 const SIZES = { small: { width: 320, height: 640 }, phone: { width: 390, height: 844 }, desktop: { width: 1280, height: 720 } };
 const ROLES = ['button', 'link', 'checkbox', 'switch', 'radio', 'tab', 'menuitem', 'option', 'textbox', 'searchbox', 'combobox', 'slider'];
+// What a measurement can say about a layout. The other rules are about taste.
+const LAYOUT = new Set(['horizontal-overflow', 'covered-start', 'covered-content', 'small-targets', 'touching-text', 'control-alignment', 'control-spacing', 'placeholder-text']);
 const START_MS = 90_000, STEP_MS = 5000, MAX_STEPS = 20, MAX_PICTURES = 40;
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const firstLine = error => String(error?.message || error).split('\n')[0].replace(/^\w+\.\w+: /, '').slice(0, 300);
+/** Why a step did not work. The browser only says that its time was over. */
+const reason = error => /intercepts pointer events/.test(String(error?.message)) ? 'Something else lies on top of it.' : firstLine(error);
 
 /** What a person can read and press on this page, as text. Runs inside the page. */
 function outline() {
@@ -28,6 +35,19 @@ function outline() {
   });
   const root = document.documentElement;
   return { title: document.title, address: location.pathname + location.search + location.hash, controls, text: document.body.innerText.replace(/\n{2,}/g, '\n').slice(0, 3000), sideways: root.scrollWidth > root.clientWidth + 1 };
+}
+
+/** Whether a person has to scroll to see all of it. Runs inside the page. */
+function height() {
+  const inner = [...document.querySelectorAll('body *')].some(element => /auto|scroll/.test(getComputedStyle(element).overflowY) && element.clientHeight > 0 && element.scrollHeight > element.clientHeight + 1);
+  const screens = document.documentElement.scrollHeight / innerHeight;
+  return screens > 1.01 ? `The page is ${screens.toFixed(1)} screens high.` : inner ? 'A part of the page scrolls.' : 'All of it fits without scrolling.';
+}
+
+/** The page of a folder: the one that the list names, else index.html, else the one that was changed last. */
+function pageIn(folder, named) {
+  const pages = fs.readdirSync(folder).filter(name => /\.html?$/i.test(name)), age = name => fs.statSync(path.join(folder, name)).mtimeMs;
+  return [named, 'index.html'].find(name => pages.includes(name)) || pages.sort((a, b) => age(b) - age(a))[0] || null;
 }
 
 class Trial {
@@ -61,7 +81,9 @@ class Trial {
     if (this.app.folder) {
       const root = fs.realpathSync(this.cwd), folder = fs.realpathSync(path.join(root, this.app.folder));
       if (folder !== root && !inside(root, folder)) throw new Error('The folder of the app is outside this project.');
-      this.server = await require('./screens/capture.cjs').serveDist(folder); this.url = `${this.server.url}/`; return;
+      const file = pageIn(folder, this.app.page); if (!file) throw new Error('Its folder has no web page.');
+      this.file = path.relative(root, path.join(folder, file)).replaceAll('\\', '/');
+      this.server = await require('./screens/capture.cjs').serveDist(folder); this.url = `${this.server.url}/${file === 'index.html' ? '' : encodeURIComponent(file)}`; return;
     }
     this.url = this.app.url;
     if (await this.answers()) return;
@@ -96,7 +118,7 @@ class Trial {
     const page = this.page;
     switch (step.do) {
       case 'open': { const next = new URL(String(step.path || '/'), this.url); if (next.origin !== new URL(this.url).origin) throw new Error('Only pages of this app can be opened.'); await page.goto(next.href, { waitUntil: 'load', timeout: 30000 }); break; }
-      case 'press': await (await this.find(step.on, step.nth)).click(); break;
+      case 'press': { const control = await this.find(step.on, step.nth); if (await control.isDisabled()) throw new Error('It is off.'); await control.click(); break; }
       case 'type': await (await this.find(step.on, step.nth)).fill(String(step.text ?? '').slice(0, 2000)); break;
       case 'choose': await (await this.find(step.on, step.nth)).selectOption(String(step.text ?? '')); break;
       case 'key': await page.keyboard.press(String(step.key || '')); break;
@@ -118,7 +140,7 @@ class Trial {
     for (const step of steps.slice(0, MAX_STEPS)) {
       if (this.signal?.aborted) throw new Error('Stopped.');
       let picture, error; this.outside = null;
-      try { picture = await this.step(step); } catch (failure) { error = firstLine(failure); }
+      try { picture = await this.step(step); } catch (failure) { error = reason(failure); }
       if (this.outside) error = `This leads to ${this.outside}, outside the app, so it was not opened.`;
       done.push({ step, ok: !error, ...(error ? { error } : {}), ...(picture ? { picture } : {}) });
       if (error) break;
@@ -131,7 +153,28 @@ class Trial {
     await this.page.screenshot({ path: file, animations: 'disabled', timeout: 15000 });
     this.pictures.push(file); return number;
   }
+  /** What breaks the page when everything in it is pressed. Only for plain pages, which change nothing outside the browser. */
+  async faults() {
+    if (!this.server) return [];
+    const { origin } = new URL(this.url), harmless = new Set(['document', 'script', 'stylesheet', 'font', 'image', 'media']);
+    // Another server could take a press for real, so it only hands out what the page is made of.
+    const prepare = context => context.route('**/*', route => { const request = route.request(), own = new URL(request.url()).origin === origin; return own || request.method() === 'GET' && harmless.has(request.resourceType()) && !request.isNavigationRequest() ? route.continue() : route.abort(); });
+    return (await pressEverything({ browser: this.browser, url: this.url, prepare, signal: this.signal })).map(faultInWords);
+  }
+  /** What can be measured about the layout at each size. Only eyes can judge the rest. */
+  async measured() {
+    const lines = [];
+    for (const [name, viewport] of Object.entries(SIZES)) {
+      const touch = name !== 'desktop', context = await this.browser.newContext({ viewport, hasTouch: touch, isMobile: touch });
+      try {
+        const page = await context.newPage(); await page.goto(this.url, { waitUntil: 'load', timeout: 30000 }); await page.waitForTimeout(250);
+        for (const inspect of [inspectContent, inspectInterface]) for (const { id, message, samples } of (await page.evaluate(inspect)).findings) if (LAYOUT.has(id)) lines.push(`${name}, ${viewport.width} px wide: ${message} ${samples.slice(0, 3).join(', ')}`.trim());
+        lines.push(`${name}, ${viewport.width} px wide: ${await page.evaluate(height)}`);
+      } finally { await context.close().catch(() => {}); }
+    }
+    return lines;
+  }
   async state() { return { ...await this.page.evaluate(outline), errors: this.errors.splice(0) }; }
   async close() { await this.browser?.close().catch(() => {}); await this.halt(); }
 }
-module.exports = { Trial, outline, MAX_STEPS };
+module.exports = { Trial, outline, pageIn, MAX_STEPS };

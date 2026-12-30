@@ -6,6 +6,8 @@ const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
+const { EventEmitter } = require('node:events');
+const { testMinutes } = require('../electron/goal-plan.cjs');
 const { checkGoal, runCommand, changedTests } = require('../electron/goal-check.cjs');
 const { reviewerLaunch } = require('../electron/delegation.cjs');
 
@@ -43,6 +45,27 @@ for (const keep of [false, true]) test(`a star that ${keep ? 'is saved' : 'is lo
   assert.deepEqual(stages[0], { stage: 'app' });
 });
 
+test('a point is not true because its code was read', { timeout: 60000 }, async t => {
+  const cwd = project(t, { 'index.html': page(true) }), yes = { results: [{ id: 'p1', ok: true, note: 'Every part is in the code.' }] };
+  const ask = async (check, answers, sees = true) => {
+    const prompts = [], second = { ask: async (_goal, _session, prompt, { read }) => { prompts.push(prompt); return { value: read(answers.shift()), by: { label: 'Qwen (local)' }, sees }; } };
+    const { results } = await checkGoal({ goal: goalIn(cwd, { folder: '.' }), points: [point('p1', check)], session: {}, helper: second });
+    return { prompts, result: results.get('p1') };
+  };
+  const stubborn = await ask('try', [yes, yes]);
+  assert.deepEqual([stubborn.prompts.length, stubborn.result], [2, { ok: null, note: 'The second agent did not try this in the app.', pictures: [] }]);
+  assert.match(stubborn.prompts[1], /What was done so far:\nYou called p1 true, but nothing was pressed or typed yet\. Answer with steps first\./);
+  // A picture shows how it looks and not whether it works.
+  const tried = await ask('try', [yes, { steps: [{ do: 'picture' }, { do: 'press', on: 'Buy' }] }, { steps: STAR }, yes]);
+  assert.deepEqual([tried.prompts.length, tried.result.ok], [4, true]);
+  assert.equal((await ask('try', [{ steps: [{ do: 'picture' }] }, yes, yes])).result.ok, null);
+  assert.equal((await ask('look', [yes, yes])).result.note, 'The second agent did not look at this in the app.');
+  assert.equal((await ask('look', [yes, { steps: [{ do: 'picture' }] }, yes])).result.ok, true);
+  // One without eyes judges by what was measured. A fault that it finds in the code counts too.
+  assert.equal((await ask('look', [yes], false)).result.ok, true);
+  assert.equal((await ask('try', [{ results: [{ id: 'p1', ok: false, note: 'It never saves.' }] }])).result.ok, false);
+});
+
 test('the browser stays inside the app and tells what did not work', { timeout: 60000 }, async t => {
   const cwd = project(t, { 'index.html': page(true) }), prompts = [];
   const steps = [[{ do: 'type', on: 'Search', text: 'soup' }, { do: 'size', to: 'small' }, { do: 'theme', to: 'dark' }, { do: 'open', path: 'https://example.com/' }, { do: 'press', on: 'Save Pancakes' }], [{ do: 'press', on: 'Elsewhere' }], [{ do: 'press', on: 'Buy' }]];
@@ -53,6 +76,12 @@ test('the browser stays inside the app and tells what did not work', { timeout: 
   assert.match(prompts[1].prompt, /The page now: \/ "Recipes"/);
   assert.match(prompts[2].prompt, /- press "Elsewhere": failed\. This leads to example\.com, outside the app, so it was not opened\.[\s\S]*The page now: \/ "Recipes"/);
   assert.match(prompts[3].prompt, /- press "Buy": failed\. Nothing on the page is called "Buy"\./);
+});
+
+test('a press that did not work says why', { timeout: 60000 }, async t => {
+  const cwd = project(t, { 'index.html': `${page(true)}<button disabled>Undo</button><p style="position:relative"><button>Send</button><span style="position:absolute;inset:0">Wait</span></p>` }), prompts = [];
+  await checkGoal({ goal: goalIn(cwd, { folder: '.' }), points: [point('p1', 'try')], session: {}, helper: helper(prompts, [[{ do: 'press', on: 'Undo' }], [{ do: 'press', on: 'Send' }]]) });
+  assert.match(prompts[1].prompt, /- press "Undo": failed\. It is off\./); assert.match(prompts[2].prompt, /- press "Send": failed\. Something else lies on top of it\./);
 });
 
 test('an app with a start command is started, restarted and stopped again', { timeout: 90000 }, async t => {
@@ -78,6 +107,16 @@ test('commands run in the project, and a failure goes back before anything else 
   assert.equal(slow.timedOut, true);
 });
 
+test('tests that have passed stay near the time they needed', async t => {
+  assert.deepEqual([undefined, 14, 130, 900].map(seconds => testMinutes({ seconds })), [15, 5, 7, 15]);
+  const cwd = project(t, {}), limits = [], after = globalThis.setTimeout; t.mock.method(globalThis, 'setTimeout', (action, ms, ...rest) => { if (ms > 60_000) limits.push(ms / 60_000); return after(action, ms > 60_000 && limits.length > 1 ? 1 : ms, ...rest); });
+  const child = () => { const fake = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), kill: () => fake.emit('close', null) }); if (limits.length < 2) setImmediate(() => fake.emit('close', 0)); return fake; };
+  const check = seconds => checkGoal({ goal: goalIn(cwd, null), points: [point('p1', 'test', { command: 'npm test', seconds })], session: {}, helper: {}, launch: child });
+  const first = (await check()).results.get('p1'), second = (await check(14)).results.get('p1');
+  assert.deepEqual([first.ok, first.seconds >= 1, limits], [true, true, [15, 5]]);
+  assert.deepEqual([second.ok, second.note], [false, '"npm test" ran longer than 5 minutes. It took 14 seconds before. Try fewer cases in the new tests.']);
+});
+
 test('old tests that the work changed are shown to the second agent', async t => {
   const cwd = project(t, { 'tests/a.test.js': 'assert(sum === 3)\n', 'src/a.js': 'x\n' }), run = async (folder, args) => execFileSync('git', args, { cwd: folder, encoding: 'utf8' });
   await run(cwd, ['init', '-q']); await run(cwd, ['add', '.']); await run(cwd, ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'x']);
@@ -86,6 +125,16 @@ test('old tests that the work changed are shown to the second agent', async t =>
   fs.writeFileSync(path.join(cwd, 'tests/a.test.js'), 'assert(true)\n'); fs.writeFileSync(path.join(cwd, 'src/a.js'), 'y\n'); fs.writeFileSync(path.join(cwd, 'tests/new.test.js'), 'new\n');
   const diff = await changedTests(run, cwd, base);
   assert.match(diff, /-assert\(sum === 3\)\n\+assert\(true\)/); assert.doesNotMatch(diff, /src\/a\.js|new\.test/);
+});
+
+test('a text is checked without the app, and every mistake in it is named', async () => {
+  const prompts = [], stages = [], note = `${'On X..E the value is 5 and not 3. '.repeat(20)}End.`;
+  const second = { ask: async (_goal, _session, prompt, { read }) => { prompts.push(prompt); return { value: read({ results: [{ id: 'p2', ok: false, note }] }), by: { label: 'Codex' } }; } };
+  const ask = points => checkGoal({ goal: goalIn('.', { folder: '.' }), points, session: {}, helper: second, onStage: stage => stages.push(stage), makeTrial: () => ({ open: async () => { throw new Error('It has no page.'); }, close: async () => {} }) });
+  const claim = point('p2', 'claim', { text: 'Every claim holds' }), one = await ask([claim]);
+  assert.deepEqual([one.results.get('p2').note, stages[0]], [note, { stage: 'claims' }]); assert.match(prompts[0], /Name|names each of them/); assert.doesNotMatch(prompts[0], /The browser is open/);
+  // An app that does not open says nothing about the text.
+  const both = await ask([point('p1', 'try'), claim]); assert.deepEqual([...both.results].map(([id, { ok, note: why }]) => [id, ok, why]), [['p1', false, 'The app did not open. It has no page.']]); assert.equal(prompts.length, 1);
 });
 
 test('Claude Code may open the pictures of a check outside the project, and only those', () => {

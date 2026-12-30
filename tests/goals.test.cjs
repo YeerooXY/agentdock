@@ -101,12 +101,19 @@ test('it pauses after three rounds without progress, and when the time is over',
   assert.equal(f.goal().reason, '4 hours are over.');
 });
 
+test('a point that is too long ends after a whole word, in every language', () => {
+  const long = 'The page opens offline, lets a person build a board, play, watch, step back, and see the current best route and turn count, all of it without a server.';
+  assert.equal(plan.pointText(long), 'The page opens offline, lets a person build a board, play, watch, step back, and see the current best route and turn count, all of it…');
+  assert.deepEqual([plan.pointText(' Short\n one. '), plan.pointText('盤'.repeat(200))], ['Short one.', `${'盤'.repeat(139)}…`]);
+  assert.equal(plan.parsePlan({ app: null, points: [{ text: long, check: 'read' }] }).points[0].text.length < 141, true);
+});
+
 test('when the time is over the agent comes to an end, and a last check says how far it is', async t => {
   const f = fixture(t, { checks: [{ p2: '2 of 9 fail.' }, {}] }), timers = [], { after } = f.goals; f.goals.after = (goal, ms, action) => { if (ms > 1000) timers.push({ ms, action }); else after.call(f.goals, goal, ms, action); };
   const id = await f.go(), [limit] = timers; assert.equal(limit.ms, 4 * 3600_000);
   f.time += limit.ms; await limit.action(); assert.match(f.sent[1], /^The time for this task is over\. Start nothing new .* Then stop, and say what is done/); assert.equal(f.goal().state, 'working');
   f.stop('active'); assert.equal(timers.at(-1).ms, 600_000); timers.at(-1).action(); assert.equal(f.sent.at(-1), 'ESC', 'it did not come to an end by itself');
-  await until(() => f.goal().state === 'paused'); assert.deepEqual([f.goal().reason, f.goal().points.map(point => point.status), f.sent.length], ['4 hours are over.', ['ok', 'bad', 'wait'], 3]);
+  await until(() => f.goal().state === 'paused'); assert.deepEqual([f.goal().reason, f.goal().points.map(point => point.status), f.sent.length], ['4 hours are over.', ['wait', 'bad', 'wait'], 3], 'after a failed test nobody looks at the rest');
   // An open question ends it at once, because nobody works.
   await f.goals.resume({ id }); f.stop('attention'); const again = timers.at(-1); assert.equal(again.ms, 3600_000); f.time += again.ms; await again.action();
   assert.deepEqual([f.goal().state, f.goal().reason, f.sent.length], ['paused', '4 hours are over.', 4]);
@@ -197,6 +204,27 @@ test('an open choice of the agent and an open question hold the next message bac
   assert.match(f.goal().reason, /Answer the open question in this chat first, then go on\./);
 });
 
+test('the person chooses who checks, also while it works, and the next work in that console keeps the choice', async t => {
+  const f = fixture(t), both = [{ id: 'codex:default', label: 'Codex', provider: 'codex' }, { id: 'local', label: 'Qwen (local)', provider: 'opencode' }]; let ready = both;
+  f.options.helper.choices = session => { assert.equal(session.id, 'one'); return ready; };
+  const id = await f.go(); assert.deepEqual([f.goal().checker, f.goal().checkers], ['', both]);
+  f.goals.chooseChecker({ id, checker: 'local' }); assert.deepEqual([f.goal().checker, f.goal().state], ['local', 'working']);
+  assert.throws(() => f.goals.chooseChecker({ id, checker: 'claude:gone' }), /cannot check now/); assert.equal(f.goal().checker, 'local');
+  // The chosen one keeps its name when it cannot check for a while.
+  ready = [both[0]]; f.goals.pauseGoal({ id }); assert.deepEqual(f.goal().checkers, both);
+  await f.goals.close({ id }); f.answers.push(LIST);
+  f.goals.start({ consoleId: 'one', text: 'More' }); assert.equal(f.goal().checker, 'local'); await until(() => f.goal().state === 'draft');
+  f.goals.chooseChecker({ id: f.goal().id }); assert.equal(f.goal().checker, '');
+});
+
+test('what the second agent leaves open is for the person, even when it was false before', async t => {
+  const f = fixture(t, { answers: [{ app: null, points: [{ text: 'It fits', check: 'look' }, { text: 'Works', check: 'read' }] }] }), check = f.goals.check; let round = 0;
+  f.goals.check = async request => { const answer = await check(request); round++; answer.results.set('p1', round === 1 ? { ok: false, note: 'Small buttons.', pictures: [] } : { ok: null, note: 'Only eyes can tell.', pictures: [] }); return answer; };
+  f.answers[0].app = { url: 'http://localhost:1/', start: 'x' };
+  await f.go(); f.stop(); await until(() => f.sent.length === 2); f.stop(); await until(() => f.goal().state === 'yours');
+  assert.deepEqual(f.goal().points.map(point => [point.check, point.status, point.note]), [['you', 'wait', 'Only eyes can tell.'], ['read', 'ok', '']]);
+});
+
 test('failures of the second agent are shown, and a restart keeps the list', async t => {
   const f = fixture(t, { answers: [new Error('No account is free.'), LIST] });
   const id = f.goals.start({ consoleId: 'one', text: 'Stars' });
@@ -220,6 +248,9 @@ test('answers of the second agent are limited to what Paddock can check', () => 
   // Only this PC: a real website has real customers.
   for (const url of ['https://example.com', 'http://localhost.evil.com', 'file:///C:/x', 'http://me@localhost']) assert.equal(plan.appOf({ url }), null);
   for (const folder of ['../x', 'C:\\x', '/etc', 'a/../../b']) assert.equal(plan.appOf({ folder }), null);
+  assert.deepEqual([plan.appOf({ folder: '.', page: 'simulator.html' }), plan.appOf({ folder: '.', page: '../x.html' }), plan.appOf({ folder: '.', page: 'a.js' })], [{ folder: '.', page: 'simulator.html' }, { folder: '.' }, { folder: '.' }]);
+  // A text is checked without a browser.
+  assert.deepEqual(plan.parsePlan({ app: null, points: [{ text: 'Every claim holds', check: 'claim' }] }).points, [{ text: 'Every claim holds', check: 'claim' }]);
   assert.deepEqual(plan.parsePlan({ app: null, points: [{ text: 'Nice', check: 'look' }, { text: 'Works', check: 'try' }] }).points, [{ text: 'Works', check: 'read' }, { text: 'Nice', check: 'you' }]);
   assert.throws(() => plan.parsePlan({ points: [] }), /no points/);
   assert.deepEqual(plan.jsonOf('Sure:\n```json\n{"a": {"b": 1}}\n```'), { a: { b: 1 } });

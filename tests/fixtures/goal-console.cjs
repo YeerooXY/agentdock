@@ -23,7 +23,9 @@ function fixture(t, { answers = [LIST], checks = [], limits = [], local = false 
   f.results = new Results(root, { trash: async dir => fs.rmSync(dir, { recursive: true, force: true }) });
   const helper = { ask: async (goal, session, prompt, { read, signal }) => { f.asked.push(prompt); const answer = f.answers.shift(); await tick(); if (signal.aborted) throw new Error('Stopped.'); if (answer instanceof Error) throw answer; return { value: read(answer), by: { label: 'Codex', provider: 'codex' } }; } };
   const check = async ({ points, missing, signal }) => { f.checked.push(points.map(point => point.id)); await tick(); const next = f.checks.shift() || {}; if (next instanceof Error) throw next; if (next.wait) await until(() => signal.aborted, 'the check was stopped');
-    return { missing: missing && next.missing || [], results: new Map(points.flatMap(point => next[point.id] === null ? [] : [[point.id, { ok: next[point.id] === undefined, note: next[point.id] || '', pictures: next.pictures || [] }]])) }; };
+    // As in the real one, nobody looks at the other points when a test fails.
+    const failed = points.some(point => point.check === 'test' && next[point.id]), seen = points.filter(point => !failed || point.check === 'test');
+    return { missing: !failed && missing && next.missing || [], results: new Map(seen.flatMap(point => next[point.id] === null ? [] : [[point.id, { ok: next[point.id] === undefined, note: next[point.id] || '', pictures: next.pictures || [], ...(point.check === 'test' && !next[point.id] ? { seconds: 14 } : {}) }]])) }; };
   f.options = { getSessions: () => f.sessions, getLoop: () => ({ git: async () => 'abc\n', getLimits: () => f.limits }), results: f.results, alerts: { send: item => f.alerts.push(item) }, chat: async () => 'They want stars.', said: async () => f.said, helper, check, pause: async () => {}, settleMs: 5, now: () => f.time };
   f.goals = new Goals(root, f.options); f.sessions.on('changed', () => f.goals.watch());
   if (local) { const after = f.goals.after; f.goals.after = (goal, ms, action) => { if (ms > 1000) f.timers.push({ ms, action }); else after.call(f.goals, goal, ms, action); }; }

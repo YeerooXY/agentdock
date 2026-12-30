@@ -10,11 +10,16 @@ const SEES = new Set(['claude', 'codex', 'antigravity']);
 // A model on this PC reads and writes more slowly.
 const MINUTES = 10, LOCAL_MINUTES = 40, KEEP_ROUNDS = 40;
 
+/** With "Use every connected account" off in Settings, only the listed ones get work. */
+const listedAccounts = rules => rules?.discoverAccounts === false ? new Set([...['small', 'medium', 'large'].flatMap(size => rules[size] || []), rules.defaultReviewer].map(entry => entry?.accountId)) : null;
+
 class GoalHelper {
   constructor({ getLoop }) { this.getLoop = getLoop; this.jobs = new Map(); }
-  /** Accounts that can take this, best first: another program than the one that works, so that it judges with other eyes. */
-  accounts(session) {
-    const loop = this.getLoop(), now = loop.now(), candidates = loop.candidates();
+  /** Accounts that can take this, best first: another program than the one that works, so that it judges with other eyes.
+   *  With `only` just that one. */
+  accounts(session, only = '') {
+    const loop = this.getLoop(), now = loop.now(), listed = listedAccounts(loop.getSettings?.()?.routing);
+    const candidates = loop.candidates().filter(account => only ? account.id === only : account.local || account.id === session.accountId || !listed || listed.has(account.id));
     const ready = candidates.flatMap(account => {
       const { model, blocked } = account.local ? { model: account.model } : selectModel(account, { size: 'medium', now });
       if (blocked) return [];
@@ -22,9 +27,11 @@ class GoalHelper {
       catch { return []; }
     });
     const best = loop.dispatcher?.route('medium', {}, entry => SEES.has(entry.provider || entry.accountId.split(':')[0]) && entry.accountId.split(':')[0] !== session.provider).implementer?.accountId;
-    const rank = ({ step, local }) => (SEES.has(step.provider) ? 0 : 8) + (local ? 4 : 0) + (step.provider === session.provider ? 2 : 0) + (step.accountId === session.accountId ? 1 : 0) - (step.accountId === best ? 0.5 : 0);
+    const rank = ({ step, local }) => (SEES.has(step.provider) ? 0 : 8) + (local ? 4 : 0) + (step.provider === session.provider ? 2 : 0) + (step.accountId === session.accountId ? 1 : 0) - (step.accountId === best ? 0.5 : 0) + (local || step.allowanceStatus === 'current' ? 0 : 0.25);
     return ready.sort((a, b) => rank(a) - rank(b)).map(item => item.step);
   }
+  /** Who can check, for the person to choose from. */
+  choices(session) { try { return this.accounts(session || {}).map(({ accountId, provider, label }) => ({ id: accountId, provider, label })); } catch { return []; } }
   job(goal, step) {
     const loop = this.getLoop();
     let job = this.jobs.get(goal.id);
@@ -38,21 +45,21 @@ class GoalHelper {
     return job;
   }
   /** Asks one question and returns what `read` makes of the answer. A useless answer gets one more try, a full account the next one. */
-  async ask(goal, session, prompt, { images = [], read = value => value, signal } = {}) {
-    let failure, tries = 0;
-    for (const account of this.accounts(session).slice(0, 3)) {
-      let asked = prompt;
+  async ask(goal, session, prompt, { images = [], blind = '', read = value => value, signal } = {}) {
+    let failure, tries = 0; const { checker } = goal, chosen = checker && goal.checkers?.find(item => item.id === checker)?.label;
+    for (const account of this.accounts(session, checker).slice(0, 3)) {
+      const sees = SEES.has(account.provider), words = sees || !blind ? prompt : `${prompt}\n\n${blind}`; let asked = words;
       for (let round = 0; round < 2; round++) {
         if (signal?.aborted) throw new Error('Stopped.');
         let reply;
-        try { reply = await this.turn(goal, account, asked, images, signal); }
+        try { reply = await this.turn(goal, account, asked, sees ? images : [], signal); }
         catch (error) { if (signal?.aborted) throw new Error('Stopped.'); failure = error; break; }
-        try { return { value: read(jsonOf(reply)), by: { label: account.label, provider: account.provider } }; }
-        catch (error) { failure = error; asked = `${prompt}\n\nYour last answer cannot be used: ${error.message} ${ANSWER}`; }
+        try { return { value: read(jsonOf(reply)), by: { label: account.label, provider: account.provider }, sees }; }
+        catch (error) { failure = error; asked = `${words}\n\nYour last answer cannot be used: ${error.message} ${ANSWER}`; }
       }
       tries++;
     }
-    throw new Error(tries ? `The second agent gave no usable answer. ${redactText(String(failure?.message || ''))}`.trim().slice(0, 300) : 'No account is free for the second agent. Look at Usage or sign in to another agent.');
+    throw new Error(tries ? `The second agent gave no usable answer. ${redactText(String(failure?.message || ''))}`.trim().slice(0, 300) : checker ? `${chosen || 'The chosen agent'} cannot check now. Look at its limit in Usage, or let another one check.` : 'No account is free for the second agent. Look at Usage or sign in to another agent.');
   }
   async turn(goal, account, prompt, images, signal) {
     const loop = this.getLoop(), minutes = account.model === STRATA_MODEL ? LOCAL_MINUTES : MINUTES;

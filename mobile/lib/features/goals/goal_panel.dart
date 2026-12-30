@@ -9,6 +9,7 @@ import '../console/composer_controller.dart' show RunAction;
 import '../console/console_chat_items.dart';
 import '../console/glow_tap.dart';
 import 'goal.dart';
+import 'goal_choices.dart';
 import 'goal_parts.dart';
 
 /// Agreeing on what "finished" means, between the chat and the message box:
@@ -285,30 +286,6 @@ class _GoalListState extends State<_GoalList> {
     if (text != null && text.isNotEmpty && mounted) await save([...now, {'text': text}]);
   }
 
-  Future<void> time() async {
-    final minutes = await showModalBottomSheet<int>(
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      builder: (context) => SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final value in const [30, 60, 120, 240, 480, 720])
-              ListTile(
-                title: Text(goalTime(value)),
-                selected: value == goal.minutes,
-                trailing: value == goal.minutes ? const Icon(Icons.check) : null,
-                onTap: () => Navigator.pop(context, value),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (minutes != null && mounted) await widget.act('edit', goal.id, {'minutes': minutes});
-  }
-
   Future<void> start() async {
     if (starting) return;
     setState(() => starting = true);
@@ -366,22 +343,15 @@ class _GoalListState extends State<_GoalList> {
           padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
           child: Text('Paddock opens the app with ${goal.startCommand}', style: const TextStyle(color: muted, fontSize: 13)),
         ),
-      InkWell(
+      GoalCheckerRow(goal: goal, onChosen: (id) => unawaited(widget.act('checker', goal.id, {'checker': id}))),
+      GoalChoice<int>(
         key: const ValueKey('goal-time'),
-        borderRadius: BorderRadius.circular(DockRadius.control),
-        onTap: () => unawaited(time()),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
-          child: Row(
-            spacing: 10,
-            children: [
-              const ExcludeSemantics(child: Icon(Icons.schedule, size: 20, color: muted)),
-              const Expanded(child: Text('Stop after')),
-              Text(goalTime(goal.minutes), style: const TextStyle(fontWeight: FontWeight.w600)),
-              const ExcludeSemantics(child: Icon(Icons.chevron_right, size: 20, color: muted)),
-            ],
-          ),
-        ),
+        icon: Icons.schedule,
+        label: 'Stop after',
+        value: goal.minutes,
+        options: const [30, 60, 120, 240, 480, 720],
+        words: goalTime,
+        onChosen: (minutes) => unawaited(widget.act('edit', goal.id, {'minutes': minutes})),
       ),
     ],
     below: [

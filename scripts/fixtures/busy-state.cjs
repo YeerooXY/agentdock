@@ -153,6 +153,7 @@ const busyCommands = {
   'workbench.goals.start': (state, { consoleId, text }) => { state.workbench.goals = [{ ...shownGoal(state.sessions.find(item => item.id === consoleId), 'asking'), text }]; },
   'workbench.goals.answer': state => { state.workbench.goals = [shownGoal(state.sessions[0], 'draft')]; },
   'workbench.goals.edit': (state, { points, minutes }) => { const [goal] = state.workbench.goals; if (minutes) goal.minutes = minutes; if (points) goal.points = points.map((point, index) => ({ ...(goal.points.find(item => item.id === point.id) || { id: `n${index}`, check: 'try', status: 'wait', note: '', pictures: [] }), text: point.text })); },
+  'workbench.goals.checker': (state, { checker }) => { state.workbench.goals[0].checker = checker; },
   'workbench.goals.begin': state => { state.workbench.goals = [shownGoal(state.sessions[0], 'working')]; },
   'workbench.goals.pause': state => { state.workbench.goals[0].state = 'paused'; },
   'workbench.goals.resume': state => { state.workbench.goals[0].state = 'working'; },
@@ -187,9 +188,11 @@ const goalPoints = found => [['The star saves a recipe', 'try'], ['It is still s
 const shownGoal = (session, state) => ({ id: 'goal-1', consoleKey: session.consoleKey, text: 'People can save recipes as favourites.', state, reason: state === 'paused' ? 'Three rounds brought nothing new.' : state === 'failed' ? 'No account is free for the second agent.' : '', at: Date.now(), minutes: 240, round: 4,
   points: state === 'planning' || state === 'asking' || state === 'failed' ? [] : goalPoints(state === 'draft' ? [] : ['yours', 'done'].includes(state) ? ['ok', 'ok', 'ok', 'ok', 'ok'] : ['ok', 'bad', 'ok', '', 'ok']),
   questions: state === 'asking' ? [{ question: 'Where should favourites show?', options: ['On their own page', 'On top of the recipe list', 'Both'] }, { question: 'Do favourites stay on this phone only?', options: ['Yes, on this phone', 'No, on all my devices'] }] : [],
-  app: { url: 'http://localhost:5173/', start: 'npm run dev' }, helper: { label: 'Codex', provider: 'codex' }, stage: state === 'checking' ? 'app' : '', startedAt: Date.now() - 72 * 60000, stopAt: null, waitUntil: state === 'waiting' ? Date.now() + 3600000 : null, endedAt: null });
+  app: { url: 'http://localhost:5173/', start: 'npm run dev' }, helper: { label: 'Codex', provider: 'codex' }, checker: '', checkers: [{ id: 'codex:default', label: 'Codex', provider: 'codex' }, { id: 'a1', label: 'Antigravity (Second account)', provider: 'antigravity' }, { id: 'opencode:strata', label: 'Qwen3.8-Flash-Next-125B-Q2 (local)', provider: 'opencode' }], stage: state === 'checking' ? 'app' : '', startedAt: Date.now() - 72 * 60000, stopAt: null, waitUntil: state === 'waiting' ? Date.now() + 3600000 : null, endedAt: null });
+// What a check of a text finds, at its usual length.
+const FALSE_CLAIMS = { text: 'Every claim and number in the report holds', check: 'claim', pictures: [], note: 'Table 2 names soup as the recipe that is saved most, but results/saved.json counts 3 for soup and 7 for bread. "No recipe is lost" is false: two recipes with the same name overwrite each other. The report says "proved" for the limit of 500 favourites, but only 20 were tried.' };
 // The same with a model on this PC: one point after the other, each with notes for the next chat.
-const goalSteps = session => ({ ...shownGoal(session, 'working'), now: 'p4', helper: { label: 'Strata', provider: 'opencode' }, points: goalPoints(['ok', 'bad', 'ok', '', 'ok']).map(point => point.status === 'wait' ? point : { ...point,
+const goalSteps = session => ({ ...shownGoal(session, 'working'), now: 'p4', helper: { label: 'Strata', provider: 'opencode' }, points: goalPoints(['ok', 'bad', 'ok', '', 'ok']).map((point, index) => index === 1 ? { ...point, ...FALSE_CLAIMS } : point).map(point => point.status === 'wait' ? point : { ...point,
   wrote: 'src/favourites.js keeps them in one file next to the recipes.\nThe page reads it once and follows its changes.\nRun: npm test -- favourites\nOpen: the star is empty for a second after a restart.' }) });
 // News that arrives while a person is looking: other states, readings and running jobs with each step.
 function moveOn(state, step, now = Date.now()) {

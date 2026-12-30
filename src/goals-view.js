@@ -4,7 +4,7 @@ import { escapeHtml as e } from './html-escape.js';
 import { clock, usageSpan } from './ui/format.js';
 import { icon } from './ui/icons.js';
 
-const CHECKS = { try: ['pointer', 'Paddock tries it'], look: ['image', 'A second agent looks at pictures'], test: ['terminal', ''], read: ['file', 'A second agent reads the code'], you: ['person', 'You decide'] };
+const CHECKS = { try: ['pointer', 'Paddock tries it'], look: ['image', 'A second agent looks at pictures'], test: ['terminal', ''], read: ['file', 'A second agent reads the code'], claim: ['search', 'A second agent tries to disprove it'], you: ['person', 'You decide'] };
 const TIMES = [30, 60, 120, 240, 480, 720];
 const time = minutes => minutes < 60 ? `${minutes} minutes` : minutes === 60 ? '1 hour' : `${minutes / 60} hours`;
 const elapsed = goal => usageSpan((goal.endedAt || Date.now()) - goal.startedAt, Math.floor);
@@ -23,7 +23,7 @@ export function headline(goal) {
   if (goal.state === 'asking') return goal.questions.length === 1 ? 'One question before it starts' : `${goal.questions.length} questions before it starts`;
   if (goal.state === 'draft') return 'The list is ready to start';
   if (goal.state === 'failed') return 'The list could not be written';
-  if (goal.state === 'checking') return ({ tests: 'Running the tests', app: 'Trying it in the app', code: 'Reading the code' })[goal.stage] || 'Checking the work';
+  if (goal.state === 'checking') return ({ tests: 'Running the tests', app: 'Trying it in the app', code: 'Reading the code', claims: 'Looking for mistakes in the text' })[goal.stage] || 'Checking the work';
   if (goal.state === 'waiting') return goal.waitUntil ? `Limit used up. Goes on at ${clock(goal.waitUntil)}` : 'Waiting for the limit';
   if (goal.state === 'paused') return goal.reason || 'Paused';
   if (goal.state === 'yours') return 'Ready for you to look at';
@@ -62,13 +62,16 @@ function asks(goal, { at, answers }) {
     below: `${at ? button('before', 'Question before') : ''}<span class="goal-count">${goal.questions.length > 1 ? `${at + 1} of ${goal.questions.length}` : ''}</span>${button('decide', 'Decide for me')}` };
 }
 
+/** Who checks the work. The first choice takes whoever has something left of the limit. */
+const checker = goal => (goal.checkers?.length || 0) < 2 && !goal.checker ? '' : `<label class="goal-time">Checked by<select name="goal-checker">${[{ id: '', label: 'Any agent' }, ...goal.checkers].map(item => `<option value="${e(item.id)}"${item.id === (goal.checker || '') ? ' selected' : ''}>${e(item.label)}</option>`).join('')}</select></label>`;
+
 const agrees = goal => ({ title: 'Finished when all of this is true',
   body: `<ul class="goal-list">${goal.points.map((point, index) => `<li><span class="goal-kind" data-kind="${e(point.check)}" aria-hidden="true">${icon(CHECKS[point.check]?.[0] || 'file')}</span>
       <div><textarea name="goal-point" data-id="${e(point.id)}" rows="1" maxlength="300" aria-label="Point ${index + 1}">${e(point.text)}</textarea><small>${e(how(point))}</small></div>
       ${goal.points.length > 1 ? `<button type="button" class="icon-button" data-goal="remove" data-id="${e(point.id)}" aria-label="Remove: ${e(point.text)}" title="Remove">${icon('close')}</button>` : ''}</li>`).join('')}</ul>
     ${goal.points.length < 8 ? `<div class="goal-line"><input name="goal-more" maxlength="300" autocomplete="off" aria-label="Another point" placeholder="Something else that has to be true">${button('add', 'Add')}</div>` : ''}
     ${goal.app?.start ? `<p>Paddock opens the app with <code>${e(goal.app.start)}</code></p>` : ''}`,
-  below: `<label class="goal-time">Stop after<select name="goal-minutes">${TIMES.map(value => `<option value="${value}"${value === goal.minutes ? ' selected' : ''}>${time(value)}</option>`).join('')}</select></label>${button('begin', 'Start', 'primary')}` });
+  below: `${checker(goal)}<label class="goal-time">Stop after<select name="goal-minutes">${TIMES.map(value => `<option value="${value}"${value === goal.minutes ? ' selected' : ''}>${time(value)}</option>`).join('')}</select></label>${button('begin', 'Start', 'primary')}` });
 
 /** One point with its mark and the last finding. With notes for the chats after it, a click shows them below. */
 function pointText(point, marked, open) {
@@ -85,8 +88,8 @@ function proof(goal, provider, unfolded) {
     body: `${shown ? `<div class="goal-shown">${frames(shown, shown.pictures)}</div>` : ''}
       <div class="goal-now">${accountMark(worker)}<div role="status"><strong>${e(headline(goal))}</strong><span>Round ${goal.round}, ${elapsed(goal)}</span></div>${['working', 'checking'].includes(goal.state) ? '<span class="spinner" aria-hidden="true"></span>' : ''}</div>
       <ul class="goal-points">${goal.points.map(point => `<li>${point.pictures?.length ? frames(point, point.pictures.slice(-1)) : ''}${pointText(point, mark(point, asking, isNow(goal, point)), unfolded.has(point.id))}</li>`).join('')}</ul>`,
-    below: running(goal) ? button('pause', 'Pause')
-      : goal.state === 'paused' ? `${button('close', 'End')}${button('resume', 'Go on', 'primary')}`
+    below: running(goal) ? `${checker(goal)}${button('pause', 'Pause')}`
+      : goal.state === 'paused' ? `${checker(goal)}${button('close', 'End')}${button('resume', 'Go on', 'primary')}`
       : `<div class="goal-line"><input name="goal-change" maxlength="2000" autocomplete="off" aria-label="What should change?" placeholder="What should change?">${button('change', 'Send')}</div>${asking ? button('approve', 'Looks right', 'primary') : button('close', 'End')}` };
 }
 

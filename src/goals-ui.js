@@ -139,7 +139,9 @@ export function goalsUi({ call, getState, escape: e, icon, toast, openPicture, f
   dialog.addEventListener('click', event => { const target = event.target.closest('[data-goal]'); if (target && target.getAttribute('aria-disabled') !== 'true') void act(target.dataset.goal, target); });
   dialog.addEventListener('input', event => { if (event.target.name === 'goal-text') wishes.set(opened, event.target.value); });
   dialog.addEventListener('change', event => {
-    const goal = ofConsole(opened); if (goal?.state !== 'draft') return;
+    const goal = ofConsole(opened);
+    if (goal && event.target.name === 'goal-checker') void send(null, 'checker', { id: goal.id, checker: event.target.value });
+    if (goal?.state !== 'draft') return;
     if (event.target.name === 'goal-minutes') void send(null, 'edit', { id: goal.id, minutes: Number(event.target.value) });
     if (event.target.name === 'goal-point') { if (event.target.value.trim()) void send(null, 'edit', { id: goal.id, points: listed(goal) }); else event.target.value = goal.points.find(point => point.id === event.target.dataset.id)?.text || ''; }
   });

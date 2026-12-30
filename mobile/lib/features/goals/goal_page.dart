@@ -8,6 +8,7 @@ import '../../dock_style.dart';
 import '../console/glow_tap.dart';
 import '../previews/preview_picture.dart';
 import 'goal.dart';
+import 'goal_choices.dart';
 import 'goal_parts.dart';
 
 Future<void> showGoalPage(BuildContext context, DockClient client, String consoleKey, String provider) =>
@@ -208,6 +209,10 @@ class _GoalPageState extends State<GoalPage> {
                   ),
                 ),
               ),
+            if (goal.running || goal.state == 'paused') ...[
+              const SizedBox(height: 6),
+              GoalCheckerRow(goal: goal, onChosen: (id) => unawaited(act('checker', goal, {'checker': id}))),
+            ],
           ],
         );
       },

@@ -8,6 +8,7 @@ enum GoalCheck {
   looked('A second agent looks at pictures', Icons.visibility_outlined, Color(0xfff2bd77)),
   tested('', Icons.science_outlined, Color(0xff7bd3a3)),
   read('A second agent reads the code', Icons.description_outlined, Color(0xfff2bd77)),
+  claimed('A second agent tries to disprove it', Icons.manage_search, Color(0xfff2bd77)),
   yours('You decide', Icons.person_outline, Color(0xffb9a8ff));
 
   const GoalCheck(this.label, this.icon, this.color);
@@ -19,6 +20,7 @@ enum GoalCheck {
     'try' => tried,
     'look' => looked,
     'test' => tested,
+    'claim' => claimed,
     'you' => yours,
     _ => read,
   };
@@ -72,6 +74,11 @@ class Goal {
       endedAt = _time(value['endedAt']),
       waitUntil = _time(value['waitUntil']),
       helper = value['helper'] is Map ? '${value['helper']['provider']}' : null,
+      checker = '${value['checker'] ?? ''}',
+      checkers = [
+        for (final item in (value['checkers'] as List? ?? []).whereType<Map>())
+          (id: '${item['id']}', label: '${item['label']}', provider: '${item['provider']}'),
+      ],
       questions = [
         for (final item in (value['questions'] as List? ?? []).whereType<Map>())
           (question: '${item['question']}', options: [for (final option in item['options'] as List? ?? []) '$option']),
@@ -82,6 +89,10 @@ class Goal {
   final int round, minutes;
   final DateTime? startedAt, endedAt, waitUntil;
   final String? helper;
+
+  /// Who was chosen to check, or nobody in particular, and who can.
+  final String checker;
+  final List<({String id, String label, String provider})> checkers;
   final List<({String question, List<String> options})> questions;
   final List<GoalPoint> points;
 
@@ -103,6 +114,7 @@ class Goal {
       'tests' => 'Running the tests',
       'app' => 'Trying it in the app',
       'code' => 'Reading the code',
+      'claims' => 'Looking for mistakes in the text',
       _ => 'Checking the work',
     },
     'waiting' => waitUntil == null
