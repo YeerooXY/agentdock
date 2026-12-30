@@ -13,6 +13,8 @@ const NO_ANSWER = /^(?:\x1b\[[A-DIO]|\x1bO[A-D]|\x1b\[[?>\d;]*[cRn]|\x1b[\]P][^\
 const PASTE = /^\x1b\[200~[\s\S]*\x1b\[201~$/;
 // How long a command of Paddock can mark the title. Measured: up to 0.4 seconds.
 const COMMAND_MS = 2000;
+// A program that listens on an address of its own hears this question while it seems to work.
+const ASK_MS = 8000;
 
 /** Whether a used-up limit ended the last turn, and the console still has a model that counts against it. */
 const limitReached = item => !!item.stoppedBy && !(item.stoppedBy.resetsAt <= Date.now()) && item.stoppedBy.group === settingsAdapter(item.provider).limitGroup(item);
@@ -20,7 +22,7 @@ const limitReached = item => !!item.stoppedBy && !(item.stoppedBy.resetsAt <= Da
 // Owns PTY callbacks and file-based provider events. The host exposes only the
 // session maps, provider services and notifications needed by this runtime.
 class SessionEventRuntime {
-  constructor(host) { this.host = host; this.signs = new WeakMap(); this.worked = new WeakMap(); this.reports = new WeakMap(); this.quiet = new WeakMap(); this.pasted = new WeakSet(); this.answered = new WeakSet();
+  constructor(host) { this.host = host; this.signs = new WeakMap(); this.worked = new WeakMap(); this.reports = new WeakMap(); this.quiet = new WeakMap(); this.pasted = new WeakSet(); this.answered = new WeakSet(); this.asked = new WeakMap();
     this.background = new BackgroundWork({ redact: value => host.getHub?.()?.redact?.(value) ?? value }); }
 
   bindAgent(session, { resumeId = null } = {}) {
@@ -157,6 +159,7 @@ class SessionEventRuntime {
   /** Ends "working" when the program has shown nothing of it for a while and nothing reported the end. An Enter that only
    *  opened a list, or that a used-up limit refused, brings no report at all. */
   async settle(item) {
+    if (item.link) return void this.ask(item).catch(() => {});
     const shown = this.signs.get(item), input = item.lastInputAt || 0, since = Math.max(shown?.at, input);
     // A program that reports its state names only changes. After an Enter that changed nothing it still waits for the person.
     const waits = shown?.state === 'attention' && sessionPolicy(item.provider).statusReports;
@@ -178,6 +181,17 @@ class SessionEventRuntime {
     // Claude Code opens several requests of one answer one after the other. It reported all of them with the first.
     if (next) item.request = `next-${since}`;
     this.setState(item, next || asks && shown.at > input ? 'attention' : limitReached(item) ? 'error' : own ? 'open' : 'ready');
+  }
+
+  /** A program that listens on an address of its own is asked: an Enter that only chose something in it brings no report. */
+  async ask(item) {
+    // Both: a pasted message counts as work before the Enter that sends it.
+    const { lastInputAt: input = 0, updatedAt } = item, now = Date.now(), waits = () => item.alive && item.state === 'active' && (item.lastInputAt || 0) === input && item.updatedAt === updatedAt && this.tracked(item);
+    if (now - Math.max(input, updatedAt, this.asked.get(item) || 0) < ASK_MS || !waits()) return;
+    this.asked.set(item, now);
+    // What it did in the meantime is reported by the look itself.
+    if (await item.link.look() !== false || !waits()) return;
+    item.unsent = input; this.setState(item, 'open');
   }
 
   *eventFiles() {

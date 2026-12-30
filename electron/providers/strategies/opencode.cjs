@@ -6,7 +6,7 @@ const { randomUUID } = require('node:crypto');
 const { cliAdapter } = require('./cli.cjs');
 const { openAsk, answerTo } = require('./opencode-asks.cjs');
 
-const HOST = '127.0.0.1', PORT = '%PADDOCK_PORT%', START_TRIES = 240, AGAIN_TRIES = 10, PAUSE_MS = 500, ANSWER_MS = 10000, DRAWN_MS = 400;
+const HOST = '127.0.0.1', PORT = '%PADDOCK_PORT%', START_TRIES = 240, AGAIN_TRIES = 10, PAUSE_MS = 500, LISTEN_MS = 2000, LOOK_MS = 5000, ANSWER_MS = 10000, DRAWN_MS = 400;
 const wait = ms => new Promise(resolve => { setTimeout(resolve, ms).unref?.(); });
 const freePort = () => new Promise((resolve, reject) => {
   const server = net.createServer().once('error', reject);
@@ -33,9 +33,9 @@ function named(models, name) {
 }
 
 /** Turns the reports of one console into its state. Helpers of the agent have chats of their own, which do not count.
- *  `asked` keeps what waits for the person, the oldest first. */
-function reader(report, asked = new Map()) {
-  const helpers = new Set(), working = new Set(), failed = new Map();
+ *  `asked` keeps what waits for the person, the oldest first, and `working` the chats with a turn. */
+function reader(report, asked = new Map(), working = new Set(), helpers = new Set()) {
+  const failed = new Map();
   let answer = '', text = '', last = '', open = null, shown = null;
   const tell = (state, fields) => { if (state !== last || state === 'attention') report({ state: last = state, chat: open, ...fields }); };
   // The person hears of one after the other.
@@ -48,7 +48,11 @@ function reader(report, asked = new Map()) {
   return ({ type, properties: data = {} } = {}) => {
     const chat = data.sessionID, own = chat && !helpers.has(chat);
     if (type === 'session.created' && data.info?.parentID) helpers.add(data.info.id);
-    else if (type === 'message.updated' && own && data.info?.role === 'assistant') answer = data.info.id;
+    else if (type === 'message.updated' && own && data.info?.role === 'assistant') {
+      answer = data.info.id;
+      // A stop in the moment when a command ends is named only here.
+      if (data.info.error) failed.set(chat, data.info.error.name);
+    }
     else if (type === 'message.part.updated' && data.part?.type === 'text' && data.part.messageID === answer) text = data.part.text || '';
     else if (type === 'session.error' && own) failed.set(chat, data.error?.name || 'error');
     // The questions of a helper stand in the person's chat too.
@@ -69,8 +73,32 @@ function reader(report, asked = new Map()) {
 
 /** Listens until the program ends. A program that never opened its address keeps its console without a state.
  *  `link` gets what Paddock can do in it for the person: read and answer a question, open an empty chat, stop a turn. */
-async function follow({ port, password, report, link = {}, load = fetch, pause = () => wait(PAUSE_MS) }) {
-  const headers = { Authorization: `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}` }, asked = new Map(), read = reader(report, asked);
+async function follow({ port, password, report, link = {}, load = fetch, pause = () => wait(PAUSE_MS), listenMs = LISTEN_MS }) {
+  const headers = { Authorization: `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}` }, asked = new Map(), working = new Set(), helpers = new Set(), read = reader(report, asked, working, helpers);
+  let changes = 0;
+  const hear = event => { if (/^session\.(status|idle)$|\.(asked|replied|rejected)$/.test(event.type)) changes++; read(event); };
+  const get = place => load(`http://${HOST}:${port}/${place}`, { headers, signal: AbortSignal.timeout(LOOK_MS) }).then(response => response.ok ? response.json() : null).catch(() => null);
+  /** Asks what it does now and reports what was missed, for example while it started. The answer says whether it works, or null. */
+  link.look = async () => {
+    const before = changes, [status, questions, wishes] = await Promise.all(['session/status', 'question', 'permission'].map(get)), busy = Object.keys(status || {});
+    const chats = await Promise.all(busy.filter(chat => !working.has(chat) && !helpers.has(chat)).map(chat => get(`session/${chat}`)));
+    const over = await Promise.all([...working].filter(chat => !busy.includes(chat)).map(async chat => [chat, (await get(`session/${chat}/message?limit=1`))?.at?.(-1)]));
+    // A report that came in the meantime is newer than these answers.
+    if (!status || changes !== before) return null;
+    for (const info of chats) if (info?.parentID) read({ type: 'session.created', properties: { info } }); else if (info?.id) read({ type: 'session.status', properties: { sessionID: info.id, status: status[info.id] } });
+    for (const [type, list] of [['question.asked', questions], ['permission.asked', wishes]]) for (const ask of list || []) if (!asked.has(ask.id)) read({ type, properties: ask });
+    for (const [sessionID, last] of over) {
+      if (last) read({ type: 'message.updated', properties: { sessionID, info: last.info } });
+      for (const part of last?.parts || []) read({ type: 'message.part.updated', properties: { sessionID, part } });
+      read({ type: 'session.idle', properties: { sessionID } });
+    }
+    return busy.length > 0;
+  };
+  /** A request that comes in the wrong moment of its start never gets an answer, so the next one follows soon. */
+  const listen = async () => {
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), listenMs);
+    try { return await load(`http://${HOST}:${port}/event`, { headers, signal: stop.signal }); } finally { clearTimeout(timer); }
+  };
   const post = (place, body = {}) => load(`http://${HOST}:${port}/${place}`, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(ANSWER_MS) })
     .then(response => response.ok ? response : null, () => null);
   link.ask = id => asked.get(id) || null;
@@ -96,15 +124,15 @@ async function follow({ port, password, report, link = {}, load = fetch, pause =
   };
   for (let tries = START_TRIES; tries > 0; tries--, await pause()) {
     try {
-      const response = await load(`http://${HOST}:${port}/event`, { headers });
+      const response = await listen();
       if (!response.ok) continue;
-      tries = AGAIN_TRIES;
+      tries = AGAIN_TRIES; void link.look();
       const decoder = new TextDecoder(); let rest = '';
       for await (const part of response.body) {
         const blocks = (rest + decoder.decode(part, { stream: true })).split(/\r?\n\r?\n/); rest = blocks.pop();
         for (const block of blocks) {
           const line = block.split(/\r?\n/).filter(item => item.startsWith('data:')).map(item => item.slice(5)).join('\n');
-          try { read(JSON.parse(line)); } catch {}
+          try { hear(JSON.parse(line)); } catch {}
         }
       }
     } catch {}

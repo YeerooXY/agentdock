@@ -24,6 +24,7 @@ test('a turn starts, ends once and names what the agent said last', () => {
 test('an error, a stop with Escape and a new try each count as what they are', () => {
   assert.deepEqual(states([status('a', 'busy'), failure('a', 'APIError'), status('a', 'idle'), idle('a'), status('a', 'idle'), idle('a')]), ['active', 'error']);
   assert.deepEqual(states([status('a', 'busy'), failure('a', 'MessageAbortedError'), status('a', 'idle'), idle('a')]), ['active', 'open']);
+  assert.deepEqual(states([status('a', 'busy'), { type: 'message.updated', properties: { sessionID: 'a', info: { id: 'm', role: 'assistant', error: { name: 'MessageAbortedError' } } } }, status('a', 'idle'), idle('a')]), ['active', 'open'], 'a stop in the moment when a command ends');
   assert.deepEqual(states([status('a', 'busy'), status('a', 'retry'), status('a', 'busy'), idle('a')]), ['active', 'ready']);
   assert.deepEqual(states([status('a', 'busy'), failure('a', 'APIError'), status('a', 'busy'), idle('a')]), ['active', 'ready'], 'it went on after the error');
 });
@@ -45,6 +46,7 @@ test('the chats of helpers do not end the turn, their questions count', () => {
 test('listening needs the password, survives a cut and stops with the program', async () => {
   const seen = [], asked = []; let visits = 0;
   const server = http.createServer((request, response) => {
+    if (request.url !== '/event') return response.writeHead(404).end();
     asked.push(`${request.url} ${Buffer.from(request.headers.authorization.slice(6), 'base64')}`);
     response.writeHead(200, { 'Content-Type': 'text/event-stream' });
     const line = `data: ${JSON.stringify(status('a', 'busy'))}\n\n`;
@@ -54,6 +56,23 @@ test('listening needs the password, survives a cut and stops with the program', 
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   await follow({ port: server.address().port, password: 'secret', report: item => seen.push(item.state), pause: () => new Promise(resolve => setTimeout(resolve, 1)) });
   assert.deepEqual(seen, ['active', 'ready']); assert.deepEqual(asked, ['/event opencode:secret', '/event opencode:secret']);
+});
+
+test('a request that never gets an answer is tried again, and what happened in the meantime is asked for', async t => {
+  const seen = [], link = {}, last = { info: { id: 'm', role: 'assistant' }, parts: [{ type: 'text', messageID: 'm', text: 'The oven is on.' }] }; let visits = 0, stream;
+  const answers = { '/session/status': { a: { type: 'busy' }, b: { type: 'busy' } }, '/session/a': { id: 'a' }, '/session/b': { id: 'b', parentID: 'a' }, '/question': [{ id: 'q', sessionID: 'a', questions: [{ question: 'Red or blue?' }] }], '/permission': [], '/session/a/message?limit=1': [last] };
+  const server = http.createServer((request, response) => {
+    if (request.url !== '/event') return response.writeHead(answers[request.url] ? 200 : 404).end(JSON.stringify(answers[request.url] || ''));
+    if (visits++) { response.writeHead(200, { 'Content-Type': 'text/event-stream' }); stream = response; response.write('data: {"type":"server.connected"}\n\n'); }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); t.after(() => { server.closeAllConnections(); server.close(); });
+  const until = async test => { for (let i = 0; i < 200 && !test(); i++) await new Promise(resolve => setTimeout(resolve, 10)); assert.ok(test()); }, tell = event => stream.write(`data: ${JSON.stringify(event)}\n\n`);
+  void follow({ port: server.address().port, password: 'x', link, listenMs: 60, pause: () => new Promise(resolve => setTimeout(resolve, 1)), report: ({ state, chat, text }) => seen.push([state, chat, text || '']) });
+  await until(() => seen.length === 2); assert.equal(visits, 2); assert.deepEqual(seen, [['active', 'a', ''], ['attention', 'a', 'Red or blue?']], 'the chat of a helper does not count');
+  answers['/question'] = []; tell({ type: 'question.replied', properties: { sessionID: 'a', requestID: 'q' } }); await until(() => seen.length === 3);
+  assert.equal(await link.look(), true); assert.equal(seen.length, 3, 'nothing was missed');
+  answers['/session/status'] = {}; assert.equal(await link.look(), false); assert.deepEqual(seen.slice(2), [['active', 'a', ''], ['ready', 'a', 'The oven is on.']]);
+  delete answers['/session/status']; assert.equal(await link.look(), null);
 });
 
 test('only consoles of a person get an address, and the free port stands in the finished command', async () => {
@@ -71,12 +90,13 @@ test('only consoles of a person get an address, and the free port stands in the 
 /** Paddock's consoles with a stand-in for OpenCode, which reports what `tell` says. */
 function consoles(t) {
   const parent = path.resolve(__dirname, '../test-data'); fs.mkdirSync(parent, { recursive: true });
-  const root = fs.mkdtempSync(path.join(parent, 'opencode-')), launches = [], posts = []; let tell;
+  const root = fs.mkdtempSync(path.join(parent, 'opencode-')), launches = [], posts = [], answers = {}; let tell;
   const pty = { spawn(_executable, args, { env }) {
     launches.push(args); tell = null;
     const program = http.createServer((request, response) => {
       assert.equal(request.headers.authorization, `Basic ${Buffer.from(`opencode:${env.OPENCODE_SERVER_PASSWORD}`).toString('base64')}`);
       if (request.method === 'POST') { let body = ''; request.on('data', part => { body += part; }).on('end', () => { posts.push([request.url, JSON.parse(body)]); response.writeHead(request.url.includes('gone') ? 404 : 200).end(request.url === '/session' ? `{"id":"ses_new0000${posts.length}"}` : 'true'); }); return; }
+      if (request.url !== '/event') return response.writeHead(answers[request.url] ? 200 : 404).end(JSON.stringify(answers[request.url] || ''));
       response.writeHead(200, { 'Content-Type': 'text/event-stream' }); tell = event => response.write(`data: ${JSON.stringify(event)}\n\n`); tell({ type: 'server.connected', properties: {} });
     }).listen(Number(args[args.indexOf('--port') + 1]), '127.0.0.1');
     return { onData() {}, onExit(fn) { this.exit = fn; }, write() {}, kill() { program.closeAllConnections(); program.close(); this.exit({ exitCode: 0 }); } };
@@ -84,7 +104,7 @@ function consoles(t) {
   const open = () => { const sessions = new Sessions(root, { findProgram: () => process.execPath, pty }); t.after(() => sessions.stop()); return sessions; };
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const until = async test => { for (let i = 0; i < 200 && !test(); i++) await new Promise(resolve => setTimeout(resolve, 20)); assert.ok(test()); };
-  return { root, open, launches, posts, until, listens: () => until(() => tell), tell: event => tell(event) };
+  return { root, open, launches, posts, answers, until, listens: () => until(() => tell), tell: event => tell(event) };
 }
 test('after a restart a console of OpenCode goes on with its chat', async t => {
   const { root, open, launches, until, listens, tell } = consoles(t), first = open(), { id } = await first.create({ provider: 'opencode', cwd: root, name: 'Bakery', model: 'strata/local' });
@@ -127,6 +147,19 @@ test('a console of OpenCode takes its state from the reports and can keep going'
   for (const event of said('m', 'assistant', 'The oven is on.')) tell(event);
   tell(idle('a')); await until('ready');
   assert.deepEqual(alerts, ['attention: Wants to use bash', 'ready: The oven is on.'], 'what a notification says');
+});
+
+test('an Enter that started nothing does not keep a console of OpenCode at work', async t => {
+  const { root, open, answers, until, listens, tell } = consoles(t), sessions = open(), alerts = []; sessions.on('attention', ({ state }) => alerts.push(state));
+  const { id } = await sessions.create({ provider: 'opencode', cwd: root }), item = sessions.items.get(id); await listens();
+  const later = async state => { item.lastInputAt = item.updatedAt = Date.now() - 9000; await sessions.pollEvents(); await until(() => item.state === state); };
+  answers['/session/status'] = {}; sessions.write(id, '\r'); assert.equal(item.state, 'active');
+  await sessions.pollEvents(); await new Promise(resolve => setTimeout(resolve, 60)); assert.equal(item.state, 'active', 'a turn may still begin');
+  await later('open'); assert.equal(item.unsent, item.lastInputAt); assert.deepEqual(alerts, []);
+  // A message of several lines is pasted a moment before its Enter.
+  sessions.eventRuntime.asked.delete(item); sessions.write(id, '\x1b[200~One\nTwo\x1b[201~'); assert.equal(item.state, 'active'); await sessions.pollEvents(); await new Promise(resolve => setTimeout(resolve, 60)); assert.equal(item.state, 'active');
+  // The end of a turn that Paddock did not hear is found the same way.
+  tell(status('ses_first0000', 'busy')); await until(() => item.providerSessionId); sessions.eventRuntime.asked.delete(item); await later('ready'); assert.deepEqual(alerts, ['ready']);
 });
 
 const colours = { id: 'que_1', sessionID: 'a', questions: [{ question: 'Red or blue?', header: 'Colour', options: [{ label: 'Red', description: 'Like bricks' }, { label: 'Blue' }] }, { question: 'Which rooms?', header: 'Rooms', multiple: true, custom: false, options: [{ label: 'Kitchen' }, { label: 'Hall' }] }] };
