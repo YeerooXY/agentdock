@@ -55,7 +55,9 @@ test('the chats of one piece of work read as one, and a new one goes on below', 
 
 test('a step and a thought show as soon as they start and finish in place', async t => {
   const f = fixture(t); f.user('Go'); const answer = f.message({ role: 'assistant' });
-  const think = f.part(answer, { type: 'reasoning', text: '', time: { start: 1 } }), first = await f.chat.read(f.session);
+  const think = f.part(answer, { type: 'reasoning', text: '', time: { start: 1 } }), first = await f.chat.read(f.session), chats = new ContinuedChats({ redact: text => text.replace('secret', '[hidden]'), transcripts: new ChatTranscripts({ home: f.home }) });
+  // What the last sign of life of a long run is made of.
+  const signs = await chats.signs(f.session); assert.deepEqual([signs.step.name, signs.step.summary], ['Thinking', '']); assert.equal((await chats.signs(f.session)).rev, signs.rev, 'nothing new'); assert.equal(await chats.signs({ ...f.session, provider: 'shell' }), null);
   assert.deepEqual(shown(first.items), [['user', 'Go'], ['tool', 'Thinking', 'running']]);
   f.part(answer, { type: 'reasoning', text: 'A plan', time: { start: 1, end: 2 } }, think);
   const write = f.part(answer, tool('write', {}, { status: 'pending' })), next = await f.chat.read(f.session, { epoch: first.epoch, after: first.cursor });

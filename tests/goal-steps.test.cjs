@@ -60,7 +60,7 @@ test('when its time is over the agent hears that, and is stopped when it does no
   // At the end of all the time the point is told once, and checked, and nothing new begins.
   await f.goals.resume({ id }); const [own, all] = f.timers.slice(-2).sort((a, b) => a.ms - b.ms), { length } = f.sent; f.time += 24 * 3600_000; await all.action(); own.action(); await tick(20);
   assert.equal(f.sent.length, length + 1); assert.match(f.sent.at(-1), /^The time for this task is over\..* with the lines for the next chat/);
-  f.stop(); await until(() => f.goal().state === 'paused'); assert.equal(f.goal().reason, '4 hours are over.');
+  f.stop(); await until(() => f.goal().state === 'paused'); assert.equal(f.goal().reason, 'The time is over.');
 });
 
 test('a test that a later point breaks is repaired in that chat, and a point that broke before the end comes first', async t => {
@@ -102,7 +102,7 @@ test('after a pause it goes on with the point, or with the next one, and what th
   f.goals.pauseGoal({ id }); assert.deepEqual([stops, f.sent.length, f.goal().state], [['ses_1'], 1, 'paused'], 'one Escape would not stop it');
   f.stop('open'); await f.goals.resume({ id }); assert.equal(f.sent[1], 'Go on with this until all of it is true:\n1. The solver is right');
   // The time runs out while the first point turns true.
-  f.time += 24 * 3600_000; f.stop(); await until(() => f.goal().state === 'paused'); assert.equal(f.goal().reason, '4 hours are over.');
+  f.time += 24 * 3600_000; f.stop(); await until(() => f.goal().state === 'paused'); assert.equal(f.goal().reason, 'The time is over.');
   says(f, ['user', f.sent[1]], ['assistant', 'Done.'], ['user', 'Write the paper in German.'], ['assistant', 'I will.']);
   await f.goals.resume({ id }); assert.equal(task(f.sent[2]), 'The paper has proofs'); assert.match(f.sent[2], /The person also said:\n- Write the paper in German\.\n/);
   f.stop(); await until(() => f.checks.length === 0); f.stop('active'); await until(() => f.goal().state === 'working');

@@ -11,6 +11,7 @@ import '../console/glow_tap.dart';
 import 'goal.dart';
 import 'goal_choices.dart';
 import 'goal_parts.dart';
+import 'goal_time.dart';
 
 /// Agreeing on what "finished" means, between the chat and the message box:
 /// a few questions to tap, then the list, then Start.
@@ -35,7 +36,7 @@ class GoalPanel extends StatelessWidget {
       ),
       child: switch (goal.state) {
         'asking' => _GoalQuestions(key: ValueKey(goal.id), goal: goal, act: act),
-        'draft' => _GoalList(goal: goal, act: act),
+        'draft' => _GoalList(goal: goal, act: act, anyTime: Goal.keepsFiles(client)),
         _ => _GoalWaits(goal: goal, provider: goal.helper, act: act),
       },
     );
@@ -246,9 +247,12 @@ class _GoalQuestionsState extends State<_GoalQuestions> {
 
 /// The list, ready to change and to start.
 class _GoalList extends StatefulWidget {
-  const _GoalList({required this.goal, required this.act});
+  const _GoalList({required this.goal, required this.act, required this.anyTime});
   final Goal goal;
   final GoalAct act;
+
+  /// An older PC takes only some lengths of time.
+  final bool anyTime;
 
   @override
   State<_GoalList> createState() => _GoalListState();
@@ -344,15 +348,18 @@ class _GoalListState extends State<_GoalList> {
           child: Text('Paddock opens the app with ${goal.startCommand}', style: const TextStyle(color: muted, fontSize: 13)),
         ),
       GoalCheckerRow(goal: goal, onChosen: (id) => unawaited(widget.act('checker', goal.id, {'checker': id}))),
-      GoalChoice<int>(
-        key: const ValueKey('goal-time'),
-        icon: Icons.schedule,
-        label: 'Stop after',
-        value: goal.minutes,
-        options: const [30, 60, 120, 240, 480, 720],
-        words: goalTime,
-        onChosen: (minutes) => unawaited(widget.act('edit', goal.id, {'minutes': minutes})),
-      ),
+      if (widget.anyTime)
+        GoalTimeRow(key: const ValueKey('goal-time'), goal: goal, onChosen: (minutes) => widget.act('time', goal.id, {'minutes': minutes}))
+      else
+        GoalChoice<int>(
+          key: const ValueKey('goal-time'),
+          icon: Icons.schedule,
+          label: 'Stop after',
+          value: goal.minutes,
+          options: const [30, 60, 120, 240, 480, 720],
+          words: goalTime,
+          onChosen: (minutes) => unawaited(widget.act('edit', goal.id, {'minutes': minutes})),
+        ),
     ],
     below: [
       const SizedBox(height: 4),

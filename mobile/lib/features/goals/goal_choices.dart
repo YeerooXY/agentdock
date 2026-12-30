@@ -47,9 +47,20 @@ class GoalChoice<T> extends StatelessWidget {
   }
 
   @override
+  Widget build(BuildContext context) => GoalRow(icon: icon, label: label, value: words(value), onTap: () => unawaited(_choose(context)));
+}
+
+/// A setting of a goal with its value.
+class GoalRow extends StatelessWidget {
+  const GoalRow({super.key, required this.icon, required this.label, required this.value, required this.onTap});
+  final IconData icon;
+  final String label, value;
+  final VoidCallback onTap;
+
+  @override
   Widget build(BuildContext context) => InkWell(
     borderRadius: BorderRadius.circular(DockRadius.control),
-    onTap: () => unawaited(_choose(context)),
+    onTap: onTap,
     child: ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
       child: Padding(
@@ -63,7 +74,7 @@ class GoalChoice<T> extends StatelessWidget {
               child: Wrap(
                 alignment: WrapAlignment.spaceBetween,
                 spacing: 12,
-                children: [Text(label), Text(words(value), style: const TextStyle(fontWeight: FontWeight.w600))],
+                children: [Text(label), Text(value, style: const TextStyle(fontWeight: FontWeight.w600))],
               ),
             ),
             const ExcludeSemantics(child: Icon(Icons.chevron_right, size: 20, color: muted)),

@@ -52,7 +52,8 @@ function emulator(out) {
     },
     erase(letters) { adb('shell', 'input', 'keyevent', '123', ...Array(letters).fill('67')); },
     back() { adb('shell', 'input', 'keyevent', '4'); return wait(500); },
-    up() { adb('shell', 'input', 'swipe', '540', '1700', '540', '900', '300'); return wait(500); },
+    swipe(x, y, toX, toY) { adb('shell', 'input', 'swipe', ...[x, y, toX, toY, 300].map(String)); return wait(500); },
+    up: () => phone.swipe(540, 1700, 540, 900),
     /** The app in front, for example a PDF viewer. */
     front: () => /topResumedActivity=ActivityRecord\{\S+ \S+ (\S+)/.exec(adb('shell', 'dumpsys', 'activity', 'activities').toString())?.[1] || '',
     async opens(app) { for (let i = 0; i < 40; i++) { const front = phone.front(); if (app.test(front)) return front; await wait(500); } throw new Error(`Expected ${app} in front, not ${phone.front()}.`); },

@@ -587,7 +587,7 @@ app.whenReady().then(() => guardStartup(async () => {
       local: ownerConsoles.records.get(item.consoleKey)?.local === true, owner: ownerConsoles.records.get(item.consoleKey)?.ownerTurn === true })) });
   workbench.delegation.admission = capacityReservations;
   workbench.localAssist.admission = capacityReservations;
-  localModels = new StrataReadiness({ getProfiles: () => hub?.config.profiles || [], saveProfile: profile => hub.saveProfile(profile), onChange: publish });
+  localModels = workbench.localModels = new StrataReadiness({ getProfiles: () => hub?.config.profiles || [], saveProfile: profile => hub.saveProfile(profile), onChange: publish });
   tasks = responsiveness.time('Task service setup', () => new TaskLoop(root, { ...taskAccounts, deferLoad: !startupCheck, getLeadUsage: job => require('./workflow-usage.cjs').leadUsage(job, messageUsage.items), admission: capacityReservations, getSettings: () => settings, getProfiles: () => hub?.config.profiles || [],
     grantWorkerTools: (job, running) => {
       if (!hub?.port || !runtime.node || !projects.get(job.projectId)) return null;

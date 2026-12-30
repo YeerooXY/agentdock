@@ -58,6 +58,51 @@ class GoalPoint {
   String get how => check == GoalCheck.tested ? command : check.label;
 }
 
+/// The last sign of life of a run, and what it does meanwhile.
+class GoalPulse {
+  GoalPulse(Map value)
+    : at = Goal._time(value['at']) ?? DateTime.now(),
+      quiet = value['quiet'] == true,
+      asks = value['asks'] == true,
+      _step = value['step'] as Map?,
+      _model = value['model'] as Map?;
+  final DateTime at;
+
+  /// Nothing came for longer than usual.
+  final bool quiet;
+
+  /// It waits for the person.
+  final bool asks;
+  final Map? _step, _model;
+
+  String words(BuildContext context) {
+    if (asks) return 'Waits for your answer in the chat';
+    if (quiet) return 'Nothing new since ${TimeOfDay.fromDateTime(at).format(context)}';
+    final ago = DateTime.now().difference(at);
+    return 'Active ${ago.inSeconds < 90 ? 'just now' : '${goalElapsed(ago)} ago'}';
+  }
+
+  String get doing {
+    if (asks) return '';
+    if (_step case final Map step) {
+      final since = Goal._time(step['since']), summary = '${step['summary'] ?? ''}';
+      final time = since == null ? Duration.zero : DateTime.now().difference(since);
+      final what = step['name'] == 'Thinking' ? 'Thinks' : summary.isEmpty ? '${step['name']}' : summary;
+      return time.inMinutes < 1 ? what : '$what, ${goalElapsed(time)}';
+    }
+    String many(Object? value) => '$value'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
+    return switch (_model?['state']) {
+      'reading' when _model?['total'] != null => 'Reads the chat, ${many(_model?['read'] ?? 0)} of ${many(_model?['total'])} tokens',
+      'reading' => 'Reads the chat',
+      'generating' => 'Writes',
+      _ => '',
+    };
+  }
+}
+
+/// How many files a run changed so far, and the lines in them.
+typedef GoalChanges = ({int files, int added, int removed});
+
 /// What a console works on until all of it is true.
 class Goal {
   Goal(Map value)
@@ -73,6 +118,15 @@ class Goal {
       startedAt = _time(value['startedAt']),
       endedAt = _time(value['endedAt']),
       waitUntil = _time(value['waitUntil']),
+      stopAt = _time(value['stopAt']),
+      left = value['left'] is int ? Duration(milliseconds: value['left'] as int) : null,
+      pulse = value['pulse'] is Map ? GoalPulse(value['pulse'] as Map) : null,
+      stuckAt = value['stuck'] is Map ? _time(value['stuck']['at']) : null,
+      stuckTimes = value['stuck'] is Map ? value['stuck']['times'] as int? ?? 0 : 0,
+      changes = switch (value['changes']) {
+        {'files': final int files, 'added': final int added, 'removed': final int removed} => (files: files, added: added, removed: removed),
+        _ => null,
+      },
       helper = value['helper'] is Map ? '${value['helper']['provider']}' : null,
       checker = '${value['checker'] ?? ''}',
       checkers = [
@@ -87,7 +141,23 @@ class Goal {
 
   final String id, consoleKey, text, state, reason, stage, startCommand;
   final int round, minutes;
-  final DateTime? startedAt, endedAt, waitUntil;
+  final DateTime? startedAt, endedAt, waitUntil, stopAt, stuckAt;
+  final int stuckTimes;
+  final GoalPulse? pulse;
+
+  /// Unknown until the PC has looked at the folder once.
+  final GoalChanges? changes;
+
+  /// What a paused run has left.
+  final Duration? left;
+
+  /// The minutes it may still work: all of them before the start, and nothing
+  /// without a limit.
+  int? get minutesLeft {
+    if (startedAt == null) return minutes == 0 ? null : minutes;
+    final time = state == 'paused' ? left : stopAt?.difference(endedAt ?? DateTime.now());
+    return time == null ? null : (time.inSeconds / 60).round().clamp(1, 1 << 30);
+  }
   final String? helper;
 
   /// Who was chosen to check, or nobody in particular, and who can.
@@ -118,7 +188,7 @@ class Goal {
       _ => 'Checking the work',
     },
     'waiting' => waitUntil == null
-        ? 'Waiting for the limit'
+        ? reason.isEmpty ? 'Waiting for the limit' : 'Waiting for the model on this PC'
         : 'Limit used up. Goes on at ${TimeOfDay.fromDateTime(waitUntil!).format(context)}',
     'paused' => reason.isEmpty ? 'Paused' : reason,
     'yours' => 'Ready for you to look at',
@@ -129,8 +199,8 @@ class Goal {
   String get count => '$trueCount of ${points.length} are true';
 
   /// The same for the bar above the chat, where nothing else says which point
-  /// it is.
-  String barLine(BuildContext context) =>
+  /// it is, or that nothing comes any more.
+  String barLine(BuildContext context) => pulse?.quiet == true ? pulse!.words(context) :
       (state == 'working' ? points.where((point) => point.isNow).firstOrNull?.text : null) ?? headline(context);
 
   static Goal? ofConsole(DockClient client, Object? consoleKey) {
@@ -143,14 +213,21 @@ class Goal {
   /// Whether this console can work until something is finished.
   static bool canAsk(DockClient client, Map<String, dynamic> session) =>
       session['keepGoing'] == true && (client.state['capabilities'] as List? ?? []).contains('console.goals');
+
+  /// Whether the PC takes any length of time and keeps the changed files.
+  static bool keepsFiles(DockClient client) => (client.state['capabilities'] as List? ?? []).contains('console.goals.v2');
 }
 
-/// "4 hours" and "30 minutes".
-String goalTime(int minutes) => minutes < 60
+/// "4 hours", "30 minutes" and "2 h 48 min".
+String goalTime(int minutes) => minutes == 0
+    ? 'No limit'
+    : minutes < 60
     ? '$minutes minutes'
     : minutes == 60
     ? '1 hour'
-    : '${minutes ~/ 60} hours';
+    : minutes % 60 == 0
+    ? '${minutes ~/ 60} hours'
+    : goalElapsed(Duration(minutes: minutes));
 
 /// "1 h 12 min".
 String goalElapsed(Duration time) {

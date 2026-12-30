@@ -71,12 +71,16 @@ function reader(report, asked = new Map(), working = new Set(), helpers = new Se
   };
 }
 
+/** A word of the answer, or news of a step. Its heartbeat, its upkeep and the tries to reach a model again are none. */
+const alive = ({ type, properties: { part } = {} }) => type === 'message.part.delta' || type === 'message.part.updated' && ['reasoning', 'tool'].includes(part?.type);
+
 /** Listens until the program ends. A program that never opened its address keeps its console without a state.
- *  `link` gets what Paddock can do in it for the person: read and answer a question, open an empty chat, stop a turn. */
+ *  `link` gets what Paddock can do in it for the person: read and answer a question, open an empty chat, stop a turn.
+ *  `link.heard` is the time of the last sign that the agent works. */
 async function follow({ port, password, report, link = {}, load = fetch, pause = () => wait(PAUSE_MS), listenMs = LISTEN_MS }) {
   const headers = { Authorization: `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}` }, asked = new Map(), working = new Set(), helpers = new Set(), read = reader(report, asked, working, helpers);
   let changes = 0;
-  const hear = event => { if (/^session\.(status|idle)$|\.(asked|replied|rejected)$/.test(event.type)) changes++; read(event); };
+  const hear = event => { if (/^session\.(status|idle)$|\.(asked|replied|rejected)$/.test(event.type)) changes++; if (alive(event)) link.heard = Date.now(); read(event); };
   const get = place => load(`http://${HOST}:${port}/${place}`, { headers, signal: AbortSignal.timeout(LOOK_MS) }).then(response => response.ok ? response.json() : null).catch(() => null);
   /** Asks what it does now and reports what was missed, for example while it started. The answer says whether it works, or null. */
   link.look = async () => {

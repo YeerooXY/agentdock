@@ -71,6 +71,10 @@ test('a request that never gets an answer is tried again, and what happened in t
   await until(() => seen.length === 2); assert.equal(visits, 2); assert.deepEqual(seen, [['active', 'a', ''], ['attention', 'a', 'Red or blue?']], 'the chat of a helper does not count');
   answers['/question'] = []; tell({ type: 'question.replied', properties: { sessionID: 'a', requestID: 'q' } }); await until(() => seen.length === 3);
   assert.equal(await link.look(), true); assert.equal(seen.length, 3, 'nothing was missed');
+  // A sign of life is a word or a step. Its heartbeat and its tries to reach the model again are none, and neither is what the person wrote.
+  tell({ type: 'server.heartbeat', properties: {} }); said('m1', 'user', 'Bake').forEach(tell); tell({ type: 'session.status', properties: { sessionID: 'a', status: { type: 'retry', attempt: 2, message: 'Cannot connect to API' } } });
+  await new Promise(resolve => setTimeout(resolve, 60)); assert.equal(link.heard, undefined);
+  const began = Date.now(); tell({ type: 'message.part.delta', properties: { sessionID: 'a', field: 'text', delta: 'The' } }); await until(() => link.heard >= began); link.heard = 0; tell({ type: 'message.part.updated', properties: { sessionID: 'a', part: { type: 'tool', tool: 'bash', messageID: 'm2' } } }); await until(() => link.heard);
   answers['/session/status'] = {}; assert.equal(await link.look(), false); assert.deepEqual(seen.slice(2), [['active', 'a', ''], ['ready', 'a', 'The oven is on.']]);
   delete answers['/session/status']; assert.equal(await link.look(), null);
 });

@@ -17,6 +17,14 @@ test('failed discovery never marks a configured local profile ready', async () =
   const status = new StrataReadiness({getProfiles:()=>[{id:'strata',protocol:'chat',url:'http://127.0.0.1:8080/v1/chat/completions'}],fetcher:async()=>{throw Error('offline')}});
   assert.equal((await status.refresh()).readiness,'offline'); assert.equal(status.snapshot().available,false);
 });
+test('the server says what its model does, a plain one only that it is there', async () => {
+  const profile = { id: 'strata', protocol: 'chat', url: 'http://127.0.0.1:8080/v1/chat/completions' }, asked = []; let answers = {}, profiles = [profile];
+  const status = new StrataReadiness({ getProfiles: () => profiles, fetcher: async url => { asked.push(url.slice(21)); const answer = answers[url.slice(21)]; if (!answer) throw Error('refused'); return { ok: true, json: async () => answer }; } });
+  answers = { '/metrics': { live: { state: 'reading', prompt_read: 34000, prompt_total: 80000, generated: null, tok_s: null } } }; assert.deepEqual(await status.activity(), { state: 'reading', read: 34000, total: 80000 });
+  answers = { '/metrics': { live: { state: 'generating', prompt_read: null, prompt_total: null, generated: 512, elapsed_s: 9 } } }; assert.deepEqual(await status.activity(), { state: 'generating', generated: 512 }, 'the seconds go on by themselves, so they prove nothing');
+  answers = { '/v1/models': { data: [{ id: 'm' }] } }; assert.deepEqual(await status.activity(), { state: 'there' }); answers = {}; assert.equal(await status.activity(), null); assert.deepEqual(asked.slice(-2), ['/metrics', '/v1/models']);
+  profiles = [{ ...profile, model: 'qwen', runtime: 'ollama' }]; answers = { '/metrics': { live: { state: 'idle' } }, '/api/tags': { models: [{ name: 'qwen' }] } }; assert.deepEqual(await status.activity(), { state: 'there' }); profiles = []; assert.equal(await status.activity(), undefined);
+});
 const { prepareCli } = require('../electron/cli-launch.cjs');
 const profile = { id: 'strata', protocol: 'chat', url: 'http://127.0.0.1:8080/v1/chat/completions', keyId: '' };
 

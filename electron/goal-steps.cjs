@@ -15,6 +15,7 @@ const place = ({ turn, broke }) => !turn ? 0 : broke ? 0.5 : turn;
 const nextPoint = goal => tasks(goal).sort((a, b) => place(a) - place(b))[0] || open(goal)[0];
 /** An equal share of the time that is left, first for those that had no turn yet. Its end and the check after it take some too. */
 function minutesFor(goal, now) {
+  if (goal.stopAt === null) return MOST;
   const all = tasks(goal), first = all.filter(point => !point.turn), count = (first.length ? first : all).length || 1;
   return Math.round(Math.min(MOST, Math.max(LEAST, (goal.stopAt - now) / 60_000 / count - CHECK)));
 }
@@ -58,7 +59,7 @@ class GoalSteps {
     goal.said = said.filter(item => item.kind === 'user' && !plan.isOwn(item.text)).map(item => plan.text(item.text, WORDS)).slice(-SAID);
   }
 
-  watchTime(goal) { const { goals } = this, { leaveAt } = goal; goals.after(goal, leaveAt - goals.now(), () => { if (goal.leaveAt === leaveAt && !goals.state(goal).leaving) void goals.timeUp(goal, () => goal.leaveAt === leaveAt); }); }
+  watchTime(goal) { const { goals } = this, { leaveAt } = goal; goals.after(goal, leaveAt - goals.now(), () => { if (goal.leaveAt === leaveAt && !goals.state(goal).leaving) void goals.time.timeUp(goal, () => goal.leaveAt === leaveAt); }); }
   /** After a pause the point goes on in its chat, with a new share of the time. Null when that point is true already. */
   again(goal) {
     const { goals } = this;

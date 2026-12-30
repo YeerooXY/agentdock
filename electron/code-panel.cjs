@@ -10,7 +10,8 @@ const exec = promisify(execFile);
 const MAX_TEXT = 256 * 1024;
 const PRIVATE = /(^|\/)(\.env(?:\..*)?|\.npmrc|\.pypirc|\.codex|\.claude|\.kiro|\.kimi|\.ssh|credentials?[^/]*|secrets?[^/]*|auth\.json|vault[^/]*|id_rsa|id_ed25519|google-services\.json|[^/]*\.(?:pem|p12|pfx|key|keystore|jks))(\/|$)/i;
 const privateContent = /-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk-[a-zA-Z0-9_-]{24,}|AKIA[A-Z0-9]{16}|gh[pousr]_[a-zA-Z0-9]{30,})/;
-const permitted = name => !PRIVATE.test(name) && !ignoredCaptureFile(name);
+const isPrivate = name => PRIVATE.test(name);
+const permitted = name => !isPrivate(name) && !ignoredCaptureFile(name);
 const within = (root, file) => { const r = path.relative(root, file); return r === '' || (!r.startsWith('..' + path.sep) && r !== '..' && !path.isAbsolute(r)); };
 const key = session => session.consoleKey || session.id;
 const git = async (cwd, args) => (await exec('git', ['-c', 'core.fsmonitor=false', '-C', cwd, ...args], { windowsHide: true, timeout: 8000, maxBuffer: 2 * 1024 * 1024 })).stdout;
@@ -53,8 +54,9 @@ class CodePanel {
   }
   source(panel) { return this.sessions.list().find(s => !s.remote && key(s) === panel.codeSourceKey) || { cwd: panel.cwd, consoleKey: panel.codeSourceKey || panel.cwd, name: path.basename(panel.cwd) }; }
   watched(session) { return this.sessions.codePanels().some(p => p.codeSourceKey ? p.codeSourceKey === key(session) : p.cwd === session.cwd); }
-  clean(text) {
-    if (typeof text !== 'string' || text.length > MAX_TEXT || text.includes('\0')) return null;
+  clean(text) { return typeof text !== 'string' || text.length > MAX_TEXT || text.includes('\0') ? null : this.cover(text); }
+  /** Hides the saved keys in a text. Null when it holds one of its own. */
+  cover(text) {
     if (privateContent.test(text)) return null;
     for (const secret of this.getSecrets().filter(v => typeof v === 'string' && v.length > 5)) text = text.split(secret).join('[redacted]');
     return text;
@@ -163,4 +165,4 @@ class CodePanel {
     return { file: relative, after: await this.read(panel, relative), before: null, mode: 'file' };
   }
 }
-module.exports = { CodePanel, permitted };
+module.exports = { CodePanel, permitted, isPrivate };

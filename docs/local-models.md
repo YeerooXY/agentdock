@@ -2,7 +2,7 @@
 
 Paddock can use a model that runs on your own PC. It is free to use and your code stays on the PC. Three things use it:
 
-- OpenCode consoles, when you pick the model under **Model**. **Keep going until finished** works there too, also without any account: the same model then checks the work as the second agent. It takes one point of the list after the other, each in a chat of its own, because such a model loses sight of a long list in a long chat. A text that it wrote gets a chat of its own that tries to disprove each claim and number. The model gets no pictures, so it judges a layout by what Paddock measures, and what only eyes can tell is left to you. On the phone these consoles open as a chat with the model's thoughts, steps and answers.
+- OpenCode consoles, when you pick the model under **Model**. **Keep going until finished** works there too, also without any account: the same model then checks the work as the second agent. It takes one point of the list after the other, each in a chat of its own, because such a model loses sight of a long list in a long chat. A text that it wrote gets a chat of its own that tries to disprove each claim and number. When the model falls silent, Paddock sends the task again, and when its server is gone, the work waits until it answers. The model gets no pictures, so it judges a layout by what Paddock measures, and what only eyes can tell is left to you. On the phone these consoles open as a chat with the model's thoughts, steps and answers.
 - Tasks. Small ones go to it first; you choose which.
 - Short text jobs that agents hand over with `dock/local_assist`.
 

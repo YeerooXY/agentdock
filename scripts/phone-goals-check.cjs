@@ -1,8 +1,9 @@
 'use strict';
 // "Keep going" from the phone: the real app, the real phone app on an Android emulator and the installed agent program.
 // The agent says that it is done although the star is forgotten. Paddock finds that in a real hidden browser, sends it
-// back, the agent repairs it, and the person has the last word. A small server on this PC answers for the working agent,
-// and this file answers for the second one. No account, no cost.
+// back, the agent repairs it, and the person has the last word. On the way the person takes the time limit away, sees when
+// the agent last did something, and reads what it changed. A small server on this PC answers for the working agent, and
+// this file answers for the second one. No account, no cost.
 // How to start it: docs/release-check.md. Usage: node scripts/phone-goals-check.cjs <path of claude or codex>
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
@@ -39,11 +40,11 @@ let app, server, close = () => {};
   const phone = emulator(path.join(__dirname, `../artifacts/phone-goals/${agent}`)), { profile, repo, remove } = testProfile('phone-goals', { consoleDefaults: { provider: agent, name: 'Baker' } }); close = remove;
   const write = kept => fs.writeFileSync(path.join(repo, 'index.html'), page(kept));
   fs.writeFileSync(path.join(repo, 'index.html'), '<h1>Bread</h1>');
-  const rounds = [];
+  const rounds = []; let work; const watched = new Promise(resolve => { work = resolve; });
   server = await modelServer(async ({ last }) => {
     await wait(1500);
     if (last.includes('Not true yet')) { rounds.push(last); write(true); return 'The stars are saved in the browser now.'; }
-    if (last.includes('It is finished when all of this is true')) { rounds.push(last); write(false); return 'The star works.'; }
+    if (last.includes('It is finished when all of this is true')) { rounds.push(last); await watched; write(false); return 'The star works.'; }
     return 'Fine.';
   });
   const accountId = testAccount(new AccountProfiles(profile), agent, 'Baker', server.url, repo);
@@ -67,7 +68,12 @@ let app, server, close = () => {};
   assert.equal(rounds.length, 0, 'the agent hears nothing before Start');
   console.log('PASS one sentence, a question and the list on the phone');
 
-  await phone.tap('Start'); await phone.see(/Working on it|Trying it in the app|Checking the work/, 30); phone.picture('working');
+  const goal = async () => (await call('state')).workbench.goals[0];
+  await phone.tap(/^Stop after/); const { y } = await phone.see(/^Stop after: 4 hours/); await phone.swipe(400, y, 1070, y); await phone.see('No limit'); await wait(600); phone.picture('time');
+  assert.equal((await goal()).minutes, 0); await phone.back(); await phone.see(/^Stop after\nNo limit/); console.log('PASS the time limit goes away with one swipe');
+
+  await phone.tap('Start'); await phone.see(/Working on it|Trying it in the app|Checking the work/, 30); phone.picture('working'); assert.equal((await goal()).stopAt, null);
+  await phone.tap(/Working on it/); await phone.see(/^Active (just now|\d+ min ago)/m); assert.ok(phone.shows(/^No changed files yet/m)); await wait(800); phone.picture('active'); await phone.back(); work(); console.log('PASS the phone shows when the agent last did something');
   await phone.see(/The star was empty after a restart\./, 60); await wait(1000); phone.picture('sent-back');
   await phone.see(/Ready for you to look at/, 60); phone.picture('ready');
   assert.equal(rounds.length, 2, 'the agent got the list and then what was not true');
@@ -75,6 +81,9 @@ let app, server, close = () => {};
   console.log('PASS the forgotten star went back to the agent and was repaired');
 
   await phone.tap(/Ready for you to look at/); await phone.see('Looks right'); await wait(1500); phone.picture('proof');
+  await phone.tap(/^1 changed file/m); await phone.see(/index\.html/); phone.picture('files'); await phone.tap(/index\.html/); await phone.see(/localStorage\.stars=JSON/); await wait(500); phone.picture('changes'); await phone.back();
+  await phone.tap(/^Changes/); await phone.tap(/^Round 1, /); await phone.tap(/index\.html/); await phone.see(/const kept=\[\]/); assert.ok(!phone.shows(/localStorage/)); phone.picture('changes-of-a-round'); await phone.back(); await phone.back();
+  console.log('PASS the phone shows what changed, since the start and in one round'); await phone.see('Looks right');
   await phone.tap('Looks right'); await phone.see(/^Finished/m); phone.picture('finished');
   await phone.tap('End'); await wait(1500); assert.equal((await call('state')).workbench.goals.length, 0); assert.ok(!phone.shows(/^Finished/m));
   console.log('PASS the person has the last word, and the bar is gone afterwards');

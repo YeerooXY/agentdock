@@ -6,7 +6,7 @@
 const { definitions } = require('../../electron/integrations.cjs'), { catalog } = require('../../electron/mcp-catalog.cjs');
 const { creativeTools } = require('../../electron/creative-tools.cjs'), { guides } = require('../../electron/guides.cjs');
 const { migrateRouting, defaults: routingDefaults } = require('../../electron/task-routing.cjs');
-const { documentCommands } = require('./sample-document.cjs');
+const { documentCommands } = require('./sample-document.cjs'), { runNow, runCommands } = require('./goal-run.cjs');
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 
 function busyState(base, now = Date.now()) {
@@ -150,13 +150,14 @@ const busyCommands = {
   'projects.knowledgeMode': (state, { id, mode }) => { state.projects.find(project => project.id === id).knowledgeMode = mode; },
   'workbench.setup.dismiss': (state, id) => without(state.workbench.setupRequests, id),
   'workbench.images.preview': (_state, { id }) => ({ image: mockup(id) }),
+  ...runCommands,
   'workbench.goals.start': (state, { consoleId, text }) => { state.workbench.goals = [{ ...shownGoal(state.sessions.find(item => item.id === consoleId), 'asking'), text }]; },
   'workbench.goals.answer': state => { state.workbench.goals = [shownGoal(state.sessions[0], 'draft')]; },
-  'workbench.goals.edit': (state, { points, minutes }) => { const [goal] = state.workbench.goals; if (minutes) goal.minutes = minutes; if (points) goal.points = points.map((point, index) => ({ ...(goal.points.find(item => item.id === point.id) || { id: `n${index}`, check: 'try', status: 'wait', note: '', pictures: [] }), text: point.text })); },
+  'workbench.goals.edit': (state, { points }) => { const [goal] = state.workbench.goals; if (points) goal.points = points.map((point, index) => ({ ...(goal.points.find(item => item.id === point.id) || { id: `n${index}`, check: 'try', status: 'wait', note: '', pictures: [] }), text: point.text })); },
   'workbench.goals.checker': (state, { checker }) => { state.workbench.goals[0].checker = checker; },
   'workbench.goals.begin': state => { state.workbench.goals = [shownGoal(state.sessions[0], 'working')]; },
-  'workbench.goals.pause': state => { state.workbench.goals[0].state = 'paused'; },
-  'workbench.goals.resume': state => { state.workbench.goals[0].state = 'working'; },
+  'workbench.goals.pause': state => { const [goal] = state.workbench.goals; Object.assign(goal, { state: 'paused', left: goal.stopAt && goal.stopAt - Date.now(), stopAt: null, endedAt: Date.now(), pulse: undefined }); },
+  'workbench.goals.resume': state => { const [goal] = state.workbench.goals; Object.assign(goal, { state: 'working', stopAt: goal.left && Date.now() + goal.left, endedAt: null, pulse: { at: Date.now() } }); },
   'workbench.goals.change': state => { state.workbench.goals[0].state = 'working'; },
   'workbench.goals.approve': state => { state.workbench.goals[0].state = 'done'; },
   'workbench.goals.close': state => { state.workbench.goals = []; },
@@ -185,14 +186,15 @@ const shownPreviews = sessions => [
 // A console that keeps going, in each of its steps.
 const goalPoints = found => [['The star saves a recipe', 'try'], ['It is still saved after a restart', 'try'], ['Favourites have their own page', 'try'], ['It fits small phones, light and dark', 'look'], ['Everything old still works', 'test', 'npm test'], ['You like how it looks', 'you']]
   .map(([text, check, command], index) => ({ id: `p${index + 1}`, text, check, ...(command ? { command } : {}), status: found[index] || 'wait', note: found[index] === 'bad' ? 'The star was empty after a restart.' : '', pictures: !found[index] || command ? [] : found[index] === 'bad' ? [{ id: 'phone', ratio: .462 }, { id: 'phone', ratio: .462 }] : [{ id: index % 2 ? 'calm' : 'hero', ratio: 1.6 }] }));
-const shownGoal = (session, state) => ({ id: 'goal-1', consoleKey: session.consoleKey, text: 'People can save recipes as favourites.', state, reason: state === 'paused' ? 'Three rounds brought nothing new.' : state === 'failed' ? 'No account is free for the second agent.' : '', at: Date.now(), minutes: 240, round: 4,
+const shownGoal = (session, state) => ['working', 'checking'].includes(state) ? runNow(goalIn(session, state)) : goalIn(session, state);
+const goalIn = (session, state) => ({ id: 'goal-1', consoleKey: session.consoleKey, text: 'People can save recipes as favourites.', state, reason: state === 'paused' ? 'Three rounds brought nothing new.' : state === 'failed' ? 'No account is free for the second agent.' : '', at: Date.now(), minutes: 240, round: 4,
   points: state === 'planning' || state === 'asking' || state === 'failed' ? [] : goalPoints(state === 'draft' ? [] : ['yours', 'done'].includes(state) ? ['ok', 'ok', 'ok', 'ok', 'ok'] : ['ok', 'bad', 'ok', '', 'ok']),
   questions: state === 'asking' ? [{ question: 'Where should favourites show?', options: ['On their own page', 'On top of the recipe list', 'Both'] }, { question: 'Do favourites stay on this phone only?', options: ['Yes, on this phone', 'No, on all my devices'] }] : [],
-  app: { url: 'http://localhost:5173/', start: 'npm run dev' }, helper: { label: 'Codex', provider: 'codex' }, checker: '', checkers: [{ id: 'codex:default', label: 'Codex', provider: 'codex' }, { id: 'a1', label: 'Antigravity (Second account)', provider: 'antigravity' }, { id: 'opencode:strata', label: 'Qwen3.8-Flash-Next-125B-Q2 (local)', provider: 'opencode' }], stage: state === 'checking' ? 'app' : '', startedAt: Date.now() - 72 * 60000, stopAt: null, waitUntil: state === 'waiting' ? Date.now() + 3600000 : null, endedAt: null });
+  app: { url: 'http://localhost:5173/', start: 'npm run dev' }, helper: { label: 'Codex', provider: 'codex' }, checker: '', checkers: [{ id: 'codex:default', label: 'Codex', provider: 'codex' }, { id: 'a1', label: 'Antigravity (Second account)', provider: 'antigravity' }, { id: 'opencode:strata', label: 'Qwen3.8-Flash-Next-125B-Q2 (local)', provider: 'opencode' }], stage: state === 'checking' ? 'app' : '', startedAt: ['planning', 'asking', 'draft', 'failed'].includes(state) ? null : Date.now() - 72 * 60000, stopAt: null, waitUntil: state === 'waiting' ? Date.now() + 3600000 : null, endedAt: null });
 // What a check of a text finds, at its usual length.
 const FALSE_CLAIMS = { text: 'Every claim and number in the report holds', check: 'claim', pictures: [], note: 'Table 2 names soup as the recipe that is saved most, but results/saved.json counts 3 for soup and 7 for bread. "No recipe is lost" is false: two recipes with the same name overwrite each other. The report says "proved" for the limit of 500 favourites, but only 20 were tried.' };
 // The same with a model on this PC: one point after the other, each with notes for the next chat.
-const goalSteps = session => ({ ...shownGoal(session, 'working'), now: 'p4', helper: { label: 'Strata', provider: 'opencode' }, points: goalPoints(['ok', 'bad', 'ok', '', 'ok']).map((point, index) => index === 1 ? { ...point, ...FALSE_CLAIMS } : point).map(point => point.status === 'wait' ? point : { ...point,
+const goalSteps = session => ({ ...runNow(goalIn(session, 'working'), 'reads'), now: 'p4', helper: { label: 'Strata', provider: 'opencode' }, points: goalPoints(['ok', 'bad', 'ok', '', 'ok']).map((point, index) => index === 1 ? { ...point, ...FALSE_CLAIMS } : point).map(point => point.status === 'wait' ? point : { ...point,
   wrote: 'src/favourites.js keeps them in one file next to the recipes.\nThe page reads it once and follows its changes.\nRun: npm test -- favourites\nOpen: the star is empty for a second after a restart.' }) });
 // News that arrives while a person is looking: other states, readings and running jobs with each step.
 function moveOn(state, step, now = Date.now()) {

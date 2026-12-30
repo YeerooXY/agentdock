@@ -125,6 +125,17 @@ class StrataReadiness {
     })().finally(() => { this.pending = null; });
     return this.pending;
   }
+  /** What the server does at this moment, or null when it does not answer. Strata says how far it has read and written,
+   *  the others only that they are there. Undefined when no local model is chosen. */
+  async activity() {
+    const profile = this.profile(); if (!profile) return undefined;
+    if ((profile.runtime || 'server') === 'server') try {
+      const answer = await this.fetcher(`${profile.origin}/metrics`, { redirect: 'error', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
+      const { state, prompt_read: read, prompt_total: total, generated } = (await answer.json()).live;
+      return { state, ...(Number.isFinite(read) && Number.isFinite(total) ? { read, total } : {}), ...(Number.isFinite(generated) ? { generated } : {}) };
+    } catch { /* Not Strata, or not there at all. */ }
+    return await readServer(profile.runtime || 'server', profile.origin, { fetcher: this.fetcher, only: profile.model || null }) ? { state: 'there' } : null;
+  }
   /** The choice shown for OpenCode consoles, with a note while its server does not answer. */
   async models() {
     const [choice] = strataModels(this.getProfiles());

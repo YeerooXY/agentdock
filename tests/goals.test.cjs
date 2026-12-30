@@ -98,7 +98,7 @@ test('it pauses after three rounds without progress, and when the time is over',
   assert.deepEqual([f.goal().state, f.sent.length], ['working', 4]);
   f.time += 24 * 3600_000; f.stop();
   await until(() => f.goal().state === 'paused');
-  assert.equal(f.goal().reason, '4 hours are over.');
+  assert.equal(f.goal().reason, 'The time is over.');
 });
 
 test('a point that is too long ends after a whole word, in every language', () => {
@@ -113,10 +113,10 @@ test('when the time is over the agent comes to an end, and a last check says how
   const id = await f.go(), [limit] = timers; assert.equal(limit.ms, 4 * 3600_000);
   f.time += limit.ms; await limit.action(); assert.match(f.sent[1], /^The time for this task is over\. Start nothing new .* Then stop, and say what is done/); assert.equal(f.goal().state, 'working');
   f.stop('active'); assert.equal(timers.at(-1).ms, 600_000); timers.at(-1).action(); assert.equal(f.sent.at(-1), 'ESC', 'it did not come to an end by itself');
-  await until(() => f.goal().state === 'paused'); assert.deepEqual([f.goal().reason, f.goal().points.map(point => point.status), f.sent.length], ['4 hours are over.', ['wait', 'bad', 'wait'], 3], 'after a failed test nobody looks at the rest');
+  await until(() => f.goal().state === 'paused'); assert.deepEqual([f.goal().reason, f.goal().points.map(point => point.status), f.sent.length], ['The time is over.', ['wait', 'bad', 'wait'], 3], 'after a failed test nobody looks at the rest');
   // An open question ends it at once, because nobody works.
   await f.goals.resume({ id }); f.stop('attention'); const again = timers.at(-1); assert.equal(again.ms, 3600_000); f.time += again.ms; await again.action();
-  assert.deepEqual([f.goal().state, f.goal().reason, f.sent.length], ['paused', '4 hours are over.', 4]);
+  assert.deepEqual([f.goal().state, f.goal().reason, f.sent.length], ['paused', 'The time is over.', 4]);
 });
 
 test('a pause does not use up the time, and neither does a pause while it waits', async t => {

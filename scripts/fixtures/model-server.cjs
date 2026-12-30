@@ -41,10 +41,12 @@ const answers = {
 const PATHS = [[/\/v1\/messages$/, 'claude', 'messages'], [/\/responses$/, 'codex', 'input'], [/\/chat\/completions$/, 'opencode', 'messages']];
 const RESULT = /"type":"(?:tool_result|function_call_output|custom_tool_call_output)"|"role":"tool"/g;
 
-/** `answer(request)` returns a text, or { tool, input } to call a tool, and may take its time. For OpenCode { think, text } or { think, tool, input } comes with a thought; `request.asked` is the whole request. One without tools, such as one for a title, gets "ok". */
-async function modelServer(answer) {
+/** `answer(request)` returns a text, or { tool, input } to call a tool, and may take its time. For OpenCode { think, text } or { think, tool, input } comes with a thought; `request.asked` is the whole request. One without tools, such as one for a title, gets "ok".
+ *  `live()` is what Strata says about its work. `gone()` and `back()` stop the server and start it at the same address. */
+async function modelServer(answer, { live } = {}) {
   const requests = [];
   const server = http.createServer(async (request, response) => {
+    if (live && request.url === '/metrics') return whole(response, { live: live() });
     let body = ''; for await (const chunk of request) body += chunk;
     const [, agent, field] = PATHS.find(([match]) => match.test(request.url.split('?')[0])) || [];
     if (!agent) { response.writeHead(404, { 'Content-Type': 'application/json' }); return response.end('{"type":"error","error":{"type":"not_found_error","message":"Not here."}}'); }
@@ -58,8 +60,9 @@ async function modelServer(answer) {
     const id = requests.length;
     answers[agent](response, asked, works ? await answer({ ...seen, asked }) : 'ok', id);
   });
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  return { url: `http://127.0.0.1:${server.address().port}`, requests, close() { server.close(); server.closeAllConnections(); } };
+  const listen = port => new Promise(resolve => server.listen(port, '127.0.0.1', resolve)), close = () => { server.close(); server.closeAllConnections(); };
+  await listen(0); const { port } = server.address();
+  return { url: `http://127.0.0.1:${port}`, requests, close, gone: close, back: () => listen(port) };
 }
 /** An invented account whose program asks that server. It needs no sign-in and trusts the folder. */
 function testAccount(accounts, provider, label, url, folder) {

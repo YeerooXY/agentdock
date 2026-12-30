@@ -28,7 +28,7 @@ class GoalBar extends StatelessWidget {
       'done' => ('Close', Icons.close, 'close'),
       _ => ('Pause', Icons.pause_rounded, 'pause'),
     };
-    final yours = goal.state == 'yours';
+    final yours = goal.state == 'yours', silent = goal.pulse?.quiet == true;
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
       child: GlowTap(
@@ -46,7 +46,7 @@ class GoalBar extends StatelessWidget {
                   ExcludeSemantics(
                     child: Icon(
                       goal.state == 'done' ? Icons.check_circle_outline : Icons.all_inclusive,
-                      color: goal.state == 'done' ? goalGreen : yours ? goalViolet : blue,
+                      color: goal.state == 'done' ? goalGreen : yours ? goalViolet : silent ? goalSilent : blue,
                     ),
                   ),
                   const SizedBox(width: 10),

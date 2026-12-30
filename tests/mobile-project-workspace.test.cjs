@@ -39,9 +39,11 @@ test('the phone reads, writes and stops a documentation and gets its PDF as data
 
 test('phones hear about every change of a documentation, and only then', () => {
   const documents = Object.assign(new EventEmitter(), { epoch: 3, snapshot: () => ({ epoch: 3, writing: ['p2'] }) });
-  const phone = Object.assign(Object.create(MobileCompanion.prototype), { config: { host: 'pc', port: 1 }, documents, chatPreviews: null, concepts: null, liveAlerts: [],
+  const phone = Object.assign(Object.create(MobileCompanion.prototype), { config: { host: 'pc', port: 1 }, documents, goals: { list: () => [] }, chatPreviews: null, concepts: null, liveAlerts: [],
     knowledge: { enabled: id => id === 'p1', automatic: () => false }, sessions: { projects: { list: () => [{ id: 'p1', name: 'Bakery' }, { id: 'p2', name: 'Harbour' }], get: () => null } } });
   const { projects, capabilities } = phone.extrasState();
   assert.ok(capabilities.includes('projects.documents'));
+  // Without the second one the phone keeps its older choice of times and shows no changed files.
+  for (const name of ['console.goals', 'console.goals.v2']) assert.ok(capabilities.includes(name), name);
   assert.deepEqual(projects.map(({ id, knowledgeMode, documentVersion, documentWriting }) => [id, knowledgeMode, documentVersion, documentWriting]), [['p1', 'read', 3, false], ['p2', 'off', 3, true]]);
 });

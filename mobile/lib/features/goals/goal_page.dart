@@ -9,15 +9,17 @@ import '../console/glow_tap.dart';
 import '../previews/preview_picture.dart';
 import 'goal.dart';
 import 'goal_choices.dart';
+import 'goal_files_page.dart';
 import 'goal_parts.dart';
+import 'goal_time.dart';
 
 Future<void> showGoalPage(BuildContext context, DockClient client, String consoleKey, String provider) =>
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => GoalPage(client: client, consoleKey: consoleKey, provider: provider)),
     );
 
-/// The proof: the newest picture of the app on top, then each point with the
-/// picture that shows it.
+/// The proof: what goes on right now and the newest picture of the app, then
+/// each point with the picture that shows it.
 class GoalPage extends StatefulWidget {
   const GoalPage({super.key, required this.client, required this.consoleKey, required this.provider});
   final DockClient client;
@@ -35,6 +37,12 @@ class _GoalPageState extends State<GoalPage> {
   void initState() {
     super.initState();
     clock;
+    // How many files the run has changed by now. The answer comes back with the
+    // goal, and a problem is told where the files are opened.
+    final goal = Goal.ofConsole(widget.client, widget.consoleKey);
+    if (goal?.startedAt != null && Goal.keepsFiles(widget.client)) {
+      widget.client.request('goals.files', {'id': goal!.id}).ignore();
+    }
   }
 
   @override
@@ -56,6 +64,17 @@ class _GoalPageState extends State<GoalPage> {
       return false;
     } finally {
       if (mounted) setState(() => busy = '');
+    }
+  }
+
+  /// Leaves the buttons free meanwhile.
+  Future<void> setTime(Goal goal, int minutes) async {
+    try {
+      await widget.client.request('goals.time', {'id': goal.id, 'minutes': minutes});
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$error'.replaceFirst('Bad state: ', ''))));
+      }
     }
   }
 
@@ -136,8 +155,13 @@ class _GoalPageState extends State<GoalPage> {
     final now = _Now(
       goal: goal,
       provider: goal.state == 'checking' ? goal.helper ?? widget.provider : widget.provider,
-      text: ['Round ${goal.round}', if (time != null) goalElapsed(time)].join(', '),
+      text: [
+        'Round ${goal.round}',
+        if (time != null) goalElapsed(time),
+        if (goal.state == 'paused' && goal.endedAt != null) 'paused at ${TimeOfDay.fromDateTime(goal.endedAt!).format(context)}',
+      ].join(', '),
     );
+    final keepsFiles = Goal.keepsFiles(widget.client);
     return LayoutBuilder(
       builder: (context, box) {
         // Large text needs wider cards, or its words break.
@@ -152,6 +176,12 @@ class _GoalPageState extends State<GoalPage> {
               child: Text(goal.text, maxLines: 4, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
             ),
             const SizedBox(height: 14),
+            now,
+            if (keepsFiles) ...[
+              const SizedBox(height: 10),
+              GoalFilesRow(key: const ValueKey('goal-files'), client: widget.client, goal: goal),
+            ],
+            const SizedBox(height: 10),
             if (hero != null)
               GlowTap(
                 key: const ValueKey('goal-hero'),
@@ -178,8 +208,6 @@ class _GoalPageState extends State<GoalPage> {
                       ),
               ),
             if (hero != null) const SizedBox(height: 10),
-            now,
-            const SizedBox(height: 12),
             if (proven.isNotEmpty)
               Wrap(
                 spacing: 10,
@@ -211,6 +239,7 @@ class _GoalPageState extends State<GoalPage> {
               ),
             if (goal.running || goal.state == 'paused') ...[
               const SizedBox(height: 6),
+              if (keepsFiles) GoalTimeRow(key: const ValueKey('goal-time'), goal: goal, onChosen: (minutes) => setTime(goal, minutes)),
               GoalCheckerRow(goal: goal, onChosen: (id) => unawaited(act('checker', goal, {'checker': id}))),
             ],
           ],
@@ -257,35 +286,57 @@ class _GoalPageState extends State<GoalPage> {
   );
 }
 
-/// Who works on what, for how long.
+/// Who works on what, for how long, and the last sign of life.
 class _Now extends StatelessWidget {
   const _Now({required this.goal, required this.provider, required this.text});
   final Goal goal;
   final String provider, text;
 
+  static const _quiet = TextStyle(color: muted, fontSize: 13);
+
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(color: goalCard, borderRadius: BorderRadius.circular(DockRadius.panel)),
-    child: Row(
-      spacing: 12,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AgentMark(provider, size: 30),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            spacing: 12,
             children: [
-              Semantics(
-                liveRegion: true,
-                child: Text(goal.headline(context), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.25)),
+              AgentMark(provider, size: 30),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(goal.headline(context), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.25)),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(text, style: _quiet),
+                    if (goal.state == 'waiting' && goal.reason.isNotEmpty) const Text('It goes on by itself once the model answers.', style: _quiet),
+                  ],
+                ),
               ),
-              const SizedBox(height: 2),
-              Text(text, style: const TextStyle(color: muted, fontSize: 13)),
+              if (const {'working', 'checking'}.contains(goal.state))
+                const SizedBox.square(dimension: 26, child: CircularProgressIndicator(strokeWidth: 3)),
             ],
           ),
         ),
-        if (const {'working', 'checking'}.contains(goal.state))
-          const SizedBox.square(dimension: 26, child: CircularProgressIndicator(strokeWidth: 3)),
+        if (goal.pulse case final pulse?) GoalPulseLine(pulse),
+        // For the person who looks at it the next morning. A pause gives its own
+        // reason.
+        if (goal.stuckAt case final at? when goal.state != 'paused')
+          Padding(
+            padding: const EdgeInsets.fromLTRB(56, 4, 14, 12),
+            child: Text(
+              'It got stuck ${goal.stuckTimes == 1 ? 'at' : '${goal.stuckTimes} times, the last time at'} ${TimeOfDay.fromDateTime(at).format(context)}. Paddock sent the task again.',
+              style: _quiet,
+            ),
+          ),
       ],
     ),
   );

@@ -1,7 +1,7 @@
 'use strict';
 // The chat of a console as text, for another agent that goes on with it. It is read when the person asks for that, kept
 // in memory for the one console that continues it, and written nowhere. What a step printed stays out.
-const { ChatTranscripts } = require('./mobile-chat.cjs');
+const { ChatTranscripts, chatAvailable } = require('./mobile-chat.cjs');
 const { readScreen } = require('./terminal-screen.cjs');
 const { byId: agents } = require('./cli-catalog.cjs');
 
@@ -77,6 +77,11 @@ class ContinuedChats {
     const { items = [] } = await this.transcripts.whole(session) || {}, question = id => items.find(item => `${item.id}:answer` === id)?.summary;
     return items.filter(item => ['user', 'assistant'].includes(item.kind)).map(({ id, kind, text }) => ({ kind, text: this.redact([question(id), text].filter(Boolean).join(' ')) }));
   }
+  /** A number that grows with everything the record gets, and the step that the agent is at. */
+  async signs(session) {
+    const log = chatAvailable(session) ? await this.transcripts.open(session) : null, step = log && [...log.items.values()].findLast(item => item.status === 'running');
+    return log && { rev: log.rev, step: step ? { id: step.id, name: step.name, summary: this.redact(step.summary || '') } : null };
+  }
   keep(consoleKey, text) { this.texts.set(consoleKey, text); }
   forget(consoleKey) { this.texts.delete(consoleKey); }
   /** What the agent of this console reads, or an empty text when it goes on with no chat. */
@@ -85,6 +90,8 @@ class ContinuedChats {
     return text ? chatPart(text, { number, bytes: agents.get(provider)?.resultBytes }) : '';
   }
   prune(open) { for (const key of this.texts.keys()) if (!open.has(key)) this.texts.delete(key); }
+  /** The record of a console whose run is over is not followed any more. */
+  leave(session) { this.transcripts.logs.delete(session.id); }
 }
 
 module.exports = { ContinuedChats, chatText, chatPart };

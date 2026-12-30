@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
 import '../../dock_client.dart';
@@ -6,6 +8,9 @@ import '../previews/preview_picture.dart';
 import 'goal.dart';
 
 const goalGreen = Color(0xff7bd3a3), goalAmber = Color(0xfff2bd77), goalViolet = Color(0xffb9a8ff);
+
+/// A run that says nothing any more, and lines that are gone.
+const goalSilent = Color(0xffff9d6b), goalRed = Color(0xffff9aa5);
 
 /// The surface of the cards of a goal.
 const goalCard = Color(0xff141926);
@@ -100,6 +105,69 @@ class GoalProgress extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// When the agent last did something, and what it does.
+class GoalPulseLine extends StatelessWidget {
+  const GoalPulseLine(this.pulse, {super.key});
+  final GoalPulse pulse;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = pulse.asks ? goalViolet : pulse.quiet ? goalSilent : goalGreen, doing = pulse.doing;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      color: pulse.asks || pulse.quiet ? color.withValues(alpha: .14) : null,
+      child: Row(
+        spacing: 21,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 9),
+            child: Container(width: 12, height: 12, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(pulse.words(context), style: TextStyle(fontWeight: FontWeight.w600, color: pulse.quiet ? const Color(0xffffc3a3) : null)),
+                if (doing.isNotEmpty) Text(doing, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: muted, fontSize: 13)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A name with its new and gone lines beside it, "+12 −3". Large letters take a
+/// line of their own.
+class GoalLines extends StatelessWidget {
+  const GoalLines({super.key, required this.child, this.added = 0, this.removed = 0});
+  final Widget child;
+  final int added, removed;
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = Semantics(
+      label: [if (added > 0) '$added lines added', if (removed > 0) '$removed lines removed'].join(', '),
+      excludeSemantics: true,
+      child: Text.rich(
+        TextSpan(
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, fontFeatures: [ui.FontFeature.tabularFigures()]),
+          children: [
+            if (added > 0) TextSpan(text: '+$added', style: const TextStyle(color: goalGreen)),
+            if (added > 0 && removed > 0) const TextSpan(text: '  '),
+            if (removed > 0) TextSpan(text: '\u2212$removed', style: const TextStyle(color: goalRed)),
+          ],
+        ),
+      ),
+    );
+    final some = added > 0 || removed > 0;
+    return MediaQuery.textScalerOf(context).scale(10) > 14
+        ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [child, if (some) lines])
+        : Row(spacing: 12, children: [Expanded(child: child), if (some) lines]);
+  }
 }
 
 /// The pictures of a result beside each other, with their real shape.
