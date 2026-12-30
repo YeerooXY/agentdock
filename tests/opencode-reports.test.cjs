@@ -48,9 +48,10 @@ test('listening needs the password, survives a cut and stops with the program', 
   const server = http.createServer((request, response) => {
     if (request.url !== '/event') return response.writeHead(404).end();
     asked.push(`${request.url} ${Buffer.from(request.headers.authorization.slice(6), 'base64')}`);
-    response.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    response.writeHead(200, { 'Content-Type': 'text/event-stream', Connection: 'close' });
     const line = `data: ${JSON.stringify(status('a', 'busy'))}\n\n`;
-    if (visits++) { response.write(`data: not json\n\ndata: ${JSON.stringify(idle('a'))}\n\n`); return response.end(() => server.close()); }
+    // The program has ended before its last words arrive, so there is nobody to ask a third time.
+    if (visits++) { server.close(); return response.end(`data: not json\n\ndata: ${JSON.stringify(idle('a'))}\n\n`); }
     response.write(line.slice(0, 30)); setTimeout(() => response.end(line.slice(30)), 20);
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));

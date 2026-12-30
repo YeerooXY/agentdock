@@ -17,7 +17,8 @@ const ID = '11111111-2222-4333-8444-555555555555';
 function made(t, { repository = true } = {}) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-changes-'))), cwd = path.join(root, 'project'), data = path.join(root, 'data');
   fs.mkdirSync(cwd); t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 }));
-  const git = (folder, ...args) => execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.com', ...args], { cwd: folder, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  // Without the cleanup that Git starts by itself after a commit, which would change the repository while the test looks at it.
+  const git = (folder, ...args) => execFileSync('git', ['-c', 'maintenance.auto=false', '-c', 'gc.auto=0', '-c', 'user.name=T', '-c', 'user.email=t@example.com', ...args], { cwd: folder, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   const write = (name, text) => { const file = path.join(cwd, name); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };
   const commit = folder => { git(folder, 'init', '-q'); git(folder, 'config', 'core.autocrlf', 'false'); git(folder, 'add', '-A'); git(folder, 'commit', '-q', '-m', 'first'); };
   const goal = { id: ID, consoleKey: 'key', cwd, state: 'working', round: 1, startedAt: 1000 }, sessions = new Map();
