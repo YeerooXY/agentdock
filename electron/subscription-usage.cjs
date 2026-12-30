@@ -8,9 +8,12 @@ const { usageSource, sourceForAccount } = require('./providers/index.cjs');
 const { normalizeReading, checkView } = require('./usage-reading.cjs');
 const { withUsedUp } = require('./providers/strategies/antigravity-limits.cjs');
 const ownedReaders = new Set();
+let onStarted = null;
+/** For a worker, which has to tell the main process what it started. */
+function watchUsageReaders(listener) { onStarted = listener; }
 // Background readers start CLIs; run them below normal priority so a game or video on this PC is not slowed.
 function ownReader(child) {
-  ownedReaders.add(child);
+  ownedReaders.add(child); onStarted?.(child);
   try { if (child?.pid) require('node:os').setPriority(child.pid, require('node:os').constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* The reader may already have exited. */ }
 }
 
@@ -311,7 +314,7 @@ async function readOpenCodeUsage({ executable, accountId = 'opencode:default', c
     // Follow the workspace selected in the native CLI. An old manually saved
     // key must not silently substitute a different account's allowance.
     const nativeCredential = getCredential({ env });
-    const key = nativeCredential ? null : getKey?.();
+    const key = nativeCredential ? null : await getKey?.();
     const credential = nativeCredential || (key ? { key } : null);
     if (!credential) missing = true;
     else values = await readOpenCodeAccount({ key: credential.key, orgId: credential.orgId, accountId, fetchUsage, timeoutMs });
@@ -427,4 +430,4 @@ function usageHelp(provider) {
 }
 function stopUsageReaders() { for (const child of ownedReaders) { try { child.kill(); } catch {} } ownedReaders.clear(); }
 function trackUsageReader(child) { ownReader(child); return () => ownedReaders.delete(child); }
-module.exports = { UsageError, UsageTransport, SubscriptionUsage, usageEnvironment, responseError, claudeReading, copilotReading, copilotExecutable, readClaudeUsage, readClaudeModels, readCopilotUsage, runUsageCommand, kiroReading, readKiroUsage, kimiReading, readKimiUsage, opencodeReading, opencodeStats, readOpenCodeAccount, readOpenCodeUsage, usageHelp, stopUsageReaders, trackUsageReader };
+module.exports = { UsageError, UsageTransport, SubscriptionUsage, watchUsageReaders, usageEnvironment, responseError, claudeReading, copilotReading, copilotExecutable, readClaudeUsage, readClaudeModels, readCopilotUsage, runUsageCommand, kiroReading, readKiroUsage, kimiReading, readKimiUsage, opencodeReading, opencodeStats, readOpenCodeAccount, readOpenCodeUsage, usageHelp, stopUsageReaders, trackUsageReader };

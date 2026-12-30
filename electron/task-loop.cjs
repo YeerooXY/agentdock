@@ -854,7 +854,7 @@ class TaskLoop extends EventEmitter {
       const env = { ...this.environment(step.accountId, step.provider) };
       const beforeKnowledge = step.provider === 'opencode' && !OWN_PAGE.has(job.kind) ? await this.fingerprint(job) : null;
       if (job.kind === 'knowledge-maintenance' && this.documentationChecks.get(job.id)?.() !== true) throw new ProviderError('Documentation dispatch is no longer allowed.');
-      const instructions = OWN_PAGE.has(job.kind) || job.kind === 'owner-message' ? '' : this.getInstructions(job, { small: step.model === STRATA_MODEL, role: step.role === 'planner' ? 'planner' : review ? 'reviewer' : 'builder',
+      const instructions = OWN_PAGE.has(job.kind) || job.kind === 'owner-message' ? '' : await this.getInstructions(job, { small: step.model === STRATA_MODEL, role: step.role === 'planner' ? 'planner' : review ? 'reviewer' : 'builder',
         followup: review ? (job.rounds || []).some(round => round.review?.state === 'done') : (job.rounds || []).length > 1 });
       if (instructions) brief = `Shared task guidance:\n${instructions}\n\n${brief}`;
       if (step.provider === 'antigravity' && !review && !job.kind && job.projectId) {

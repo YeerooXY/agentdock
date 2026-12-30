@@ -15,12 +15,14 @@ const { NO_VALUE } = require('./command-result.cjs');
 function desktopSettingsCommands(h) {
   const { getSettings, persistSettings, workspace, stateV2Enabled, mobile, getWindow,
     publish, safeMode, cliSetup, skillPacks, sessions, getCapabilities, setCapabilities, hub, testMode, ssh, dialog } = h;
+  // Another agent means another folder for the skills. The answer does not wait for the look at them.
+  const refreshSkills = () => { skillPacks.refresh().catch(() => { /* The list stays as it was. */ }); };
   return {
-    'skills.refresh': async () => { const value = skillPacks.list(); publish(); return value; },
+    'skills.refresh': () => skillPacks.refresh(),
     'skills.automatic': async payload => {
       if (!payload || typeof payload.id !== 'string' || typeof payload.automatic !== 'boolean' || Object.keys(payload).some(key => !['id', 'automatic'].includes(key))) throw new Error('Choose a skill and an automatic-use setting.');
       if (testMode && !process.env.PADDOCK_SKILLS_HOME) throw new Error('Skill changes need a temporary home in tests.');
-      const previous = skillPacks.list().find(pack => pack.id === payload.id)?.automatic;
+      const previous = skillPacks.snapshot().packs.find(pack => pack.id === payload.id)?.automatic;
       const value = await skillPacks.setAutomatic(payload.id, payload.automatic);
       try {
         persistSettings({ ...getSettings(), skillAuto: { ...getSettings().skillAuto, [payload.id]: payload.automatic } });
@@ -44,12 +46,12 @@ function desktopSettingsCommands(h) {
       if (testMode && !process.env.PADDOCK_SKILLS_HOME) throw new Error('Skill installs need a temporary home in tests.');
       const value = await skillPacks.uninstall(payload); hub.writeSummary(); return value;
     },
-    'agents.refresh': async () => { cliSetup.refresh(); skillPacks.list(); return refreshAgents(); },
+    'agents.refresh': async () => { cliSetup.refresh(); refreshSkills(); return refreshAgents(); },
     'agents.install': async payload => {
-      const result = await cliSetup.install(payload); skillPacks.list(); refreshAgents(); return result;
+      const result = await cliSetup.install(payload); refreshSkills(); refreshAgents(); return result;
     },
     // Agents installed in another terminal since the last look are found here too.
-    'agents.checkUpdates': async () => { cliSetup.refresh(); skillPacks.list(); refreshAgents(); await cliSetup.updates.check(); return cliSetup.snapshot(); },
+    'agents.checkUpdates': async () => { cliSetup.refresh(); refreshSkills(); refreshAgents(); await cliSetup.updates.check(); return cliSetup.snapshot(); },
     'agents.update': async payload => {
       if (!payload || typeof payload.id !== 'string') throw new Error('Choose an agent from the list.');
       await cliSetup.updates.update(payload.id, typeof payload.version === 'string' ? payload.version : 'latest');

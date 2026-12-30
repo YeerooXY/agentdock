@@ -286,7 +286,7 @@ test('guidance inlines root and primary text for selected automatic roles only',
   assert.match(lead, /### pstack \(revision \w+, digest \w+\)/); assert.match(lead, /Read \[the upstream skill\]/); assert.match(lead, /See \[rules\]\(rules\.md\)/);
   assert.match(lead, /not inlined/);
   assert.equal(skills.guidance({ role: 'builder' }), '');
-  prefs.skillAuto.pstack = false;
+  prefs.skillAuto.pstack = false; await skills.refresh();
   assert.equal(skills.guidance({ role: 'lead' }), '');
   assert.throws(() => skills.guidance({ role: 'nobody' }), /Unknown skill role/);
 });
@@ -320,7 +320,7 @@ test('guidance marks edited or missing installs unavailable', async t => {
   await skills.install('pstack');
   fs.appendFileSync(path.join(dest('.agents', 'skills'), 'SKILL.md'), 'edit\n');
   fs.rmSync(path.join(dest('.claude', 'skills'), 'SKILL.md'));
-  assert.match(skills.guidance({ role: 'lead' }), /pstack \(The modified copy cannot be used/);
+  assert.match(skills.guidance({ role: 'lead' }), /pstack \(Installed skill files were changed after install/, 'the text is checked again when it is read');
   assert.equal(skills.list()[0].availability, 'modified');
 });
 
@@ -372,7 +372,7 @@ test('managed startup migration upgrades old versions without downloads, new ins
   await skills.updateManaged();
   assert.equal(fs.readFileSync(path.join(dest('.agents', 'skills'), MANIFEST), 'utf8'), before);
   const render = t.mock.method(skills, 'render');
-  assert.equal(skills.scanStartup(true).packs[0].availability, 'available');
+  assert.equal(skills.scanCopies(true).packs[0].availability, 'available');
   assert.equal(render.mock.callCount(), 0, 'unchanged startup scans use file stamps');
   render.mock.restore();
   const changed = path.join(dest('.agents', 'skills'), 'SKILL.md');
@@ -436,6 +436,7 @@ test('Claude account profiles get installed packs in their own folders', async t
   // A profile signed in later receives the pack; one with no packs elsewhere would not.
   const configDir = path.join(base, 'accounts', 'work');
   profiles.push({ id: '11111111-2222-4333-8444-555555555555', label: 'Work', configDir }, { id: 'not-a-uuid', label: 'Bad', configDir });
+  await skills.refresh();
   const results = await skills.syncProfiles();
   assert.deepEqual(results.map(r => [r.pack, r.target, r.state]), [['demo-pack', 'claude-profile:11111111-2222-4333-8444-555555555555', 'installed']]);
   assert.ok(fs.existsSync(path.join(configDir, 'skills', 'demo-pack', 'SKILL.md')));
@@ -446,4 +447,35 @@ test('Claude account profiles get installed packs in their own folders', async t
   await skills.uninstall('demo-pack');
   assert.ok(!fs.existsSync(path.join(configDir, 'skills', 'demo-pack')));
   assert.deepEqual(await skills.syncProfiles(), []);
+});
+
+test('the process of the window reads no pack and no installed copy to list, check or deliver them', async t => {
+  const { skills, base } = managed(t, { preferences: { pstack: true } });
+  await skills.install('pstack');
+  const read = [], packs = [path.join(base, 'home'), skills.bundled, skills.local];
+  patchFs(t, 'readFileSync', readFile => function (file) { if (packs.some(folder => String(file).startsWith(folder))) read.push(file); return readFile.apply(this, arguments); });
+  const [listed, results] = await Promise.all([skills.refresh(), skills.updateManaged()]);
+  assert.equal(listed.find(pack => pack.id === 'pstack').availability, 'available');
+  assert.ok(results.every(result => result.state === 'installed'));
+  assert.match(await skills.inBackground('guidance', { role: 'lead' }), /### pstack/);
+  assert.match((await skills.inBackground('readGuide', { id: 'pstack' })).text, /name: pstack/);
+  await assert.rejects(skills.inBackground('readGuide', { id: 'pstack', path: '../outside.md' }), /Choose a Markdown file/);
+  assert.deepEqual(read, []);
+});
+
+test('a task that starts before the first look at the skills still gets its instructions', async t => {
+  const { skills } = managed(t, { preferences: { pstack: true } });
+  await skills.install('pstack');
+  skills.deferScan = true; skills.cache = null;
+  assert.deepEqual(skills.snapshot().packs, []);
+  assert.match(await skills.inBackground('guidance', { role: 'lead' }), /### pstack/);
+});
+
+test('a change waits for no look and its own look has the last word', async t => {
+  const { skills } = managed(t);
+  const looks = [skills.refresh(), skills.install('pstack'), skills.refresh()];
+  await assert.rejects(skills.uninstall('pstack'), /already running/);
+  await Promise.all(looks);
+  assert.equal(skills.snapshot().packs.find(pack => pack.id === 'pstack').availability, 'available');
+  assert.equal(skills.busy, false);
 });

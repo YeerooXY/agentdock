@@ -13,15 +13,20 @@ function codexRequestError(detail) {
   const known = responseError(typeof detail === 'string' ? detail : '');
   return known.code === 'unavailable' ? new UsageError('unavailable', 'Codex returned an error while reading account limits. Try Refresh.') : known;
 }
+/** The first program of this name in PATH. Asking where.exe instead held the window for up to two seconds on a busy PC. */
 function findProgram(name) {
-  if (process.platform === 'win32') {
-    const result = spawnSync('where.exe', [name], { encoding: 'utf8', windowsHide: true, timeout: 3000 });
-    // npm puts a script for other systems next to its .cmd file, and Windows lists that one first.
-    return (result.stdout || '').trim().split(/\r?\n/).find(x => /\.(exe|cmd|bat|com|ps1)$/i.test(x) && fs.existsSync(x)) || null;
+  let names = [name];
+  if (process.platform === 'win32' && !/\.(exe|cmd|bat|com|ps1)$/i.test(name)) {
+    // npm puts a script for other systems next to its .cmd file. Windows starts only files with one of these endings.
+    names = (process.env.PATHEXT || '.COM;.EXE;.BAT;.CMD').toLowerCase().split(';').filter(end => /^\.(exe|cmd|bat|com|ps1)$/.test(end)).map(end => name + end);
   }
-  return (process.env.PATH || '').split(path.delimiter).map(x => path.join(x, name)).find(x => fs.existsSync(x)) || null;
+  for (const folder of (process.env.PATH || '').split(path.delimiter).map(x => x.replaceAll('"', '')).filter(Boolean)) {
+    const file = names.map(x => path.join(folder, x)).find(x => fs.existsSync(x));
+    if (file) return file;
+  }
+  return null;
 }
-// nativeCodex runs where.exe synchronously; usage polling calls it often, so reuse a result for 30 s.
+// This looks into many folders and usage polling calls it often, so reuse a result for 30 s.
 let codexLookup = null;
 function nativeCodex() {
   if (codexLookup && Date.now() - codexLookup.at < 30_000 && (!codexLookup.file || fs.existsSync(codexLookup.file))) return codexLookup.file;

@@ -4,8 +4,8 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { sourcePathAllowed } = require('./repo-inventory.cjs');
 const { validateSection } = require('./knowledge-contracts.cjs');
-const { proveNoSourceChange } = require('./knowledge-delta-proof.cjs');
-const { safeRead } = require('./source-snapshots.cjs');
+const { doubt } = require('./knowledge-delta-proof.cjs');
+const { workerAnswer } = require('./worker-answer.cjs');
 const { KnowledgeBudget } = require('./knowledge-budget.cjs');
 const { MAX_TOUCHED_PATHS } = require('./knowledge-queue.cjs');
 const sha = value => createHash('sha256').update(value).digest('hex');
@@ -20,8 +20,8 @@ function deltaEvidenceFor(job, listed) {
 }
 const PROOF_RETRY_MS = 5 * 60_000, PROOF_RETRY_MAX_MS = 6 * 3_600_000;
 class KnowledgeUpkeep {
-  constructor({ access, queue, getSettings, getProjects, getJobs = () => [], runTurn, canRun = () => true, selectWorker = null, onChange = () => {}, now = Date.now }) {
-    Object.assign(this, { access, queue, getSettings, getProjects, getJobs, runTurn, canRun, selectWorker, onChange, now }); this.running = false; this.projectStatus = new Map(); this.stopped = false; this.lastStatus = null; this.dirtyCache = new Map(); this.proofRetry = new Map(); this.budgetFile = path.join(access.store.root, 'knowledge-model-budget.json');
+  constructor({ access, queue, getSettings, getProjects, getJobs = () => [], runTurn, canRun = () => true, selectWorker = null, onChange = () => {}, now = Date.now, compare = work => workerAnswer('knowledge-proof-worker.cjs', work) }) {
+    Object.assign(this, { access, queue, getSettings, getProjects, getJobs, runTurn, canRun, selectWorker, onChange, now, compare }); this.proofs = Promise.resolve(); this.running = false; this.projectStatus = new Map(); this.stopped = false; this.lastStatus = null; this.dirtyCache = new Map(); this.proofRetry = new Map(); this.budgetFile = path.join(access.store.root, 'knowledge-model-budget.json');
     try { this.budget = new KnowledgeBudget(this.budgetFile, now); } catch (error) { this.budgetError = error.message; }
   }
   changed() { this.epoch = (this.epoch || 0) + 1; this.onChange(); }
@@ -49,7 +49,9 @@ class KnowledgeUpkeep {
     if (background) return require('./source-capture.cjs').captureInBackground(this.access.sources.base, job.projectId, job.repo, options).then(apply);
     apply(this.access.sources.capture(job.projectId, job.repo, options));
   }
-  relay(job) {
+  /** Hands the operation of a finished task to the queue. The answer waits for its proof and never fails. */
+  relay(job) { this.enqueue(job); return this.settleProofs([job]); }
+  enqueue(job) {
     const delta = job.pendingDocDelta;
     if (!delta || !this.authorized(job)) return;
     if (!delta.relayed) {
@@ -60,54 +62,43 @@ class KnowledgeUpkeep {
       delta.relayed = true;
       this.changed();
     }
-    // Already-relayed known-empty jobs settle here too, so reconciliation covers them. A failure leaves the operation pending
-    // without marking the already-durable outbox entry as unrelayed.
-    try { this.proveJob(job); } catch { /* The operation stays unsettled. */ }
   }
   reconcile(jobs) {
-    for (const job of jobs) if (job.pendingDocDelta) {
-      try { this.relay(job); } catch { /* Task outbox remains durable for the next reconciliation. */ }
+    for (const job of jobs) {
+      try { this.enqueue(job); } catch { /* Task outbox remains durable for the next reconciliation. */ }
     }
+    return this.settleProofs(jobs);
   }
   // Per-operation proof-only settlement. Never a model call, never a bulk clear.
-  proveJob(job) {
-    const delta = job.pendingDocDelta;
-    if (!delta?.relayed || !job.finishedAt || job.processPid || !this.authorized(job)) return false;
-    const projectId = job.projectId, expectedRevision = this.queue.revision(projectId);
-    const record = this.queue.find(projectId, delta.operationId);
+  async proveJob(job) {
+    const { projectId, pendingDocDelta: delta } = job, record = this.queue.find(projectId, delta.operationId);
     // Only pending operations settle by proof. Blocked and uncertain records stay dirty.
-    if (!record || record.touchedPaths.length || record.status !== 'pending') return false;
-    let proof;
-    try {
-      const folder = this.folderFor(projectId, record.rootId);
-      proof = folder ? proveNoSourceChange({ job, record, folder, sources: this.access.sources, inventory: this.access.inventory, safeRead }) : { proven: false, reason: 'source-root-unavailable' };
-    } catch { return false; }
-    if (!proof.proven) return false;
+    if (record?.status !== 'pending' || !this.authorized(job) || doubt({ job, record })) return;
+    // An operation whose source did change waits 5 min, doubling to 6 h, instead of reading the repository every tick.
+    const retry = this.proofRetry.get(record.operationId);
+    if (retry && this.now() < retry.at) return;
+    const delay = Math.min(retry ? retry.delay * 2 : PROOF_RETRY_MS, PROOF_RETRY_MAX_MS);
+    this.proofRetry.set(record.operationId, { at: this.now() + delay, delay });
+    const expectedRevision = this.queue.revision(projectId), folder = this.folderFor(projectId, record.rootId);
+    const proof = folder && await this.compare({ root: this.access.sources.base, record, folder });
+    // Knowledge can be turned off while the files are read.
+    if (!proof?.proven || this.stopped || !this.authorized(job)) return;
     this.queue.settle(projectId, record.operationId, { expected: { status: record.status, payload: record }, expectedRevision, receipt: proof.receipt, reason: 'No source change proven.' });
+    this.proofRetry.delete(record.operationId);
     this.changed();
-    return true;
   }
-  settleProofs() {
-    const pending = new Map(); let jobs = [];
-    try { jobs = this.getJobs() || []; } catch { return; }
-    for (const job of jobs) if (job?.pendingDocDelta?.relayed) pending.set(job.pendingDocDelta.operationId, job);
-    for (const project of this.getProjects().list()) {
-      let records = [];
-      try { records = this.queue.dirty(project.id).filter(record => !record.touchedPaths.length); } catch { continue; }
-      for (const record of records) {
-        const job = pending.get(record.operationId);
-        if (!job || job.id !== record.taskId || !this.authorized(job)) continue;
-        // A proof walks and hashes the whole repository on the main thread. An unproven
-        // operation waits 5 min, doubling to 6 h, instead of repeating every tick.
-        const retry = this.proofRetry.get(record.operationId), now = this.now();
-        if (retry && now < retry.at) continue;
-        let proven = false;
-        try { proven = this.proveJob(job); } catch { /* The operation stays unsettled. */ }
-        if (proven) { this.proofRetry.delete(record.operationId); continue; }
-        const delay = Math.min(retry ? retry.delay * 2 : PROOF_RETRY_MS, PROOF_RETRY_MAX_MS);
-        this.proofRetry.set(record.operationId, { at: now + delay, delay });
+  /** One after the other: a tick waits for the proof of a task that has just finished before it claims the rest. */
+  settleProofs(jobs = null) {
+    return this.proofs = this.proofs.then(async () => {
+      const relayed = new Map((jobs || this.getJobs() || []).filter(job => job?.pendingDocDelta?.relayed).map(job => [job.pendingDocDelta.operationId, job]));
+      if (relayed.size) for (const project of this.getProjects().list()) {
+        let records = [];
+        try { records = this.queue.dirty(project.id); } catch { /* This project waits. */ }
+        for (const { operationId } of records) if (relayed.has(operationId)) {
+          try { await this.proveJob(relayed.get(operationId)); } catch { /* The operation stays unsettled. */ }
+        }
       }
-    }
+    }).catch(() => { /* Unproven operations stay pending. */ });
   }
   folderFor(projectId, rootId) {
     for (const folder of this.getProjects().get(projectId)?.folders || []) {
@@ -138,7 +129,7 @@ class KnowledgeUpkeep {
   async tick() {
     if (this.stopped) return;
     // Proof-only settlement needs no worker, budget or automatic mode. Off pauses it through authorization.
-    try { this.settleProofs(); } catch { /* Unproven operations stay pending. */ }
+    await this.settleProofs();
     if (this.running || this.getSettings().knowledgeMode !== 'automatic') return;
     this.running = true;
     try {

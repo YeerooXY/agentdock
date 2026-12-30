@@ -11,6 +11,7 @@ Install the new version on the PC and on the phone.
 
 ## Fixed
 
+- Paddock could freeze for up to 14 seconds after a start and for up to 3 seconds when you came back to its window. It now reads usage, skills and finished tasks beside the window.
 - A question or the end of a reply in OpenCode could go unnoticed when two reports came right after each other.
 
 The [user guide](https://github.com/YeerooXY/agentdock/blob/main/docs/guide.md) explains every page.

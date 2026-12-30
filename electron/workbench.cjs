@@ -100,15 +100,11 @@ const nativeTools = [
   ['supersede_task', 'Record the task that replaces a finished task. Both tasks must belong to this console.', schema({ ...taskRef, replacementId: taskRef.id }, ['id', 'replacementId'])]
 ].map(([name, description, inputSchema]) => ({ name: 'dock/' + name, description, inputSchema }));
 class Workbench {
-  constructor(root, runtime, electron, { testMode, onChange, getSessions, getProject, getWindow, getHub, getAgents, getTasks, refreshUsage, onLocalEntry, getSettings = () => ({}) } = {}) {
+  constructor(root, runtime, electron, { testMode, onChange, getSessions, getProject, getWindow, getHub, getAgents, getTasks, refreshUsage, onLocalEntry, readSkill, getSettings = () => ({}) } = {}) {
     this.knowledge = new ProjectKnowledge(root);
     this.getSettings = getSettings;
     this.screenReviews = new Map();
-    this.skillGuide = args => {
-      const hub = getHub?.();
-      if (typeof hub?.readSkill !== 'function') throw new Error('Installed skill instructions are unavailable.');
-      return hub.readSkill(args);
-    };
+    this.skillGuide = readSkill;
     this.knowledgeAccess = new KnowledgeAccess({ store: this.knowledge, getSettings: () => this.getSettings(), getProjects: () => this.projects });
     this.documents = new ProjectDocuments(root, { access: this.knowledgeAccess, getProjects: () => this.projects, getLoop: () => this.getTasks?.(), alerts: { send: item => this.alerts.send(item) },
       country: () => electron.app?.getLocaleCountryCode?.() || '', print: electron.BrowserWindow ? (file, options) => require('./page-picture.cjs').printPage(electron, file, options) : null });

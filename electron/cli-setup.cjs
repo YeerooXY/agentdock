@@ -212,7 +212,7 @@ class CliSetup {
     // Check again. Launches still resolve the executable afresh.
     if (cached) return this.installed.get(id) || null;
     const agent = byId.get(id); if (!agent) return null;
-    // Lookups spawn where.exe synchronously on the main process; reuse a fresh result for 30 s.
+    // A lookup looks into many folders on the main process; reuse a fresh result for 30 s.
     const recent = (this.located ||= new Map()).get(id);
     if (recent && Date.now() - recent.at < 30_000 && (!recent.file || fs.existsSync(recent.file))) return recent.file;
     const file = this.locate(agent); this.installed.set(id, file); this.located.set(id, { file, at: Date.now() }); return file;

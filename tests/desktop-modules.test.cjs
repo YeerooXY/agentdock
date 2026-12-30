@@ -173,7 +173,7 @@ test('checking for agent updates first finds agents installed in another termina
   const agents = () => [...installed].map(id => ({ id, installed: true, update: { target: null } }));
   const handlers = require('../electron/desktop-settings-commands.cjs').desktopSettingsCommands({
     getSettings: () => ({}), persistSettings() {}, sessions: {}, getCapabilities: () => ({}), setCapabilities() {}, publish: () => order.push('publish'),
-    skillPacks: { list: () => order.push('skills') },
+    skillPacks: { refresh: async () => order.push('skills') },
     cliSetup: { refresh: () => { installed.add('kiro'); order.push('look'); }, snapshot: agents, updates: { check: async () => order.push('versions') } }
   });
   const list = await handlers['agents.checkUpdates']();

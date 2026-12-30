@@ -151,7 +151,7 @@ test('an unreadable force-delegation body is reported as unavailable instead of 
 
 test('the shared skill reader works without a native file tool and respects Knowledge Off', async t => {
   const f = await fixture(t);
-  const wb = new Workbench(f.root, {}, { nativeImage: {} }, { getHub: () => f.hub, getProject: () => f.root, getSettings: () => ({ knowledgeMode: 'off' }), onChange() {} });
+  const wb = new Workbench(f.root, {}, { nativeImage: {} }, { readSkill: args => f.skills.inBackground('readGuide', args), getProject: () => f.root, getSettings: () => ({ knowledgeMode: 'off' }), onChange() {} });
   const guide = await wb.invoke('dock/skill_guide', { id: 'ponytail' });
   assert.ok(guide.text.includes('ponytail instruction sentinel'));
   await assert.rejects(wb.invoke('dock/skill_guide', { id: 'project-documentation' }), /Documentation is off/);

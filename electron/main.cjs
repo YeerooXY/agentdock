@@ -65,7 +65,8 @@ const { CredentialSwitch } = require('./credential-switch.cjs');
 const { DraftBridge } = require('./draft-bridge.cjs');
 const { accountIdForLimit, isDefaultAccountLimit, limitsForProfiles } = require('./account-switching-policy.cjs');
 const { readAntigravityModels, groupAntigravityModels } = require('./antigravity-usage.cjs');
-const { SubscriptionUsage, readClaudeModels, usageEnvironment, stopUsageReaders } = require('./subscription-usage.cjs');
+const { SubscriptionUsage, usageEnvironment, stopUsageReaders } = require('./subscription-usage.cjs');
+const backgroundReaders = require('./usage-background.cjs');
 const { buildUsageReaders } = require('./usage-readers.cjs');
 const { createTaskAccounts } = require('./task-accounts.cjs');
 const { clineRoute } = require('./native-account-route.cjs');
@@ -482,7 +483,7 @@ app.whenReady().then(() => guardStartup(async () => {
   await startupStep('preparing the data folder', () => { root = app.getPath('userData'); fs.mkdirSync(root, { recursive: true }); root = require('./platform.cjs').realRoot(root); });
   crash.step = 'loading saved data'; crash.log('INFO', crash.step);
   // A newly signed-in Claude profile gets the skill packs the other agents have.
-  accounts = new AccountProfiles(root, { onLoginCompleted: () => { skillPacks?.syncProfiles().then(publish, error => crash.log('WARN', `Skill sync: ${error.message}`)); } });
+  accounts = new AccountProfiles(root, { onLoginCompleted: () => { skillPacks?.refresh().then(() => skillPacks.syncProfiles()).then(publish, error => crash.log('WARN', `Skill sync: ${error.message}`)); } });
   // CLIs with one fixed system credential (Antigravity) switch accounts instead of separating folders.
   // Consoles, running task workers and reviews, by account.
   const accountsInUse = (provider, except = null) => [
@@ -517,7 +518,7 @@ app.whenReady().then(() => guardStartup(async () => {
   const usageDirectory = path.join(root, 'usage-reader'); fs.mkdirSync(usageDirectory, { recursive: true });
   subscriptionUsage = new SubscriptionUsage({
     readers: buildUsageReaders({
-      executable: id => cliSetup.executable(id), accounts, usageDirectory, credentialSwitch, isUpdating: id => !!cliSetup.updates?.busy.has(id), leftovers: require('./usage-leftovers.cjs'),
+      impl: backgroundReaders, executable: id => cliSetup.executable(id), accounts, usageDirectory, credentialSwitch, isUpdating: id => !!cliSetup.updates?.busy.has(id), leftovers: require('./usage-leftovers.cjs'),
       getOpenCodeKey: () => { const entry = vault.list().find(item => item.id.toLowerCase() === 'opencode' || item.label.toLowerCase() === 'opencode'); return entry ? vault.get(entry.id) : null; },
       codex: async choice => {
         const reader = getCodexAccount(choice.id), readings = await reader.refresh();
@@ -545,7 +546,7 @@ app.whenReady().then(() => guardStartup(async () => {
   integrations = new ToolIntegrations(root, runtime, { onChange: publish });
   mcpCatalog = new McpCatalog(root, runtime, { run: runProgram, downloads: new ManagedDownloads(root), onChange: publish });
   workbench = new Workbench(root, runtime, require('electron'), { testMode, onChange: publish, getSessions: () => sessions, getProject: () => settings.consoleDefaults.cwd, getWindow: () => window, getHub: () => hub, getAgents: () => cliSetup.snapshot(), getTasks: () => tasks, getSettings: () => settings,
-    refreshUsage: refreshLimits,
+    refreshUsage: refreshLimits, readSkill: args => skillPacks.inBackground('readGuide', args),
     onLocalEntry: entry => {
       ledger = [entry, ...ledger];
       try { atomicJson(path.join(root, 'ledger.json'), ledger); }
@@ -605,10 +606,10 @@ app.whenReady().then(() => guardStartup(async () => {
     choices.push(...strataTaskCandidates(executable, hub?.config.profiles || [], localModels.snapshot()));
     return choices;
   },
-    getInstructions: (job, phase) => {
+    getInstructions: async (job, phase) => {
       const parent = tasks?.jobs.get(job.parentId), projectId = job.projectId || parent?.projectId;
       const knowledge = workbench.knowledgeAccess.brief({ ...job, documentationRole: phase?.role, projectId });
-      const skills = phase?.small ? '' : skillPacks.guidance({ role: phase?.role || 'builder', knowledgeEnabled: workbench.knowledgeAccess.enabled(projectId) });
+      const skills = phase?.small ? '' : await skillPacks.inBackground('guidance', { role: phase?.role || 'builder', knowledgeEnabled: workbench.knowledgeAccess.enabled(projectId) });
       return taskGuidance(hub?.config, job, parent, projects.brief(projectId), { ...phase, skills }) + (knowledge ? '\n\n' + knowledge : '');
     },
     environment: (id, provider) => id === 'opencode:strata' ? usageEnvironment(Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.toLowerCase().startsWith('paddock_')))) : taskAccounts.environment(id, provider),
@@ -657,7 +658,7 @@ app.whenReady().then(() => guardStartup(async () => {
   ssh = new SshHosts(root);
   const modelChoices = async (provider, accountId = defaultId(provider)) => {
     if (provider === 'codex') return getCodexAccount(accountId).models();
-    if (provider === 'claude') return readClaudeModels({ executable: cliSetup.executable('claude'), cwd: usageDirectory,
+    if (provider === 'claude') return backgroundReaders.readClaudeModels({ executable: cliSetup.executable('claude'), cwd: usageDirectory,
       env: accounts.environment(accountId, 'claude', { baseEnv: process.env }) });
     // Its list belongs to the account that is signed in at the moment.
     if (provider === 'antigravity') return groupAntigravityModels(await readAntigravityModels({ executable: cliSetup.executable('antigravity'), cwd: usageDirectory,

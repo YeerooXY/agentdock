@@ -1,5 +1,5 @@
 'use strict';
-// Main-process only. Reuse the selected native login in memory; never copy it
+// Main process and its own threads only. Reuse the selected native login in memory; never copy it
 // into Paddock storage, renderer state, worker environments, arguments or logs.
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { openCodeFolder } = require('./opencode-auth.cjs');

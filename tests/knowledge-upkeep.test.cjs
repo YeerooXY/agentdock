@@ -324,7 +324,7 @@ function emptyDelta(f, { evidence = true, state = 'passed', mutate = () => {} } 
 const statuses = f => f.queue.state(f.project.id).map(record => record.status);
 
 test('new known-empty tasks settle at relay with zero model turns and an explicit receipt', async t => {
-  const f = fixture(t); emptyDelta(f);
+  const f = fixture(t); emptyDelta(f); await f.upkeep.proofs;
   const [record] = f.queue.state(f.project.id);
   assert.equal(record.status, 'committed'); assert.equal(record.receipt.mode, 'proven-no-change'); assert.equal(record.receipt.evidence, 'task-evidence');
   await f.upkeep.tick(); assert.equal(f.calls(), 0); assert.deepEqual(f.queue.dirty(f.project.id), []);
@@ -333,7 +333,7 @@ test('new known-empty tasks settle at relay with zero model turns and an explici
 test('legacy known-empty tasks settle only from retained evidence during reconciliation', async t => {
   const f = fixture(t); const job = emptyDelta(f, { evidence: false, state: 'needs-you' });
   assert.deepEqual(statuses(f), ['pending']);
-  job.state = 'passed'; f.upkeep.reconcile([job]);
+  job.state = 'passed'; await f.upkeep.reconcile([job]);
   assert.deepEqual(statuses(f), ['committed']); assert.equal(f.queue.state(f.project.id)[0].receipt.evidence, 'legacy-task');
   assert.equal(f.calls(), 0);
 });
@@ -341,7 +341,7 @@ test('legacy known-empty tasks settle only from retained evidence during reconci
 test('an unproven empty operation is blocked by the tick and stays dirty when its task later looks clean', async t => {
   const f = fixture(t); const job = emptyDelta(f, { evidence: false, state: 'needs-you' });
   await f.upkeep.tick(); assert.equal(f.calls(), 0); assert.deepEqual(statuses(f), ['blocked']);
-  job.state = 'passed'; f.upkeep.reconcile([job]);
+  job.state = 'passed'; await f.upkeep.reconcile([job]);
   assert.deepEqual(statuses(f), ['blocked'], 'blocked records are not settled by proof');
   assert.equal(f.queue.dirty(f.project.id).length, 1);
 });
@@ -355,7 +355,7 @@ test('tick settles relayed known-empty operations from retained jobs before work
 
 test('Off pauses proof settlement and read or manual modes still settle without a worker', async t => {
   const f = fixture(t); const job = emptyDelta(f, { state: 'needs-you' });
-  f.settings.knowledgeMode = 'off'; job.state = 'passed'; f.upkeep.reconcile([job]); f.upkeep.getJobs = () => [job];
+  f.settings.knowledgeMode = 'off'; job.state = 'passed'; await f.upkeep.reconcile([job]); f.upkeep.getJobs = () => [job];
   await f.upkeep.tick(); assert.deepEqual(statuses(f), ['pending']);
   f.settings.knowledgeMode = 'automatic'; f.projects.setKnowledgeMode(f.project.id, 'read');
   await f.upkeep.tick(); assert.deepEqual(statuses(f), ['committed']); assert.equal(f.calls(), 0);
@@ -397,7 +397,7 @@ test('non-exact diff evidence, filtered diffs and error evidence stay dirty', as
 test('a source edit after the task ended keeps the empty operation pending and unhidden', async t => {
   const f = fixture(t); const job = emptyDelta(f, { state: 'needs-you' });
   fs.writeFileSync(path.join(f.repo, 'math.js'), 'export function add(a, b) { return a - b; }');
-  job.state = 'passed'; f.upkeep.reconcile([job]);
+  job.state = 'passed'; await f.upkeep.reconcile([job]);
   assert.deepEqual(statuses(f), ['pending']);
   await f.upkeep.tick(); assert.equal(f.calls(), 0); assert.deepEqual(statuses(f), ['blocked']);
   assert.equal(f.queue.dirty(f.project.id).length, 1);
@@ -415,22 +415,36 @@ test('missing, null or mismatched snapshots, roots and baselines stay unsettled'
   });
 });
 
-test('proof settlement is idempotent and a committed operation is never re-settled', t => {
-  const f = fixture(t); const job = emptyDelta(f);
+test('proof settlement is idempotent and a committed operation is never re-settled', async t => {
+  const f = fixture(t); const job = emptyDelta(f); await f.upkeep.proofs;
   const [record] = f.queue.state(f.project.id), revision = f.queue.revision(f.project.id);
-  assert.equal(f.upkeep.proveJob(job), false);
-  f.upkeep.reconcile([job]); f.upkeep.reconcile([job]);
+  f.upkeep.compare = () => assert.fail('nothing is left to prove');
+  await f.upkeep.proveJob(job);
+  await Promise.all([f.upkeep.reconcile([job]), f.upkeep.reconcile([job])]);
   const [again] = f.queue.state(f.project.id);
   assert.equal(again.receipt.mode, 'proven-no-change'); assert.equal(again.enqueuedAt, record.enqueuedAt);
   assert.equal(f.queue.revision(f.project.id), revision, 'replays write nothing');
 });
 
 test('an unproven operation is not re-proven on every tick', async t => {
-  const f = fixture(t), job = emptyDelta(f, { mutate: job => { job.baseline = 'not-a-revision'; } }); f.upkeep.getJobs = () => [job];
+  const f = fixture(t), job = emptyDelta(f, { state: 'needs-you' }); f.upkeep.getJobs = () => [job];
+  job.state = 'passed'; fs.writeFileSync(path.join(f.repo, 'math.js'), 'export function add(a, b) { return a - b; }');
+  // A tick that only reads leaves the operation pending, so the wait alone decides about the next proof.
+  f.settings.knowledgeMode = 'read';
   let clock = 1_000_000, proofs = 0; f.upkeep.now = () => clock;
-  const prove = f.upkeep.proveJob.bind(f.upkeep); f.upkeep.proveJob = job => { proofs++; return prove(job); };
+  const { compare } = f.upkeep; f.upkeep.compare = work => { proofs++; return compare(work); };
   await f.upkeep.tick(); await f.upkeep.tick(); assert.equal(proofs, 1);
   clock += 5 * 60_000; await f.upkeep.tick(); assert.equal(proofs, 2);
   clock += 5 * 60_000; await f.upkeep.tick(); assert.equal(proofs, 2, 'the wait doubles after each failure');
   clock += 5 * 60_000; await f.upkeep.tick(); assert.equal(proofs, 3);
+});
+
+test('the process of the window does not read the repository for a proof, and Off during the proof settles nothing', async t => {
+  const f = fixture(t), job = emptyDelta(f, { state: 'needs-you' }), read = [], readFile = fs.readFileSync;
+  t.mock.method(fs, 'readFileSync', function (file) { if (String(file).startsWith(f.repo)) read.push(file); return readFile.apply(this, arguments); });
+  job.state = 'passed';
+  const pending = f.upkeep.reconcile([job]); f.settings.knowledgeMode = 'off'; await pending;
+  assert.deepEqual(statuses(f), ['pending']);
+  f.settings.knowledgeMode = 'automatic'; f.upkeep.proofRetry.clear(); await f.upkeep.reconcile([job]);
+  assert.deepEqual(statuses(f), ['committed']); assert.deepEqual(read, []);
 });

@@ -7,6 +7,7 @@ const { readJson, atomicJson, atomicJsonAsync } = require('./storage.cjs');
 const { moveFile } = require('./move-file.cjs');
 const { catalog, ensureCatalogPack, generateRootSkill } = require('./skill-catalog.cjs');
 const policy = require('./skill-policy.cjs');
+const { workerAnswer } = require('./worker-answer.cjs');
 
 // User-level skill folders, reviewed 2026-10-25 against each agent's docs and
 // the vercel-labs/skills agent table. ~/.agents/skills is the shared Agent
@@ -80,19 +81,22 @@ class SkillPacks {
   constructor(root, { home = os.homedir(), bundled = path.join(__dirname, '..', 'skills'), getAgents = () => [], downloads = null, onChange = () => {}, catalogEntries = catalog, ensurePack = ensureCatalogPack, getPreferences = () => ({}), getProfiles = () => [], deferScan = false } = {}) {
     Object.assign(this, { root, home, bundled, getAgents, downloads, onChange, catalogEntries, ensurePack, getPreferences, getProfiles });
     this.local = path.join(root, 'skill-packs'); this.file = path.join(root, 'skill-packs.json');
-    this.busy = false; this.cache = deferScan ? [] : null; this.overrides = new Map();
+    this.busy = false; this.deferScan = deferScan; this.cache = null; this.looked = Promise.resolve(); this.overrides = new Map();
+  }
+  preferences() {
+    try { const value = this.getPreferences() || {}; return value.skillAuto && typeof value.skillAuto === 'object' ? value.skillAuto : value; } catch { return {}; }
   }
   // Effective automatic flag: a pending setAutomatic value, then the saved
   // preference (settings.skillAuto), then the trusted default.
   automatic(pack) {
-    let map = {}; try { const value = this.getPreferences() || {}; map = value.skillAuto && typeof value.skillAuto === 'object' ? value.skillAuto : value; } catch {}
+    const map = this.preferences();
     if (this.overrides.has(pack.id)) { if (map[pack.id] === this.overrides.get(pack.id)) this.overrides.delete(pack.id); else return this.overrides.get(pack.id); }
     return typeof map[pack.id] === 'boolean' ? map[pack.id] : policy.metadata(pack).defaultAuto;
   }
   // Installed content derived from the untouched source and current policy.
   render(pack) {
-    const { files: sourceHashes } = walk(pack.dir), out = new Map(), renames = new Set();
-    for (const rel of Object.keys(sourceHashes)) out.set(rel, fs.readFileSync(path.join(pack.dir, ...rel.split('/'))));
+    const { files: source } = walk(pack.dir, { stampOnly: true }), out = new Map(), renames = new Set();
+    for (const rel of Object.keys(source)) out.set(rel, fs.readFileSync(path.join(pack.dir, ...rel.split('/'))));
     for (const rel of out.keys()) if (rel !== 'SKILL.md' && /^skill\.md$/i.test(path.posix.basename(rel))) {
       if ([...out.keys()].some(name => name.toLowerCase() === rel.replace(/SKILL\.md$/i, UPSTREAM_NAME).toLowerCase())) throw Error(`${rel.replace(/SKILL\.md$/i, UPSTREAM_NAME)} already exists in this pack.`);
       renames.add(rel);
@@ -105,7 +109,7 @@ class SkillPacks {
     const item = this.catalogEntries.find(x => x.id === pack.id && x.entry);
     let upstreamEntry = null;
     if (item) {
-      if (!sourceHashes[item.entry]) throw Error('The downloaded skill pack is missing its upstream entry.');
+      if (!source[item.entry]) throw Error('The downloaded skill pack is missing its upstream entry.');
       upstreamEntry = renames.has(item.entry) ? item.entry.replace(/SKILL\.md$/, UPSTREAM_NAME) : item.entry;
       out.set('SKILL.md', Buffer.from(generateRootSkill(item, { automatic: this.automatic(pack), entry: upstreamEntry, trigger: policy.metadata(pack).trigger })));
     } else {
@@ -154,18 +158,14 @@ class SkillPacks {
   }
   // Gives account profiles the packs already installed for this PC's agents.
   // Packs installed nowhere, and copies the user changed, stay as they are.
-  syncProfiles() {
-    if (!this.profileTargets().length) return Promise.resolve([]);
-    return this.run(() => {
-      const results = [], applicable = this.applicable(), profileIds = new Set(this.profileTargets().map(t => t.id));
-      for (const pack of this.packs().filter(p => p.dir)) {
-        const described = this.describe(pack, applicable);
-        if (!described.targets.some(t => !profileIds.has(t.id) && t.state === 'installed')) continue;
-        const missing = applicable.filter(t => profileIds.has(t.id) && described.targets.find(x => x.id === t.id)?.state === 'not-installed');
-        if (missing.length) results.push(...this.publish(pack, missing, false).map(r => ({ pack: pack.id, ...r })));
-      }
-      return results;
-    });
+  // Goes by the last look at the copies, so a new profile needs a refresh first.
+  async syncProfiles() {
+    const profileIds = new Set(this.profileTargets().map(t => t.id));
+    const lacks = t => profileIds.has(t.id) && t.state === 'not-installed';
+    const packs = this.snapshot().packs.filter(pack => pack.targets.some(t => !profileIds.has(t.id) && t.state === 'installed') && pack.targets.some(lacks));
+    if (!packs.length) return [];
+    return this.run(() => packs.flatMap(({ id, targets }) => this.publish(this.pack(id), this.applicable().filter(t => targets.some(x => x.id === t.id && lacks(x))), false)
+      .map(r => ({ pack: id, ...r }))));
   }
   inspect(pack, folder, expected) {
     const dest = path.join(folder, pack.id);
@@ -201,23 +201,38 @@ class SkillPacks {
       setup: entry?.setup || (entry ? 'Uses Paddock routing when available, or the selected native CLI outside Paddock. No additional API key or automatic hooks. New agent sessions load the installed pack.' : pack.id === 'project-documentation' ? 'Maintains numbered source-backed documentation using Paddock Knowledge or standalone repository files. Managed Knowledge stays optional.' : null),
       targets: targetsList };
   }
-  snapshot() { if (!this.cache) { try { this.list(); } catch { this.cache = []; } } return { packs: this.cache, busy: this.busy }; }
+  snapshot() { if (!this.cache && !this.deferScan) { try { this.list(); } catch { this.cache = []; } } return { packs: this.cache || [], busy: this.busy }; }
   installedCopies() {
     const installed = [];
     for (const pack of this.cache || []) for (const t of pack.targets) if (['installed', 'outdated', 'modified'].includes(t.state)) installed.push({ pack: pack.id, directory: t.path });
     return installed;
   }
+  /** Runs one method in a worker. The packs and their copies have thousands of files, and reading them here would hold
+   *  the window for seconds on a busy PC. */
+  inBackground(method, ...args) {
+    return workerAnswer('skill-worker.cjs', { method, args, packs: this.cache, root: this.root, home: this.home, bundled: this.bundled, catalogEntries: this.catalogEntries,
+      agents: this.getAgents(), preferences: { ...this.preferences(), ...Object.fromEntries(this.overrides) }, profiles: this.profileTargets().length ? this.getProfiles() : [] });
+  }
+  /** One after the other, so that the last look decides what the list says. */
+  scan(update = false) {
+    return this.looked = this.looked.catch(() => {}).then(async () => {
+      const { packs, results } = await this.inBackground('scanCopies', update);
+      this.cache = packs;
+      return results;
+    });
+  }
+  async refresh() { await this.scan(); this.onChange(); return this.cache; }
   async run(work, { refresh = true } = {}) {
     if (this.busy) throw Error('A skill pack change is already running.');
     this.busy = true; this.onChange();
     try { return await work(); } finally {
-      this.busy = false;
-      if (refresh) {
-        this.list();
-        atomicJson(this.file, this.installedCopies());
-        this.downloads?.writeReport();
-      }
-      this.onChange();
+      try {
+        if (refresh) {
+          await this.scan();
+          atomicJson(this.file, this.installedCopies());
+          this.downloads?.writeReport();
+        }
+      } finally { this.busy = false; this.onChange(); }
     }
   }
   install(id) {
@@ -228,17 +243,7 @@ class SkillPacks {
   }
   updateManaged({ update = true } = {}) {
     return this.run(async () => {
-      const { Worker } = require('node:worker_threads');
-      const { packs, results } = await new Promise((resolve, reject) => {
-        const worker = new Worker(path.join(__dirname, 'skill-startup-worker.cjs'), { workerData: {
-          root: this.root, home: this.home, bundled: this.bundled, catalogEntries: this.catalogEntries,
-          agents: this.getAgents(), preferences: this.getPreferences(), profiles: this.profileTargets().length ? this.getProfiles() : [], update
-        } });
-        worker.once('message', resolve);
-        worker.once('error', reject);
-        worker.once('exit', () => reject(new Error('Skill scan exited without a result.')));
-      });
-      this.cache = packs;
+      const results = await this.scan(update);
       if (update) {
         await atomicJsonAsync(this.file, this.installedCopies());
         this.downloads?.writeReport();
@@ -246,8 +251,8 @@ class SkillPacks {
       return results;
     }, { refresh: false });
   }
-  // A stamp only skips startup work. Explicit reads and replacements still verify hashes.
-  scanStartup(update) {
+  // A stamp only skips the look at an unchanged pack. Explicit reads and replacements still verify hashes.
+  scanCopies(update) {
     const file = path.join(this.root, 'skill-startup-cache.json');
     let previous; try { previous = readJson(file, {}); } catch {}
     const next = {}, results = [], applicable = this.applicable();
@@ -263,7 +268,7 @@ class SkillPacks {
           if (manifest && !manifest.isFile()) throw Error('Invalid skill manifest.');
           return [dir, manifest && fileStamp(manifest), walk(dir, { rejectLinks: true, stampOnly: true }).files];
         });
-        return hash(JSON.stringify([renderer, update, pack, this.catalogEntries.find(item => item.id === pack.id),
+        return hash(JSON.stringify([renderer, pack, this.catalogEntries.find(item => item.id === pack.id),
           this.automatic(pack), applicable, signatures]));
       } catch { return null; }
     };
@@ -362,10 +367,10 @@ class SkillPacks {
       throw error;
     }
   }
-  clearAutomaticOverride(id) { this.overrides.delete(id); this.list(); }
-  // Bounded inline instructions for the roles' selected automatic skills.
+  clearAutomaticOverride(id) { this.overrides.delete(id); }
+  // Bounded inline instructions for the roles' selected automatic skills. Every pack is checked again when its text is read.
   guidance({ role = 'lead', knowledgeEnabled = true } = {}) {
-    const listed = this.list();
+    const listed = this.snapshot().packs;
     const { entries, unavailable } = policy.selectSkills(listed.map(p => ({
       id: p.id, automatic: p.automatic, availability: p.availability, metadata: { trigger: p.trigger, roles: p.roles, defaultAuto: p.defaultAutomatic },
       entryPath: p.entryPath, unavailable: p.availability === 'available' ? '' : p.availabilityReason || 'The skill is not available.'
