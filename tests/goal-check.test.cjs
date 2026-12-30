@@ -45,24 +45,28 @@ for (const keep of [false, true]) test(`a star that ${keep ? 'is saved' : 'is lo
   assert.deepEqual(stages[0], { stage: 'app' });
 });
 
+/** Stands in for the browser, which takes seconds to open. Nothing in it is called "Buy". */
+const quietTrial = () => ({ pictures: [], open: async () => {}, faults: async () => [], measured: async () => [], close: async () => {},
+  state: async () => ({ title: 'Recipes', address: '/', controls: ['button "Save Pancakes"'], text: 'No favourites', errors: [] }),
+  run(steps) { return steps.map(step => step.do === 'picture' ? { step, ok: true, picture: this.pictures.push(`picture-${this.pictures.length + 1}.png`) } : { step, ok: step.on !== 'Buy', error: 'Nothing on the page is called "Buy".' }); } });
 test('a point is not true because its code was read', { timeout: 60000 }, async t => {
   const cwd = project(t, { 'index.html': page(true) }), yes = { results: [{ id: 'p1', ok: true, note: 'Every part is in the code.' }] };
-  const ask = async (check, answers, sees = true) => {
+  const ask = async (check, answers, { sees = true, browser = false } = {}) => {
     const prompts = [], second = { ask: async (_goal, _session, prompt, { read }) => { prompts.push(prompt); return { value: read(answers.shift()), by: { label: 'Qwen (local)' }, sees }; } };
-    const { results } = await checkGoal({ goal: goalIn(cwd, { folder: '.' }), points: [point('p1', check)], session: {}, helper: second });
+    const { results } = await checkGoal({ goal: goalIn(cwd, { folder: '.' }), points: [point('p1', check)], session: {}, helper: second, ...(browser ? {} : { makeTrial: quietTrial }) });
     return { prompts, result: results.get('p1') };
   };
   const stubborn = await ask('try', [yes, yes]);
   assert.deepEqual([stubborn.prompts.length, stubborn.result], [2, { ok: null, note: 'The second agent did not try this in the app.', pictures: [] }]);
   assert.match(stubborn.prompts[1], /What was done so far:\nYou called p1 true, but nothing was pressed or typed yet\. Answer with steps first\./);
-  // A picture shows how it looks and not whether it works.
-  const tried = await ask('try', [yes, { steps: [{ do: 'picture' }, { do: 'press', on: 'Buy' }] }, { steps: STAR }, yes]);
-  assert.deepEqual([tried.prompts.length, tried.result.ok], [4, true]);
-  assert.equal((await ask('try', [{ steps: [{ do: 'picture' }] }, yes, yes])).result.ok, null);
+  const tried = await ask('try', [yes, { steps: STAR }, yes], { browser: true });
+  assert.deepEqual([tried.prompts.length, tried.result.ok], [3, true]);
+  // A picture shows how it looks and not whether it works, and a press that failed did nothing.
+  for (const steps of [[{ do: 'picture' }], [{ do: 'picture' }, { do: 'press', on: 'Buy' }]]) assert.equal((await ask('try', [{ steps }, yes, yes])).result.ok, null);
   assert.equal((await ask('look', [yes, yes])).result.note, 'The second agent did not look at this in the app.');
   assert.equal((await ask('look', [yes, { steps: [{ do: 'picture' }] }, yes])).result.ok, true);
   // One without eyes judges by what was measured. A fault that it finds in the code counts too.
-  assert.equal((await ask('look', [yes], false)).result.ok, true);
+  assert.equal((await ask('look', [yes], { sees: false })).result.ok, true);
   assert.equal((await ask('try', [{ results: [{ id: 'p1', ok: false, note: 'It never saves.' }] }])).result.ok, false);
 });
 
