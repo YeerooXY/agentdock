@@ -42,11 +42,12 @@ const PATHS = [[/\/v1\/messages$/, 'claude', 'messages'], [/\/responses$/, 'code
 const RESULT = /"type":"(?:tool_result|function_call_output|custom_tool_call_output)"|"role":"tool"/g;
 
 /** `answer(request)` returns a text, or { tool, input } to call a tool, and may take its time. For OpenCode { think, text } or { think, tool, input } comes with a thought; `request.asked` is the whole request. One without tools, such as one for a title, gets "ok".
- *  `live()` is what Strata says about its work. `gone()` and `back()` stop the server and start it at the same address. */
+ *  With `live()` it is a Strata server: that is what it says about its work, and it lists its model. `gone()` and `back()` stop the server and start it at the same address. */
 async function modelServer(answer, { live } = {}) {
   const requests = [];
   const server = http.createServer(async (request, response) => {
     if (live && request.url === '/metrics') return whole(response, { live: live() });
+    if (live && request.url === '/v1/models') return whole(response, { data: [{ id: 'test-model', meta: { n_ctx: 262144 } }] });
     let body = ''; for await (const chunk of request) body += chunk;
     const [, agent, field] = PATHS.find(([match]) => match.test(request.url.split('?')[0])) || [];
     if (!agent) { response.writeHead(404, { 'Content-Type': 'application/json' }); return response.end('{"type":"error","error":{"type":"not_found_error","message":"Not here."}}'); }

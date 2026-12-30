@@ -2,7 +2,9 @@
 import { escapeHtml as escape } from '../html-escape.js';
 import { accountMark } from '../account-identity.js';
 import { accountAllowance, SIGN_IN } from '../account-allowance.js';
+import { isLocal } from '../local-models-ui.js';
 import { setBusy } from '../ui/busy.js';
+import { icon } from '../ui/icons.js';
 
 // The most left first. An account with unknown limits comes before one that needs a sign-in, a used-up one comes last.
 const rank = ({ left, text }) => left ?? (text === SIGN_IN ? .25 : .5);
@@ -11,9 +13,9 @@ const rank = ({ left, text }) => left ?? (text === SIGN_IN ? .25 : .5);
 export function continueChoices(session, state, choices) {
   // "Switch to" keeps the chat itself, so another account of the same agent is only offered where that is not possible.
   const switches = session.switchMethod === 'resume' && session.draftSupported === true, own = session.accountId || `${session.provider}:default`;
-  return choices.filter(({ provider, accountId }) => !['shell', 'custom'].includes(provider)
-    && (provider !== session.provider || !switches && (accountId || `${provider}:default`) !== own))
-    .map(choice => ({ ...choice, ...accountAllowance(state, choice.provider, choice.accountId) }))
+  const same = choice => isLocal(choice) ? isLocal(session) : !isLocal(session) && (choice.accountId || `${choice.provider}:default`) === own;
+  return choices.filter(choice => !['shell', 'custom'].includes(choice.provider) && (choice.provider !== session.provider || !switches && !same(choice)))
+    .map(choice => ({ ...choice, ...(isLocal(choice) ? { left: null, text: choice.detail } : accountAllowance(state, choice.provider, choice.accountId)) }))
     .sort((a, b) => rank(b) - rank(a));
 }
 
@@ -25,7 +27,7 @@ export function continueChatDialog(session, trigger, { call, toast, choices, set
   dialog.innerHTML = `<div class="dialog-heading"><h2 id="continue-chat-title">Continue in another agent</h2><button type="button" class="subtle" data-close>Close</button></div>
 ${choices.length ? `<p class="field-hint">The agent you choose reads this chat and goes on with it. This console stays open.</p>${working}
 <p class="form-error" role="alert"></p><p class="sr-only" role="status"></p>
-<ul class="skills-lists">${choices.map(({ provider, label, text }, index) => `<li><button type="button" class="skills-row" data-choice="${index}"><span class="shell-mark">${accountMark(provider)}</span><strong>${escape(label)}</strong><small>${escape(text)}</small></button></li>`).join('')}</ul>`
+<ul class="skills-lists">${choices.map(({ provider, label, text, mark }, index) => `<li><button type="button" class="skills-row" data-choice="${index}"><span class="shell-mark">${mark ? icon(mark) : accountMark(provider)}</span><strong>${escape(label)}</strong><small>${escape(text)}</small></button></li>`).join('')}</ul>`
     : '<p class="field-hint">No other agent is installed on this PC.</p><div class="dialog-footer"><button type="button" class="primary" data-set-up>Install more agents…</button></div>'}`;
   const rows = [...dialog.querySelectorAll('[data-choice]')];
   let leave = null;

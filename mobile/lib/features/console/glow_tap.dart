@@ -82,6 +82,9 @@ class _GlowTapState extends State<GlowTap> {
         child: ClipRRect(
           borderRadius: shape,
           child: Stack(
+            // A card that stands in a row of equal heights can be pressed
+            // everywhere.
+            fit: StackFit.passthrough,
             children: [
               if (widget.ground != null)
                 Positioned.fill(

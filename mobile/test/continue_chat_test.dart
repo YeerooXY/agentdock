@@ -136,6 +136,61 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
+  testWidgets('the local model is an agent of its own, although it runs in OpenCode', (
+    tester,
+  ) async {
+    Future<List<String>> offered(Map<String, dynamic> extra) async {
+      final c = elsewhere(extra: extra);
+      final others = (c.requestResults['console.agents']! as Map)['agents'];
+      c.requestResults['console.agents'] = <String, dynamic>{
+        'agents': [
+          ...others as List,
+          <String, dynamic>{
+            'id': 'opencode',
+            'name': 'OpenCode',
+            'installed': true,
+            'accounts': [
+              {'id': 'opencode:default', 'label': 'OpenCode'},
+            ],
+          },
+        ],
+        'local': {'name': 'Strata', 'readiness': 'ready', 'busy': false},
+      };
+      c.requestResults['console.continue'] = <String, dynamic>{
+        'id': 'next',
+        'waits': false,
+      };
+      await tester.pumpWidget(const SizedBox());
+      await openSheet(tester, c);
+      final found = rows(tester)
+          .where((row) => RegExp('OpenCode|Local').hasMatch(row))
+          .toList();
+      if (extra.isEmpty) {
+        await tester.ensureVisible(find.text('Local model'));
+        await tester.tap(find.text('Local model'));
+        await tester.pumpAndSettle();
+        final sent = c.payloads[c.calls.lastIndexOf('console.continue')];
+        expect([sent['agent'], sent['accountId']], ['opencode', 'opencode:strata']);
+        expect(c.selected, 'next');
+      }
+      return found;
+    }
+
+    const opencode = {
+      'provider': 'opencode',
+      'accountId': 'opencode:default',
+      'switchMethod': 'none',
+    };
+    expect(await offered({}), [
+      'OpenCode: Limits not checked yet',
+      'Local model: Strata, ready',
+    ]);
+    expect(await offered(opencode), ['Local model: Strata, ready']);
+    expect(await offered({...opencode, 'local': true}), [
+      'OpenCode: Limits not checked yet',
+    ]);
+  });
+
   testWidgets('a first message that waits is named, and a working console warns', (
     tester,
   ) async {

@@ -57,6 +57,7 @@ function desktopToolCommands(h) {
     // Local models: a search reads the lists of servers on this PC.
     'models.local.find': async payload => testMode ? { checkedAt: Date.now(), servers: [] } : h.localModels.find(payload),
     'models.local.use': async payload => { await h.localModels.use(payload); publish(); return NO_VALUE; },
+    'models.local.check': async () => h.localModels.check(),
     'models.local.load': async () => { await h.localModels.load(); return NO_VALUE; },
     'profiles.remove': async payload => { hub.removeProfile(payload); publish(); return NO_VALUE; },
     'rates.save': async payload => {

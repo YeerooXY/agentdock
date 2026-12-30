@@ -207,6 +207,14 @@ test('wishes to use a tool come one after the other, and nothing else counts as 
   await assert.rejects(give('gone', 'reject'), /did not take the answer/);
   tell(idle('a')); await until(() => item().state === 'ready'); assert.equal(item().ask, undefined, 'the end of the turn takes the question away'); assert.equal(await about(), null);
 });
+test('a report right after another one counts, also when both files get the same time or cannot be read', async t => {
+  const { root, open, until, listens, tell } = consoles(t), sessions = open(), { id } = await sessions.create({ provider: 'opencode', cwd: root }), item = () => sessions.list().find(entry => entry.id === id);
+  await listens(); const { statSync, readFileSync } = fs, events = /[\\/]events[\\/]/;
+  t.mock.method(fs, 'statSync', (file, ...rest) => events.test(file) ? { mtimeMs: 1000 } : statSync(file, ...rest));
+  t.mock.method(fs, 'readFileSync', (file, ...rest) => { if (events.test(file)) throw Object.assign(new Error('held by a virus scanner'), { code: 'EBUSY' }); return readFileSync(file, ...rest); });
+  tell(status('a', 'busy')); tell({ type: 'permission.asked', properties: { id: 'per_1', sessionID: 'a', permission: 'bash', patterns: ['npm test'], metadata: {}, always: ['*'] } }); await until(() => item().ask === 'per_1');
+  tell({ type: 'permission.replied', properties: { requestID: 'per_1', reply: 'once' } }); tell(idle('a')); await until(() => item().state === 'ready');
+});
 test('a question can be cancelled, and a tool without a name of its own is asked for by its name', () => {
   assert.deepEqual(answerTo(openAsk(colours), { reply: 'cancel' }), ['question/que_1/reject', {}]);
   assert.equal(openAsk({ id: 'p', permission: 'paddock_dock_call', patterns: ['*'] }).title, 'Use paddock_dock_call?');

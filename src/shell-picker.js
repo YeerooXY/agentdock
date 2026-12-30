@@ -24,13 +24,13 @@ export function shellPicker(select, account, { mark, choices, escape: e, more })
     rows = choices();
     const groups = [...new Set(rows.map(row => row.group))];
     list.innerHTML = groups.map(group => `<p class="shell-picker-group">${e(group)}</p>` + rows.map((row, index) => row.group !== group ? '' :
-      `<button type="button" data-choice="${index}" aria-pressed="false">${mark(row.provider)}<span class="shell-picker-name">${e(row.label)}${row.best ? '<small class="shell-picker-best">Most left</small>' : ''}</span>${row.detail ? `<span class="shell-picker-detail">${e(row.detail)}</span>` : ''}</button>`).join('')).join('')
+      `<button type="button" data-choice="${index}" aria-pressed="false">${mark(row.mark || row.provider)}<span class="shell-picker-name">${e(row.label)}${row.best ? '<small class="shell-picker-best">Most left</small>' : ''}</span>${row.detail ? `<span class="shell-picker-detail">${e(row.detail)}</span>` : ''}</button>`).join('')).join('')
       + (more ? `<button type="button" class="shell-picker-more" data-more>${e(more.label)}</button>` : '');
     sync();
   }
   function sync() {
     const chosen = current();
-    trigger.innerHTML = `${mark(select.value)}<span class="shell-picker-name">${e(chosen?.label || select.selectedOptions[0]?.text || 'Choose an agent')}${chosen?.detail ? `<small class="shell-picker-detail">${e(chosen.detail)}</small>` : ''}</span><svg class="shell-picker-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg>`;
+    trigger.innerHTML = `${mark(chosen?.mark || select.value)}<span class="shell-picker-name">${e(chosen?.label || select.selectedOptions[0]?.text || 'Choose an agent')}${chosen?.detail ? `<small class="shell-picker-detail">${e(chosen.detail)}</small>` : ''}</span><svg class="shell-picker-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg>`;
     trigger.firstElementChild?.setAttribute('aria-hidden', 'true');
     trigger.setAttribute('aria-label', 'Agent or shell: ' + (chosen?.label || select.selectedOptions[0]?.text || 'none'));
     trigger.disabled = select.disabled;
@@ -42,9 +42,9 @@ export function shellPicker(select, account, { mark, choices, escape: e, more })
     const below = innerHeight - box.bottom - gap - edge, above = box.top - gap - edge;
     list.style.width = `${Math.max(box.width, Math.min(380, innerWidth - 2 * edge))}px`;
     list.style.left = `${Math.max(edge, Math.min(box.left, innerWidth - edge - list.offsetWidth))}px`;
-    // Open below unless the list fits better above.
-    const down = below >= Math.min(list.scrollHeight, 260) || below >= above;
-    const height = Math.min(440, down ? below : above);
+    // Open below unless more of the list is visible above.
+    const down = below >= list.scrollHeight || below >= above;
+    const height = Math.min(640, down ? below : above);
     list.style.maxHeight = `${height}px`;
     list.style.top = down ? `${box.bottom + gap}px` : `${box.top - gap - Math.min(height, list.scrollHeight)}px`;
   }
@@ -80,5 +80,6 @@ export function shellPicker(select, account, { mark, choices, escape: e, more })
   addEventListener('resize', () => { if (list.matches(':popover-open')) place(); });
   select.addEventListener('change', sync);
   sync();
-  return { sync: render, close() { if (list.matches(':popover-open')) list.hidePopover(); } };
+  // An open list keeps its rows, and with them the focus.
+  return { sync: render, refresh() { if (!list.matches(':popover-open')) render(); }, close() { if (list.matches(':popover-open')) list.hidePopover(); } };
 }

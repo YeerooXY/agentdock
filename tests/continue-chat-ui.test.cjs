@@ -16,6 +16,7 @@ const script = `
     accounts: [['codex:default', 'codex', 'Codex'], ['claude:default', 'claude', 'Claude Code'], ['work', 'claude', 'Work', { profile: true, loginCompletedAt: now }], ['half', 'claude', 'Never signed in', { profile: true }], ['kiro:default', 'kiro', 'Kiro'], ['grok:default', 'grok', 'Grok CLI'], ['cursor:default', 'cursor', 'Cursor'], ['kimi:default', 'kimi', 'Kimi Code']].map(([id, provider, label, extra]) => ({ id, provider, label, ...extra })),
     usageChecks: [check('codex:default', 100), check('claude:default', 94), check('work', 20), check('kiro:default', 45), check('grok:default', null, { status: 'unsupported' }), check('cursor:default', null, { status: 'sign-in' })] };
   const { startChoices } = providerNames(() => state);
+  window.withLocal = () => { state.agents.push(agent('opencode', 'OpenCode')); state.shared = { profiles: [{ id: 'strata' }] }; state.localModel = { readiness: 'ready' }; };
   window.list = (session, more) => continueChoices(session, { ...state, ...more }, startChoices()).map(choice => choice.label + ': ' + choice.text);
   window.asked = []; window.opened = []; ignoreBusyPresses();
   window.show = (session, choices) => continueChatDialog(session, document.querySelector('#start'), { toast: text => window.asked.push('toast ' + text), choices: choices || continueChoices(session, state, startChoices()),
@@ -69,4 +70,12 @@ test('the chat goes on in the agent that is pressed, by mouse and keyboard', asy
   assert.match(await dialog.innerText(), /No other agent is installed on this PC\./);
   await page.keyboard.press('Enter'); await dialog.waitFor({ state: 'detached' });
   assert.equal(await page.evaluate(() => window.opened.at(-1)), 'setup');
+
+  // The local model is an agent of its own here, although it runs in OpenCode.
+  await page.evaluate(() => window.withLocal());
+  const opencode = { ...claude, provider: 'opencode', accountId: 'opencode:default', switchMethod: 'none' }, names = async session => (await list(session)).filter(row => /OpenCode|Local/.test(row));
+  assert.deepEqual([await names(claude), await names(opencode), await names({ ...opencode, launchModel: 'strata/local' })], [['OpenCode: Limits not checked yet', 'Local model: Strata, ready'], ['Local model: Strata, ready'], ['OpenCode: Limits not checked yet']]);
+  await open(claude); await dialog.locator('.skills-row', { hasText: 'Local model' }).click();
+  assert.equal(await page.evaluate(() => window.asked.at(-1)), 'session.continue {"id":"c","launchId":"l","provider":"opencode","accountId":"opencode:strata"}');
+  await page.evaluate(() => window.answer({ id: 'free' })); await dialog.waitFor({ state: 'detached' }); assert.equal(await page.evaluate(() => window.opened.at(-1)), 'Local model free');
 });

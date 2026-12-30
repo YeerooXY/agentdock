@@ -13,10 +13,11 @@ export const contextText = tokens => {
 const sizeText = bytes => bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : bytes ? `${Math.round(bytes / 1e6)} MB` : '';
 export const localProfile = state => (state.shared?.profiles || []).find(item => item.id === 'strata') || null;
 export const localName = profile => !profile?.model ? 'Strata' : /\.gguf$/i.test(profile.model) ? profile.model.split(/[\\/]/).at(-1).replace(/\.gguf$/i, '') : profile.model;
+const LOCAL_ACCOUNT = 'opencode:strata';
 /** The chosen model as one more account for the routing lists. */
 export const localAccount = state => {
   const profile = localProfile(state);
-  return profile ? [{ id: 'opencode:strata', label: 'This PC', models: [{ id: 'strata/local', label: localName(profile), available: true }] }] : [];
+  return profile ? [{ id: LOCAL_ACCOUNT, label: 'This PC', models: [{ id: 'strata/local', label: localName(profile), available: true }] }] : [];
 };
 
 /** What the chosen model can do now, and the next step when it cannot. */
@@ -34,6 +35,15 @@ export function localStatus(state) {
     'unknown-context': { label: 'Context unknown', load: profile.runtime === 'ollama', help: profile.runtime === 'ollama' ? 'Ollama shows how much text the model can hold once it is in memory.' : 'Load the model in its app so Paddock can read its context size.' },
     'small-context': { label: `${size} context`, load: profile.runtime === 'ollama', help: `Agents need at least 64K. ${SETUP_CONTEXT[profile.runtime] || SETUP_CONTEXT.server}` }
   }[readiness] || { label: 'Checking…' };
+}
+
+export const isLocal = ({ accountId, launchModel }) => accountId === LOCAL_ACCOUNT || launchModel === 'strata/local';
+/** The chosen model as a choice for a new console. `found` is a newer answer of its server than the one in the state. */
+export function localChoice(state, found = state.localModel) {
+  const status = localStatus({ ...state, localModel: { ...state.localModel, ...found } });
+  if (!status) return null;
+  const does = found?.busy ? 'Busy' : status.label;
+  return { provider: 'opencode', accountId: LOCAL_ACCOUNT, label: 'Local model', mark: 'local', detail: `${localName(localProfile(state))}, ${does[0].toLowerCase()}${does.slice(1)}` };
 }
 
 export function localModels({ getState, call, toast, escape: e, icon, getPage, refresh }) {
@@ -73,7 +83,7 @@ export function localModels({ getState, call, toast, escape: e, icon, getPage, r
   function render() {
     const profile = localProfile(getState());
     return `<section class="surface local-ai" id="local-models"><div class="section-label"><h2>Local models</h2><button type="button" class="secondary" data-local-find${searching ? ' aria-disabled="true"' : ''}>${icon('refresh')}<span>${searching ? 'Looking…' : 'Look again'}</span></button></div>
-      <p class="field-hint">Free to use, and your code stays on this PC. Choose the model under OpenCode in a new console, or let it take tasks.</p>
+      <p class="field-hint">Free to use, and your code stays on this PC. Choose Local model in a new console, or let it take tasks.</p>
       ${profile ? current(profile) : ''}${serverList(profile)}
       <form class="local-address" data-local-address><label>Server at another address<input name="address" value="${e(address)}" placeholder="http://127.0.0.1:8081" autocomplete="off" spellcheck="false"></label><button type="submit" class="secondary">Look there</button><p class="form-error" role="alert"></p></form></section>`;
   }

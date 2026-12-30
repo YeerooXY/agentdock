@@ -380,10 +380,12 @@ test('mobile launch chooses an installed agent once without changing PC defaults
   assert.deepEqual(created[0], { ...defaults, provider: 'claude', model: '', command: '', name: 'Claude project' });
   assert.equal(defaults.provider, 'codex');
   assert.equal(defaults.model, 'codex-only-model');
-  for (const agent of ['custom', 'shell', 'missing', '__proto__', { id: 'claude' }]) {
+  for (const agent of ['custom', 'missing', '__proto__', { id: 'claude' }]) {
     await assert.rejects(c.call('console.create', { agent }), /installed/);
   }
   assert.equal(created.length, 1);
+  await c.call('console.create', { agent: 'shell', command: 'must not execute' });
+  assert.deepEqual(created[1], { ...defaults, provider: 'shell', model: '', command: '', name: undefined });
 });
 
 test('phone keeps favourites and a new console moves its project to the front', async t => {

@@ -294,7 +294,10 @@ class BusyDock extends FakeDock {
         {'id': 'kiro', 'name': 'Kiro', 'installed': true, 'accounts': [{'id': 'kiro:default', 'label': 'Kiro'}]},
         {'id': 'cursor', 'name': 'Cursor', 'installed': false},
       ],
+      'local': _model,
+      'terminal': 'PowerShell',
     },
+    'console.local' => _model,
     'console.continue' => Completer<Object>().future,
     'settings.summary' => {
       'apis': [{'id': 'zai', 'name': 'Z.AI / GLM', 'protocol': 'chat'}],
@@ -311,6 +314,8 @@ class BusyDock extends FakeDock {
     _ => super.request(method, payload),
   };
 }
+
+const _model = {'id': 'opencode:strata', 'name': 'Qwen3 Coder', 'readiness': 'ready', 'busy': false, 'problem': null};
 
 /// A PC that was just paired: nothing is open yet.
 class EmptyDock extends FakeDock {

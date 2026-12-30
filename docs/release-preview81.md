@@ -1,0 +1,16 @@
+# Paddock 0.6.0-preview.81
+
+Install the new version on the PC and on the phone.
+
+## New console
+
+- **Local model.** The model on your PC is a choice of its own. On the PC, right-click **+** and look under **Agent or shell**. On the phone it is a card below your accounts. It needs no account.
+- **Its state.** The choice says whether the model is ready, busy or not running. When it is not running, Paddock says so and opens nothing.
+- **Terminal.** The phone can open the shell of the PC.
+- **Continue in another agent** offers the local model too, on the PC and on the phone.
+
+## Fixed
+
+- A question or the end of a reply in OpenCode could go unnoticed when two reports came right after each other.
+
+The [user guide](https://github.com/YeerooXY/agentdock/blob/main/docs/guide.md) explains every page.

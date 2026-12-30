@@ -30,6 +30,7 @@ Closing the window keeps the consoles running in the system tray. **Quit Paddock
 | --- | --- |
 | Open a console with your defaults | Click **+** in an empty place, or press Ctrl Shift N |
 | Choose the agent, account, model, project or folder | Right-click **+**, or hold it |
+| Use the [model on this PC](#local-models) | Right-click **+** and choose **Local model** under **Agent or shell** |
 | Rename | Click the name in the header |
 | Move or swap | Drag the agent's icon. With the keyboard, focus it and press Alt and a number |
 | Resize | Drag an edge |
@@ -133,7 +134,7 @@ An agent can hand a piece of work to another agent and go on. Ask it to, or pres
 
 ## Local models
 
-A model on your PC can run OpenCode consoles, small tasks and short text jobs. Press **Use** beside a model in **Settings → Models and keys**. [Local models](local-models.md) explains the setup and the 64K context that agents need.
+A model on your PC can run consoles, small tasks and short text jobs. Press **Use** beside a model in **Settings → Models and keys**. Then choose **Local model** for a new console, on the PC or on the phone. The choice says whether the model is ready, busy or not running. [Local models](local-models.md) explains the setup and the 64K context that agents need.
 
 ## Phone
 

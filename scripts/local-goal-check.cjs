@@ -65,8 +65,13 @@ let app, server, silent = false, held = 0; const tasks = [], rounds = [], live =
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1500, 900));
   await app.evaluate(prepare, [source, program]); await app.evaluate(record);
   await call('profiles.save', { id: 'strata', name: 'Test model', protocol: 'chat', url: `${server.url}/v1/chat/completions`, keyId: '' });
-  const { id } = await call('session.create', { provider: 'opencode', cwd: repo, name: 'Bakery', model: 'strata/local' });
-  await until(async () => /ctrl\+p/.test((await call('session.buffer', id)).data), 'the start of OpenCode', 40); await until(() => page.getByRole('button', { name: 'Keep going until finished in Bakery' }).isVisible(), 'the button', 5); log('OpenCode is open');
+  // The way a person takes: right-click an empty place and choose the model itself. While its server is off, nothing opens.
+  const chooser = page.locator('#console-chooser[open]'), list = chooser.locator('.shell-picker-options'), choice = list.locator('[data-choice]', { hasText: 'Local model' }), openIt = () => chooser.getByRole('button', { name: 'Open console' }).click();
+  const pick = async note => { await page.locator('#consoles-page [data-action="new"]').first().click({ button: 'right' }); await chooser.locator('.shell-picker-trigger').click(); if (!await choice.getByText(note).isVisible()) { await page.keyboard.press('Escape'); await wait(1500); await chooser.locator('.shell-picker-trigger').click(); } await choice.getByText(note).waitFor(); };
+  server.gone(); await pick('Strata, not running'); await choice.click(); await openIt(); await chooser.getByText('The local model is not running. Start its server, then try again.').waitFor(); await picture('choice-off'); assert.equal((await state()).sessions.length, 0);
+  await server.back(); await page.keyboard.press('Escape'); await pick('Strata, busy'); await wait(400); await picture('choice'); await choice.click(); await chooser.locator('[name=cwd]').fill(repo); await openIt();
+  const { id, name } = await until(async () => (await state()).sessions[0], 'the console', 20); assert.equal((await state()).sessions[0].launchModel, 'strata/local'); log('the local model is a choice of its own');
+  await until(async () => /ctrl\+p/.test((await call('session.buffer', id)).data), 'the start of OpenCode', 40); await until(() => page.getByRole('button', { name: `Keep going until finished in ${name}` }).isVisible(), 'the button', 5); log('OpenCode is open');
 
   await call('workbench.goals.start', { consoleId: id, text: 'Work out what several breads cost.' });
   const draft = await reaches('draft', 'the list');

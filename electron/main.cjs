@@ -10,7 +10,7 @@ const { Vault, readJson, atomicJson, atomicJsonAsync } = require('./storage.cjs'
 const { SshHosts } = require('./ssh-hosts.cjs');
 const { CodexAccount, RecentCodex, findProgram, nativeCodex, findClaude } = require('./adapters.cjs');
 const { findGit } = require('./git-program.cjs');
-const { strataTaskCandidates, StrataReadiness } = require('./local-models.cjs');
+const { STRATA_MODEL, strataTaskCandidates, StrataReadiness } = require('./local-models.cjs');
 const { CHECK_EVERY_MS, BACKGROUND_CHECK_MS } = require('./usage-reading.cjs');
 const { runtimeFiles } = require('./runtime.cjs');
 const { initialSettings } = require('./settings.cjs');
@@ -665,7 +665,7 @@ app.whenReady().then(() => guardStartup(async () => {
     return [];
   };
   sessions = new Sessions(root, { ssh, hub, claude, runtime, cliSetup, projects, accounts, credentialSwitch, draftBridge, grid: settings.grid, codexScrollback: () => settings.codexScrollback !== false,
-    getModels: modelChoices,
+    getModels: modelChoices, beforeCreate: raw => raw?.model === STRATA_MODEL ? localModels.mustAnswer() : null,
     isBusy: id => !!turns?.active.has(id), getThreadModel: (accountId, threadId) => getCodexAccount(accountId).threadModel(threadId), onLayout: ({ grid, plan }) => {
     const slotNames = { ...settings.slotNames };
     for (const item of plan) delete slotNames[sessions.items.get(item.id)?.slot];
@@ -705,7 +705,7 @@ app.whenReady().then(() => guardStartup(async () => {
   hub.earlierChat = (session, part) => continuedChats.part(session, part);
   turns.on('tracking-error', ({ owner, message }) => workbench.alerts.send({ title: 'Code capture needs attention', message, sessionId: owner, kind: 'error' }));
   prompts.on('changed', publish);
-  mobile = new MobileCompanion(root, safeStorage, { codePanel, sessions, continuedChats, concepts: workbench.concepts, redactImageText: value => hub.redact(value), skillSources: () => ({ home: skillPacks.home, connections: hub.config.connections }), results: workbench.results, chatPreviews: workbench.previews, goals: workbench.goals, phonePreviews: () => settings.phonePreviews !== false, alerts: workbench.alerts, prompts, getUsage: usageSnapshot, getUsageTurns: () => [...(messageUsage?.items || []), ...apiMessages(ledger || [])], refreshUsage: refreshLimits, getDefaults: () => ({ ...settings.consoleDefaults, permissions: settings.agentPermissions }), worktrees, endMobileSession: (id, choice, valid) => endMobileSession(id, choice, valid, { sessions, getSettings: () => settings, persistSettings, worktrees }), getModels: modelChoices, toolsStatus: true, getSettings: () => { const shared = hub.snapshot(), keys = vault.list(); return { shared, keys, integrations: integrations.snapshot(shared.connections, keys), setupRequests: workbench.snapshot().setupRequests, redact: value => hub.redact(value) }; }, stateSync: { history: phoneHistory, enabled: stateV2Enabled }, getTasks: () => tasks, knowledge: workbench.knowledgeAccess, documents: workbench.documents, networkScript: app.isPackaged ? path.join(process.resourcesPath, 'mobile-network.ps1') : path.join(__dirname, 'mobile-network.ps1'), program: process.execPath, testMode });
+  mobile = new MobileCompanion(root, safeStorage, { codePanel, sessions, continuedChats, localModels, concepts: workbench.concepts, redactImageText: value => hub.redact(value), skillSources: () => ({ home: skillPacks.home, connections: hub.config.connections }), results: workbench.results, chatPreviews: workbench.previews, goals: workbench.goals, phonePreviews: () => settings.phonePreviews !== false, alerts: workbench.alerts, prompts, getUsage: usageSnapshot, getUsageTurns: () => [...(messageUsage?.items || []), ...apiMessages(ledger || [])], refreshUsage: refreshLimits, getDefaults: () => ({ ...settings.consoleDefaults, permissions: settings.agentPermissions }), worktrees, endMobileSession: (id, choice, valid) => endMobileSession(id, choice, valid, { sessions, getSettings: () => settings, persistSettings, worktrees }), getModels: modelChoices, toolsStatus: true, getSettings: () => { const shared = hub.snapshot(), keys = vault.list(); return { shared, keys, integrations: integrations.snapshot(shared.connections, keys), setupRequests: workbench.snapshot().setupRequests, redact: value => hub.redact(value) }; }, stateSync: { history: phoneHistory, enabled: stateV2Enabled }, getTasks: () => tasks, knowledge: workbench.knowledgeAccess, documents: workbench.documents, networkScript: app.isPackaged ? path.join(process.resourcesPath, 'mobile-network.ps1') : path.join(__dirname, 'mobile-network.ps1'), program: process.execPath, testMode });
   mobile.on('changed', publish);
   mobile.on('pairing-requested', () => { if (settings.notifications && !testMode) notifications?.show({ title: 'Approve a phone?', message: 'Compare the codes on your PC and phone before allowing access.', destination: 'phone-pairing' }); });
   const savedLimits = readJson(path.join(root, 'limits.json'), [], {

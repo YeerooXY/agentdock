@@ -67,6 +67,7 @@ class Sessions extends EventEmitter {
     this.nativeCodex = dependencies.nativeCodex || nativeCodex;
     this.codexScrollback = dependencies.codexScrollback || (() => true);
     this.hub = dependencies.hub;
+    this.beforeCreate = dependencies.beforeCreate;
     this.credentialSwitch = dependencies.credentialSwitch || null;
     this.studyContext = dependencies.studyContext || studyContext;
     this.projects = dependencies.projects;
@@ -236,6 +237,7 @@ class Sessions extends EventEmitter {
     return this.restore(entry);
   }
   async create(raw, options) {
+    await this.beforeCreate?.(raw);
     const opened = await this.createOne(raw, options);
     if (this.projects?.markOpened && (opened.purpose ?? 'agent') === 'agent') {
       try {

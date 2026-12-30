@@ -70,8 +70,10 @@ function testProfile(name, settings) {
   fs.writeFileSync(path.join(profile, 'settings.json'), JSON.stringify({ setupComplete: true, restoreConsoles: false, consoleTextSize: 13, ...settings, consoleDefaults: { cwd: repo, provider: 'shell', name: 'Bakery', command: '', ...settings?.consoleDefaults } }));
   return { profile, repo, remove() { assert.equal(path.dirname(fs.realpathSync(profile)), fs.realpathSync(parent)); fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } };
 }
+/** PADDOCK_CHECK_FLAGS=--disable-gpu leaves the memory of the graphics card to a model that works at the same time. */
 async function startApp(profile, env = process.env, more = []) {
-  const app = await electron.launch({ args: [root, '--smoke-test', `--data-dir=${profile}`, ...more], timeout: 30000, env });
+  const flags = (process.env.PADDOCK_CHECK_FLAGS || '').split(' ').filter(Boolean);
+  const app = await electron.launch({ args: [root, '--smoke-test', `--data-dir=${profile}`, ...flags, ...more], timeout: 30000, env });
   const page = await app.firstWindow(); await page.waitForSelector('.session-grid');
   const call = (method, payload) => page.evaluate(async ([name, value]) => { const answer = await window.dock.call(name, value); if (!answer.ok) throw Error(answer.error); return answer.value; }, [method, payload]);
   return { app, page, call };

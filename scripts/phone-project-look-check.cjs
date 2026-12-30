@@ -30,8 +30,8 @@ let app;
   adb('push', file, PHOTO); adb('shell', 'content', 'call', '--method', 'scan_volume', '--uri', 'content://media', '--arg', 'external_primary');
   await pair(phone, call);
 
-  await phone.tap('New console'); await phone.see('PC default'); await wait(800); phone.picture('accounts');
-  await phone.tap('PC default'); await phone.see('Choose a project'); await wait(500); phone.picture('projects');
+  await phone.tap('New console'); await phone.see(/^Terminal/); await wait(800); phone.picture('accounts');
+  await phone.tap(/^Terminal/); await phone.see('Choose a project'); await wait(500); phone.picture('projects');
   await phone.tap(`Add ${LONG} to favourites`); await phone.see(`Remove ${LONG} from favourites`);
   const favourite = JSON.parse(fs.readFileSync(path.join(profile, 'projects.json'), 'utf8')).find(item => item.name === LONG);
   assert.equal(favourite.starred, true);

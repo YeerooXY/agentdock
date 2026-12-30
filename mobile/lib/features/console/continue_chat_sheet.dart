@@ -5,6 +5,7 @@ import '../../agent_identity.dart';
 import '../../dock_client.dart';
 import '../../dock_style.dart';
 import 'command_target.dart';
+import 'start_tiles.dart';
 
 const continueTitle = 'Continue in another agent';
 
@@ -45,6 +46,9 @@ class _ContinueChatSheetState extends State<ContinueChatSheet> {
   DockClient get c => widget.client;
   Map<String, dynamic> get session => widget.target.session;
   List<Map<String, dynamic>>? agents;
+
+  /// The model on the PC, when one is chosen there.
+  Map? local;
   String error = '', opening = '';
 
   @override
@@ -58,9 +62,10 @@ class _ContinueChatSheetState extends State<ContinueChatSheet> {
     try {
       final result = await c.request('console.agents');
       if (!mounted) return;
-      setState(
-        () => agents = (result['agents'] as List).cast<Map<String, dynamic>>(),
-      );
+      setState(() {
+        agents = (result['agents'] as List).cast<Map<String, dynamic>>();
+        local = result['local'] as Map?;
+      });
       if (choices.any((choice) => choice.text == limitsUnknown)) {
         c.request('usage', {'refresh': true}).ignore();
       }
@@ -73,8 +78,10 @@ class _ContinueChatSheetState extends State<ContinueChatSheet> {
   /// needs a sign-in, a used-up one comes last.
   List<_Choice> get choices {
     final usage = c.state['usage'], now = DateTime.now();
-    final provider = session['provider'];
-    final own = session['accountId'] ?? '$provider:default';
+    final provider = session['provider'], onLocal = session['local'] == true;
+    final own = onLocal
+        ? localAccount
+        : session['accountId'] ?? '$provider:default';
     // "Switch to" keeps the chat itself, so another account of the same agent
     // is only offered where that is not possible.
     final switches = canSwitchAccount(session);
@@ -100,6 +107,15 @@ class _ContinueChatSheetState extends State<ContinueChatSheet> {
           text: allowance.text,
         ));
       }
+    }
+    if (local != null && !onLocal) {
+      found.add((
+        agent: 'opencode',
+        account: localAccount,
+        label: 'Local model',
+        left: null,
+        text: localNote(local!),
+      ));
     }
     final order = {for (final (i, choice) in found.indexed) choice: i};
     return found..sort((a, b) {
@@ -155,7 +171,7 @@ class _ContinueChatSheetState extends State<ContinueChatSheet> {
           child: Center(
             child: pressed
                 ? const BusyIcon(Icons.arrow_forward, busy: true)
-                : AgentMark(choice.agent, size: 26),
+                : AgentMark(launchMark(choice.agent, choice.account), size: 26),
           ),
         ),
       ),

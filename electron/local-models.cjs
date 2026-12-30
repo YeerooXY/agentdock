@@ -86,6 +86,14 @@ const UNREADY = {
   'small-context': 'The local model runs with too little context for tasks. Agents need at least 64K. Raise it in the server, then try again.'
 };
 const localProblem = candidate => candidate?.local && candidate.available === false ? UNREADY[candidate.readiness] || UNREADY.unchecked : null;
+/** Why a console would get no answer. A model that is too small for tasks can still chat. */
+const consoleProblem = readiness => ['unconfigured', 'offline', 'locked', 'missing'].includes(readiness) ? UNREADY[readiness] : null;
+/** A choice of the local model for a console. It opens OpenCode with that model and needs no account. */
+function localLaunch(launch) {
+  if (launch?.accountId !== STRATA_ACCOUNT) return launch;
+  const { accountId, ...rest } = launch;
+  return { ...rest, provider: 'opencode', model: STRATA_MODEL };
+}
 /** Whether tasks can go to this model now. A plain Strata connection keeps its fixed 256K. */
 function readinessOf(profile, server) {
   if (!server) return { readiness: 'offline' };
@@ -111,6 +119,18 @@ class StrataReadiness {
   }
   /** What the window shows. No check time, so an unchanged answer redraws nothing. */
   summary() { const { readiness, context = null } = this.snapshot(); return { readiness, context }; }
+  /** The model as a choice for a new console, as far as it is known. `problem` is the next step when it could not answer. */
+  choice() {
+    const profile = this.profile(), { readiness } = this.snapshot();
+    return { name: profile ? modelName(profile) : '', readiness, busy: false, problem: consoleProblem(readiness) };
+  }
+  /** The same after asking its server. `busy` says that it works for somebody else at the moment. */
+  async check() {
+    const { available } = await this.refresh();
+    return { ...this.choice(), busy: available && ['reading', 'generating'].includes((await this.turn(this.profile()))?.state) };
+  }
+  /** Before a new console opens: without its model it could not answer. */
+  async mustAnswer() { const problem = consoleProblem((await this.refresh()).readiness); if (problem) throw new Error(problem); }
   refresh() {
     if (this.pending) return this.pending;
     const profile = this.profile();
@@ -125,16 +145,20 @@ class StrataReadiness {
     })().finally(() => { this.pending = null; });
     return this.pending;
   }
-  /** What the server does at this moment, or null when it does not answer. Strata says how far it has read and written,
-   *  the others only that they are there. Undefined when no local model is chosen. */
-  async activity() {
-    const profile = this.profile(); if (!profile) return undefined;
-    if ((profile.runtime || 'server') === 'server') try {
+  /** What Strata does in its one turn: how far it has read and written. Null for other servers, and when it does not answer. */
+  async turn(profile) {
+    if ((profile.runtime || 'server') !== 'server') return null;
+    try {
       const answer = await this.fetcher(`${profile.origin}/metrics`, { redirect: 'error', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
       const { state, prompt_read: read, prompt_total: total, generated } = (await answer.json()).live;
       return { state, ...(Number.isFinite(read) && Number.isFinite(total) ? { read, total } : {}), ...(Number.isFinite(generated) ? { generated } : {}) };
-    } catch { /* Not Strata, or not there at all. */ }
-    return await readServer(profile.runtime || 'server', profile.origin, { fetcher: this.fetcher, only: profile.model || null }) ? { state: 'there' } : null;
+    } catch { return null; }
+  }
+  /** What the server does at this moment, or null when it does not answer. The others than Strata only say that they are
+   *  there. Undefined when no local model is chosen. */
+  async activity() {
+    const profile = this.profile(); if (!profile) return undefined;
+    return await this.turn(profile) || (await readServer(profile.runtime || 'server', profile.origin, { fetcher: this.fetcher, only: profile.model || null }) ? { state: 'there' } : null);
   }
   /** The choice shown for OpenCode consoles, with a note while its server does not answer. */
   async models() {
@@ -165,4 +189,4 @@ class StrataReadiness {
     return this.refresh();
   }
 }
-module.exports = { STRATA_MODEL, STRATA_ACCOUNT, AGENT_CONTEXT, localFields, localProblem, contextLabel, strataConfig, strataModels, strataTaskCandidates, validOpenCodeTaskModel, StrataReadiness };
+module.exports = { STRATA_MODEL, STRATA_ACCOUNT, AGENT_CONTEXT, localFields, localLaunch, localProblem, contextLabel, strataConfig, strataModels, strataTaskCandidates, validOpenCodeTaskModel, StrataReadiness };

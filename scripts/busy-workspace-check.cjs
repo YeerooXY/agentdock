@@ -42,6 +42,8 @@ const SCREENS = {
   'continue-chat': [['[data-console-id="session-1"] [data-account-menu-toggle]'], ['.account-menu-items:popover-open [data-action="continue-chat"]']],
   'more-tools': [['[data-console-id="session-1"] .console-more-tools > button']],
   chooser: [['.session-card.empty [data-action="new"]', { button: 'right' }]],
+  'chooser-agents': [['.session-card.empty [data-action="new"]', { button: 'right' }], ['#console-chooser .shell-picker-trigger']],
+  'chooser-local': [['.session-card.empty [data-action="new"]', { button: 'right' }], ['#console-chooser .shell-picker-trigger'], ['.shell-picker-options:popover-open [data-choice]:has-text("Local model")']],
   search: [['[data-action="open-search"]']],
   usage: [[rail('usage')]],
   'usage-add': [[rail('usage')], ['[data-action="usage-add"]']],
@@ -73,8 +75,8 @@ const SCREENS = {
   'first-run-bare': [],
   'projects-empty': [[rail('projects')]]
 };
-// Three consoles in the smallest window have no room for these menus; wide ones hide no tools.
-const WITHOUT = { small: ['goal-new', 'account-menu', 'continue-chat', 'more-tools'], side: ['goal-new', 'account-menu', 'continue-chat', 'more-tools'], wide: ['more-tools', 'goal-new'] };
+// Three consoles in the smallest window have no room for these menus; wide ones hide no tools. A phone on its side is lower than the window can be.
+const WITHOUT = { small: ['goal-new', 'account-menu', 'continue-chat', 'more-tools'], side: ['goal-new', 'account-menu', 'continue-chat', 'more-tools', 'chooser', 'chooser-agents', 'chooser-local'], wide: ['more-tools', 'goal-new'] };
 // Screens that need another state than the busy one.
 const withPreviews = state => { state.workbench.previews = shownPreviews(state.sessions); };
 const withGoal = step => state => { state.sessions[0].keepGoing = true; if (step) state.workbench.goals = [shownGoal(state.sessions[0], step)]; };

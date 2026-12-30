@@ -5,15 +5,23 @@ import 'package:flutter/material.dart';
 import '../../account_usage.dart';
 import '../../agent_identity.dart';
 import '../../dock_client.dart';
-import '../../dock_style.dart';
 import '../appearance/console_backdrop.dart';
 import 'account_card.dart';
+import 'launch_header.dart';
 import 'launch_options.dart';
 import 'project_choice.dart';
 import 'project_look.dart';
+import 'start_tiles.dart';
 
 /// An agent with one of its accounts, on this PC or an SSH computer.
 typedef _Launch = ({String agent, String account, String name});
+
+const _Launch _local = (
+  agent: 'opencode',
+  account: localAccount,
+  name: 'Local model',
+);
+const _Launch _terminal = (agent: 'shell', account: '', name: 'Terminal');
 
 /// Starts a console in two taps: the account, then the project. Returns the
 /// payload of `console.create`, or null when the person goes back.
@@ -35,6 +43,10 @@ class _NewConsolePageState extends State<NewConsolePage> {
   List<ProjectChoice> projects = [];
   ProjectChoice? preset;
   Map<String, dynamic>? host;
+
+  /// The model on the PC and its shell. Null when the PC cannot start them here.
+  Map? local;
+  String? terminal;
   _Launch? chosen;
 
   /// The account chosen last, so going back returns the focus to its card.
@@ -99,6 +111,8 @@ class _NewConsolePageState extends State<NewConsolePage> {
         hosts = (result['hosts'] as List? ?? []).cast<Map<String, dynamic>>();
         defaultAgent = result['defaultProvider'] as String? ?? '';
         folder = result['defaultFolder'] as String? ?? '';
+        local = result['local'] as Map?;
+        terminal = result['terminal'] as String?;
         preset = projects.where((p) => p.id == widget.projectId).firstOrNull;
         loading = false;
       });
@@ -157,7 +171,10 @@ class _NewConsolePageState extends State<NewConsolePage> {
     _step(() => chosen = launch);
     unawaited(
       options.follow(
-        agents.where((agent) => agent['id'] == launch.agent).firstOrNull,
+        // The local model is chosen already.
+        launch == _local
+            ? null
+            : agents.where((agent) => agent['id'] == launch.agent).firstOrNull,
         remote: host != null,
       ),
     );
@@ -249,6 +266,13 @@ class _NewConsolePageState extends State<NewConsolePage> {
     ),
   );
 
+  /// Whether no other card opens what the PC opens by itself.
+  bool get _ownDefault =>
+      !(defaultAgent == 'shell' && terminal != null) &&
+      (agents.isEmpty ||
+          defaultAgent.isNotEmpty &&
+              !agents.any((agent) => agent['id'] == defaultAgent));
+
   /// Every signed-in account, those of the PC's default agent first.
   List<Widget> _accounts() {
     final ordered = [
@@ -256,9 +280,7 @@ class _NewConsolePageState extends State<NewConsolePage> {
       ...agents.where((agent) => agent['id'] != defaultAgent),
     ];
     return [
-      if (agents.isEmpty ||
-          defaultAgent.isNotEmpty &&
-              !agents.any((agent) => agent['id'] == defaultAgent))
+      if (_ownDefault)
         _card(
           (agent: '', account: '', name: 'PC default'),
           mark: defaultAgent.isEmpty ? 'shell' : defaultAgent,
@@ -293,6 +315,31 @@ class _NewConsolePageState extends State<NewConsolePage> {
             ), usage: _usage('${agent['id']}:default')),
           ],
         },
+      if (local != null || terminal != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: StartTiles([
+            if (local != null)
+              LocalTile(
+                key: const ValueKey('launch-local'),
+                client: client,
+                known: local!,
+                name: _local.name,
+                autofocus: last == _local,
+                onChosen: current ? () => _choose(_local) : null,
+                onProblem: _tell,
+              ),
+            if (terminal != null)
+              StartTile(
+                key: const ValueKey('launch-terminal'),
+                picture: 'terminal',
+                name: _terminal.name,
+                note: terminal!,
+                autofocus: last == _terminal,
+                onTap: current ? () => _choose(_terminal) : null,
+              ),
+          ]),
+        ),
       for (final entry in hosts)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
@@ -313,73 +360,20 @@ class _NewConsolePageState extends State<NewConsolePage> {
       _card((agent: id, account: '', name: AgentIdentity.of(id).name)),
   ];
 
-  void _showOptions() => showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    useSafeArea: true,
-    builder: (_) => LaunchOptionsSheet(options: options),
-  );
-
-  Widget _header() => SizedBox(
-    height: 56,
-    child: Row(
-      children: [
-        IconButton(
-          tooltip: 'Back',
-          onPressed: _back,
-          icon: const Icon(Icons.arrow_back),
-        ),
-        Expanded(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (chosen != null && chosen!.agent.isNotEmpty) ...[
-                AgentMark(chosen!.agent, size: 26),
-                const SizedBox(width: 10),
-              ],
-              Flexible(
-                child: Semantics(
-                  header: true,
-                  liveRegion: true,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      chosen != null
-                          ? 'Choose a project'
-                          : host != null
-                          ? '${host!['name']}'
-                          : 'New console',
-                      maxLines: 1,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        ListenableBuilder(
-          listenable: options,
-          builder: (context, _) =>
-              !loading &&
-                  error.isEmpty &&
-                  options.offered &&
-                  (chosen != null || single)
-              ? IconButton(
-                  tooltip: 'Options',
-                  onPressed: _showOptions,
-                  icon: Icon(Icons.tune, color: options.changed ? blue : null),
-                )
-              // Keeps the title in the middle.
-              : const SizedBox(width: 48),
-        ),
-      ],
-    ),
-  );
+  Widget _header() {
+    final agent = launchMark(chosen?.agent ?? '', chosen?.account ?? '');
+    return LaunchHeader(
+      title: chosen != null
+          ? 'Choose a project'
+          : host != null
+          ? '${host!['name']}'
+          : 'New console',
+      mark: agent.isEmpty ? null : AgentMark(agent, size: 26),
+      onBack: _back,
+      options: options,
+      last: !loading && error.isEmpty && (chosen != null || single),
+    );
+  }
 
   Widget _body() {
     if (loading) {

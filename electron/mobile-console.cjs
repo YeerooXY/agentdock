@@ -1,14 +1,26 @@
 'use strict';
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { catalog } = require('./cli-catalog.cjs');
+const { byId, catalog } = require('./cli-catalog.cjs');
 const { consoleFeaturesFor } = require('./providers/index.cjs');
 const { realRoot } = require('./platform.cjs');
+const { STRATA_ACCOUNT, localLaunch } = require('./local-models.cjs');
 
-function consoleChoices(sessions, defaults) {
+function installedAgents(sessions) {
   const installed = new Set((sessions.cliSetup?.snapshot() || []).filter(x => x.installed).map(x => x.id));
   for (const session of sessions.items.values()) if (session.alive) installed.add(session.provider);
   if (sessions.claude) installed.add('claude');
+  return installed;
+}
+/** The local model for a phone, which cannot look into the settings of the PC. */
+function localChoice(sessions, choice) {
+  if (!choice) return null;
+  const problem = choice.problem?.replace('in Settings,', 'on the PC in Settings,').replace('its server,', 'its server on the PC,')
+    || (installedAgents(sessions).has('opencode') ? null : 'Local models run in OpenCode. Install it on the PC in Settings, Models and keys.');
+  return { ...choice, id: STRATA_ACCOUNT, problem };
+}
+function consoleChoices(sessions, defaults, local = null) {
+  const installed = installedAgents(sessions);
   return {
     defaultProvider: defaults.provider || '',
     defaultFolder: defaults.cwd || '',
@@ -16,6 +28,7 @@ function consoleChoices(sessions, defaults) {
     projects: (sessions.projects?.list({ pictures: true, banners: true }) || []).filter(x => x.status !== 'archived')
       .map(({ id, name, color, picture, banner, starred, lastOpenedAt, updatedAt, folders }) => ({ id, name, color, ...(picture ? { picture } : {}), ...(banner ? { banner } : {}), starred: starred === true, openedAt: lastOpenedAt ?? updatedAt ?? null, folders: folders.map(({ label, path }) => ({ label, path })) })),
     hosts: sessions.ssh?.listMobile() || [],
+    local: localChoice(sessions, local), terminal: process.platform === 'win32' ? 'PowerShell' : 'Shell',
   };
 }
 
@@ -46,14 +59,14 @@ function mobileLaunch(sessions, defaults, payload) {
     return options;
   }
   if (payload.agent !== undefined) {
-    const choice = consoleChoices(sessions, defaults).agents.find(x => x.id === payload.agent && x.installed);
-    if (!choice) throw new Error('Choose an agent installed on this PC.');
-    options.provider = choice.id;
-    if (choice.id !== defaults.provider) {
+    if (payload.agent !== 'shell' && !(byId.has(payload.agent) && installedAgents(sessions).has(payload.agent))) throw new Error('Choose an agent installed on this PC.');
+    options.provider = payload.agent;
+    if (payload.agent !== defaults.provider) {
       options.model = '';
       options.command = '';
     }
   }
+  if (options.provider === 'opencode' && payload.accountId === STRATA_ACCOUNT) return localLaunch({ ...options, accountId: STRATA_ACCOUNT });
   if (payload.accountId !== undefined && payload.accountId !== '') {
     if (typeof payload.accountId !== 'string' || !readyAccounts(sessions, options.provider).some(x => x.id === payload.accountId)) throw new Error('Choose a signed-in account for this agent.');
     options.accountId = payload.accountId;
@@ -119,4 +132,4 @@ async function worktreeRoot(worktrees, folder) {
   return !!repository && path.relative(realRoot(folder), repository) === '';
 }
 
-module.exports = { consoleChoices, mobileLaunch, consoleFiles, worktreeRoot };
+module.exports = { consoleChoices, localChoice, mobileLaunch, consoleFiles, worktreeRoot };

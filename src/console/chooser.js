@@ -8,6 +8,7 @@ import { number, usageSpan } from '../ui/format.js';
 import { limitAccountId } from '../ui/providers.js';
 import { gridCapacity, coveredSlots } from './panels.js';
 import { markProjectSelect } from '../project-colors.js';
+import { isLocal } from '../local-models-ui.js';
 
 const RECENT_KEY = 'console-recent';
 const recentChoices = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '{}'); } catch { return {}; } };
@@ -19,7 +20,7 @@ function rememberChoice(provider, accountId) {
 export function consoleChooser({ call, getState, view, providerName, consoleProviders, startChoices, shellMark, openSetup, projects, openNew, toast }) {
   const $ = selector => document.querySelector(selector);
   const dialog = $('#console-chooser'), form = $('#one-off-console-form');
-  let chooserOpener = null, chooserModelRequest = 0;
+  let chooserOpener = null, chooserModelRequest = 0, localNow = null;
 
   // The window with the least left decides what an account can still do.
   function choiceUsage(provider, accountId) {
@@ -42,15 +43,15 @@ export function consoleChooser({ call, getState, view, providerName, consoleProv
   function consoleChoices() {
     const state = getState(), host = state.sshHosts?.find(h => h.id === form.elements.remoteHostId.value);
     if (host) return ['shell', ...(host.agents || [])].map(provider => ({ provider, accountId: '', label: providerName(provider), group: 'On ' + host.name }));
-    const rows = startChoices(), recent = recentChoices();
+    const rows = startChoices(localNow || undefined), recent = recentChoices();
     for (const row of rows) {
-      const opened = state.sessions.filter(s => s.provider === row.provider && (!row.accountId || (s.accountId || `${s.provider}:default`) === row.accountId)).map(s => s.createdAt || 0);
+      const local = isLocal(row), opened = state.sessions.filter(s => s.provider === row.provider && isLocal(s) === local && (local || !row.accountId || (s.accountId || `${s.provider}:default`) === row.accountId)).map(s => s.createdAt || 0);
       row.usedAt = Math.max(recent[`${row.provider}|${row.accountId}`] || 0, ...opened);
-      Object.assign(row, choiceUsage(row.provider, row.accountId || `${row.provider}:default`));
+      Object.assign(row, local ? { left: null } : choiceUsage(row.provider, row.accountId || `${row.provider}:default`));
     }
     for (const provider of new Set(rows.map(row => row.provider))) {
-      const same = rows.filter(row => row.provider === provider && row.left !== null);
-      if (rows.filter(row => row.provider === provider).length > 1 && same.length) same.reduce((a, b) => b.left > a.left ? b : a).best = true;
+      const same = rows.filter(row => row.provider === provider && !isLocal(row)), known = same.filter(row => row.left !== null);
+      if (same.length > 1 && known.length) known.reduce((a, b) => b.left > a.left ? b : a).best = true;
     }
     const used = rows.filter(row => row.usedAt).sort((a, b) => b.usedAt - a.usedAt).slice(0, 5);
     for (const row of rows) row.group = used.includes(row) ? 'Recent' : 'Other installed';
@@ -60,10 +61,11 @@ export function consoleChooser({ call, getState, view, providerName, consoleProv
     mark: shellMark, escape, choices: consoleChoices, more: { label: 'Install more agents…', open: () => { dialog.close(); openSetup(); } }
   });
 
+  const localChosen = () => isLocal({ accountId: form.elements.accountId.value });
   function fields() {
     const provider = form.elements.provider.value;
     picker.sync();
-    const agent = consoleFeatures(provider).model === true, customModel = agent && form.elements.model.value === '__custom__';
+    const agent = consoleFeatures(provider).model === true && !localChosen(), customModel = agent && form.elements.model.value === '__custom__';
     $('#one-off-model').hidden = !agent; form.elements.model.disabled = !agent;
     $('#one-off-custom-model').hidden = !customModel; form.elements.customModel.disabled = !customModel; form.elements.customModel.required = customModel;
     $('#one-off-permissions').disabled = !!form.elements.remoteHostId.value || consoleFeatures(provider).permissions !== true;
@@ -74,7 +76,7 @@ export function consoleChooser({ call, getState, view, providerName, consoleProv
     const select = form.elements.model;
     select.innerHTML = '<option value="">Agent default</option><option value="__custom__">Enter a model…</option>';
     form.elements.customModel.value = ''; fields();
-    if (form.elements.remoteHostId.value || consoleFeatures(provider).modelChoices !== true) return;
+    if (form.elements.remoteHostId.value || localChosen() || consoleFeatures(provider).modelChoices !== true) return;
     try {
       const list = await call('session.models', provider);
       if (request !== chooserModelRequest || !dialog.open) return;
@@ -87,7 +89,7 @@ export function consoleChooser({ call, getState, view, providerName, consoleProv
     const occupied = coveredSlots(state);
     const slot = Number(button.dataset.slot) || Array.from({ length: gridCapacity(state) }, (_, i) => i + 1).find(x => !occupied.has(x));
     if (slot && occupied.has(slot)) return;
-    form.reset(); form.dataset.slot = slot || '';
+    localNow = null; form.reset(); form.dataset.slot = slot || '';
     form.elements.remoteHostId.innerHTML = '<option value="">This PC</option>' + (state.sshHosts || []).map(h => `<option value="${escape(h.id)}">${escape(h.name)} (SSH)</option>`).join('');
     $('#chooser-remote-folder').hidden = true;
     $('#chooser-local-folder').hidden = false;
@@ -102,6 +104,8 @@ export function consoleChooser({ call, getState, view, providerName, consoleProv
     form.querySelector('.form-error').textContent = '';
     $('#console-chooser-title').textContent = slot ? `Console ${slot}` : 'New console';
     chooserOpener = button; dialog.showModal(); models(); form.elements.remoteHostId.focus();
+    // The list says what the local model does now, not what it did at the last look.
+    if (startChoices().some(isLocal)) call('models.local.check').then(found => { localNow = found; if (dialog.open) picker.refresh(); }, () => {});
   }
   const launchGesture = holdToChoose({ onChoose: choose, disabled: () => view.openingConsole || dialog.open });
   function selectProject(id, project = getState().projects?.find(x => x.id === id)) {

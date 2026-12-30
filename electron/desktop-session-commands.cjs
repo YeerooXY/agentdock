@@ -10,6 +10,7 @@ const { updatedSlotTrims, moveSlotTrims } = require('./console-appearance.cjs');
 const { endSession } = require('./session-end.cjs');
 const { validateConsoleDefaults } = require('./sessions.cjs');
 const { consoleModels } = require('./adapters.cjs');
+const { localLaunch } = require('./local-models.cjs');
 const filePreview = require('./file-preview.cjs');
 const { freshSession, continueChat } = require('./console-handoff.cjs');
 const { NO_VALUE } = require('./command-result.cjs');
@@ -52,11 +53,12 @@ function desktopSessionCommands(h) {
     'code.close': async payload => closePanel('code.close', payload),
     'web.close': async payload => closePanel('web.close', payload),
     'session.create': async payload => {
-      payload = payload?.projectId ? projects.launch(payload) : payload;
+      payload = localLaunch(payload?.projectId ? projects.launch(payload) : payload);
       const occupied = occupiedCells(sessions.items.values(), sessions.grid);
       const slot = payload?.slot ?? Array.from({ length: sessions.grid.columns * sessions.grid.rows }, (_, i) => i + 1).find(x => !occupied.has(x));
       const { accountId, worktree: ownWorktree, ...launch } = payload || {};
-      if (ownWorktree) await prepareWorktree(launch, worktrees, getSettings().consoleDefaults.cwd);
+      // A console that cannot open leaves no worktree behind.
+      if (ownWorktree) { await sessions.beforeCreate?.(launch); await prepareWorktree(launch, worktrees, getSettings().consoleDefaults.cwd); }
       if (accountId !== undefined && !accounts?.choices(launch.provider).some(choice => choice.id === accountId && (!choice.profile || choice.loginCompletedAt))) throw new Error('Choose a signed-in account for this agent.');
       const settings = getSettings();
       const session = await sessions.create({ ...settings.consoleDefaults, ...(settings.slotNames?.[slot] ? { name: settings.slotNames[slot] } : {}), ...launch, permissions: launch.permissions ?? settings.agentPermissions }, accountId ? { accountId } : undefined);
@@ -121,7 +123,7 @@ function desktopSessionCommands(h) {
     'session.layout': async payload => layoutSession({ id: payload?.id, slot: payload?.slot, width: payload?.width, height: payload?.height }),
     'session.retry': async payload => sessions.retry(payload),
     'session.fresh': async payload => freshSession(sessions, payload),
-    'session.continue': async payload => continueChat(sessions, continuedChats, payload),
+    'session.continue': async payload => continueChat(sessions, continuedChats, localLaunch(payload)),
     'session.releaseToHub': async payload => { ownerConsoles.release(payload?.consoleKey, payload?.launchId); return NO_VALUE; },
     'session.input': async payload => { sessions.write(payload?.id, payload?.data); return NO_VALUE; },
     'prompt.save': async payload => prompts.save(payload),

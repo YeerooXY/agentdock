@@ -1,5 +1,5 @@
 'use strict';
-const { consoleChoices, mobileLaunch, consoleFiles, worktreeRoot } = require('./mobile-console.cjs');
+const { consoleChoices, localChoice, mobileLaunch, consoleFiles, worktreeRoot } = require('./mobile-console.cjs');
 const { prepareWorktree } = require('./worktrees.cjs');
 const { consoleFeaturesFor } = require('./providers/index.cjs');
 const { consoleSkills } = require('./console-skills.cjs');
@@ -46,6 +46,8 @@ function mobileConsoleCommands(h) {
         if (payload.cwd !== undefined || payload.path !== undefined) throw new Error('Choose a saved project folder.');
         if (!worktrees || !endMobileSession) throw new Error('Worktrees are unavailable on this PC.');
         if (launch.remoteHostId || !await worktreeRoot(worktrees, launch.cwd)) throw new Error('Choose a Git repository root on this PC.');
+        // A console that cannot open leaves no worktree behind.
+        await h.sessions.beforeCreate?.(launch);
         if (!h.authorized(client)) throw new Error('This phone connection is no longer authorized.');
         await prepareWorktree(launch, worktrees, h.defaults().cwd);
       }
@@ -57,8 +59,8 @@ function mobileConsoleCommands(h) {
     },
     'console.continue': async (client, payload) => {
       const session = currentManagedSession(h, client, payload);
-      const { provider, accountId } = mobileLaunch(h.sessions, {}, { agent: payload.agent, accountId: payload.accountId });
-      return continueChat(h.sessions, h.continuedChats, { id: session.id, launchId: session.launchId, provider, accountId });
+      const { provider, accountId, model } = mobileLaunch(h.sessions, {}, { agent: payload.agent, accountId: payload.accountId });
+      return continueChat(h.sessions, h.continuedChats, { id: session.id, launchId: session.launchId, provider, accountId, model });
     },
     'console.chat': (client, payload) => fromChat(client, payload, session => h.chat.read(session, { epoch: payload.epoch, after: payload.after })),
     'console.question': (client, payload) => fromChat(client, payload, async session => ({ questions: await h.chat.question(session), request: await h.chat.request(session) })),
@@ -112,7 +114,9 @@ function mobileConsoleCommands(h) {
       if (client.selected !== payload.id || !session?.alive || session.launchId !== payload.launchId || session.consoleKey !== payload.consoleKey || session.accountId !== payload.accountId) throw new Error('This console changed. Open its account menu again.');
       return h.sessions.createSetupConsole({ id: payload.id, launchId: payload.launchId, targetAccountId: payload.targetAccountId });
     },
-    'console.agents': async () => consoleChoices(h.sessions, h.defaults()),
+    'console.agents': async () => consoleChoices(h.sessions, h.defaults(), h.localModels?.choice()),
+    // Asks the server of the local model, which takes a moment when it is off.
+    'console.local': async () => localChoice(h.sessions, await h.localModels?.check()),
     'console.models': async (client, payload) => {
       if (!consoleFeaturesFor(payload.provider).mobileModelChoices) return { models: [], livePicker: false };
       const session = payload.id ? h.sessions.items.get(payload.id) : null;

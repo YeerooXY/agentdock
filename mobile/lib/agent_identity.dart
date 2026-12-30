@@ -22,6 +22,7 @@ class AgentIdentity {
     'pi' => 'assets/providers/pi.png',
     'zai' || 'z.ai' => 'assets/providers/zai.png',
     'ollama' => 'assets/providers/ollama.png',
+    'local' => 'assets/cards/local.webp',
     _ => null,
   };
 
@@ -44,6 +45,7 @@ class AgentIdentity {
     'ollama' => const AgentIdentity('Ollama', Color(0xffe4e4e4)),
     'deepseek' => const AgentIdentity('DeepSeek', Color(0xff8aafff)),
     'shell' => const AgentIdentity('Shell', Color(0xff9cbfff)),
+    'local' => const AgentIdentity('Local model', Color(0xff7fe9ff)),
     'custom' => const AgentIdentity('Custom', Color(0xffc4b2da)),
     _ => AgentIdentity(provider, const Color(0xffb5bbd0)),
   };

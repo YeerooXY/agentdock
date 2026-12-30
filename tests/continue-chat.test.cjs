@@ -70,6 +70,9 @@ test('every agent starts with the first message, and Kimi gets it typed without 
     if (agent.message) assert.ok(args.join('\n').includes([...agent.message, message].join('\n')), agent.id);
     else assert.deepEqual([agent.id, args.includes(message)], ['kimi', false]);
   }
+  f.hub.config.profiles = [{ id: 'strata', protocol: 'chat', url: 'http://127.0.0.1:8080/v1/chat/completions', keyId: '' }];
+  const { localLaunch } = require('../electron/local-models.cjs'), onLocal = await continueChat(f.sessions, f.chats, localLaunch({ id: from.id, launchId: from.launchId, provider: 'opencode', accountId: 'opencode:strata' }));
+  assert.equal(f.sessions.items.get(onLocal.id).launchModel, 'strata/local');
   const back = await f.open('kiro', { permissions: 'default' }); back.lastInputAt = Date.now(); back.buffer = '\x1b[?2004hHello from Kiro\r\n';
   await f.go(back, 'claude');
   assert.deepEqual(f.launches.at(-1).args.slice(-2), ['--', firstMessage('Kiro')]);

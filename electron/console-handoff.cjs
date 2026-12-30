@@ -30,7 +30,7 @@ async function freshSession(sessions, { id, launchId, handoff } = {}) {
 }
 /** Opens another agent in the place of this chat. It gets the chat through dock_context; this console stays open.
  *  `waits` says that its first message stands in its message box until the person sends it. */
-async function continueChat(sessions, chats, { id, launchId, provider, accountId } = {}) {
+async function continueChat(sessions, chats, { id, launchId, provider, accountId, model = '' } = {}) {
   const item = openAgent(sessions, { id, launchId }), agent = agents.get(item.provider).name;
   if (!agents.has(provider)) throw Error('Choose an agent.');
   if (accountId && !sessions.accounts?.choices(provider).some(choice => choice.id === accountId && (!choice.profile || choice.loginCompletedAt))) throw Error('Choose a signed-in account for this agent.');
@@ -40,7 +40,7 @@ async function continueChat(sessions, chats, { id, launchId, provider, accountId
   chats.prune(new Set([...sessions.items.values()].map(x => x.consoleKey)));
   chats.keep(consoleKey, text);
   try {
-    const opened = await sessions.create({ ...place(item), provider, consoleKey, continues: agent }, accountId ? { accountId } : undefined);
+    const opened = await sessions.create({ ...place(item), provider, model, consoleKey, continues: agent }, accountId ? { accountId } : undefined);
     return { ...opened, waits: !agents.get(provider).message };
   }
   catch (error) { chats.forget(consoleKey); throw error; }

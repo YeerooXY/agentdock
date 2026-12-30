@@ -21,6 +21,7 @@ const { StateConnection } = require('./state-sync.cjs');
 const { createMobileCommands } = require('./mobile-commands.cjs');
 const { canKeepGoing } = require('./goal-plan.cjs');
 const { screenProfiles } = require('./providers/index.cjs');
+const { STRATA_MODEL } = require('./local-models.cjs');
 const token = () => crypto.randomBytes(32).toString('base64url');
 const digest = text => crypto.createHash('sha256').update(text).digest('hex');
 const match = (value, stored) => {
@@ -48,7 +49,7 @@ function deviceName(value) {
 function mobileSession(item, sessions) {
   const { id, slot, name, provider, alive, state, cols, rows, consoleKey, projectId, remote, updatedAt,
     providerSessionId, model, modelId, effort, settingsAt, requestedSettings, launchId, accountId, accountLabel, switchTargets,
-    switching, switchTitle, switchStep, switchBlock, purpose, draftSupported, worktree, taskId, sliceId, steeringState, steeringSupported, switchMethod, request, ask, chat, said, background, efforts } = item;
+    switching, switchTitle, switchStep, switchBlock, purpose, draftSupported, worktree, taskId, sliceId, steeringState, steeringSupported, switchMethod, request, ask, chat, said, background, efforts, launchModel } = item;
   return { id, slot, name, provider, alive, state, cols, rows, consoleKey, projectId, remote, updatedAt, providerSessionId, switchMethod: switchMethod || 'none',
     model: modelId || model || null, modelName: model || null, effort: effort || null, efforts: efforts || [], settingsAt: settingsAt || null,
     requestedSettings: requestedSettings || null,
@@ -56,7 +57,7 @@ function mobileSession(item, sessions) {
     switchTargets: switchTargets || [], switching: !!switching, switchTitle: switchTitle || null, switchStep: switchStep || null, switchBlock: switchBlock || null, background: background || [], purpose: purpose || 'agent', taskId: taskId || null, chat: chat === true, said: said === true, keepGoing: canKeepGoing(item),
     sliceId: sliceId || null, steeringState: steeringState || null, steeringSupported: steeringSupported === true,
     consoleCapabilities: consoleCapabilities(item, sessions.ownerConsoles, !!sessions.workerBridge),
-    draftSupported: draftSupported === true, ...(typeof request === 'string' ? { request } : {}), ...(typeof ask === 'string' ? { ask } : {}),
+    draftSupported: draftSupported === true, ...(launchModel === STRATA_MODEL ? { local: true } : {}), ...(typeof request === 'string' ? { request } : {}), ...(typeof ask === 'string' ? { ask } : {}),
     ...(worktree && typeof worktree.branch === 'string' && typeof worktree.path === 'string' ? { worktree: { branch: worktree.branch, path: worktree.path } } : {}) };
 }
 const HEARTBEAT_MS = 15000;
@@ -64,16 +65,16 @@ const HEARTBEAT_MS = 15000;
 const MAX_MISSED_PONGS = 8;
 const WORKER_CONSOLE_READS = new Set(['console.files']);
 const WORKER_ACTIONS = new Set(['worker.submit', 'worker.stop']);
-const GLOBAL_CONSOLE_ACTIONS = new Set(['console.create', 'console.agents', 'console.worktree.root']);
+const GLOBAL_CONSOLE_ACTIONS = new Set(['console.create', 'console.agents', 'console.local', 'console.worktree.root']);
 // Protocol 2 messages on /v2/events; commands arrive as {type: 'request'}.
 const STATE_MESSAGES = new Set(['hello', 'subscribe', 'ack', 'resync', 'pong']);
 // Phone fields that are not slices yet. v2 phones get them in `extras` frames.
 const EXTRA_FIELDS = ['connection', 'previews', 'chatPreviews', 'goals', 'projects', 'imageJobs', 'imageJobsRunning', 'capabilities', 'alerts'];
 class MobileCompanion extends EventEmitter {
-  constructor(root, safeStorage, { sessions, results, alerts, prompts, getUsage, getUsageTurns, refreshUsage, getDefaults, getModels, getSettings, toolsStatus = false, codePanel, networkScript, program, network, worktrees, endMobileSession, concepts, chatPreviews = null, goals = null, phonePreviews = () => true, redactImageText, skillSources = null, testMode = false, isTailnet = isTailscale, stateSync = null, getTasks = null, knowledge = null, documents = null, continuedChats = null } = {}) {
+  constructor(root, safeStorage, { sessions, results, alerts, prompts, getUsage, getUsageTurns, refreshUsage, getDefaults, getModels, getSettings, toolsStatus = false, localModels = null, codePanel, networkScript, program, network, worktrees, endMobileSession, concepts, chatPreviews = null, goals = null, phonePreviews = () => true, redactImageText, skillSources = null, testMode = false, isTailnet = isTailscale, stateSync = null, getTasks = null, knowledge = null, documents = null, continuedChats = null } = {}) {
     super(); this.file = path.join(root, 'mobile.json'); this.crypto = safeStorage;
     this.getTasks = getTasks; this.knowledge = knowledge; this.documents = documents; this.chatPreviews = chatPreviews; this.goals = goals; this.phonePreviews = phonePreviews;
-    this.prompts = prompts; this.worktrees = worktrees; this.endMobileSession = endMobileSession; this.concepts = concepts; this.redactImageText = redactImageText; this.skillSources = skillSources; this.continuedChats = continuedChats;
+    this.prompts = prompts; this.worktrees = worktrees; this.endMobileSession = endMobileSession; this.concepts = concepts; this.redactImageText = redactImageText; this.skillSources = skillSources; this.continuedChats = continuedChats; this.localModels = localModels;
     this.chat = new ChatTranscripts({ root, redact: value => typeof redactImageText === 'function' ? redactImageText(value) : value });
     this.sessions = sessions; this.results = results; this.getUsage = getUsage; this.getDefaults = getDefaults; this.testMode = testMode;
     this.preview = new MobilePreview(sessions);
@@ -403,7 +404,7 @@ class MobileCompanion extends EventEmitter {
       hasModels: () => typeof this.getModels === 'function', models: (...args) => this.getModels(...args),
       tasks: () => typeof this.getTasks === 'function' ? this.getTasks() : null,
       usageTurns: () => this.getUsageTurns, refreshUsage: () => this.refreshUsage, usage: () => this.getUsage(),
-      chat: this.chat, continuedChats: this.continuedChats, skillSources: this.skillSources
+      chat: this.chat, continuedChats: this.continuedChats, skillSources: this.skillSources, localModels: this.localModels
     });
   }
   async call(client, method, payload = {}) {

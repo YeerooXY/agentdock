@@ -154,9 +154,9 @@ class SessionLauncher {
       return () => { if (!stage) h.starting.delete(id); };
     };
     // For a program that Paddock listens to itself. The others write this file through agent-event.cjs.
-    const link = {}, report = ({ state, text, chat = null, ask }) => {
-      atomicJson(path.join(h.root, 'events', `${id}.${launchId}.state.json`), { session: id, launchId, accountId: selectedAccountId, at: Date.now(), providerSessionId: chat, state, ask, summary: summarize(text) });
-      h.events.scanEvents();
+    const link = {}, reports = path.join(h.root, 'events', `${id}.${launchId}.state.json`), report = ({ state, text, chat = null, ask }) => {
+      const event = { session: id, launchId, accountId: selectedAccountId, at: Date.now(), providerSessionId: chat, state, ask, summary: summarize(text) };
+      atomicJson(reports, event); h.events.take(reports, event);
     };
     const tracking = strategy.prepareTracking({ purpose, login, executable, args, account, hold, prepareSession: (...values) => h.prepareCodexSession(...values), options: { node, helper, root: h.root, session: id, launchId, cwd, env, report, link } });
     const trackingWarning = typeof tracking === 'string' ? tracking : await tracking;

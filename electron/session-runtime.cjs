@@ -16,6 +16,9 @@ const COMMAND_MS = 2000;
 // A program that listens on an address of its own hears this question while it seems to work.
 const ASK_MS = 8000;
 
+/** Tells one version of a file from the next. On Windows two files in a row can have the same time. */
+const stampOf = ({ mtimeMs, size, ino }) => `${mtimeMs} ${size} ${ino}`;
+
 /** Whether a used-up limit ended the last turn, and the console still has a model that counts against it. */
 const limitReached = item => !!item.stoppedBy && !(item.stoppedBy.resetsAt <= Date.now()) && item.stoppedBy.group === settingsAdapter(item.provider).limitGroup(item);
 
@@ -259,13 +262,24 @@ class SessionEventRuntime {
     let changed = false;
     for (const entry of this.eventFiles()) {
       try {
-        const { mtimeMs } = fs.statSync(entry.file);
-        if (h.eventTimes.get(entry.file) === mtimeMs) continue;
-        h.eventTimes.set(entry.file, mtimeMs);
-        changed = this.applyEvent(entry, readJson(entry.file, {})) || changed;
+        const stamp = stampOf(fs.statSync(entry.file));
+        if (h.eventTimes.get(entry.file) === stamp) continue;
+        const event = readJson(entry.file, null);
+        // One that a virus scanner holds right now is read the next time.
+        if (!event) continue;
+        h.eventTimes.set(entry.file, stamp);
+        changed = this.applyEvent(entry, event) || changed;
       } catch {}
     }
     if (changed) h.emit('changed');
+  }
+
+  /** A report of a program that Paddock itself listens to. It counts even while a virus scanner holds its file, which
+   *  is there for a console that is not in the list yet. */
+  take(file, event) {
+    const entry = [...this.eventFiles()].find(item => item.file === file); if (!entry) return;
+    try { this.host.eventTimes.set(file, stampOf(fs.statSync(file))); } catch { /* Read again later, which changes nothing. */ }
+    if (this.applyEvent(entry, event)) this.host.emit('changed');
   }
 
   pollEvents() {
@@ -278,11 +292,11 @@ class SessionEventRuntime {
     for (const entry of this.eventFiles()) {
       try {
         const previous = h.eventTimes.get(entry.file);
-        const { mtimeMs } = await fs.promises.stat(entry.file);
-        if (previous === mtimeMs || h.eventTimes.get(entry.file) !== previous) continue;
+        const stamp = stampOf(await fs.promises.stat(entry.file));
+        if (previous === stamp || h.eventTimes.get(entry.file) !== previous) continue;
         const raw = await fs.promises.readFile(entry.file, 'utf8');
         if (h.eventTimes.get(entry.file) !== previous) continue;
-        h.eventTimes.set(entry.file, mtimeMs);
+        h.eventTimes.set(entry.file, stamp);
         changed = this.applyEvent(entry, JSON.parse(raw.replace(/^\uFEFF/, ''))) || changed;
       } catch {}
     }

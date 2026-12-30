@@ -24,7 +24,7 @@ let app, server;
     if (/bake something/.test(wish)) return done ? 'It is in the oven.' : { think: 'There are two things to bake.', tool: 'question', input: { questions: [{ question: 'What do you want?', header: 'Baking', options: [{ label: 'Bread', description: 'Takes an hour' }, { label: 'Cake', description: 'Takes two' }] }] } };
     if (/is it cool/.test(wish)) return done ? 'It is cool now.' : { think: 'I feel the rack.', tool: 'bash', input: { command: 'echo cool', description: 'Feel the rack' } };
     return done ? { think: 'Both are there.', text: 'It bakes **bread** and cake.' } : { think: THOUGHT, tool: 'read', input: { filePath: path.join(repo, 'menu.txt') } };
-  });
+  }, { live: () => ({ state: 'idle' }) });
   const environment = { ...process.env, ...OFFLINE, PATH: `${path.dirname(program)}${path.delimiter}${process.env.PATH}` };
   let { call, ...opened } = await startApp(profile, environment); app = opened.app;
   const only = async () => (await call('state')).sessions.find(item => item.alive);
@@ -33,10 +33,12 @@ let app, server;
   const until = async (test, what, seconds = 30) => { for (const end = Date.now() + seconds * 1000; Date.now() < end; await wait(300)) { const value = await only(); if (value && await test(value)) return value; } phone.picture('not-found'); const { id, state } = await only(); throw new Error(`There is no ${what}. The console is ${state} and shows: ${await screen(id)}`); };
   const send = async text => { await phone.type(text); await phone.tap('Send to console'); };
   await call('profiles.save', { id: 'strata', name: 'Test model', protocol: 'chat', url: `${server.url}/v1/chat/completions`, keyId: '' });
-  const { id } = await call('session.create', { provider: 'opencode', cwd: repo, name: 'Baker', model: 'strata/local' });
-  await until(async () => /\/status/.test(await screen(id)), 'start of OpenCode', 20);
   await pair(phone, call);
-  await phone.see('No messages yet.'); phone.picture('start');
+  // The model itself is the choice. While its server is off, a tap says what to do, and the next one looks again.
+  server.gone(); await phone.tap('New console'); await phone.see(/^Local model\nStrata, not running/); await phone.tap(/^Local model/); await phone.see(/Start its server on the PC, then try again/); phone.picture('model-off');
+  await server.back(); await phone.tap(/^Local model/);
+  const { id, launchModel } = await until(() => true, 'console', 20); assert.equal(launchModel, 'strata/local'); await until(async () => /\/status/.test(await screen(id)), 'start of OpenCode', 20);
+  await phone.see('No messages yet.'); phone.picture('start'); pass('the local model is a choice of its own, and it opens when its server answers');
 
   await send('what does it bake'); await until(value => value.state === 'ready' && value.providerSessionId, 'end of the reply', 40);
   await phone.see(/It bakes bread and cake/); phone.picture('chat'); await phone.tap('3 steps'); await phone.see(/^Read, menu\.txt, done$/); phone.picture('steps');
