@@ -33,7 +33,7 @@ const profiles = [['pc', chromium, { viewport: { width: 1440, height: 1000 } }],
 await context.addInitScript(() => { window.dock = { call: (m,p) => window.fixtureCall(m,p), get state() { return window.fixtureStateTransport; }, onOutput: () => {}, onSelect: () => {}, onNotice: () => {} }; });
       page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
       await page.goto(`http://127.0.0.1:${server.address().port}`);
-      await page.locator('.sidebar-bottom [data-page=settings]').click(); await page.locator('.settings-navigation [data-page=agent-settings]').click();
+      await page.locator('.sidebar-bottom [data-page=settings]').click(); await page.locator('.settings-navigation [data-page=task-settings]').click();
       const form = page.locator('#routing-form'); await form.waitFor();
       assert.equal(await form.locator('[name=discoverAccounts]').isChecked(), true);
       assert.equal(await form.locator('[name=preferFree]').isChecked(), true);

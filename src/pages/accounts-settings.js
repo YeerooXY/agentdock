@@ -1,29 +1,19 @@
-// Settings > Agents: additional accounts, cross-agent reviews and delegated tasks.
+// Settings > Agents: additional accounts.
 // Keeps the add-account draft and the rename dialog state across rerenders.
 import { escapeHtml as escape } from '../html-escape.js';
 import { accountMark } from '../account-identity.js';
-import { delegatedTasks } from './delegated-tasks.js';
-import { busyMarkup, setBusy } from '../ui/busy.js';
+import { busyMarkup } from '../ui/busy.js';
 
 export function accountSettings({ getState, call, toast, providerName, getPage, renderPage, navigate, reducedMotion, submitForm }) {
   const $ = selector => document.querySelector(selector);
   let draft = { provider: 'codex', label: '', error: '' }, busy = false, created = null;
   let renameOpener = null, renameBusy = false;
-  const handedOn = delegatedTasks({ getState, call, toast, providerName, renderPage, submitForm });
   const profileProviders = () => getState().accountProviders || [];
   const profileProvider = provider => profileProviders().find(item => item.id === provider);
 
   function accountsSection() {
     const profileCards = (getState().accounts || []).filter(account => account.profile).map(account => `<article class="account-profile-row"><div>${accountMark(account.provider)}<span><strong>${escape(account.label)}</strong><small>${providerName(account.provider)}, ${account.loginCompletedAt ? 'signed in' : 'sign-in needed'}</small></span></div><span><button class="subtle" data-action="account-login" data-id="${escape(account.id)}" ${profileProvider(account.provider)?.namedProfiles ? '' : 'disabled'}>${account.loginCompletedAt ? 'Sign in again' : 'Sign in'}</button><button class="subtle" data-action="account-rename" data-id="${escape(account.id)}" data-label="${escape(account.label)}">Rename</button><button class="subtle danger" data-action="account-remove" data-id="${escape(account.id)}" aria-label="Remove ${escape(account.label)}">Remove</button></span></article>`).join('');
     return `<section class="surface account-switch-panel"><div class="section-label"><h2>Extra accounts</h2></div>${profileCards ? `<div class="account-profile-list">${profileCards}</div>` : ''}<form id="account-profile-form" class="account-profile-form"><label>Provider<select name="provider" ${created ? 'disabled' : ''}>${profileProviders().map(provider => `<option value="${escape(provider.id)}" ${draft.provider === provider.id ? 'selected' : ''} ${provider.namedProfiles ? '' : 'disabled'}>${escape(provider.name)}${provider.namedProfiles ? '' : ' (separate accounts unavailable)'}</option>`).join('')}</select></label><label>Account name<input name="label" required maxlength="64" autocomplete="off" value="${escape(draft.label)}" ${created ? 'disabled' : ''}></label><button class="secondary" type="submit" ${profileProvider(draft.provider)?.namedProfiles ? busyMarkup(busy) : 'disabled'}>${created ? 'Retry sign-in' : 'Add account'}</button>${profileProvider(draft.provider)?.loginInstruction ? `<p class="field-hint">${escape(profileProvider(draft.provider).loginInstruction)}</p>` : ''}${created ? '<p class="field-hint">This account is saved. Retry sign-in to open its console.</p>' : ''}<p class="form-error" role="alert">${escape(draft.error)}</p></form><p class="section-note">Check that your provider’s terms allow a second account.</p></section>`;
-  }
-  // Cross-agent reviews: optional, off by default, limited to the user's own sign-ins.
-  function delegationSection() {
-    const state = getState();
-    const on = state.settings.delegationEnabled === true, allowed = state.settings.delegationProviders || ['claude', 'codex', 'kiro', 'antigravity', 'copilot', 'grok'];
-    const states = { running: 'Reviewing', done: 'Done', failed: 'Failed', stopped: 'Stopped' };
-    const rows = (state.delegations || []).filter((job, index) => job.state === 'running' || index < 6).map(job => `<div class="delegation-row"><span><strong>${escape(job.reviewer.label)}</strong>, ${states[job.state] || escape(job.state)}${job.verdict ? ', ' + (job.verdict === 'approve' ? 'Approved' : job.verdict === 'changes-requested' ? 'Changes requested' : 'No clear verdict') : ''}${job.noFreeSlot ? ', No free slot' : ''}<small>For ${escape(job.consoleName || 'a console')}. ${escape(job.error || job.why)}</small></span>${job.state === 'running' ? `<button class="secondary" data-delegation-stop="${escape(job.id)}">Stop</button>` : ''}</div>`).join('');
-    return `<section class="surface delegation-settings"><h2>Cross-agent reviews</h2><label class="check-row"><input type="checkbox" data-setting="delegationEnabled" ${on ? 'checked' : ''}><span><strong>Agents can ask each other for a review</strong><small>The reviewer only reads. The changed code goes to its provider.</small></span></label>${on ? `<label class="check-row"><input type="checkbox" data-setting="delegationPanels" ${state.settings.delegationPanels !== false ? 'checked' : ''}><span><strong>Show reviews in the console grid</strong></span></label><fieldset class="delegation-reviewers"><legend>Reviewers</legend>${[['claude', 'Claude Code'], ['codex', 'Codex'], ['kiro', 'Kiro'], ['antigravity', 'Antigravity'], ['copilot', 'GitHub Copilot'], ['grok', 'Grok Build']].map(([id, name]) => `<label class="check-row"><input type="checkbox" data-delegation-provider="${id}" ${allowed.includes(id) ? 'checked' : ''}>${name}</label>`).join('')}</fieldset>` : ''}${rows ? `<div class="delegation-list">${rows}</div>` : ''}</section>`;
   }
   $('#account-rename-dialog').addEventListener('close', () => {
     const dialog = $('#account-rename-dialog'), active = document.activeElement;
@@ -40,17 +30,12 @@ export function accountSettings({ getState, call, toast, providerName, getPage, 
     if (input.form?.id === 'account-profile-form' && input.name === 'label') { draft.label = input.value; draft.error = ''; }
     if (input.form?.id === 'account-rename-form') input.form.querySelector('.form-error').textContent = '';
   });
-  document.addEventListener('change', async event => {
+  document.addEventListener('change', event => {
     const input = event.target;
     if (input.form?.id === 'account-profile-form' && input.name === 'provider') { draft.provider = input.value; draft.error = ''; renderPage(); }
-    if (input.dataset.delegationProvider) {
-      const chosen = [...document.querySelectorAll('[data-delegation-provider]')].filter(x => x.checked).map(x => x.dataset.delegationProvider);
-      try { await call('settings', { delegationProviders: chosen }); } catch (error) { input.checked = !input.checked; toast(error.message, true); }
-    }
   });
 
   const submits = {
-    ...handedOn.submits,
     async 'account-profile-form'(form, data) {
       if (busy) return;
       busy = true;
@@ -115,16 +100,11 @@ export function accountSettings({ getState, call, toast, providerName, getPage, 
     },
     'cancel-account-rename'() { $('#account-rename-dialog').close(); }
   };
-  // Returns false when no button matched, else the running promise.
-  function click(button) {
-    if (button.dataset.delegationStop) { setBusy(button); return call('workbench.delegation.stop', button.dataset.delegationStop).finally(() => setBusy(button, false)); }
-    return handedOn.click(button);
-  }
   // Opens the add-account form for a provider, from Usage.
   function openNewAccount(provider) {
     draft.provider = provider; navigate('agent-settings');
     const select = $('#account-profile-form [name=provider]'); if (select && !select.disabled) select.value = provider;
     const form = $('#account-profile-form'); form?.scrollIntoView({ block: 'center', behavior: reducedMotion.matches ? 'auto' : 'smooth' }); form?.elements.label.focus({ preventScroll: true });
   }
-  return { render: () => accountsSection() + delegationSection() + handedOn.section(), submits, actions, click, openNewAccount };
+  return { render: accountsSection, submits, actions, openNewAccount };
 }

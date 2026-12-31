@@ -1,6 +1,6 @@
 # Cross-agent reviews
 
-An agent can ask another of your subscriptions to review its changes. It is off by default. Turn it on in **Settings → Agents → Cross-agent reviews**.
+An agent can ask another of your subscriptions to review its changes. It is off by default. Turn it on in **Settings → Tasks → Cross-agent reviews**.
 
 ## How a review runs
 
@@ -22,7 +22,7 @@ An agent can ask another of your subscriptions to review its changes. It is off 
 ## Limits
 
 - One review per console at a time, two in total, 20 an hour, 10 minutes each.
-- Reviews can be stopped in **Settings → Agents**.
+- Reviews can be stopped in **Settings → Tasks**.
 - The changed code is sent to the reviewer's vendor.
 - Paddock never reads, copies or forwards sign-in tokens. Each vendor's terms still apply to your own use.
 

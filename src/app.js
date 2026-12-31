@@ -55,6 +55,7 @@ import { installMoreTools } from './console/more-tools.js';
 import { taskCounts } from './project-activity.js';
 import { usagePage } from './pages/usage-page.js';
 import { accountSettings } from './pages/accounts-settings.js';
+import { delegatedTasks } from './pages/delegated-tasks.js';
 import { toolsPage } from './pages/tools-page.js';
 import { settingsPage } from './pages/settings-page.js';
 
@@ -113,6 +114,7 @@ const notices = startupNotices(getState, { call, toast, openAgents: () => {
 const openFile = filePreviewDialog({ call, toast, icon });
 const appearance = consoleAppearance({ call, getState });
 const accounts = accountSettings({ getState, call, toast, providerName, getPage, renderPage, navigate: navigatePage, reducedMotion, submitForm });
+const delegated = delegatedTasks({ getState, call, toast, providerName, renderPage, submitForm });
 const renderHold = selectHold(renderPage);
 const terminals = consoleTerminals({
   call, toast, getState, view: readView, openFile, acknowledge: acknowledgeSession, lightUp: lights.lightUp, motion: () => layoutMotion,
@@ -165,7 +167,7 @@ const grid = consoleGrid({
 });
 const usage = usagePage({ getState, call, toast, providerName, renderPage, openNewAccount: provider => accounts.openNewAccount(provider), openProvider: provider => openNew(undefined, { provider, name: '' }) });
 const tools = toolsPage({ getState, receiveState: receive, call, toast, getPage, renderPage, navigate: navigatePage, imageGenerator: () => imageGenerator, submitForm });
-const settings = settingsPage({ getState, getPage, call, toast, providerName, consoleProviders, appearance, wallpaper: background, accounts, tools, submitForm, renderPage,
+const settings = settingsPage({ getState, getPage, call, toast, providerName, consoleProviders, appearance, wallpaper: background, accounts, delegated, tools, submitForm, renderPage,
   panels: { remoteHosts: () => remoteHosts, phone: () => phone, updates: () => updates } });
 
 function renderPage() {
@@ -321,8 +323,8 @@ function receive(next, knownSlices) {
   tools.receive();
   syncIntegrationJobs(state);
   tools.afterReceive();
-  if (['overview', 'consoles', 'usage', 'agent-settings'].includes(view.page) &&
-    (knownSlices ? (view.page === 'consoles' ? changedSlices.some(slice => ['sessions', 'panels', 'imageJobs', 'preferences', 'projects', 'accounts', 'usage', 'agents', 'shell', 'queues', 'prompts', 'delegations'].includes(slice)) : changedSlices.length > 0) : (changedSlices.length || !['usage', 'agent-settings'].includes(view.page)))) renderPage();
+  if (['overview', 'consoles', 'usage', 'agent-settings', 'task-settings'].includes(view.page) &&
+    (knownSlices ? (view.page === 'consoles' ? changedSlices.some(slice => ['sessions', 'panels', 'imageJobs', 'preferences', 'projects', 'accounts', 'usage', 'agents', 'shell', 'queues', 'prompts', 'delegations'].includes(slice)) : changedSlices.length > 0) : (changedSlices.length || !['usage', 'agent-settings', 'task-settings'].includes(view.page)))) renderPage();
   terminals.disposeClosed(state);
   for (const [id, effect] of sessionEffects) {
     const panel = [...document.querySelectorAll('.session-grid .session-card[data-console-id]')].find(item => item.dataset.consoleId === id);
@@ -501,7 +503,7 @@ document.addEventListener('click', async event => {
   const button = event.target.closest('button'); if (!button) return;
   try {
     // Controllers return false synchronously when the button is not theirs.
-    const pageClick = usage.click(button) || accounts.click(button);
+    const pageClick = usage.click(button) || delegated.click(button);
     if (pageClick) { await pageClick; return; }
     if (button.dataset.page) { navigatePage(button.dataset.page); $('#content').scrollTop = 0; return; }
     if (button.dataset.session) return await selectSession(button.dataset.session);
@@ -516,7 +518,7 @@ document.addEventListener('click', async event => {
 });
 // Form submits by form id. Projects, console projects and image generation handle their own.
 const submits = {
-  ...accounts.submits, ...tools.submits, ...settings.submits,
+  ...accounts.submits, ...delegated.submits, ...tools.submits, ...settings.submits,
   'one-off-console-form': (form, data) => submitForm(form, () => chooser.submit(form, data), {
     onDone: submit => {
       if (chooser.isOpen() && !form.contains(document.activeElement)) submit?.focus({ preventScroll: true });

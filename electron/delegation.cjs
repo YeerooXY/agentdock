@@ -232,7 +232,7 @@ class Delegation extends EventEmitter {
     return this.candidates().filter(c => providers.includes(c.provider) && c.signedIn !== false && c.installed !== false && c.available !== false);
   }
   async start(args = {}, caller) {
-    if (this.getSettings()?.delegationEnabled !== true) throw new Error('Cross-agent reviews are off. The user can turn them on in Settings → Agents → Cross-agent reviews.');
+    if (this.getSettings()?.delegationEnabled !== true) throw new Error('Cross-agent reviews are off. The user can turn them on in Settings → Tasks → Cross-agent reviews.');
     if (!caller?.sessionId || !caller.cwd) throw new Error('Start reviews from an open console.');
     const running = [...this.jobs.values()].filter(job => job.state === 'running');
     if (running.some(job => job.callerSessionId === caller.sessionId)) throw new Error('This console already has a review running. Read it with dock/delegation_status.');

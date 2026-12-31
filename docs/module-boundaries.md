@@ -25,8 +25,8 @@ state readers; they do not import the bootstrap or expose mutable globals.
 | More tools | `src/console/more-tools.js` | Menu of the header buttons a narrow console hides |
 | Account allowance | `src/account-allowance.js` | What an account has left, worded the same in every menu and list |
 | Usage | `src/pages/usage-page.js` | Usage presentation and add-panel state |
-| Agent settings | `src/pages/accounts-settings.js` | Account drafts, renaming and review settings |
-| Delegated tasks | `src/pages/delegated-tasks.js` | Which account and model a task gets, rows not saved yet, how accounts are paid |
+| Agent settings | `src/pages/accounts-settings.js` | Account drafts and renaming |
+| Task settings | `src/pages/delegated-tasks.js` | Reviews between agents, which account and model a task gets, rows not saved yet, how accounts are paid |
 | Model choices | `src/pages/routing-controls.js` | Choice lists built from what the accounts offer |
 | Tools | `src/pages/tools-page.js` | Tools, APIs and Instructions pages |
 | Local models | `src/local-models-ui.js` | Servers on this PC, their models and the task size they may take |

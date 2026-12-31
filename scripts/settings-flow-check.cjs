@@ -25,7 +25,9 @@ async function appearance(page, calls) {
   const animations = page.locator('[data-setting=launchEffect]');
   await animations.focus(); await page.keyboard.press('Space'); await replay.waitFor({ state: 'detached' }); await has(animations, 'the switch keeps the focus');
   await page.keyboard.press('Space'); await replay.waitFor(); assert.equal(saved(calls, 'launchEffect'), true);
-  await replay.focus(); await page.keyboard.press('Enter'); await page.locator('.console-theme-preview canvas.launch-burst').waitFor(); await has(replay, 'Replay opening keeps the focus');
+  // The sample above the button comes back into view first, also when it was scrolled away.
+  await replay.focus(); await replay.evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' })); await page.keyboard.press('Enter'); await page.locator('.console-theme-preview canvas.launch-burst').waitFor(); await has(replay, 'Replay opening keeps the focus');
+  assert.ok(await page.locator('.settings-content .console-theme-preview').evaluate(node => { const box = node.getBoundingClientRect(); return document.elementFromPoint(box.left + box.width / 2, box.top + 6)?.closest('.settings-theme-preview')?.contains(node); }), 'the sample is in view while it plays');
 }
 async function consoles(page, calls) {
   const form = page.locator('#console-defaults-form'), save = form.locator('[type=submit]');
@@ -36,11 +38,37 @@ async function consoles(page, calls) {
   const confirm = page.locator('[data-setting=confirmConsoleEnd]'); await confirm.focus(); await page.keyboard.press('Space'); await page.waitForTimeout(100);
   assert.equal(saved(calls, 'confirmConsoleEnd'), false); await has(confirm, 'the switch keeps the focus');
 }
-async function reviews(page) {
+async function reviews(page, calls, state) {
+  const stop = page.locator('[data-delegation-stop]');
+  assert.ok(await stop.evaluate(node => { const words = document.createRange(); words.selectNodeContents(node); return words.getClientRects().length === 1; }), 'Stop stays on one line');
+  await stop.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(100); assert.ok(calls.some(([method, id]) => method === 'workbench.delegation.stop' && id === 'review'));
+  state.delegations[0].state = 'stopped'; await page.evaluate(() => window.fixturePublish()); await stop.waitFor({ state: 'detached' });
+  assert.notEqual(await page.evaluate(() => document.activeElement.tagName), 'BODY', 'the next control takes the focus');
   const allow = page.locator('[data-setting=delegationEnabled]'), rest = page.locator('.delegation-reviewers, [data-setting=delegationPanels]');
   assert.equal(await rest.count(), 2);
   await allow.focus(); await page.keyboard.press('Space'); await rest.first().waitFor({ state: 'detached' }); assert.equal(await rest.count(), 0, 'no choices for reviews that are off'); await has(allow, 'the switch keeps the focus');
   await page.keyboard.press('Space'); await page.locator('.delegation-reviewers').waitFor(); await has(allow, 'the switch keeps the focus again');
+}
+async function tasks(page, calls) {
+  const last = () => calls.findLast(([method]) => method === 'settings')[1], form = page.locator('#routing-form'), planner = form.locator('[name=dispatcher]');
+  // The choices at the top save alone. What is chosen below waits for its button.
+  const chosenPlanner = await planner.locator('option').nth(1).getAttribute('value'); await planner.selectOption(chosenPlanner);
+  for (const [key, value] of [['autoApproveSmallPlans', true], ['autoResolveTasks', false]]) {
+    const item = page.locator(`[data-setting=${key}]`); await item.focus(); await page.keyboard.press('Space'); await page.waitForTimeout(150);
+    assert.deepEqual(last(), { [key]: value }); await has(item, `${key} keeps the focus`);
+  }
+  const limit = page.locator('[data-setting=maxParallelTasks]'); await limit.focus(); await limit.selectOption('3'); await page.waitForTimeout(150); assert.deepEqual(last(), { maxParallelTasks: '3' }); await has(limit, 'the limit keeps the focus');
+  assert.equal(await planner.inputValue(), chosenPlanner, 'a choice that is not saved yet stays');
+  const save = form.locator('[type=submit]'); await save.focus(); await page.keyboard.press('Enter'); await page.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('Task settings saved.'));
+  const [accountId, model] = chosenPlanner.split(' '); assert.deepEqual(last().dispatcher, { accountId, model }); assert.equal(Object.hasOwn(last(), 'autoApproveSmallPlans'), false, 'the form leaves the switch alone'); await has(save, 'Save keeps the focus');
+}
+// Ways to the task settings: from a local model that gets no tasks, and by search.
+async function ways(page) {
+  const shown = () => page.locator('.settings-navigation [data-page="task-settings"].selected').waitFor();
+  await page.getByRole('button', { name: 'Open task settings' }).focus(); await page.keyboard.press('Enter'); await shown();
+  assert.notEqual(await page.evaluate(() => document.activeElement.tagName), 'BODY', 'the focus moves along');
+  await page.locator('.settings-navigation [data-page="general-settings"]').click(); await page.keyboard.press('Control+k');
+  await page.keyboard.type('delegated'); await page.keyboard.press('Enter'); await shown(); await page.locator('#routing-form').waitFor();
 }
 async function models(page, _calls, state) {
   const part = page.locator('#profile-editor'), title = part.locator('summary'), form = page.locator('#profile-form'), field = name => form.locator(`[name=${name}]`);
@@ -87,7 +115,7 @@ async function previews(page) {
 (async () => {
   const server = await serve(), url = `http://127.0.0.1:${server.address().port}/`;
   const flows = { appearance: ['appearance', appearance, state => Object.assign(state.settings, { lighting: 'static', trimStyle: 'classic', launchEffect: true, festiveEffects: false })], consoles: ['console-settings', consoles],
-    reviews: ['agent-settings', reviews], models: ['api-settings', models], tools: ['tools', tools], instructions: ['instructions', instructions], previews: ['previews', previews] };
+    reviews: ['task-settings', reviews, state => { state.delegations = [{ id: 'review', state: 'running', reviewer: { label: 'Codex, Work account' }, why: 'A different vendor from Claude Code, 62% left, resets in 3 hours.', consoleName: 'Builder', startedAt: Date.now() }]; }], tasks: ['task-settings', tasks], ways: ['api-settings', ways, state => { state.settings.routing.discoverAccounts = false; }], models: ['api-settings', models], tools: ['tools', tools], instructions: ['instructions', instructions], previews: ['previews', previews] };
   const queue = [...chosen]; let failed = 0;
   // Two browsers at a time leave the PC usable.
   const work = async () => {

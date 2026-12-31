@@ -58,7 +58,7 @@ The measured answers are stories, code and explanations, most of them in a conso
 
 ## Which tasks it takes
 
-**Tasks it takes first** has three choices: none, small, or small and medium. Large tasks always go to your accounts. You can also put the model in a list under **Agents**, **Delegated tasks**.
+**Tasks it takes first** has three choices: none, small, or small and medium. Large tasks always go to your accounts. You can also put the model in a list under **Settings → Tasks → Delegated tasks**.
 
 Tasks start on it by themselves only when the server answers, the model can use tools and its context is at least 64K. The card says which of these is missing. A local task runs one checked round. A failed one is never repeated in the cloud by itself.
 
@@ -72,7 +72,7 @@ A small model does well with one clear change and badly with a whole request. Wh
 4. The model gets its own task, your instructions and the names the tasks share. It does not get the rest of the request, skills or design references.
 5. The plan's command checks every task. If one stops, the plan waits and **Give it to** another account passes the task on, with a note of what is done and what is open.
 
-**Settings → Agents → Delegated tasks → Write plans in small steps** has three choices: with a model on this PC, always, never. **Always** also helps when small tasks go to a light cloud model.
+**Settings → Tasks → Write plans in small steps** has three choices: with a model on this PC, always, never. **Always** also helps when small tasks go to a light cloud model.
 
 A plan in steps costs more to write than a short one, because the stronger model reads the code. The small tasks then cost nothing.
 

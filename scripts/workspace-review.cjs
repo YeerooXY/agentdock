@@ -141,7 +141,7 @@ await context.addInitScript(() => { window.dock = {
         await page.evaluate(() => document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).forEach(a => a.finish()));
         await page.screenshot({ path: path.join(out, `${name}-projects-inferno.png`) });
         await page.evaluate(() => window.dock.call('settings', { trimStyle: 'blue' }));
-        await openPage(page, 'agent-settings');
+        await openPage(page, 'task-settings');
         await page.locator('#routing-form [name=small]').fill('Draft routing');
         await page.evaluate(() => window.dock.call('settings', { delegationEnabled: true }));
         assert.equal(await page.locator('#routing-form [name=small]').inputValue(), 'Draft routing', 'State updates preserve routing drafts');

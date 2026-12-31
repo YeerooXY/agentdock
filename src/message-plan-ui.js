@@ -10,7 +10,7 @@ export function messagePlanUI({ call, escape: e, getChoices, selectJob, toast, c
       <details data-message-more ${more || draft.images || draft.checks ? 'open' : ''}><summary>Images and checks</summary>
         <div class="task-field"><label for="message-plan-images">Pictures to include</label><textarea id="message-plan-images" data-message-field="images" rows="2" placeholder="One PNG, JPEG or WebP file path per line">${e(draft.images)}</textarea></div>
         <div class="task-field"><label for="message-plan-checks">Command that checks the result</label><input id="message-plan-checks" data-message-field="checks" maxlength="4000" placeholder="npm test" value="${e(draft.checks)}"></div></details>
-      <p class="field-hint">The planner is chosen in Settings, Agents. Work starts after you approve the plan.</p>
+      <p class="field-hint">The planner is chosen in Settings, Tasks. Work starts after you approve the plan.</p>
       <button id="message-plan-submit" type="submit" class="primary" aria-disabled="${busy}">${busy ? 'Planning…' : 'Create plan'}</button><p class="form-error" role="alert"></p>
     </form></details>`;
   }

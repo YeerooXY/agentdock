@@ -273,7 +273,7 @@ body:not([data-background=none]) .theme-chip { background:linear-gradient(color-
 
 /* Tool cards: logos for every tool, key entry inside the card. */
 .integration-monogram { font-weight:700; font-size:15px; letter-spacing:.02em; color:var(--accent-blue); background:color-mix(in srgb,var(--accent-blue) 12%,#111119) }
-.integration-mark-github,.integration-mark-playwright { background:#f4f4f5; border-color:#c5c5ce }
+.integration-mark-playwright { background:#f4f4f5; border-color:#c5c5ce }
 .integration-mark-mirofish { background:#ffffff; border-color:#c5c5ce; padding:2px }
 .key-entry { margin-top:12px }
 .key-entry label { display:grid; gap:6px }

@@ -29,6 +29,9 @@
   display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 0; padding: var(--set-row) 0; border-bottom: 1px solid var(--line); font-size: var(--set-label);
 }
 .settings-overlay .settings-content :is(.toggle-row, .setting-row) > span:first-child { min-width: 0; }
+/* names may wrap anywhere, a button keeps its words whole */
+.settings-overlay .settings-content button { overflow-wrap: break-word; }
+.settings-overlay .settings-content .setting-row > button { flex: none; }
 .settings-overlay .settings-content :is(.toggle-row, .setting-row) strong { display: block; font-size: var(--set-label); font-weight: 550; }
 .settings-overlay .settings-content :is(.toggle-row, .setting-row, .shortcut-row) small { display: block; margin-top: 4px; font-size: var(--set-hint); line-height: 1.45; color: #8f98b4; max-width: 64ch; }
 .settings-overlay .settings-content :is(.toggle-row, .setting-row, .shortcut-row):last-child { border-bottom: 0; }
@@ -120,7 +123,8 @@
 }
 
 /* short windows: every category fits without scrolling */
-@media (max-height: 640px) and (min-width: 641px) {
+@media (max-height: 660px) and (min-width: 641px) {
+  .settings-overlay .settings-header { padding-block: 12px; }
   .settings-overlay .settings-rail .settings-navigation { gap: 1px; }
   .settings-overlay .settings-rail .settings-navigation button { min-height: 32px; padding-block: 5px; }
 }

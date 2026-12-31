@@ -30,7 +30,7 @@ const profiles = [['pc', chromium, { viewport: { width: 1440, height: 1000 } }],
       await installStateTransport(context);
 await context.addInitScript(() => { window.dock = { call: (m, p) => window.fixtureCall(m, p), get state() { return window.fixtureStateTransport; }, onOutput: () => {}, onSelect: () => {}, onNotice: () => {} }; });
       const page = await context.newPage(); page.on('pageerror', e => errors.push(`${name}/usage-${enabled ? 'on' : 'off'}: ${e.stack || e.message}`));
-      await page.goto(`http://127.0.0.1:${server.address().port}`); await page.locator('.sidebar-bottom [data-page=settings]').click(); await page.locator('.settings-navigation [data-page=agent-settings]').click();
+      await page.goto(`http://127.0.0.1:${server.address().port}`); await page.locator('.sidebar-bottom [data-page=settings]').click(); await page.locator('.settings-navigation [data-page=task-settings]').click();
       const section = page.locator('.delegation-settings', { hasText: 'Cross-agent reviews' }); await section.waitFor(); await section.scrollIntoViewIfNeeded();
       if (await page.locator('[data-delegation-stop]').count() !== (enabled ? 1 : 0)) errors.push(`${name}: wrong Stop count`);
       if (await page.locator('.delegation-reviewers').count() !== (enabled ? 1 : 0)) errors.push(`${name}: reviewers ${enabled ? 'are missing' : 'show while reviews are off'}`);

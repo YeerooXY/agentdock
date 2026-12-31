@@ -17,7 +17,7 @@ Every screen below was drawn with invented data (`scripts/fixtures/busy-state.cj
 | Projects | list, new project, plan form |
 | Tasks and plans | tasks, a plan that waits for approval, one that runs, one that stopped |
 | Documentation of a project | off, nothing written, being written, contents, one part, writing it again, saving a copy |
-| Settings | General, Appearance, Consoles, Agents, Projects, Devices, Tools & skills, Models and keys, Instructions, Previews |
+| Settings | General, Appearance, Consoles, Agents, Tasks, Projects, Devices, Tools & skills, Models and keys, Instructions, Previews |
 | First start | setup, setup on a PC without Git and agents, an empty project list |
 
 | Profile | Engine and size | Kind |
@@ -41,7 +41,7 @@ The Mac and phone profiles test the markup in other engines and sizes. Paddock i
 | `scripts/busy-workspace-check.cjs` | Sideways scroll, cut names, covered or small controls, overlaps, page errors on 39 screens and 7 profiles | No findings on the PC and Mac sizes. On touch profiles only the console header, see below |
 | `scripts/keyboard-press-check.cjs` | Where the focus is while an answer is on its way, after it arrived and when news redraws the screen | No findings. PC: 941 controls pressed, 937 watched. Mac: 953 and 950 |
 | `scripts/release-flow-check.cjs` | Eleven tasks by keyboard and mouse: first start, new project, writing a documentation, reading and copying one, plan form, a running plan, search, More tools, tool form, accounts for delegated tasks, phone setup | 44 of 44 on PC, Mac, Android and iPhone profiles |
-| `scripts/settings-flow-check.cjs` | The settings pages by mouse and keyboard: controls that belong to the current choice only, saving, adding and editing tools and model APIs, opened parts after a refresh, focus | 28 of 28 on PC, Mac, Android and iPhone profiles |
+| `scripts/settings-flow-check.cjs` | The settings pages by mouse and keyboard: controls that belong to the current choice only, saving, adding and editing tools and model APIs, opened parts after a refresh, focus | 36 of 36 on PC, Mac, Android and iPhone profiles |
 | Paddock's own interface rules and axe | Names, roles, contrast, spacing | axe 4.14 with the WCAG A and AA rules, 39 screens in PC and Android size: contrast and roles without findings. Two kinds of hints are left, see below |
 
 Known hints that were left: the console grid has many controls on one screen. Resize handles are thinner than 24 px and take 3 px from the button that ends a console. Four kinds of controls have a spoken name that says more than the visible text, for example "Consoles, 2 ready for you". In consoles narrower than 400 px the header buttons are smaller than 44 px on touch profiles.
@@ -140,4 +140,12 @@ These older picture checks expect screens that changed before 0.6.0-preview.66 a
   - `settings-flow-check` is new. It fails in all seven tasks with the pages as they were before. `keyboard-press-check` pressed 268 controls of these pages without losing the focus, and `release-flow-check`, `local-models-check`, `provider-routing-visual-check` and `image-preview-visual-check` passed in four profiles.
   - axe 4.14 with the WCAG A and AA rules and the order of headings, with every part open, in all twelve themes at 1280 x 720: no violations. It cannot judge text on a gradient, such as the list of pages and the main buttons.
   - Real app on an invisible desktop: the seven desktop suites and `image-preview-smoke`.
+  - Not seen: a real Mac, a screen reader.
+- 31 December 2026, for preview 81: **Tasks**, a settings page of its own for what was on **Agents** and **Projects**.
+  - `busy-workspace-check` drew it with the four pages it touches in all seven profiles, without findings. In the smallest window the longer list of pages had cut off its last entry. Low windows have a flatter header now, and all eleven entries fit from 720 x 520.
+  - `settings-flow-check` has two more tasks: the switches at the top save alone and leave an unsaved choice below as it is, and the ways to the page from a local model and by search. 36 of 36 in four profiles. `keyboard-press-check` pressed 119 controls of the five pages.
+  - A picture of a running review in the smallest window showed **Stop** broken into two lines, and **Quit Paddock** broke the same way. Buttons in the settings keep their words whole now. `busy-workspace-check` reports a broken word in any button, and its Tasks screen has a running and a failed review. All twelve settings screens in seven profiles: no findings.
+  - The white GitHub logo under **Tools & skills** stood on a light tile and could hardly be seen. All ten tool logos were compared side by side.
+  - **Replay opening** under **Appearance** played out of sight when its sample was scrolled away. It brings the sample into view first now, and the check starts from that position.
+  - axe with every part open in all twelve themes: no violations. The seven desktop suites ran in the real app on an invisible desktop.
   - Not seen: a real Mac, a screen reader.

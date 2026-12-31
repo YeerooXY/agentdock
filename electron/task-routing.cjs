@@ -200,7 +200,7 @@ function suggestAssignment({ size, candidates = [], limits = [], rules = default
     const undiscovered = candidates.filter(c => c.installed !== false && c.signedIn !== false && c.available !== false && !room(c.id).blocked &&
       (role === 'builder' ? builderAllowed(c, rules) : c.roles?.reviewer !== false) &&
       selectModel(c, { size, role, now, excluded: rules.excludedModels }).blocked).map(c => c.label || c.id).slice(0, 5);
-    return `${role === 'builder' ? 'No account fits this task.' : 'No account fits the review.'} ${undiscovered.length ? `Paddock does not know yet which models ${undiscovered.join(', ')} can use. Refresh Usage, or choose an account and model yourself.` : 'Each one is at its limit, excluded or not set up for this size. Choose one yourself, or change Settings → Agents, Delegated tasks.'}`;
+    return `${role === 'builder' ? 'No account fits this task.' : 'No account fits the review.'} ${undiscovered.length ? `Paddock does not know yet which models ${undiscovered.join(', ')} can use. Refresh Usage, or choose an account and model yourself.` : 'Each one is at its limit, excluded or not set up for this size. Choose one yourself, or change Settings → Tasks, Delegated tasks.'}`;
   };
   for (const entry of routingPool(size, candidates, rules, now)) {
     if (entry.blocked) continue;

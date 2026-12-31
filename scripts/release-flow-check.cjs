@@ -240,7 +240,7 @@ async function toolForm(page, calls, state) {
 }
 
 async function taskAccounts(page, calls, state) {
-  await page.locator('.sidebar [data-page=settings]').click(); await page.locator('.settings-navigation [data-page="agent-settings"]').click();
+  await page.locator('.sidebar [data-page=settings]').click(); await page.locator('.settings-navigation [data-page="task-settings"]').click();
   const form = page.locator('#routing-form'), small = form.locator('[data-size=small]'), choices = small.locator('select');
   const add = small.locator('[data-task-account-add]'), saved = await choices.count();
   await add.focus(); await page.keyboard.press('Enter');

@@ -1,6 +1,6 @@
 export const settingsSections = [
   ['general-settings', 'General'], ['appearance', 'Appearance'],
-  ['console-settings', 'Consoles'], ['agent-settings', 'Agents'], ['project-settings', 'Projects'], ['devices', 'Devices'],
+  ['console-settings', 'Consoles'], ['agent-settings', 'Agents'], ['task-settings', 'Tasks'], ['project-settings', 'Projects'], ['devices', 'Devices'],
   ['tools', 'Tools & skills'], ['api-settings', 'Models and keys'],
   ['instructions', 'Instructions'], ['previews', 'Previews'],
 ];

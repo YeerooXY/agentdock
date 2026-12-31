@@ -68,6 +68,7 @@ const SCREENS = {
   'settings-appearance': settings('appearance'),
   'settings-consoles': settings('console-settings'),
   'settings-agents': settings('agent-settings'),
+  'settings-tasks': settings('task-settings'),
   'settings-projects': settings('project-settings'),
   'settings-devices': settings('devices'),
   'settings-tools': settings('tools'),
@@ -93,8 +94,13 @@ const withModelOff = state => {
   Object.assign(state.shared.profiles.find(item => item.id === 'strata'), { url: 'http://127.0.0.1:8080/v1/chat/completions', runtime: 'server', model: 'flash-next-125b-iq2_xs', context: 262144 });
   state.localModel = { readiness: 'offline', context: null, starts: 'can', memory: memoryChoice({ weights: 33, card: 15.9, total: 61.6, free: 35.2 }) };
 };
+// One review runs and one failed.
+const withReviews = state => {
+  const review = { reviewer: { label: 'Codex, Work account' }, why: 'A different vendor from Claude Code, 62% left, resets in 3 hours.', consoleName: 'A long console name that wraps in a small window', startedAt: Date.now() };
+  state.delegations = [{ ...review, id: 'review', state: 'running' }, { ...review, id: 'failed', state: 'failed', error: 'Codex exited with code 1. The reviewer returned no answer.' }];
+};
 const CHANGES = {
-  'chooser-ram': withModelOff, 'settings-ram': withModelOff,
+  'chooser-ram': withModelOff, 'settings-ram': withModelOff, 'settings-tasks': withReviews,
   project: documented(), 'project-part': documented(), 'project-copy': documented(), 'project-again': documented(), 'project-new-document': documented(), 'project-off': documented(), 'project-writing': documented({ ...RUN, update: true }),
   'chat-previews': withPreviews, 'chat-preview': withPreviews, 'chat-preview-ideas': withPreviews,
   'goal-new': withGoal(), 'goal-asks': withGoal('asking'), 'goal-list': withGoal('draft'), 'goal-failed': withGoal('failed'), 'goal-planning': withGoal('planning'), 'goal-bar': withGoal('working'), 'goal-proof': withGoal('checking'), 'goal-yours': withGoal('yours'), 'goal-steps': withSteps, 'goal-notes': withSteps,
@@ -150,7 +156,7 @@ async function openWorkspace(browser, options, url, errors, change, delay = 0) {
   await page.goto(url); await page.locator(`.session-grid .session-card${state.sessions.length ? '[data-console-id]' : ''}`).first().waitFor();
   return { context, page, state, calls };
 }
-// Sideways scroll, controls off screen or cut off, text under 11 px and touch targets under 44 px.
+// Sideways scroll, controls off screen or cut off, words broken inside a button, text under 11 px and touch targets under 44 px.
 const measure = touch => {
   const width = document.documentElement.clientWidth, found = [];
   const name = element => `${element.tagName.toLowerCase()}.${String(element.className?.baseVal ?? element.className).split(' ')[0]} "${(element.getAttribute('aria-label') || element.textContent || '').trim().slice(0, 28)}"`;
@@ -163,6 +169,11 @@ const measure = touch => {
     if (box.right > width + 1 || box.left < -1) found.push(`off screen: ${name(element)}`);
     const target = element.matches('input[type=checkbox],input[type=radio]') ? element.closest('label')?.getBoundingClientRect() || box : box;
     if (touch && (target.height < 43.5 || target.width < 43.5)) found.push(`small target ${Math.round(target.width)}x${Math.round(target.height)}: ${name(element)}`);
+    if (element.tagName === 'BUTTON') for (const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT); texts.nextNode();) for (const { 0: word, index } of texts.currentNode.data.matchAll(/[^\s-]+/g)) {
+      // A long name may wrap anywhere, a short word may not.
+      const range = document.createRange(); range.setStart(texts.currentNode, index); range.setEnd(texts.currentNode, index + word.length);
+      if (word.length < 15 && new Set([...range.getClientRects()].filter(line => line.width > 0).map(line => Math.round(line.top))).size > 1) found.push(`broken word: ${name(element)}`);
+    }
   }
   for (const element of layer.querySelectorAll('*')) {
     if (![...element.childNodes].some(node => node.nodeType === 3 && node.data.trim()) || !visible(element) || element.closest('.xterm,svg')) continue;
@@ -208,7 +219,7 @@ async function main() {
   for (const [key, findings] of Object.entries(report).sort()) console.log(`${key}\n${findings.slice(0, 14).map(line => `  ${line}`).join('\n')}${findings.length > 14 ? `\n  and ${findings.length - 14} more` : ''}`);
   if (!Object.keys(report).length) console.log('No findings.');
   // Page errors, unreachable screens and sideways scrolling fail; sizes are listed for a person to judge.
-  if (Object.values(report).flat().some(line => /^(page error|not reached|page scrolls|off screen|cut off|narrow name)/.test(line))) process.exitCode = 1;
+  if (Object.values(report).flat().some(line => /^(page error|not reached|page scrolls|off screen|cut off|narrow name|broken word)/.test(line))) process.exitCode = 1;
 }
 
 if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });

@@ -32,16 +32,6 @@
   #content:is([data-view=usage],[data-view=agent-settings]) .account-profile-row{align-items:flex-start;flex-direction:column}
   #content:is([data-view=usage],[data-view=agent-settings]) .account-profile-row>span{justify-content:flex-start}
 }
-#content:is([data-view=usage],[data-view=agent-settings]) .delegation-settings{margin-top:18px}
-#content:is([data-view=usage],[data-view=agent-settings]) .delegation-settings .check-row{color:var(--usage-soft)}
-#content:is([data-view=usage],[data-view=agent-settings]) .delegation-reviewers{display:flex;flex-wrap:wrap;gap:6px 22px;margin:8px 0 4px;padding:0;border:0}
-#content:is([data-view=usage],[data-view=agent-settings]) .delegation-reviewers legend{color:var(--usage-muted);font-size:13px;margin-bottom:2px}
-#content:is([data-view=usage],[data-view=agent-settings]) .delegation-reviewers:disabled{opacity:.55}
-#content:is([data-view=usage],[data-view=agent-settings]) .delegation-settings .field-hint{font-size:13px;color:var(--usage-muted);max-width:760px;line-height:1.6}
-#content:is([data-view=usage],[data-view=agent-settings]) .delegation-list{margin-top:14px;border-top:1px solid #262a3a}
-#content:is([data-view=usage],[data-view=agent-settings]) .delegation-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid #262a3a;font-size:14px;color:var(--usage-soft)}
-#content:is([data-view=usage],[data-view=agent-settings]) .delegation-row>span{min-width:0;overflow-wrap:anywhere}
-#content:is([data-view=usage],[data-view=agent-settings]) .delegation-row small{display:block;margin-top:4px;color:var(--usage-muted);font-size:13px}
 /* Subscriptions: only set-up accounts are listed; others are added from this panel. */
 #content:is([data-view=usage],[data-view=agent-settings]) .account-switch-settings>.section-label{flex-wrap:wrap}
 #content:is([data-view=usage],[data-view=agent-settings]) .usage-add{border:1px solid var(--line);border-radius:8px;padding:14px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
@@ -58,7 +48,6 @@
 #content:is([data-view=usage],[data-view=agent-settings]) .account-profile-form label{margin:0}
 #content:is([data-view=usage],[data-view=agent-settings]) .account-profile-row{flex-wrap:wrap}
 #content:is([data-view=usage],[data-view=agent-settings]) .account-profile-row>div>span{overflow-wrap:anywhere}
-#content:is([data-view=usage],[data-view=agent-settings]) .delegation-settings{margin-top:16px;padding:24px 0}
 #content:is([data-view=usage],[data-view=agent-settings]) .message-usage{margin-top:16px}
 @media(max-width:700px){#content:is([data-view=usage],[data-view=agent-settings]) .account-profile-form{grid-template-columns:minmax(0,1fr)}}
 /* Usage: one card per account. Name column, a divider, then one line per

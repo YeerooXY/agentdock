@@ -1,15 +1,15 @@
-/* Settings > Agents, Delegated tasks. */
+/* Settings > Tasks: delegated tasks and reviews between agents. */
 #routing-form { display: grid; gap: 14px; margin-top: 14px; }
 #routing-form > * { min-width: 0; }
 #routing-form :is(fieldset, h3, p) { margin: 0; }
 #routing-form fieldset { padding: 0; border: 0; }
-#routing-form legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: #c9cee0; }
+:is(#routing-form, .delegation-reviewers) legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: #c9cee0; }
 #routing-form > button { justify-self: start; }
-.routing-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 16px; }
-.routing-pair label { display: grid; gap: 6px; margin: 0; min-width: 0; }
+:is(.routing-pair, .routing-steps) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+:is(.routing-pair, .routing-steps) label { display: grid; gap: 6px; margin: 0; min-width: 0; }
+.routing-steps { row-gap: 8px; }
+.routing-steps p { grid-column: 1 / -1; }
 #routing-form select { width: 100%; min-width: 0; margin: 0; }
-.routing-steps { display: grid; gap: 8px; }
-.routing-steps label { display: grid; gap: 6px; margin: 0; max-width: 460px; }
 .routing-size { display: grid; gap: 8px; }
 .routing-size > button { justify-self: start; }
 .routing-row { display: flex; align-items: center; gap: 8px; }
@@ -21,3 +21,9 @@
 #routing-form .routing-models { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 0 16px; margin-top: 10px; }
 .routing-models label { display: flex; align-items: center; gap: 10px; min-height: 32px; margin: 0; font-size: 13px; overflow-wrap: anywhere; }
 #routing-form .routing-models input { flex: none; width: 16px; height: 16px; margin: 0; }
+/* Reviewers stand side by side. Below them are the reviews that run or ran. */
+.delegation-reviewers { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 8px 0 4px; padding: 0; border: 0; }
+.delegation-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.delegation-row > span { min-width: 0; overflow-wrap: anywhere; }
+.delegation-row small { display: block; margin-top: 4px; font-size: 13px; color: #9aa3bd; }
+@media (max-width: 900px) { :is(.routing-pair, .routing-steps) { grid-template-columns: minmax(0, 1fr); } }

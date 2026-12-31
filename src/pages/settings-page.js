@@ -11,7 +11,7 @@ import { setBusy } from '../ui/busy.js';
 import { gridSize } from '../console/panels.js';
 
 // Panels created after this controller are read through getters: remoteHosts, phone, updates.
-export function settingsPage({ getState, getPage, call, toast, providerName, consoleProviders, appearance, wallpaper, accounts, tools, panels, submitForm, renderPage }) {
+export function settingsPage({ getState, getPage, call, toast, providerName, consoleProviders, appearance, wallpaper, accounts, delegated, tools, panels, submitForm, renderPage }) {
   const $ = selector => document.querySelector(selector);
   let focusGridCell = null, focusAgentId = null;
   // The background has its own file, so that the app starts with less. It is read once the app has nothing to do.
@@ -82,7 +82,11 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
   }
   function projectSettings() {
     const settings = getState().settings;
-    return pageHeading('', 'Projects', '') + `<section class="surface" id="project-settings"><label class="toggle-row"><span><strong>Tasks per project</strong><small>Tasks and reviews that run at once. On one branch they take turns.</small></span><select data-setting="maxParallelTasks">${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}" ${(settings.maxParallelTasks || 5) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>${toggle('suggestProjects', 'Suggest project setup', settings.suggestProjects !== false, 'Ask when a chat has no project.')}<label class="toggle-row"><span><strong>Project documentation</strong><small>An agent writes it when you ask on the project’s page. Automatic also updates the notes your agents share, with a local, free or included model.</small></span><select data-setting="knowledgeMode">${[['off', 'Off'], ['read', 'When I ask'], ['automatic', 'Automatic']].map(([value, label]) => `<option value="${value}" ${(settings.knowledgeMode || 'off') === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>${toggle('autoResolveTasks', 'Accept checked tasks automatically', settings.autoResolveTasks !== false, 'When the checks pass and any review approves. Work in a separate worktree still waits for you.')}</section>`;
+    return pageHeading('', 'Projects', '') + `<section class="surface" id="project-settings">${toggle('suggestProjects', 'Suggest project setup', settings.suggestProjects !== false, 'Ask when a chat has no project.')}<label class="toggle-row"><span><strong>Project documentation</strong><small>An agent writes it when you ask on the project’s page. Automatic also updates the notes your agents share, with a local, free or included model.</small></span><select data-setting="knowledgeMode">${[['off', 'Off'], ['read', 'When I ask'], ['automatic', 'Automatic']].map(([value, label]) => `<option value="${value}" ${(settings.knowledgeMode || 'off') === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label></section>`;
+  }
+  function taskSettings() {
+    const settings = getState().settings;
+    return pageHeading('', 'Tasks', '') + `<section class="surface"><label class="toggle-row"><span><strong>Tasks per project</strong><small>Tasks and reviews that run at once. On one branch they take turns.</small></span><select data-setting="maxParallelTasks">${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}" ${(settings.maxParallelTasks || 5) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>${toggle('autoApproveSmallPlans', 'Start small plans without approval', settings.autoApproveSmallPlans, 'One or two small tasks. Every other plan waits for you.')}${toggle('autoResolveTasks', 'Accept checked tasks automatically', settings.autoResolveTasks !== false, 'When the checks pass and any review approves. Work in a separate worktree still waits for you.')}</section>` + delegated.render();
   }
   function appearanceSettings() {
     const state = getState();
@@ -132,6 +136,7 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
     if (page === 'appearance') content = appearanceSettings();
     else if (page === 'console-settings') content = launchDefaults() + consoleOptions() + gridSettings();
     else if (page === 'agent-settings') content = installedAgents() + accounts.render();
+    else if (page === 'task-settings') content = taskSettings();
     else if (page === 'project-settings') content = projectSettings();
     else if (page === 'devices') content = (panels.remoteHosts()?.html() || '') + (panels.phone()?.renderSettings() || '');
     else if (page === 'api-settings') content = tools.renderApis();
@@ -282,7 +287,8 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
       return true;
     }
     if (!button.matches('[data-settings-replay]')) return false;
-    openConsoleEffect($('.settings-content .console-theme-preview'));
+    const sample = $('.settings-content .console-theme-preview'); sample.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    openConsoleEffect(sample);
     return true;
   }
   const submits = {

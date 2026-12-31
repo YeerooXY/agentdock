@@ -167,7 +167,7 @@ class MessageDispatcher {
     const style = planStyle(loop);
     let step = this.dispatcher(args.accountId, images.length > 0, [], style.steps);
     if (!step) throw Error(images.length ? 'Only Codex can plan a message with pictures, and no Codex account is free. Send it without the pictures, or look at Usage.' :
-      'No account is free to plan this. Look at Usage, or choose who writes the plans in Settings → Agents.');
+      'No account is free to plan this. Look at Usage, or choose who writes the plans in Settings → Tasks.');
     const job = { id: randomUUID(), kind: 'owner-message', title: args.text.replace(/\s+/g, ' ').trim().slice(0, 100), criteria: redactText(args.text), repo: args.repo, workFolder: args.repo,
       projectId: args.projectId || null, images: [...new Set(images)], workflow: 'current', state: 'planning', startedAt: loop.now(), rounds: [{ number: 1, startedAt: loop.now(), implement: step }], log: [], unresolved: [], maxRounds: 1, checks: args.checks?.trim() || await this.knownChecks(args.repo), timeLimitMinutes: style.steps ? 10 : 5,
       implementer: step, reviewer: null, executionMode, parallelLimit: 6, why: { implementer: 'Dispatcher', reviewer: 'Item routing' }, dispatchTasks: [], automaticResolution: false };

@@ -147,7 +147,7 @@ function jobFixture() {
       }
       assert.equal(await page.evaluate(() => document.activeElement === document.body), false);
       await page.locator('#message-plan-form button[type=submit]').evaluate(node => { if (node.disabled) throw Error('Composer remains disabled after creating a plan'); });
-      await openPage(page, 'agent-settings');
+      await openPage(page, 'task-settings');
       await page.locator('[name=dispatcher]').waitFor(); assert.equal(await page.locator('[name=dispatcher]').inputValue(), '');
       await page.locator('[name=dispatcher]').focus(); await page.keyboard.press('Tab'); await page.keyboard.press('Shift+Tab');
       assert.equal(await page.locator('[name=dispatcher]').evaluate(node => node === document.activeElement), true);
