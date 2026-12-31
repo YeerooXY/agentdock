@@ -72,7 +72,7 @@ export function consoleAppearance({ call, getState }) {
     },
     preview(style) {
       const id = frameStyles.some(([value]) => value === style) ? style : 'classic';
-      return `<div class="console-theme-preview" data-frame="${id}">${skin}<header>${consoleTheme(id).label}</header><pre><span class="preview-prompt">&gt;</span> Open console<span class="preview-cursor" aria-hidden="true"></span></pre></div><div class="theme-preview-caption"><button class="secondary" type="button" data-settings-replay>Replay opening</button></div>`;
+      return `<div class="console-theme-preview" data-frame="${id}">${skin}<header>${consoleTheme(id).label}</header><pre><span class="preview-prompt">&gt;</span> Open console<span class="preview-cursor" aria-hidden="true"></span></pre></div>${getState().settings.launchEffect === false || matchMedia('(prefers-reduced-motion: reduce)').matches ? '' : '<div class="theme-preview-caption"><button class="secondary" type="button" data-settings-replay>Replay opening</button></div>'}`;
     }
   };
 }

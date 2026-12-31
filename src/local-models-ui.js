@@ -92,8 +92,7 @@ export function localModels({ getState, call, toast, escape: e, icon, getPage, r
   function render() {
     const profile = localProfile(getState());
     return `<section class="surface local-ai" id="local-models"><div class="section-label"><h2>Local models</h2><button type="button" class="secondary" data-local-find${searching ? ' aria-disabled="true"' : ''}>${icon('refresh')}<span>${searching ? 'Looking…' : 'Look again'}</span></button></div>
-      <p class="field-hint">Free to use, and your code stays on this PC. Choose Local model in a new console, or let it take tasks.</p>
-      ${profile ? current(profile) : ''}${serverList(profile)}
+      ${profile ? current(profile) : found?.servers.some(server => server.models.length) ? '<p class="field-hint">Press Use beside a model. Then choose Local model in a new console.</p>' : ''}${serverList(profile)}
       <form class="local-address" data-local-address><label>Server at another address<input name="address" value="${e(address)}" placeholder="http://127.0.0.1:8081" autocomplete="off" spellcheck="false"></label><button type="submit" class="secondary">Look there</button><p class="form-error" role="alert"></p></form></section>`;
   }
   // Repaints this section alone. A typed address stays, and a control that goes

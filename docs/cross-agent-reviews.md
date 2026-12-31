@@ -22,7 +22,7 @@ An agent can ask another of your subscriptions to review its changes. It is off 
 ## Limits
 
 - One review per console at a time, two in total, 20 an hour, 10 minutes each.
-- Reviews can be stopped from the Usage page.
+- Reviews can be stopped in **Settings → Agents**.
 - The changed code is sent to the reviewer's vendor.
 - Paddock never reads, copies or forwards sign-in tokens. Each vendor's terms still apply to your own use.
 

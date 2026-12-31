@@ -59,9 +59,11 @@ async function stop() { await call('quit'); await app.close(); app = null; }
   await assert.rejects(tool('dock/generate_preview', { reviewId: review.id, requestId: 'smoke-review-preview' }), /Paid generation is disabled during tests/);
   assert.equal((await call('state')).workbench.concepts.length, 0);
   await openPage(page, 'previews'); await page.locator('#image-generation-form').waitFor();
-  assert.equal(await page.locator('[data-image-auth=connect]').isVisible(), true);
   assert.equal(await page.locator('#image-generation-form [name=provider]').inputValue(), 'gemini');
-  checks.push('agent-only website review; screenshot evidence; selected provider retained; paid generation blocked; Meshy sign-in available in Previews');
+  assert.equal(await page.locator('[data-image-auth=connect]').isVisible(), false);
+  await page.locator('#image-generation-form [name=provider]').selectOption('meshy');
+  assert.equal(await page.locator('[data-image-auth=connect]').isVisible(), true);
+  checks.push('agent-only website review; screenshot evidence; selected provider retained; paid generation blocked; Meshy sign-in in Previews for Meshy only');
   const fixture = await call('state'); fixture.fixtureReview = await tool('dock/review_details', { id: review.id }); fixture.fixtureImages = {};
   for (const item of fixture.workbench.results.filter(x => x.image)) fixture.fixtureImages[item.id] = await call('workbench.images.preview', item.id);
   // Avoid keeping the shell buffer containing the isolated bridge grant in visual fixtures.

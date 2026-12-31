@@ -47,14 +47,14 @@ export function delegatedTasks({ getState, call, toast, providerName, renderPage
     if (!form()) edited = {};
     const accounts = [...localAccount(state), ...(state.accounts || [])], excluded = new Set(rules.excludedModels || []);
     const models = excludedModelCandidates(state.accounts).sort((a, b) => a.localeCompare(b)), paid = payments(state);
-    return `<section class="surface delegation-settings"><h2>Delegated tasks</h2><p>When an agent hands on a task, Paddock gives it to a connected account that fits its size and has the most left.</p><form id="routing-form">
+    return `<section class="surface delegation-settings"><h2>Delegated tasks</h2><p>A task goes to a connected account that fits its size and has the most left.</p><form id="routing-form">
       <div class="routing-pair"><label>Plans are written by<select name="dispatcher">${modelOptions(state.accounts, joined(state.settings.dispatcher), 'The console’s account')}</select></label><label>Work is reviewed by<select name="reviewer">${modelOptions(accounts, joined(rules.defaultReviewer), 'Any fitting account')}</select></label></div>
-      <div class="routing-steps"><label>Write plans in small steps<select name="planSteps" aria-describedby="plan-steps-hint">${options(STEPS, state.settings.planSteps || 'auto')}</select></label><p id="plan-steps-hint" class="field-hint">Each small task then names its files and what to change in them, so a small model can do it. The planner reads the code first, which takes longer and uses more of its account.</p></div>
-      <div>${toggle('autoApproveSmallPlans', state.settings.autoApproveSmallPlans, 'Start small plans without approval', 'One or two small tasks that run in order. Every other plan waits for you.')}
+      <div class="routing-steps"><label>Write plans in small steps<select name="planSteps" aria-describedby="plan-steps-hint">${options(STEPS, state.settings.planSteps || 'auto')}</select></label><p id="plan-steps-hint" class="field-hint">A small model can then do the work. Planning takes longer and uses more of the planner’s account.</p></div>
+      <div>${toggle('autoApproveSmallPlans', state.settings.autoApproveSmallPlans, 'Start small plans without approval', 'One or two small tasks. Every other plan waits for you.')}
       ${toggle('preferFree', rules.preferFree !== false, 'Use free allowances first for small tasks')}
       ${toggle('claudeReviewsOnly', rules.claudeReviewsOnly, 'Use Claude Code only for reviews')}
-      ${toggle('discoverAccounts', rules.discoverAccounts, 'Use every connected account', 'When this is off, only the accounts you list below get tasks.')}</div>
-      <div><h3>Fixed accounts and models</h3><p class="field-hint">An account in these lists uses the model you choose. For any other account Paddock picks a model that fits the task.</p></div>
+      ${toggle('discoverAccounts', rules.discoverAccounts, 'Use every connected account', 'When off, only the accounts listed below get tasks.')}</div>
+      <div><h3>Fixed accounts and models</h3><p class="field-hint">For any other account Paddock picks a model that fits the task.</p></div>
       ${SIZES.map(size => sizeList(size, accounts)).join('')}
       ${paid ? `<div class="routing-payments"><h3>How each account is paid</h3><p class="field-hint">An account that is paid per use gets a task only when you choose it. A free one gets small tasks.</p>${paid}</div>` : ''}
       ${models.length ? `<fieldset class="routing-models"><legend>Models that get no tasks</legend>${models.map(id => `<label><input type="checkbox" name="excludedModel" value="${escape(id)}" ${excluded.has(id) ? 'checked' : ''}><span>${escape(id)}</span></label>`).join('')}</fieldset>` : ''}

@@ -3,12 +3,14 @@
 import { escapeHtml as escape } from '../html-escape.js';
 import { suitedLook } from '../../electron/own-picture.mjs';
 import { canvasOf, develop, jpegOf, openPicture } from '../own-picture.js';
-import { starLevels } from '../console-themes.js';
+import { consoleTheme, starLevels } from '../console-themes.js';
 import { starLevel } from '../ui/theme-sync.js';
 import { busyMarkup } from '../ui/busy.js';
 import { icon } from '../ui/icons.js';
 
 const sliders = [['light', 'Brightness', 10, 150], ['contrast', 'Contrast', 50, 150], ['color', 'Color', 0, 200], ['blur', 'Blur', 0, 100]];
+// What the sky of a theme has instead of stars.
+const SKIES = { snow: 'Snow', embers: 'Embers', data: 'Falling data', candle: 'Gold dust' };
 const steps = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] };
 const percent = value => `${Math.round(value * 100)}%`;
 /** Where the thumb stands, from 0 to 1. The filled part of the track ends there. */
@@ -67,8 +69,7 @@ export function backgroundSettings({ getState, call, toast, wallpaper, renderPag
     return `<section class="surface background-settings"><h2>Background</h2>
     <div class="background-choice"><fieldset class="chooser-segments"><legend class="sr-only">Background</legend>${choice('theme', 'Theme')}${choice('own', 'My picture')}${choice('none', 'None')}</fieldset>${background === 'own' && usable() ? tools() : ''}</div>
     ${background === 'own' ? editor() : ''}
-    <label class="star-scale">Stars <output id="star-level-name">${starLevels[stars]}</output><input type="range" min="0" max="4" step="1" value="${stars}" style="${place(stars, 0, 4)}" data-setting="starDensity" aria-valuetext="${starLevels[stars]}"></label>
-    <p class="field-hint">More stars are brighter. Arctic shows snow, Inferno embers, Cyber falling data and Christmas gold dust. Console apps can cover them with their own backgrounds.</p>
+    <label class="star-scale">${settings.festiveEffects ? 'Snow' : SKIES[consoleTheme(settings.trimStyle).sky] || 'Stars'} <output id="star-level-name">${starLevels[stars]}</output><input type="range" min="0" max="4" step="1" value="${stars}" style="${place(stars, 0, 4)}" data-setting="starDensity" aria-valuetext="${starLevels[stars]}"></label>
     ${toggle('festiveEffects', 'Christmas effects', 'Snow and fairy lights on every theme.', settings.festiveEffects)}
     ${toggle('ambientMotion', 'Ambient motion', 'Drifting stars, shooting stars and lighting effects.', settings.ambientMotion !== false)}
   </section>`;

@@ -37,8 +37,9 @@ async function eventually(check, message='Timed out') {const end=Date.now()+4500
     assert.equal(await card.locator('[data-skill-install]').textContent(), 'Download and install');
     assert.equal(await card.locator('[data-skill-details="setup"]').count(), 1);
   }
-  // Settings pages show details expanded.
   const folders = page.locator('[data-skill-pack="pstack"] [data-skill-details="folders"] .skill-targets');
+  assert.equal(await folders.isVisible(), false);
+  await page.locator('[data-skill-pack="pstack"] [data-skill-details="folders"] summary').click();
   assert.equal(await folders.isVisible(), true);
   const refresh = page.locator('[data-skill-refresh]');
   await refresh.focus(); await page.keyboard.press('Enter');

@@ -6,14 +6,16 @@ export function imageGenerationUI({ call, getState, escape: e, toast }) {
   function render() {
     const config = getState().shared.imageGeneration || { provider: 'agent', previewFirst: true };
     const keys = getState().vault.entries || [];
-    return `<section class="surface image-generation-settings"><form id="image-generation-form"><h2>Screen previews</h2><label class="toggle-row"><span><strong>Preview vague design requests</strong><small>Try a visual idea first when you ask to “improve this screen”.</small></span><input name="previewFirst" type="checkbox" ${config.previewFirst !== false ? 'checked' : ''}></label>
+    return `<section class="surface image-generation-settings"><form id="image-generation-form"><label class="toggle-row"><span><strong>Show a design idea first</strong><small>For open requests such as “improve this screen”.</small></span><input name="previewFirst" type="checkbox" ${config.previewFirst !== false ? 'checked' : ''}></label>
       <label>Image generator<select name="provider">${providers.map(([id, name]) => `<option value="${id}" ${config.provider === id ? 'selected' : ''}>${name}</option>`).join('')}</select></label>
       <div data-image-api><div class="form-pair"><label>Image model<input name="model" maxlength="150" value="${e(config.model)}" placeholder="Image model name"></label><label>Saved API key<select name="keyId"><option value="">No key</option>${keys.map(k => `<option value="${e(k.id)}" ${k.id === config.keyId ? 'selected' : ''}>${e(k.label)}</option>`).join('')}${config.keyId && !keys.some(x => x.id === config.keyId) ? `<option value="${e(config.keyId)}" selected>Missing key: ${e(config.keyId)}</option>` : ''}</select></label></div><label>Or paste a new key<input type="password" name="newKey" autocomplete="off" spellcheck="false" placeholder="Saved for this image generator"></label><label data-image-endpoint>Image edit endpoint<input name="url" type="url" value="${e(config.url)}" placeholder="https://example.com/v1/images/edits"></label></div>
-      <p class="field-hint" data-image-hint></p><p class="form-error" role="alert"></p><button class="primary" type="submit">Save preview settings</button></form><details class="image-auth"><summary>Meshy CLI sign-in</summary><div data-image-connection aria-live="polite">${connection()}</div></details></section>`;
+      <p class="field-hint" data-image-hint></p><p class="form-error" role="alert"></p><button class="primary" type="submit">Save preview settings</button></form><div class="image-auth"><h3>Meshy CLI sign-in</h3><div data-image-connection aria-live="polite">${connection()}</div></div></section>`;
   }
   function fields(reset = false) {
     const form = document.querySelector('#image-generation-form'); if (!form) return;
     const provider = form.elements.provider.value, api = ['openai', 'gemini', 'compatible'].includes(provider);
+    // Only these two use Meshy.
+    document.querySelector('.image-auth').hidden = api;
     form.querySelector('[data-image-api]').hidden = !api;
     for (const field of form.querySelectorAll('[data-image-api] input, [data-image-api] select')) field.disabled = !api;
     form.elements.model.required = api;
@@ -23,7 +25,7 @@ export function imageGenerationUI({ call, getState, escape: e, toast }) {
       const saved = getState().shared.imageGeneration, preset = saved?.provider === provider ? saved : presets[provider] || {};
       form.elements.model.value = preset.model || ''; form.elements.keyId.value = [...form.elements.keyId.options].some(x => x.value === preset.keyId) ? preset.keyId : ''; form.elements.url.value = preset.url || '';
     }
-    form.querySelector('[data-image-hint]').textContent = provider === 'agent' ? 'Uses the current agent’s image tool. Meshy is the fallback if it is unavailable or fails.' : provider === 'meshy' ? 'Uses Meshy CLI sign-in below. Generating sends your screenshot and prompt to Meshy and spends credits.' : provider === 'compatible' ? 'Use an OpenAI Images JSON edit endpoint that returns base64 images. Sends the screenshot and prompt to this endpoint. Your provider may charge for generation.' : 'Generating sends the screenshot and prompt to this provider and uses your API billing. Saving these settings sends no image request.';
+    form.querySelector('[data-image-hint]').textContent = provider === 'agent' ? 'Meshy takes over when the agent has no image tool or it fails.' : provider === 'meshy' ? 'Your screenshot and prompt go to Meshy and spend credits.' : provider === 'compatible' ? 'Needs an endpoint for OpenAI image edits that returns base64 images. Your screenshot and prompt go there, and the provider may charge for them.' : 'Your screenshot and prompt go to this provider, which bills your API key.';
   }
   function connection() {
     const auth = getState().workbench?.meshyAuth || { state: 'unchecked' };

@@ -235,7 +235,7 @@ async function toolForm(page, calls, state) {
   await page.locator('[data-edit-tool="house-rules"]').click(); await open('devices'); await open('tools');
   assert.equal(await title.textContent(), 'Connect another tool', 'coming back starts with an empty form'); assert.equal(await field('id').getAttribute('readonly'), null);
   await open('api-settings');
-  const api = page.locator('#profile-form'); for (const [name, value] of [['id', 'demo'], ['name', 'Demo'], ['url', 'https://example.com/v1'], ['newKey', 'secret-key']]) await api.locator(`[name=${name}]`).fill(value);
+  const api = page.locator('#profile-form'); await page.locator('#profile-editor > summary').click(); for (const [name, value] of [['id', 'demo'], ['name', 'Demo'], ['url', 'https://example.com/v1'], ['newKey', 'secret-key']]) await api.locator(`[name=${name}]`).fill(value);
   await api.locator('[type=submit]').click(); await page.waitForFunction(() => !document.querySelector('#profile-form [name=newKey]').value, null, { timeout: 3000 });
 }
 

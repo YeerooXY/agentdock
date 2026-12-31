@@ -1,6 +1,6 @@
 /* One style for every Settings category. Loaded last; scoped to the Settings overlay.
    Sections: a sentence-case title over rows divided by lines. Rows: label and hint on the left,
-   control on the right. Nothing is collapsed (settings-ui.js flattens <details>). */
+   control on the right. Long texts and forms that are rarely needed are closed. */
 .settings-overlay .settings-content {
   --set-gap: 14px; --set-row: 14px; --set-title: 15px; --set-label: 13px; --set-hint: 11.5px;
 }
@@ -38,13 +38,14 @@
 .settings-overlay .settings-content label.check-row.toggle-row { flex-direction: row-reverse; justify-content: space-between; cursor: pointer; }
 .settings-overlay .settings-content label.check-row.toggle-row input[type=checkbox] { margin: 0; }
 
-/* former collapsible blocks: an always-open block with a plain title */
-.settings-overlay .settings-content [data-flat-section] { margin: 12px 0 4px; padding: 0; border: 0; background: none; }
-.settings-overlay .settings-content [data-flat-section] > .flat-title { margin: 0 0 6px; font-size: var(--set-label); font-weight: 600; color: #c9cee0; cursor: default; list-style: none; }
-.settings-overlay .settings-content [data-flat-section] > .flat-title::marker,
-.settings-overlay .settings-content [data-flat-section] > .flat-title::-webkit-details-marker { display: none; content: ''; }
-.settings-overlay .settings-content [data-flat-section].surface { padding: 24px 0; }
-.settings-overlay .settings-content [data-flat-section].surface > .flat-title { font-size: var(--set-title); font-weight: 650; color: var(--text, #eef0fa); }
+/* closed parts: the title opens them */
+.settings-overlay .settings-content details:not(.surface) { margin: 4px 0; }
+.settings-overlay .settings-content details > summary { width: fit-content; min-height: 44px; padding: 11px 0; line-height: 22px; font-weight: 600; color: #c9cee0; cursor: pointer; user-select: none; }
+.settings-overlay .settings-content details > summary:hover { color: var(--text, #eef0fa); }
+.settings-overlay .settings-content details.surface { padding: 12px 0; }
+.settings-overlay .settings-content details.surface[open] { padding-bottom: 24px; }
+.settings-overlay .settings-content .creative-tools > .field-hint { margin-bottom: 14px; }
+.settings-overlay .settings-content details.surface > summary { font-size: var(--set-title) !important; font-weight: 650; color: var(--text, #eef0fa); }
 
 /* tool panels (concept 5b): full-width bordered panels with 3 zones (identity / config / actions) */
 .settings-overlay .settings-content :is(.integration-grid, .connection-list) {
@@ -78,7 +79,7 @@
 .settings-overlay .settings-content .zone-identity-text .tool-description {
   margin: 0; font-size: var(--set-hint) !important; line-height: 1.45; color: #b5bdd4;
 }
-.settings-overlay .settings-content .zone-identity-text :is(.field-hint, .tool-meta) {
+.settings-overlay .settings-content .zone-identity-text .field-hint {
   margin: 0; font-size: 11.5px !important; line-height: 1.45; color: #8c96b2;
 }
 .settings-overlay .settings-content .zone-config { min-width: 0; display: grid; gap: 10px; align-items: center; }
@@ -101,11 +102,15 @@
 .settings-overlay .settings-content .zone-actions {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin: 0 !important; min-height: 40px;
 }
+/* no status, no pill; the element stays so that a new one is announced */
+.settings-overlay .settings-content .tool-status-pill:empty { padding: 0; border: 0; }
 /* fields have a label above them, so the buttons start one label lower and stand beside the first field */
 .settings-overlay .settings-content .tool-panel:has(.zone-config > *) { align-items: start; }
 .settings-overlay .settings-content .tool-panel:has(.zone-config > *) .zone-actions { padding-top: 22px; }
-.settings-overlay .settings-content .tool-brand-notices { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--line); }
-.settings-overlay .settings-content .tool-brand-notices summary { padding: 4px 0; cursor: pointer; font-size: 12px !important; color: #8c96b2; user-select: none; }
+.settings-overlay .settings-content .settings-section-heading { margin: 24px 0 0; }
+.settings-overlay .settings-content .settings-section-heading + .surface { padding-top: 12px; }
+.settings-overlay .settings-content .tool-brand-notices { margin-top: 12px; }
+.settings-overlay .settings-content .tool-brand-notices > summary { font-weight: 400; color: #8c96b2; }
 .settings-overlay .settings-content .tool-brand-notices p { margin: 8px 0 0; font-size: 11.5px !important; line-height: 1.5; color: #8c96b2; max-width: 80ch; }
 
 @media (max-width: 960px) {
@@ -140,10 +145,9 @@
 .settings-overlay .settings-content .device-row p { margin: 4px 0 0; color: #9aa3bd; max-width: 72ch; }
 .settings-overlay .settings-content .device-row .button-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
 .settings-overlay .settings-content :is(.device-list:not(:empty), .saved-keys) { margin-top: 12px; border-top: 1px solid var(--line); }
-.settings-overlay .settings-content .model-connections { padding-top: 24px; }
+.settings-overlay .settings-content :is(.device-list:last-child .device-row, .saved-keys .saved-key):last-child { border-bottom: 0; }
 
-/* long read-only text that used to sit behind an arrow: shown, in a short scrolling box */
-.settings-overlay .settings-content [data-flat-section] pre { max-height: 220px; overflow: auto; margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: rgba(0, 0, 0, .25); font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; }
+.settings-overlay .settings-content details pre { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: rgba(0, 0, 0, .25); font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; }
 
 .settings-overlay .settings-content .zone-identity-text details { margin-top: 4px; font-size: 11.5px; color: #8c96b2; }
 .settings-overlay .settings-content .zone-identity-text details summary { cursor: pointer; font-weight: 550; color: #b5bdd4; user-select: none; }
@@ -184,13 +188,6 @@
 }
 .settings-overlay .settings-content .matrix-cell.cursor,
 .settings-overlay .settings-content .matrix-cell:focus-visible { position: relative; z-index: 1 }
-.settings-overlay .settings-content .matrix-footer {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  padding: 10px 14px; border-radius: 8px; background: #0c0f1a; border: 1px solid #1d2233;
-}
-.settings-overlay .settings-content .matrix-status { font-size: 12.5px; color: #b7c0d8; }
-.settings-overlay .settings-content .matrix-status strong { color: #f1f4fc; font-weight: 600; }
-
 /* Installed agents two-column directory (concept-4-b) */
 .settings-overlay .settings-content .installed-agents-surface { display: flex; flex-direction: column; gap: 16px; }
 .settings-overlay .settings-content .installed-agents-surface > .section-label { margin-bottom: 0; padding-bottom: 12px; border-bottom: 1px solid var(--line); }

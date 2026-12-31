@@ -23,17 +23,23 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
   // Safari's engine, which the checks for the Mac use, has no requestIdleCallback.
   (window.requestIdleCallback || setTimeout)(loadBackground);
 
+  /** A switch that saves itself. */
+  const toggle = (key, title, on, detail = '', blocked = false) => `<label class="toggle-row"><span><strong>${title}</strong>${detail ? `<small>${detail}</small>` : ''}</span><input type="checkbox" data-setting="${key}" ${on ? 'checked' : ''}${blocked ? ' disabled' : ''}></label>`;
   function backgroundWaits() {
     loadBackground();
     return '<section class="surface background-settings"><h2>Background</h2><span class="spinner" role="status" aria-label="Loading"></span></section>';
   }
   function launchDefaults() {
     const state = getState(), defaults = state.settings.consoleDefaults;
-    return `<form id="console-defaults-form" class="surface"><h2>Console defaults</h2><p class="field-hint">Used when you click +. Right-click + to choose something else.</p><div class="form-pair"><label>Agent or shell<select name="provider">${consoleProviders().map(provider => `<option value="${provider}" ${defaults.provider === provider ? 'selected' : ''}>${providerName(provider)}</option>`).join('')}</select></label><label id="default-permissions">Permissions<select name="permissions" data-setting="agentPermissions"><option value="unrestricted" ${state.settings.agentPermissions === 'unrestricted' ? 'selected' : ''}>Unrestricted</option><option value="default" ${state.settings.agentPermissions !== 'unrestricted' ? 'selected' : ''}>Agent defaults</option></select></label></div><label>Startup folder<div class="folder-input"><input name="cwd" required value="${escape(defaults.cwd)}"><button type="button" data-action="pick-folder" aria-label="Choose startup folder">${icon('folder')}</button></div></label><label>Name <span class="optional">optional</span><input name="name" maxlength="64" value="${escape(defaults.name)}" placeholder="Uses the folder name"></label><label id="default-command">Custom command<textarea name="command" rows="3" maxlength="4000" spellcheck="false" placeholder="The command to run">${escape(defaults.command)}</textarea></label><p id="default-provider-hint" class="field-hint"></p><p class="form-error" role="alert"></p><button type="submit" class="primary">Save defaults</button></form>`;
+    return `<form id="console-defaults-form" class="surface"><h2>Console defaults</h2><p class="field-hint">Used when you click +. Right-click + to choose something else.</p><div class="form-pair"><label>Agent or shell<select name="provider">${consoleProviders().map(provider => `<option value="${provider}" ${defaults.provider === provider ? 'selected' : ''}>${providerName(provider)}</option>`).join('')}</select></label><label id="default-permissions">Permissions<select name="permissions"><option value="unrestricted" ${state.settings.agentPermissions === 'unrestricted' ? 'selected' : ''}>Unrestricted</option><option value="default" ${state.settings.agentPermissions !== 'unrestricted' ? 'selected' : ''}>Agent defaults</option></select></label></div><label>Startup folder<div class="folder-input"><input name="cwd" required value="${escape(defaults.cwd)}"><button type="button" data-action="pick-folder" aria-label="Choose startup folder">${icon('folder')}</button></div></label><label>Name <span class="optional">optional</span><input name="name" maxlength="64" value="${escape(defaults.name)}" placeholder="Uses the folder name"></label><label id="default-command">Custom command<textarea name="command" rows="3" maxlength="4000" spellcheck="false" placeholder="The command to run">${escape(defaults.command)}</textarea></label><p id="default-provider-hint" class="field-hint"></p><p class="form-error" role="alert"></p><button type="submit" class="primary">Save defaults</button></form>`;
+  }
+  function consoleOptions() {
+    const { settings } = getState();
+    return `<section class="surface"><h2>Console options</h2>${toggle('confirmConsoleEnd', 'Confirm before ending a console', settings.confirmConsoleEnd !== false)}${toggle('codexScrollback', 'Keep scrollback in Codex consoles', settings.codexScrollback !== false, 'You can scroll up and copy text. Counts for new consoles.')}</section>`;
   }
   function desktopSettings() {
-    const state = getState();
-    return '<section class="surface"><h2>Desktop</h2><label class="toggle-row"><span><strong>Notify when an agent needs you</strong></span><input type="checkbox" data-setting="notifications" ' + (state.settings.notifications ? 'checked' : '') + '></label><label class="toggle-row"><span><strong>Confirm before ending a console</strong><small>Turn off to end or remove the selected console without a prompt.</small></span><input type="checkbox" data-setting="confirmConsoleEnd" ' + (state.settings.confirmConsoleEnd !== false ? 'checked' : '') + '></label><label class="toggle-row"><span><strong>Keep PC awake while agents work</strong><small>Your screen can still turn off.</small></span><input type="checkbox" data-setting="keepAwakeWhileWorking" ' + (state.settings.keepAwakeWhileWorking ? 'checked' : '') + '></label></section>';
+    const { settings, safeMode, workspaceError } = getState();
+    return `<section class="surface"><h2>Desktop</h2>${toggle('notifications', 'Notify when an agent needs you', settings.notifications)}${toggle('keepAwakeWhileWorking', 'Keep PC awake while agents work', settings.keepAwakeWhileWorking, 'Your screen can still turn off.')}${toggle('restoreConsoles', 'Restore previous consoles', settings.restoreConsoles, safeMode ? 'Restart normally to change this setting.' : 'Claude Code, Codex, Antigravity and OpenCode continue their chat. Others start new.', safeMode)}<p id="workspace-error" class="form-error" role="alert">${escape(workspaceError || '')}</p></section>`;
   }
   function installedAgents() {
     const all = getState().agents || [];
@@ -65,42 +71,38 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
     return `<section class="surface installed-agents-surface"><div class="section-label"><h2>Agents on this PC</h2><div class="agent-header-actions"><button type="button" class="secondary" data-agent-check-updates>Check for updates</button><button type="button" class="secondary" data-action="agent-setup">Set up agents</button></div></div><div class="directory-split"><div class="dir-column"><h3 class="dir-col-title">Installed</h3>${installed.length ? installed.map(agentRow).join('') : '<p class="field-hint">No agents detected on this PC yet.</p>'}</div><div class="dir-column"><h3 class="dir-col-title">Not installed</h3>${available.length ? available.map(agentRow).join('') : '<p class="field-hint">All supported agents are installed.</p>'}</div></div></section>`;
   }
   function quitSettings() {
-    return '<section class="surface"><div class="setting-row"><span><strong>Quit Paddock</strong><small>Ends every console. Closing the window keeps them running in the tray.</small></span><button class="secondary danger" data-action="quit">Quit Paddock</button></div></section>';
+    return '<section class="surface"><div class="setting-row"><span><small>Ends every console. Closing the window keeps them running in the tray.</small></span><button class="secondary danger" data-action="quit">Quit Paddock</button></div></section>';
   }
   function shortcutSettings() {
     // The first two work while another program is in front, so the system decides whether Paddock gets them.
     const state = getState(), anywhere = state.platform === 'darwin' ? 'Cmd Option' : 'Ctrl Alt';
     const rows = [['Show or hide Paddock', `${anywhere} Space`, state.shortcutAvailable === false ? 'Another program uses this shortcut.' : ''], ['Open a console by its number', `${anywhere} 1-9`],
       ['New console', 'Ctrl Shift N'], ['Search', 'Ctrl K'], ['Switch project', 'Ctrl Shift K'], ['Restore an expanded console', 'Ctrl Shift Enter'], ['Fullscreen', 'F11']];
-    return `<section class="surface"><h2>Shortcuts</h2>${rows.map(([label, keys, note]) => `<div class="shortcut-row"><span>${label}${note ? `<small>${note}</small>` : ''}</span><kbd>${keys}</kbd></div>`).join('')}<p class="field-hint">Closing the window keeps consoles running in the system tray.</p></section>`;
-  }
-  function startupSettings() {
-    const state = getState();
-    return `<section class="surface"><h2>Startup</h2><label class="toggle-row"><span><strong>Restore previous consoles</strong><small>${state.safeMode ? 'Restart normally to change this setting.' : 'Reopen your panels and folders. Saved agent chats resume; shells and custom commands restart.'}</small></span><input type="checkbox" data-setting="restoreConsoles" ${state.settings.restoreConsoles ? 'checked' : ''} ${state.safeMode ? 'disabled' : ''}></label><label class="toggle-row"><span><strong>Keep scrollback in Codex consoles</strong><small>Codex runs inline, so you can scroll up and select text to copy. Applies to Codex consoles opened after the change.</small></span><input type="checkbox" data-setting="codexScrollback" ${state.settings.codexScrollback !== false ? 'checked' : ''}></label><p id="workspace-error" class="form-error" role="alert">${escape(state.workspaceError || '')}</p></section>`;
+    return `<section class="surface"><h2>Shortcuts</h2>${rows.map(([label, keys, note]) => `<div class="shortcut-row"><span>${label}${note ? `<small>${note}</small>` : ''}</span><kbd>${keys}</kbd></div>`).join('')}</section>`;
   }
   function projectSettings() {
     const settings = getState().settings;
-    return `<section class="surface" id="project-settings"><h2>Projects</h2><label class="toggle-row"><span><strong>Tasks per project</strong><small>The most delegated tasks and reviews that run together in each project. Tasks on the same current branch still run one at a time.</small></span><select data-setting="maxParallelTasks">${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}" ${(settings.maxParallelTasks || 5) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label><label class="toggle-row"><span><strong>Suggest project setup</strong><small>Ask when a chat has no project. “Don't ask again” turns this off.</small></span><input type="checkbox" data-setting="suggestProjects" ${getState().settings.suggestProjects !== false ? 'checked' : ''}></label><label class="toggle-row"><span><strong>Project documentation</strong><small>An agent describes a project when you ask for it on the project's page. Automatic also keeps the notes agents share about each project up to date with a local, free or included model, at most four times an hour per project.</small></span><select data-setting="knowledgeMode">${[['off', 'Off'], ['read', 'When I ask'], ['automatic', 'Automatic']].map(([value, label]) => `<option value="${value}" ${(settings.knowledgeMode || 'off') === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label><label class="toggle-row"><span><strong>Accept checked tasks automatically</strong><small>A task counts as done once its checks pass, any review approves it and nothing changed since. Work in a separate worktree still waits for you.</small></span><input type="checkbox" data-setting="autoResolveTasks" ${settings.autoResolveTasks !== false ? 'checked' : ''}></label><button class="subtle" data-page="projects">Open Projects ${icon('arrow')}</button></section>`;
+    return pageHeading('', 'Projects', '') + `<section class="surface" id="project-settings"><label class="toggle-row"><span><strong>Tasks per project</strong><small>Tasks and reviews that run at once. On one branch they take turns.</small></span><select data-setting="maxParallelTasks">${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}" ${(settings.maxParallelTasks || 5) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>${toggle('suggestProjects', 'Suggest project setup', settings.suggestProjects !== false, 'Ask when a chat has no project.')}<label class="toggle-row"><span><strong>Project documentation</strong><small>An agent writes it when you ask on the project’s page. Automatic also updates the notes your agents share, with a local, free or included model.</small></span><select data-setting="knowledgeMode">${[['off', 'Off'], ['read', 'When I ask'], ['automatic', 'Automatic']].map(([value, label]) => `<option value="${value}" ${(settings.knowledgeMode || 'off') === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>${toggle('autoResolveTasks', 'Accept checked tasks automatically', settings.autoResolveTasks !== false, 'When the checks pass and any review approves. Work in a separate worktree still waits for you.')}</section>`;
   }
   function appearanceSettings() {
     const state = getState();
     const options = (choices, selected) => choices.map(([value, label]) => `<option value="${value}" ${selected === value ? 'selected' : ''}></option>`.replace('></option>', `>${label}</option>`)).join('');
-    const theme = state.settings.trimStyle || 'classic';
-    return `<section class="surface"><h2>Theme</h2><p class="field-hint">Colors the sidebar, buttons, settings and every console. Each console can still use its own theme: click the color dot in its header.</p>
+    const theme = state.settings.trimStyle || 'classic', lighting = state.settings.lighting || 'static';
+    return `<section class="surface"><h2>Theme</h2><p class="field-hint">The color dot in a console’s header gives that console its own theme.</p>
     <fieldset class="theme-choices"><legend class="sr-only">Theme</legend>${themeChoices.map(([id, label]) => `<label class="theme-choice" data-frame="${id}"><input type="radio" name="theme" data-setting="trimStyle" value="${id}" ${id === theme ? 'checked' : ''}><span class="theme-chip" aria-hidden="true"></span><strong>${label}</strong></label>`).join('')}</fieldset>
     <div class="settings-theme-preview">${appearance.preview(theme)}</div></section>
   ${background ? background.render() : backgroundWaits()}
   <section class="surface"><h2>Lighting</h2>
-    <label>Effect<select data-setting="lighting">${options(lightingStyles, state.settings.lighting || 'static')}</select></label>
-    <p class="field-hint">Wave sends one color wave across every console and the sidebar edge. Reactive lights a console when you type in it or it prints output.</p>
-    <label>Speed<select data-setting="lightingSpeed">${options([['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']], state.settings.lightingSpeed || 'normal')}</select></label>
+    <label>Effect<select data-setting="lighting">${options(lightingStyles, lighting)}</select></label>
+    ${lighting === 'reactive' ? '<p class="field-hint">Lights a console when you type in it or it prints output.</p>' : ''}
+    ${lighting === 'static' ? '' : `<label>Speed<select data-setting="lightingSpeed">${options([['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']], state.settings.lightingSpeed || 'normal')}</select></label>`}
     <label>Trim width<select data-setting="trimWidth">${options([1, 2, 3, 4, 6].map(value => [String(value), `${value} px`]), String(state.settings.trimWidth || 1))}</select></label>
   </section>
   <section class="surface"><h2>Consoles</h2>
     <label>Text size<select data-setting="consoleTextSize">${options([11, 12, 13, 14, 16, 18, 21].map(value => [String(value), `${value} px`]), String(state.settings.consoleTextSize || 21))}</select></label>
     <p class="field-hint">A console you resized with A− or A+ keeps its own size.</p>
-    <label class="toggle-row"><span><strong>Console animations</strong><small>Theme openings and session effects.</small></span><input type="checkbox" data-setting="launchEffect" ${state.settings.launchEffect !== false ? 'checked' : ''}></label>
-    <label class="toggle-row"><span><strong>Blink cursor</strong></span><input type="checkbox" data-setting="cursorBlink" ${state.settings.cursorBlink ? 'checked' : ''}></label>
+    ${toggle('launchEffect', 'Console animations', state.settings.launchEffect !== false, 'When a console opens, finishes, fails or closes.')}
+    ${toggle('cursorBlink', 'Blink cursor', state.settings.cursorBlink)}
   </section>`;
   }
   function gridSettings() {
@@ -111,7 +113,7 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
       const active = c <= curCol && r <= curRow, cursor = c === curCol && r === curRow;
       return `<button type="button" class="matrix-cell${active ? ' active' : ''}${cursor ? ' cursor' : ''}" data-grid-col="${c}" data-grid-row="${r}" tabindex="${cursor ? '0' : '-1'}" aria-label="${c} ${c === 1 ? 'column' : 'columns'} by ${r} ${r === 1 ? 'row' : 'rows'}" aria-pressed="${c === columns && r === rows}"></button>`;
     })).join('');
-    return `<section id="grid-form" class="surface matrix-card"><div class="matrix-head"><div><h2>Console grid</h2><p class="field-hint">Hover and click a cell, or use arrow keys and Enter. Minimum 2 × 2, up to 8 × 8.</p></div><output class="matrix-badge" id="matrix-readout">${curCol} × ${curRow} <small>(${curCol * curRow} consoles)</small></output></div><div class="matrix-picker"><div class="matrix-axis-cols" aria-hidden="true">${nums.map(n => `<span>${n}</span>`).join('')}</div><div class="matrix-body"><div class="matrix-axis-rows" aria-hidden="true">${nums.map(n => `<span>${n}</span>`).join('')}</div><div class="matrix-cells" role="group" aria-label="Console grid size">${cells}</div></div></div><div class="matrix-footer"><span class="matrix-status" id="matrix-status">Saved layout: <strong>${columns} columns × ${rows} rows</strong></span><span class="field-hint">Full grids grow automatically when you add a console.</span></div><p class="form-error" role="alert"></p></section>`;
+    return `<section id="grid-form" class="surface matrix-card"><div class="matrix-head"><div><h2>Console grid</h2><p class="field-hint">A full grid grows when you add a console.</p></div><output class="matrix-badge" id="matrix-readout">${curCol} × ${curRow} <small>(${curCol * curRow} consoles)</small></output></div><div class="matrix-picker"><div class="matrix-axis-cols" aria-hidden="true">${nums.map(n => `<span>${n}</span>`).join('')}</div><div class="matrix-body"><div class="matrix-axis-rows" aria-hidden="true">${nums.map(n => `<span>${n}</span>`).join('')}</div><div class="matrix-cells" role="group" aria-label="Console grid size">${cells}</div></div></div><p class="form-error" role="alert"></p></section>`;
   }
   function previewGrid(col, row) {
     const c = Math.max(2, Math.min(8, col)), r = Math.max(2, Math.min(8, row));
@@ -128,7 +130,7 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
     const page = getPage(), state = getState();
     let content;
     if (page === 'appearance') content = appearanceSettings();
-    else if (page === 'console-settings') content = '<div class="settings-column">' + launchDefaults() + '</div><div class="settings-column">' + gridSettings() + '</div>';
+    else if (page === 'console-settings') content = launchDefaults() + consoleOptions() + gridSettings();
     else if (page === 'agent-settings') content = installedAgents() + accounts.render();
     else if (page === 'project-settings') content = projectSettings();
     else if (page === 'devices') content = (panels.remoteHosts()?.html() || '') + (panels.phone()?.renderSettings() || '');
@@ -136,8 +138,8 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
     else if (page === 'tools' || page === 'add-tools') content = tools.renderTracked();
     else if (page === 'instructions') content = tools.renderInstructions();
     else if (page === 'previews') content = pageHeading('', 'Previews', '');
-    else content = '<div class="settings-general-columns"><div class="settings-column">' + desktopSettings() + shortcutSettings() + '</div><div class="settings-column">' + startupSettings() + quitSettings() + '</div></div>' + (panels.updates()?.render() || '');
-    return settingsShell(page, `<div class="settings-layout${page === 'console-settings' ? ' settings-console-grid' : ''}">${content}</div>`, icon('close'), state.settings.trimStyle || 'classic');
+    else content = desktopSettings() + (panels.updates()?.render() || '') + shortcutSettings() + quitSettings();
+    return settingsShell(page, `<div class="settings-layout">${content}</div>`, icon('close'), state.settings.trimStyle || 'classic');
   }
   function launchDefaultsFields() {
     const form = $('#console-defaults-form'); if (!form) return;
@@ -210,8 +212,8 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
       setBusy(input);
       try {
         await call('settings', { [key]: checkbox ? input.checked : input.value });
-        // The choice of a background shows its own controls, and snow brings back the stars.
-        if (input.closest('.background-settings')) renderPage();
+        // These choices show or name other controls, and snow brings back the stars.
+        if (input.closest('.background-settings') || ['trimStyle', 'lighting', 'launchEffect'].includes(key)) renderPage();
       }
       catch (error) {
         if (checkbox) input.checked = previous;
@@ -280,7 +282,7 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
       return true;
     }
     if (!button.matches('[data-settings-replay]')) return false;
-    const preview = $('.settings-content .console-theme-preview'); if (preview && getState().settings.launchEffect !== false) openConsoleEffect(preview);
+    openConsoleEffect($('.settings-content .console-theme-preview'));
     return true;
   }
   const submits = {

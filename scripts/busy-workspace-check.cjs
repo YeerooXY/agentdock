@@ -1,7 +1,8 @@
 'use strict';
 // Renders the busy workspace (scripts/fixtures/busy-state.cjs) headlessly and measures it.
 // Usage: node scripts/busy-workspace-check.cjs [--profiles=pc,wide,small,mac,android,iphone,side] [--screens=consoles,usage,...]
-// Build the renderer first. Screenshots go to artifacts/busy-workspace.
+// Build the renderer first. Screenshots go to artifacts/busy-workspace. --dist=<folder> checks another build, so that an open
+// Paddock keeps the files it loads later (npx vite build --outDir <folder>).
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http');
 const { chromium, webkit, devices } = require('playwright');
 const { slicesFromLegacy } = require('../electron/projections.cjs');
@@ -10,8 +11,8 @@ const { runNow } = require('./fixtures/goal-run.cjs');
 const { samplePlan } = require('./fixtures/sample-plans.cjs');
 const { memoryChoice } = require('../electron/local-memory.cjs');
 const { changeDocument, RUN } = require('./fixtures/sample-document.cjs');
-const root = path.resolve(__dirname, '..'), dist = path.join(root, 'dist'), out = path.join(root, 'artifacts/busy-workspace');
 const argument = name => process.argv.find(value => value.startsWith(`--${name}=`))?.slice(name.length + 3).split(',').filter(Boolean);
+const root = path.resolve(__dirname, '..'), dist = path.resolve(argument('dist')?.[0] || path.join(root, 'dist')), out = path.join(root, 'artifacts/busy-workspace');
 
 const PROFILES = {
   pc: [chromium, { viewport: { width: 1280, height: 720 } }],

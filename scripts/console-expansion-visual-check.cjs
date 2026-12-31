@@ -200,10 +200,9 @@ await context.addInitScript(() => {
     state.sessions = state.sessions.filter(session => session.id !== 'console-stale');
     state.mode = 'dashboard'; await publish();
 
-    await page.locator('.sidebar-bottom [data-page="settings"]').click();
+    await page.locator('.sidebar-bottom [data-page="settings"]').click(); await page.locator('.settings-navigation [data-page="console-settings"]').click();
     const confirmation = page.locator('[data-setting="confirmConsoleEnd"]');
     assert.equal(await confirmation.isChecked(), true, 'end confirmation defaults on in Settings');
-    assert.match(await confirmation.locator('..').innerText(), /end or remove the selected console without a prompt/i);
     await confirmation.uncheck(); assert.equal(state.settings.confirmConsoleEnd, false);
     await confirmation.check(); assert.equal(state.settings.confirmConsoleEnd, true);
     await page.keyboard.press('Escape');

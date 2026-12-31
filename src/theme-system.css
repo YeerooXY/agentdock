@@ -149,10 +149,7 @@ body[data-settings-open] #content>.page-background-layer { display:none }
 .settings-title { font-size:30px; margin:0; letter-spacing:-.8px }
 /* One setting per row, larger type. */
 .settings-content .settings-layout { display:grid; grid-template-columns:minmax(0,1fr); gap:16px }
-.settings-content .settings-general-columns, .settings-content .settings-console-grid, .settings-content .tools-layout { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
-.settings-content .settings-general-columns>.settings-column { display:contents }
-.settings-content .settings-general-columns>.settings-column:first-child>.surface:first-child { grid-column:1/-1 }
-.settings-content .settings-column,.settings-content .form-pair { gap:16px }
+.settings-content .form-pair { gap:16px }
 .settings-content :is(label,input,select,textarea,button,.toggle-row strong,.saved-key strong) { font-size:15px!important }
 .settings-content .toggle-row { padding:14px 0; gap:16px }
 .settings-content .toggle-row>span { min-width:0 }
@@ -169,7 +166,7 @@ body[data-settings-open] #content>.page-background-layer { display:none }
 .settings-content .section-label { display:flex; align-items:center; justify-content:space-between; gap:16px }
 @media (max-width:900px) {
   .settings-columns { grid-template-columns:180px minmax(0,1fr) }
-  .settings-content .settings-general-columns, .settings-content .settings-console-grid, .settings-content .tools-layout, .settings-content .form-pair { grid-template-columns:minmax(0,1fr) }
+  .settings-content .form-pair { grid-template-columns:minmax(0,1fr) }
 }
 @media (max-width:650px) {
   .settings-columns { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) }

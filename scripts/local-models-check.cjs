@@ -101,6 +101,7 @@ async function check(name, url, engine, options) {
     await section.locator('.local-model-current').waitFor({ state: 'detached' });
     assert.equal(await focused(page), 'localUse', step('focus after stopping'));
     assert.equal(await section.locator('[data-local-use]').count(), 4, step('every model can be chosen again'));
+    const hint = section.getByText('Press Use beside a model'); assert.equal(await hint.count(), 1, step('says what to do with the models'));
 
     // Another address: a wrong one says so and keeps what was typed.
     const field = section.locator('[name=address]');
@@ -111,7 +112,7 @@ async function check(name, url, engine, options) {
     // Nothing installed at all.
     state.localModels.servers = []; state.agents = state.agents.map(agent => agent.id === 'opencode' ? { ...agent, installed: false } : agent); await publish();
     await field.fill(''); await section.locator('[data-local-find]').click();
-    await section.getByText('No model server is running on this PC').waitFor(); assert.equal(await section.locator('.form-error').innerText(), '', step('an old error leaves with its address')); await shot('nothing-found'); await accessible('nothing found');
+    await section.getByText('No model server is running on this PC').waitFor(); assert.equal(await hint.count(), 0, step('no hint about models that are not there')); assert.equal(await section.locator('.form-error').innerText(), '', step('an old error leaves with its address')); await shot('nothing-found'); await accessible('nothing found');
     state.shared.profiles.push({ id: 'strata', name: 'x', protocol: 'chat', url: 'http://127.0.0.1:11434/v1/chat/completions', keyId: '', runtime: 'ollama', model: 'qwen3-coder:30b' }); state.localModel = { readiness: 'offline', context: null }; await publish();
     await section.getByRole('button', { name: 'Install OpenCode' }).waitFor(); await shot('needs-opencode'); await accessible('OpenCode is missing');
     const sideways = await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('.settings-content, #local-models')].some(item => item.scrollWidth > item.clientWidth + 1));
@@ -137,7 +138,7 @@ async function check(name, url, engine, options) {
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   const server = await serve(), url = `http://127.0.0.1:${server.address().port}/`;
-  const names = process.argv.slice(2).length ? process.argv.slice(2) : ['pc', 'mac', 'android', 'iphone'];
+  const picked = process.argv.slice(2).filter(value => !value.startsWith('--')), names = picked.length ? picked : ['pc', 'mac', 'android', 'iphone'];
   try {
     const results = await Promise.allSettled(names.map(name => check(name, url, ...PROFILES[name])));
     results.forEach((result, index) => console.log(result.status === 'fulfilled' ? `PASS ${names[index]}` : `FAIL ${names[index]}: ${result.reason.message.split('\n').slice(0, 6).join('\n  ')}`));

@@ -9,7 +9,7 @@ const PAGES = [['consoles', 'Consoles', 'terminal'], ['projects', 'Projects', 'f
 // Listed only for a typed search, so the empty search stays short. The words
 // find a section by what is in it.
 const SETTINGS_WORDS = {
-  'general-settings': 'notifications startup shortcuts updates quit', appearance: 'theme colour color lighting stars text size animations cursor', 'console-settings': 'grid defaults permissions',
+  'general-settings': 'notifications startup shortcuts updates quit', appearance: 'theme colour color lighting stars text size animations cursor', 'console-settings': 'grid defaults permissions confirm end scrollback',
   'agent-settings': 'accounts subscriptions sign in install update delegated tasks routing reviews plans free paid models', 'project-settings': 'tasks documentation notes knowledge pdf', devices: 'phone mobile ssh remote computer previews',
   tools: 'mcp skills integrations keys', 'api-settings': 'local models ollama lm studio llama strata api keys', instructions: 'guides rules', previews: 'images generator'
 };

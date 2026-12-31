@@ -10,6 +10,13 @@ Install the new version on the PC and on the phone.
 - **Terminal.** The phone can open the shell of the PC.
 - **Continue in another agent** offers the local model too, on the PC and on the phone.
 
+## Settings
+
+- **Shorter pages.** Hints say only what the label cannot, such as costs and what leaves your PC. Long texts and forms for rare cases open with a click on their title.
+- **Consoles** has **Confirm before ending a console** and **Keep scrollback in Codex consoles** now. **Permissions** is saved with **Save defaults**, like the fields beside it.
+- **Appearance** shows **Speed** for light effects that move, and **Replay opening** while console animations are on. The slider for the background is named after what the theme shows: stars, snow, embers, falling data or gold dust.
+- **Models and keys.** Editing a model API starts with an empty key field, and **Clear** goes back to adding a new one.
+
 ## Fixed
 
 - Paddock could freeze for up to 14 seconds after a start and for up to 3 seconds when you came back to its window. It now reads usage, skills and finished tasks beside the window.

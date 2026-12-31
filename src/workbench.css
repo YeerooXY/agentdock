@@ -33,8 +33,7 @@
 .wb-dialog::backdrop { background:#000b; backdrop-filter:blur(5px) }
 .wb-dialog-top { display:flex; justify-content:flex-end; position:sticky; top:0; z-index:2 }
 .wb-dialog h2 { overflow-wrap:anywhere; font-size:19px }.wb-dialog h3 { font-size:15px }
-.wb-dialog summary,.image-auth summary { cursor:pointer; padding:8px 0; color:#d4c3ec }
-.image-auth { margin-top:16px }
+.wb-dialog summary { cursor:pointer; padding:8px 0; color:#d4c3ec }
 .wb-dialog p { font-size:13px; line-height:1.6; color:#c3bacf; overflow-wrap:anywhere }
 .result-full-image { width:100%; max-height:65vh; object-fit:contain; background:#0c0a10 }.markdown-image { display:inline-block; color:#b9c2d7; font-style:italic; }
 .page-heading h1:has([data-wb=back-results]) { font-size:24px; overflow-wrap:anywhere }

@@ -1,4 +1,4 @@
-import { flattenSettings } from './settings-ui.js';
+import { settingsRows } from './settings-ui.js';
 import blenderLogo from './assets/tool-logos/blender.png';
 import unityLogo from './assets/tool-logos/unity.png';
 import meshyLogo from './assets/tool-logos/meshy.svg';
@@ -21,7 +21,7 @@ export const toolLogo = (id, name = id) => Object.hasOwn(logos, id) ? `<span cla
 export function keyField(state, e, { keyId, label, getKey }) {
   const saved = state.vault.entries.some(x => x.id === keyId);
   const input = `<input type="password" name="newKey" autocomplete="off" spellcheck="false" placeholder="${saved ? 'Paste a new key to replace it' : 'Paste your key'}">`;
-  return `<div class="key-entry" data-key-id="${e(keyId)}" data-key-label="${e(label)}"><label>${e(label)}${input}</label><p class="field-hint">${saved ? `<span class="key-saved">Saved and encrypted on this PC.</span> ` : 'Encrypted on this PC. Agents never see its value. '}${getKey ? `<button type="button" class="subtle inline-link" data-docs="${e(getKey)}">Get a key ↗</button>` : ''}</p></div>`;
+  return `<div class="key-entry" data-key-id="${e(keyId)}" data-key-label="${e(label)}"><label>${e(label)}${input}</label><p class="field-hint">${saved ? `<span class="key-saved">Saved and encrypted on this PC.</span> ` : 'Encrypted on this PC. '}${getKey ? `<button type="button" class="subtle inline-link" data-docs="${e(getKey)}">Get a key ↗</button>` : ''}</p></div>`;
 }
 export async function storeKey(container, call) {
   const box = container.querySelector('.key-entry'); if (!box) return '';
@@ -31,14 +31,14 @@ export async function storeKey(container, call) {
 }
 export function savedKeys(state, e) {
   if (!state.vault.entries.length) return '';
-  return `<section class="surface saved-key-list"><h2>Saved keys</h2><p class="field-hint">Encrypted with ${({ win32: 'your Windows account', darwin: 'the macOS Keychain' })[state.platform] || 'your system keyring'}. Replace a key from the tool or API that uses it.</p><div class="saved-keys">${state.vault.entries.map(x => `<div class="saved-key"><div><strong>${e(x.label)}</strong><small>${e(x.id)}, saved ${day(x.savedAt)}</small></div><button class="subtle danger" data-remove-key="${e(x.id)}">Remove</button></div>`).join('')}</div></section>`;
+  return `<section class="surface saved-key-list"><h2>Saved keys</h2><p class="field-hint">Encrypted with ${({ win32: 'your Windows account', darwin: 'the macOS Keychain' })[state.platform] || 'your system keyring'}. Replace a key where it is used.</p><div class="saved-keys">${state.vault.entries.map(x => `<div class="saved-key"><div><strong>${e(x.label)}</strong><small>${e(x.id)}, saved ${day(x.savedAt)}</small></div><button class="subtle danger" data-remove-key="${e(x.id)}">Remove</button></div>`).join('')}</div></section>`;
 }
 
 export function integrationNote(item) {
-  return item.id === 'upscayl' ? 'Free local processing. Requires a Vulkan GPU. Downloads the official portable Windows app (290 MB); no API key or image upload.' : item.id === 'mirofish' ? 'Connect your separately running backend. Simulations use its model and Zep services and can incur charges. Results are hypotheses to test with real users.' : item.id === 'rea' ? 'Installs REA locally. No service key needed. Native analysis needs an engine such as Ghidra; web observation needs a Chrome-family browser.' : item.id === 'blender' ? 'Installs the MCP server and enables its Blender add-on. In Blender, open N → MCP for Blender and start the server.' : item.id === 'unity' ? 'Choose a project. Paddock adds Unity Pipeline so the CLI can reach the editor.' : 'Uses your Meshy account. Generating assets spends Meshy credits.';
+  return { upscayl: 'Needs a Vulkan GPU. Downloads the official Windows app (290 MB).', mirofish: 'Needs your own running backend. Simulations can cost money at its model and Zep services.', rea: 'Native analysis needs an engine such as Ghidra, websites a Chrome browser.', blender: 'In Blender, open N → MCP for Blender and start the server.', unity: 'Paddock adds Unity Pipeline to the project you choose.', meshy: 'Generating assets spends Meshy credits.' }[item.id];
 }
 export function integrationStatus(item) {
-  return item.job?.message || item.setupNote || (item.connected ? item.enabled ? 'Connected to Paddock' : 'Disabled' : item.available ? 'Ready to set up' : item.id === 'upscayl' ? 'Requires Windows and the bundled Upscayl adapter.' : item.id === 'mirofish' ? 'The MiroFish adapter is missing from this build.' : item.id === 'rea' ? 'Paddock’s Node/npm runtime is missing.' : item.id === 'blender' ? 'Install Blender, then check again.' : item.id === 'unity' ? 'Install Unity CLI, then check again.' : 'Meshy is missing from this build.');
+  return item.job?.message || item.setupNote || (item.connected ? item.enabled ? 'Connected to Paddock' : 'Disabled' : item.available ? '' : item.id === 'upscayl' ? 'Requires Windows and the bundled Upscayl adapter.' : item.id === 'mirofish' ? 'The MiroFish adapter is missing from this build.' : item.id === 'rea' ? 'Paddock’s Node/npm runtime is missing.' : item.id === 'blender' ? 'Install Blender, then check again.' : item.id === 'unity' ? 'Install Unity CLI, then check again.' : 'Meshy is missing from this build.');
 }
 export function integrationFields(item, state, e) {
   return item.id === 'mirofish' ? `<label>Local backend URL<input name="backendUrl" value="${e(item.backendUrl)}" placeholder="http://127.0.0.1:5001"></label>` : item.id === 'unity' ? `<label>Unity project<div class="folder-input"><input name="projectPath" value="${e(item.projectPath)}" placeholder="Choose a project folder"><button type="button" data-unity-folder aria-label="Choose Unity project">…</button></div></label>` : item.id === 'meshy' ? keyField(state, e, { keyId: item.keyId || 'meshy', label: 'Meshy API key', getKey: 'meshy' }) : '';
@@ -47,12 +47,12 @@ export function integrationActionLabel(item) {
   return item.id === 'upscayl' ? item.ready ? 'Connect Upscayl' : 'Install and connect' : item.id === 'mirofish' ? item.connected ? 'Check connection' : 'Connect MiroFish' : item.id === 'rea' ? item.connected ? 'Repair connection' : 'Set up REA' : item.id === 'blender' ? item.ready ? 'Update tools' : 'Set up Blender' : item.connected ? 'Save connection' : 'Connect';
 }
 export function brandNotices() {
-  return `<details class="tool-brand-notices field-hint"><summary>Logo credits</summary><p>Blender and its logo belong to the Blender Foundation. Meshy and its logo belong to MESHY LLC. Playwright belongs to Microsoft, Chrome DevTools to Google, Context7 to Upstash, Notion to Notion Labs, Stripe to Stripe and GitHub to GitHub. MiroFish belongs to its authors. Logos identify each tool; Paddock is not affiliated with their owners.</p><p>Paddock is not sponsored by or affiliated with Unity Technologies or its affiliates. Unity and the Unity logo are trademarks or registered trademarks of Unity Technologies or its affiliates in the U.S. and elsewhere.</p></details>`;
+  return `<details class="tool-brand-notices"><summary>Logo credits</summary><p>Blender and its logo belong to the Blender Foundation. Meshy and its logo belong to MESHY LLC. Playwright belongs to Microsoft, Chrome DevTools to Google, Context7 to Upstash, Notion to Notion Labs, Stripe to Stripe and GitHub to GitHub. MiroFish belongs to its authors. Logos identify each tool; Paddock is not affiliated with their owners.</p><p>Paddock is not sponsored by or affiliated with Unity Technologies or its affiliates. Unity and the Unity logo are trademarks or registered trademarks of Unity Technologies or its affiliates in the U.S. and elsewhere.</p></details>`;
 }
 
 export function integrationCards(state, e) {
   const items = state.integrations || []; if (!items.length) return '';
-  return `<section class="integrations" aria-label="Built-in tools"><div class="section-label"><h3>Built-in tools</h3><button type="button" class="subtle" data-integration-refresh>Check installed apps</button></div><div class="integration-grid">${items.map(item => {
+  return `<section class="integrations surface" aria-label="Built-in tools"><div class="section-label"><h3>Built-in tools</h3><button type="button" class="subtle" data-integration-refresh>Check installed apps</button></div><div class="integration-grid">${items.map(item => {
     const note = integrationNote(item), status = integrationStatus(item), fields = integrationFields(item, state, e);
     return `<article class="integration-card tool-panel${item.id === 'meshy' ? ' metered' : ''}" data-integration="${e(item.id)}"><div class="zone-identity">${toolLogo(item.id, item.name)}<div class="zone-identity-text"><div class="title-line"><h3>${e(item.name)}</h3><span class="tool-status-pill${item.ready || item.connected ? ' ready' : ''}" data-integration-status role="status">${e(status)}</span></div><p class="tool-description">${e(item.description)}</p><p class="field-hint">${e(note)}</p></div></div><div class="zone-config">${fields ? `<div class="integration-fields">${fields}</div>` : ''}</div><div class="zone-actions button-row"><button type="button" class="secondary" data-integration-setup="${e(item.id)}" ${!item.available ? 'disabled' : ''}${item.job?.busy ? ' aria-disabled="true"' : ''}>${integrationActionLabel(item)}</button><button type="button" class="subtle" data-docs="${e(item.id)}">Setup guide</button></div></article>`;
   }).join('')}</div></section>`;
@@ -61,8 +61,8 @@ export function integrationCards(state, e) {
 // Recommended tools from their makers. Adding installs one pinned package.
 export function catalogCards(state, e) {
   const items = state.toolCatalog || []; if (!items.length) return '';
-  return `<section class="integrations tool-catalog" aria-label="Recommended tools"><div class="section-label"><h3>Recommended tools</h3><span>From each tool’s maker, pinned versions</span></div><div class="integration-grid">${items.map(item => {
-    const status = item.job?.message || (item.added ? 'Added' : item.key ? 'Needs a key' : 'No key needed');
+  return `<section class="integrations tool-catalog surface" aria-label="Recommended tools"><div class="section-label"><h3>Recommended tools</h3></div><div class="integration-grid">${items.map(item => {
+    const status = item.job?.message || '';
     const credentials = !item.added && item.key ? keyField(state, e, { keyId: item.id, label: item.key.label, getKey: 'key-' + item.id }) : '';
     const action = item.added ? '<span class="connection connected">Added</span>' : `<button type="button" class="primary" data-catalog-add="${e(item.id)}" ${busyMarkup(item.job?.busy)}>Add ${e(item.name)}</button>`;
     return `<article class="integration-card tool-panel" data-catalog="${e(item.id)}"><div class="zone-identity">${toolLogo(item.id, item.name)}<div class="zone-identity-text"><div class="title-line"><h3>${e(item.name)}</h3><span class="tool-status-pill" data-catalog-status role="status">${e(status)}</span></div><p class="tool-description">${e(item.description)}</p><p class="field-hint">${e(item.maker)}, ${e(item.license)}, ${item.type === 'http' ? 'hosted server' : 'v' + e(item.version)}</p></div></div><div class="zone-config">${credentials}</div><div class="zone-actions button-row catalog-action-row">${action}<button type="button" class="subtle" data-docs="${e(item.id)}">Docs</button></div></article>`;
@@ -81,7 +81,7 @@ export function toolPolicy(connection, state, e) {
 }
 
 export function workingGuides(state, e) {
-  return `<section class="working-guides surface"><h2>Ways of working</h2>${(state.shared.guides || []).map(guide => `<div class="working-guide"><label class="check-row"><input type="checkbox" data-working-guide="${e(guide.id)}" ${guide.enabled ? 'checked' : ''}><span><strong>${e(guide.name)}</strong><small>${e(guide.description)}</small></span></label><details><summary>Read guide</summary><pre tabindex="0" role="region" aria-label="${e(guide.name)}, guide">${e(guide.content)}</pre></details></div>`).join('')}</section>`;
+  return `<section class="working-guides surface"><h2>Ways of working</h2>${(state.shared.guides || []).map(guide => `<div class="working-guide"><label class="check-row"><input type="checkbox" data-working-guide="${e(guide.id)}" ${guide.enabled ? 'checked' : ''}><span><strong>${e(guide.name)}</strong><small>${e(guide.description)}</small></span></label><details><summary>Read guide</summary><pre>${e(guide.content)}</pre></details></div>`).join('')}</section>`;
 }
 
 const skillStates = { installed: 'Installed', outdated: 'Update available', modified: 'Changed by you', conflict: 'Folder already used by another skill', 'not-installed': 'Not installed' };
@@ -92,17 +92,17 @@ export function skillPackCards(state, e) {
   const renderPack = pack => {
     const installable = pack.targets.some(t => ['not-installed', 'outdated'].includes(t.state)), removable = pack.targets.some(t => ['installed', 'outdated', 'modified'].includes(t.state));
     const label = pack.downloadable ? 'Download and install' : !pack.targets.some(t => t.state !== 'not-installed') ? 'Install' : 'Update';
-    return `<article class="skill-pack" data-skill-pack="${e(pack.id)}"><div class="skill-pack-heading"><div><h4>${e(pack.name)}</h4><small>${pack.source === 'catalog' ? 'Optional download' : pack.source === 'local' ? 'Local to this PC' : 'Included with Paddock'}${pack.size ? ', ' + size(pack.size) : ''}</small></div><div class="button-row">${installable ? `<button type="button" class="secondary" data-skill-install="${e(pack.id)}" ${pack.error ? 'disabled' : busyMarkup(busy)}>${label}</button>` : ''}${removable ? `<button type="button" class="subtle danger" data-skill-uninstall="${e(pack.id)}" ${busyMarkup(busy)}>Uninstall</button>` : ''}</div></div><p>${e(pack.description)}</p>${removable ? `<label class="check-row"><input type="checkbox" data-skill-automatic="${e(pack.id)}" ${pack.automatic ? 'checked' : ''} ${pack.error ? 'disabled' : busyMarkup(busy)}> Use automatically</label>${pack.automatic && !pack.entryPath ? '<p class="field-hint">Automatic use needs an unchanged installed copy. Check Folders below.</p>' : ''}` : ''}${pack.setup ? `<details data-skill-details="setup"><summary>Setup details</summary><p>${e(pack.setup)}</p>${pack.upstream ? `<p class="mono">${e(pack.upstream)}</p>` : ''}</details>` : ''}${pack.error ? `<p class="form-error">${e(pack.error)}</p>` : ''}<details data-skill-details="folders"><summary>Folders</summary><ul class="skill-targets">${pack.targets.map(t => `<li data-state="${e(t.state)}"><span class="mono">${e(t.path)}</span><small>${e(t.agents.join(', ') || 'Agents that read the shared folder')}: ${e(skillStates[t.state] || t.state)}</small></li>`).join('')}</ul></details></article>`;
+    return `<article class="skill-pack" data-skill-pack="${e(pack.id)}"><div class="skill-pack-heading"><div><h4>${e(pack.name)}</h4><small>${pack.source === 'catalog' ? 'Optional download' : pack.source === 'local' ? 'Local to this PC' : 'Included with Paddock'}${pack.size ? ', ' + size(pack.size) : ''}</small></div><div class="button-row">${installable ? `<button type="button" class="secondary" data-skill-install="${e(pack.id)}" ${pack.error ? 'disabled' : busyMarkup(busy)}>${label}</button>` : ''}${removable ? `<button type="button" class="subtle danger" data-skill-uninstall="${e(pack.id)}" ${busyMarkup(busy)}>Uninstall</button>` : ''}</div></div><p>${e(pack.description)}</p>${removable ? `<label class="check-row"><input type="checkbox" data-skill-automatic="${e(pack.id)}" ${pack.automatic ? 'checked' : ''} ${pack.error ? 'disabled' : busyMarkup(busy)}> Use automatically</label>${pack.automatic && !pack.entryPath ? '<p class="field-hint">Automatic use needs an unchanged installed copy. Check Folders below.</p>' : ''}` : ''}${pack.setup ? `<details data-skill-details="setup"><summary>Setup details</summary><p>${e(pack.setup)}</p>${pack.upstream ? `<p class="mono">${e(pack.upstream)}</p>` : ''}</details>` : ''}${pack.error ? `<p class="form-error">${e(pack.error)}</p>` : ''}<details data-skill-details="folders"${pack.targets.some(t => ['modified', 'conflict'].includes(t.state)) ? ' open' : ''}><summary>Folders</summary><ul class="skill-targets">${pack.targets.map(t => `<li data-state="${e(t.state)}"><span class="mono">${e(t.path)}</span><small>${e(t.agents.join(', ') || 'Agents that read the shared folder')}: ${e(skillStates[t.state] || t.state)}</small></li>`).join('')}</ul></details></article>`;
   };
   const groups = [['engineering', 'Engineering skills'], ['study', 'Study skills'], ['other', 'Other skills']].map(([id, title]) => {
     const items = packs.filter(pack => (pack.group || 'other') === id);
     return items.length ? `<section aria-label="${title}"><h3>${title}</h3>${items.map(renderPack).join('')}</section>` : '';
   }).join('');
-  return `<section class="skill-packs surface"><div class="section-label"><h2 id="skills">Skills</h2><button type="button" class="subtle" data-skill-refresh ${busyMarkup(busy)}>Check again</button></div><p class="field-hint">Installing copies a pack into each installed agent's skills folder. Agents load it only when a task matches. Uninstall removes the files Paddock added and keeps any you changed.</p>${groups}</section>`;
+  return `<section class="skill-packs surface"><div class="section-label"><h2 id="skills">Skills</h2><button type="button" class="subtle" data-skill-refresh ${busyMarkup(busy)}>Check again</button></div><p class="field-hint">Agents load a skill when a task matches. Uninstall keeps files you changed.</p>${groups}</section>`;
 }
 
 export function creativeToolCards(state, e) {
-  return `<section class="creative-tools surface"><h3>Free creative apps from ArtCraft</h3><p class="field-hint">Independent apps that agents can use through MCP. Install them yourself; preparing the settings installs and runs nothing.</p><div class="integration-grid">${(state.shared.creativeTools || []).map(item => `<article class="integration-card tool-panel"><div class="zone-identity">${toolLogo(item.id, item.name)}<div class="zone-identity-text"><div class="title-line"><h3>${e(item.name)}</h3></div><p class="tool-description">${e(item.purpose)}</p><p class="field-hint">Local MCP command: <code>${e(item.command)}</code></p></div></div><div class="zone-config"></div><div class="zone-actions button-row"><button type="button" class="secondary" data-creative-prepare="${e(item.id)}">Prepare MCP settings</button><button type="button" class="subtle" data-docs="${e(item.id)}">Official project</button></div></article>`).join('')}</div></section>`;
+  return `<details class="creative-tools surface"><summary>Free creative apps from ArtCraft</summary><p class="field-hint">Install the app yourself first. Prepare MCP settings then fills in the form below.</p><div class="integration-grid">${(state.shared.creativeTools || []).map(item => `<article class="integration-card tool-panel"><div class="zone-identity">${toolLogo(item.id, item.name)}<div class="zone-identity-text"><div class="title-line"><h3>${e(item.name)}</h3></div><p class="tool-description">${e(item.purpose)}</p></div></div><div class="zone-config"></div><div class="zone-actions button-row"><button type="button" class="secondary" data-creative-prepare="${e(item.id)}">Prepare MCP settings</button><button type="button" class="subtle" data-docs="${e(item.id)}">Official project</button></div></article>`).join('')}</div></details>`;
 }
 
 export function syncIntegrationJobs(state) {
@@ -131,9 +131,11 @@ export function toolFeatures({ call, getState, navigate, render, toast, escape: 
     const focusedPack = document.activeElement.closest?.('[data-skill-pack]')?.dataset.skillPack;
     if (!focusId) focusId = focusedPack;
     if (!focusControl && document.activeElement.hasAttribute?.('data-skill-automatic')) focusControl = 'automatic';
-    const template = document.createElement('template'); template.innerHTML = flattenSettings(skillPackCards(skills ? { ...getState(), skills } : getState(), e));
+    const template = document.createElement('template'); template.innerHTML = settingsRows(skillPackCards(skills ? { ...getState(), skills } : getState(), e));
     const next = template.content.querySelector('.skill-packs'); if (!next) return;
-    current.replaceWith(next);
+    // A part that somebody opened stays open.
+    const opened = [...current.querySelectorAll('details[open]')].map(part => `[data-skill-pack="${part.closest('[data-skill-pack]').dataset.skillPack}"] [data-skill-details="${part.dataset.skillDetails}"]`);
+    current.replaceWith(next); for (const part of opened) next.querySelector(part)?.setAttribute('open', '');
     if (restoreFocus) (next.querySelector(`[data-skill-pack="${focusId}"] ${focusControl === 'automatic' ? '[data-skill-automatic]:not(:disabled)' : '.button-row button:not(:disabled)'}`) || next.querySelector(`[data-skill-pack="${focusId}"] .button-row button:not(:disabled)`) || next.querySelector('[data-skill-refresh]:not(:disabled)'))?.focus({ preventScroll: true });
     const preview = document.querySelector('.summary-preview pre'); if (preview) preview.textContent = getState().shared.summary;
   }
@@ -182,7 +184,7 @@ export function toolFeatures({ call, getState, navigate, render, toast, escape: 
         form.elements.enabled.checked = false;
         form.elements.type.dispatchEvent(new Event('change', { bubbles: true }));
         document.querySelector('#tool-form-title').textContent = 'Prepare ' + item.name;
-        form.scrollIntoView({ block: 'start' }); form.elements.command.focus();
+        const editor = document.querySelector('#tool-editor'); editor.open = true; editor.scrollIntoView({ block: 'start' }); form.elements.command.focus({ preventScroll: true });
         toast('Choose the installed CLI path and project access roots before enabling. Nothing was saved or started.');
       }
       if (button.dataset.catalogAdd) {

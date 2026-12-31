@@ -5,7 +5,7 @@ import { apiPresets } from '../setup-ui.js';
 import { escapeHtml as escape } from '../html-escape.js';
 import { icon } from '../ui/icons.js';
 import { pageHeading } from '../ui/format.js';
-import { flattenSettings } from '../settings-ui.js';
+import { settingsRows } from '../settings-ui.js';
 import { localModels } from '../local-models-ui.js';
 import { setBusy } from '../ui/busy.js';
 
@@ -31,7 +31,7 @@ export function toolsPage({ getState, receiveState, call, toast, getPage, render
   const $ = selector => document.querySelector(selector);
   const views = () => sharedViews(getState(), { escape, icon, pageHeading });
   const local = localModels({ getState, call, toast, escape, icon, getPage, refresh(selector, markup) {
-    const template = document.createElement('template'); template.innerHTML = flattenSettings(markup);
+    const template = document.createElement('template'); template.innerHTML = settingsRows(markup);
     document.querySelector(selector)?.replaceWith(template.content.firstElementChild);
   } });
   // Connections, integration states and setup requests shown by the Tools lists, without live status.
@@ -59,20 +59,26 @@ export function toolsPage({ getState, receiveState, call, toast, getPage, render
     local.afterReceive();
     if (renderedList !== listKey()) refresh();
   }
-  // Drawing the page again keeps these nodes, so the form stays in editing and the page does not scroll twice.
+  // Drawing the page again keeps these nodes, so a form stays in editing and the page does not scroll twice.
   let edited = null, scrolledTo = null;
-  function markToolForm() {
-    const form = $('#tool-form'); if (!form) return;
-    form.elements.id.readOnly = form === edited; $('#tool-form-title').textContent = form === edited ? 'Edit tool' : 'Connect another tool'; toolFields();
+  const titles = { 'tool-form': ['Connect another tool', 'Edit tool'], 'profile-form': ['Add a model API', 'Edit model API'] };
+  function markForms() {
+    for (const [id, [add, edit]] of Object.entries(titles)) {
+      const form = $('#' + id); if (!form) continue;
+      form.elements.id.readOnly = form === edited; form.closest('details').firstElementChild.textContent = form === edited ? edit : add;
+    }
+    toolFields();
   }
-  function clearToolForm() { $('#tool-form').reset(); edited = null; markToolForm(); }
+  function clearForm(form) { form.reset(); edited = null; markForms(); }
+  /** Opens the part with the form, its title at the top. */
+  function showForm(form) { const part = form.closest('details'); part.open = true; part.scrollIntoView({ block: 'start' }); form.elements.name.focus({ preventScroll: true }); }
   function mount() {
-    local.mount(); markToolForm();
+    local.mount(); markForms();
     const heading = getPage() === 'add-tools' ? $('#add-tools') : null;
     if (heading && heading !== scrolledTo) heading.scrollIntoView({ block: 'start' });
     scrolledTo = heading;
     if (getPage() !== 'previews') return;
-    $('.settings-content .page-heading').insertAdjacentHTML('afterend', flattenSettings(imageGenerator().render())); imageGenerator().mount();
+    $('.settings-content .page-heading').insertAdjacentHTML('afterend', settingsRows(imageGenerator().render())); imageGenerator().mount();
   }
   function editTool(id) {
     const item = getState().shared.connections.find(x => x.id === id); if (!item) return;
@@ -87,7 +93,8 @@ export function toolsPage({ getState, receiveState, call, toast, getPage, render
     form.elements.extraKeys.value = JSON.stringify(Object.fromEntries(pairs), null, 2);
     form.elements.queryKeys.value = JSON.stringify(item.queryKeys || {}, null, 2);
     if (item.inputSchema) form.elements.inputSchema.value = JSON.stringify(item.inputSchema, null, 2);
-    markToolForm(); form.scrollIntoView({ block: 'start' }); form.elements.name.focus({ preventScroll: true });
+    form.querySelector('.advanced-fields').open = pairs.length > 0 || Object.keys(item.queryKeys || {}).length > 0;
+    markForms(); showForm(form);
   }
 
   document.addEventListener('change', event => {
@@ -115,7 +122,7 @@ export function toolsPage({ getState, receiveState, call, toast, getPage, render
       if (!preset) return;
       if (!$('#profile-form')) navigate('api-settings');
       const form = $('#profile-form');
-      form.reset(); form.elements.id.readOnly = false;
+      clearForm(form);
       if (!form.elements.keyId.querySelector(`[value="${preset.keyId}"]`)) form.elements.keyId.add(new Option(preset.keyId + ' (paste the key beside this)', preset.keyId));
       for (const [key, value] of Object.entries(preset)) form.elements[key].value = value;
       $('#profile-editor').open = true; form.elements.url.focus();
@@ -134,8 +141,9 @@ export function toolsPage({ getState, receiveState, call, toast, getPage, render
     ['removeProfile', async (button, id) => { await call('profiles.remove', id); renderPage(); }],
     ['editProfile', (button, id) => {
       const profile = getState().shared.profiles.find(x => x.id === id), form = $('#profile-form');
+      form.reset(); edited = form;
       for (const key of ['id','name','protocol','url','keyId']) form.elements[key].value = profile[key];
-      form.elements.id.readOnly = true; $('#profile-editor').open = true; form.scrollIntoView();
+      markForms(); showForm(form);
     }]
   ];
   // Returns false when no tool button matched, else true or the running promise.
@@ -145,15 +153,15 @@ export function toolsPage({ getState, receiveState, call, toast, getPage, render
     return false;
   }
   const actions = {
-    'reset-tool': clearToolForm
+    'clear-form': button => clearForm(button.form)
   };
   const submits = {
     'instructions-form': (form, data) => submitForm(form, async () => { await call('shared.instructions', data.instructions); renderPage(); toast('Instructions saved.'); }),
-    'tool-form': (form, data) => submitForm(form, async () => { await call('tools.save', toolPayload(form, data)); clearToolForm(); renderPage(); toast('Tool saved.'); }),
+    'tool-form': (form, data) => submitForm(form, async () => { await call('tools.save', toolPayload(form, data)); clearForm(form); renderPage(); toast('Tool saved.'); }),
     'profile-form': (form, data) => submitForm(form, async () => {
       const { newKey, ...profile } = data;
       if (newKey?.trim()) { await call('vault.save', { provider: profile.id, key: newKey.trim(), label: profile.name || profile.id }); profile.keyId = profile.id; }
-      await call('profiles.save', profile); form.reset(); form.elements.id.readOnly = false; renderPage(); toast('API saved.');
+      await call('profiles.save', profile); clearForm(form); renderPage(); toast('API saved.');
     })
   };
   return {

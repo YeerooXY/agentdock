@@ -70,8 +70,8 @@ await context.addInitScript(() => { window.dock = { call: async (m, p) => { cons
     await page.evaluate(() => window.dock.completeAgentPreview()); assert.equal(calls, 1);
     await page.evaluate(() => window.fixtureNotice({ title: 'Mocked image response', message: '', resultId: 'mock-image' })); await page.locator('.image-gallery:modal #result-preview img').waitFor();
     assert.equal(await page.locator('.result-side-panel .wb-dialog').count(), 0);
-    assert.match(await page.locator('.wb-dialog').textContent(), /Mocked image response/); assert.equal(await page.locator('.wb-dialog').evaluate(x => x.scrollTop), 0); await capture('returned-image', '.wb-dialog');
-    await page.keyboard.press('Escape'); await page.locator('.wb-dialog').waitFor({ state: 'hidden' });
+    assert.match(await page.locator('.image-gallery').textContent(), /Mocked image response/); assert.equal(await page.locator('.image-gallery').evaluate(x => x.scrollTop), 0); await capture('returned-image', '.image-gallery');
+    await page.keyboard.press('Escape'); await page.locator('.image-gallery').waitFor({ state: 'hidden' });
     await nav('usage'); assert.equal(await page.locator('.image-usage,.message-usage').count(), 0); await capture('usage', '.usage-subscriptions');
     await page.evaluate(id => window.dock.call('workbench.concept.delete', id), state.workbench.concepts[0].id); await waitUntil(page, async () => (await window.dock.call('state')).value.workbench.concepts.length === 0);
     assert.equal(state.workbench.conceptUsage.length, 1); assert.ok(state.workbench.results.some(x => x.id === 'mock-image'));

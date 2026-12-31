@@ -1,6 +1,6 @@
 # Screen previews
 
-Open **Settings → Previews** on the PC. **Preview vague design requests** is on by default: when you ask an agent to “improve this screen”, its shared instructions ask it to inspect the screen and try a preview before making a substantial redesign. Review the image and tell the agent what to keep or change. A precise change request can proceed directly. This is agent guidance, not an automatic approval gate or a guarantee that every agent can generate images.
+Open **Settings → Previews** on the PC. **Show a design idea first** is on by default: when you ask an agent to “improve this screen”, its shared instructions ask it to inspect the screen and try a preview before making a substantial redesign. Review the image and tell the agent what to keep or change. A precise change request can proceed directly. This is agent guidance, not an automatic approval gate or a guarantee that every agent can generate images.
 
 ## Choose a generator
 

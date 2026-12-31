@@ -118,7 +118,9 @@ async function eventually(predicate, message) {
   await page.locator('[data-page=settings]').click();
   await openPage(page, 'console-settings');
   await page.locator('#console-defaults-form select[name=provider]').selectOption('codex');
-  await page.locator('[data-setting=agentPermissions]').selectOption('unrestricted');
+  await page.locator('#console-defaults-form select[name=permissions]').selectOption('unrestricted');
+  await page.locator('#console-defaults-form input[name=cwd]').fill(root);
+  await page.locator('#console-defaults-form button[type=submit]').click();
   await eventually(async () => (await invoke('state')).settings.agentPermissions === 'unrestricted');
   assert.equal(JSON.parse(fs.readFileSync(path.join(dataDir, 'settings.json'), 'utf8')).agentPermissions, 'unrestricted');
   await page.locator('#console-defaults-form select[name=provider]').selectOption('shell');
@@ -126,7 +128,7 @@ async function eventually(predicate, message) {
   await page.locator('#console-defaults-form input[name=cwd]').fill(path.join(dataDir, 'missing-folder'));
   await page.locator('#console-defaults-form button[type=submit]').click();
   await page.waitForFunction(() => document.querySelector('#console-defaults-form .form-error').textContent.includes('existing project folder'));
-  assert.equal((await invoke('state')).settings.consoleDefaults.provider, 'shell');
+  assert.equal((await invoke('state')).settings.consoleDefaults.provider, 'codex');
   await page.locator('#console-defaults-form input[name=cwd]').fill(root);
   await page.locator('#console-defaults-form input[name=name]').fill('Terminal check');
   await page.locator('#console-defaults-form button[type=submit]').click();
@@ -247,7 +249,7 @@ async function eventually(predicate, message) {
   await eventually(async () => (await invoke('state')).vault.entries.length === 2);
   await openPage(page, 'tools');
   await page.locator('.empty-tools [data-page=add-tools]').click();
-  await page.locator('#tool-form').waitFor();
+  await page.locator('#tool-form-title').click();
   await page.locator('#tool-form input[name=id]').fill('local_tools');
   await page.locator('#tool-form input[name=name]').fill('Test tools');
   await page.locator('#tool-form input[name=description]').fill('A local test connection');
@@ -263,14 +265,14 @@ async function eventually(predicate, message) {
   await capture({ path: path.join(artifacts, 'test-tools.png') });
   await page.locator('[data-edit-tool=local_tools]').click();
   assert.equal(await page.locator('#tool-form select[name=keyId]').inputValue(), 'any_service');
-  // Advanced fields stay open in Settings.
+  await page.locator('#tool-form .advanced-fields summary').click();
   await page.locator('#tool-form textarea[name=extraKeys]').fill('invalid json');
   await page.locator('#tool-form button[type=submit]').click();
   assert.match(await page.locator('#tool-form .form-error').textContent(), /valid JSON/);
   assert.equal((await invoke('state')).shared.connections.length, 1);
-  await page.locator('[data-action=reset-tool]').click();
+  await page.locator('#tool-form [data-action=clear-form]').click();
   await openPage(page, 'api-settings');
-  // The model API editor stays open in Settings.
+  await page.locator('#profile-editor > summary').click();
   await page.locator('#profile-form input[name=id]').fill('custom_api');
   await page.locator('#profile-form input[name=name]').fill('My model API');
   await page.locator('#profile-form input[name=url]').fill('https://example.com/v1/chat/completions');

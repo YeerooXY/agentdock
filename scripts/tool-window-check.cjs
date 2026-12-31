@@ -29,6 +29,7 @@ async function checkToolsAndWindow({ app, page, invoke, eventually, capture, dat
   await page.locator('[data-integration=meshy] [data-integration-status]').filter({ hasText: 'Paste your Meshy API key' }).waitFor();
   // The key is pasted on the card; connecting saves it and connects in one step.
   await page.locator('[data-integration=meshy] [name=newKey]').fill('TEST_ONLY_MESHY_KEY');
+  await page.locator('#tool-form-title').click();
   await page.locator('#tool-form [name=name]').fill('Unfinished custom tool');
   await page.locator('[data-integration-setup=meshy]').click();
   await eventually(async () => (await invoke('state')).shared.connections.some(x => x.integration === 'meshy'));

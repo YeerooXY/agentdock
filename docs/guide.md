@@ -48,7 +48,7 @@ The dot and the border show the state: working, ready for you, or needs you. The
 
 **Settings → General** turns the Windows notification on and off, and lists every shortcut.
 
-**Settings → Consoles** holds the defaults and the grid size, from 2 × 2 to 8 × 8. **Permissions** has two choices. **Agent defaults** leaves the agent's own prompts on. **Unrestricted** starts it without them, so it can change any file you can.
+**Settings → Consoles** holds the defaults, the question before a console ends and the grid size, from 2 × 2 to 8 × 8. Click a cell for the size, or use the arrow keys and Enter. **Permissions** has two choices. **Agent defaults** leaves the agent's own prompts on. **Unrestricted** starts it without them, so it can change any file you can.
 
 After a restart Paddock opens your consoles again. Claude Code, Codex, Antigravity and OpenCode continue their chat; other agents and shells start new. **Settings → General → Restore previous consoles** turns this off.
 
@@ -160,7 +160,7 @@ The phone has the same choices under **Settings → Appearance**. Each device ke
 
 ## Tools, skills and instructions
 
-**Settings → Tools & skills** connects MCP servers and APIs once for every agent. A tool is either allowed or asks you each time. [Tool downloads](tool-downloads.md) lists what Paddock can install. Separate pages cover [MiroFish](mirofish.md), [Reverse Engineer Anything](reverse-engineering.md) and [Upscayl](upscayl.md).
+**Settings → Tools & skills** connects MCP servers and APIs once for every agent. A tool is either allowed or asks you each time. **Connect another tool** at the end of the page takes any other MCP server or HTTP API. [Tool downloads](tool-downloads.md) lists what Paddock can install. Separate pages cover [MiroFish](mirofish.md), [Reverse Engineer Anything](reverse-engineering.md) and [Upscayl](upscayl.md).
 
 Skills are instructions for a kind of work, such as interface design. Paddock can install them for all your agents and never overwrites a file you changed.
 
