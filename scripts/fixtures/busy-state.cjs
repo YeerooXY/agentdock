@@ -133,7 +133,10 @@ const busyCommands = {
   'tasks.stop': (state, { id }) => changeTask(state, id, () => ({ state: 'stopped' })),
   'tasks.approveMessage': (state, { id }) => changeTask(state, id, task => ({ state: 'building', progress: Object.fromEntries(task.plan.subtasks.filter(sub => sub.kind !== 'question').map((sub, index) => [sub.id, index ? 'waiting' : 'implementing'])) })),
   'tasks.continueMessage': (state, { id }) => changeTask(state, id, task => ({ state: 'building', error: '', stopped: undefined, progress: { ...task.progress, [task.stopped.itemId]: 'implementing' } })),
-  settings: (state, payload) => Object.assign(state.settings, payload),
+  settings(state, payload) {
+    if (payload.localMemory && state.localModel?.memory) state.localModel.memory.gb = payload.localMemory;
+    return Object.assign(state.settings, payload);
+  },
   'mobile.configure': (state, payload) => Object.assign(state.mobile, payload),
   'mobile.revoke': (state, id) => without(state.mobile.devices, id),
   'session.create'(state, payload) {

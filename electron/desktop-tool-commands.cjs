@@ -58,6 +58,8 @@ function desktopToolCommands(h) {
     'models.local.find': async payload => testMode ? { checkedAt: Date.now(), servers: [] } : h.localModels.find(payload),
     'models.local.use': async payload => { await h.localModels.use(payload); publish(); return NO_VALUE; },
     'models.local.check': async () => h.localModels.check(),
+    'models.local.start': async () => { await h.localModels.start(); return NO_VALUE; },
+    'models.local.stop': async () => { await h.localModels.stop(); return NO_VALUE; },
     'models.local.load': async () => { await h.localModels.load(); return NO_VALUE; },
     'profiles.remove': async payload => { hub.removeProfile(payload); publish(); return NO_VALUE; },
     'rates.save': async payload => {

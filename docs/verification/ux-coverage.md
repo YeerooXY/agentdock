@@ -101,7 +101,7 @@ Known hints that were left: the console grid has many controls on one screen. Re
 - The desktop app on macOS and Linux beyond the automatic builds.
 - A screen reader. Names and roles were checked by axe only.
 - The effort of an open chat of Antigravity. Its command is in the program's own list; the program was not started for it.
-- A real local model. The server that answered in its place says what the test wants.
+- A real local model in the window of Paddock. The server that answers in its place says what the test wants. The real one was started, asked and stopped outside the window, see 30 December 2026 below.
 
 ## Outdated scripts
 
@@ -119,3 +119,18 @@ These older picture checks expect screens that changed before 0.6.0-preview.66 a
   - Real window with the installed OpenCode (`local-goal-check`): the choice while the server is off, which opens nothing and says why, and while the model is busy.
   - Phone: `mobile/test/start_tiles_test.dart` at 320 x 640, 360 x 780 with text twice as large and 844 x 390: both cards have one size and can be pressed up to their lower edge, the state of the model, a model that is started in between, the keyboard, and a PC without the two cards. `phone_screens_test.dart` drew the page at 360 x 740, with larger text and on its side.
   - Not seen: the phone app on an emulator or a real phone (`phone-opencode-check` has the steps), a real Mac, a screen reader.
+- 30 December 2026, for preview 81: a model of Strata that starts with its console and stops when nobody uses it.
+  - PC: `local-models-check` shows the card before, during and after a start and after a failed one at 1280 x 720, 1440 x 900 with the engine of Safari, 360 x 740 and iPhone 13, with contrast, names and focus. **Start the model** keeps its place and the focus while it works. Afterwards the focus is on **Tasks it takes first**, so a held Enter key does not stop the model again. The chooser and the card were drawn once more at 2000 x 1100, 720 x 520 and 740 x 360 (a phone on its side).
+  - Real window with the installed OpenCode and a stand-in for Strata (`local-start-check`): the console 0.2 s after **Open console**, a message before the model is ready and its answer 0.1 s after that, a stop in the middle of an answer, a start that fails, the console after a restart, and quitting. First OpenCode showed a red "Cannot connect" line for the whole wait, while the notice of Paddock was gone after 6.5 s. Messages wait in Paddock now, so the chat shows only that it works.
+  - Real model, twice without the window, with the same classes and the installed OpenCode: a message to the model that was off, ready after 48 and 54 s, the answer after 84 and 89 s, 32 to 40 tokens a second, 5.5 to 8 GB of 62 GB free. Escape stopped its work after 0.1 s. A stop in the middle of an answer took 36 s and was called a failure although the model was gone. It takes 7 s now and is no failure. OpenCode ends a wait after 5 minutes and asks again by itself.
+  - Phone: `mobile/test/start_tiles_test.dart` has the states "Starts when opened" and "Starting…". With large text the state was cut off at the end of its line and wraps now.
+  - Not seen: the phone app on an emulator or a real phone, a real Mac, a screen reader. The real model in the window is in the next entry.
+- 30 December 2026, for preview 81: the RAM of a model of Strata, as a slider in the new console and in **Settings**, **Models and keys**.
+  - PC: `local-models-check` moves it with the keys and with the pointer in both places at 1280 x 720, 1440 x 900 with the engine of Safari, 360 x 740 and iPhone 13. News during a drag changes the numbers and leaves the slider in the hand, quick presses are saved once, Cancel saves nothing, a start right after a change gets the new amount, and the focus goes to **Tasks it takes first** when there is nothing to choose any more. `busy-workspace-check` has the screens `chooser-ram` and `settings-ram` now: no findings in seven sizes. `keyboard-press-check` pressed their 34 controls on PC and Mac without findings.
+  - The first version stood in a row of its own and pushed **Open console** below the edge at 1280 x 720. It stands beside the agent now, where other agents have their model. A longer sentence for too little RAM made everything below jump, so it became as short as the others.
+  - All 12 themes at 1280 x 720 with the slider focused: contrast without findings.
+  - Real window with a stand-in for Strata (`local-start-check`): 24 GB chosen in the new console and 20 GB in Settings arrive at Strata, and the 20 GB still count after a restart.
+  - Real model of Strata in the real window, 31 December 2026, on a hidden desktop with a profile of its own: eight starts with 12, 16, 20 and 22 GB, chosen in the new console or in Settings. The console opened after 0.6 s, the model was ready after 47 to 78 s, and the first answers came 58 and 72 s after **Open console**. **Stop the model** took 3 to 4 s. With **Quit** the model was gone 5 s later, and its memory was free again.
+  - The estimate was 10% too high on average, so it follows these answers now. One slow answer of a few words moved it too far, so each answer counts by its length.
+  - The real window also showed that the state under **Local model** was cut off ("Strata, starts when open…"), and a long model name hid it completely. The closed choice shows only the state now, and the opened list still has both.
+  - Not seen: more than 26 GB with the real model, a second PC, a real Mac or phone, a screen reader.

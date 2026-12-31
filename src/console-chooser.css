@@ -204,3 +204,13 @@
 }
 /* The project colour mark sits left of the selected project name. */
 #console-chooser select.project-color-select { padding-left: 28px }
+/* The RAM of the local model: a slider with its amount, and below it what that means. In a new console the slider stands
+   beside the agent, where other agents have their model. */
+.memory-choice .star-scale { display: grid; grid-template-columns: 1fr auto; gap: 0 12px }
+.memory-choice .star-scale input[type=range] { grid-column: 1 / -1; min-height: 44px !important; margin: 0 }
+.memory-words { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; margin: 0; color: var(--muted); font-size: 13px }
+#console-chooser :is(#one-off-memory, .memory-choice) { display: contents }
+#console-chooser .memory-choice .star-scale { display: grid; gap: 5px 12px }
+#console-chooser .memory-choice output { color: var(--theme-text) }
+#console-chooser .memory-choice input { --fill: var(--frame-a) }
+#console-chooser .memory-words { grid-column: 1 / -1; color: var(--chooser-muted) }

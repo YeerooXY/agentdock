@@ -173,14 +173,18 @@ test('the local model is a choice of its own, with what it does now', async () =
     assert.deepEqual(await rows(), ['Codex', 'OpenCode 80% left', 'Local model Strata, checking…', 'PowerShell', 'Custom']);
     // The answer of its server changes no list that a person reads right now.
     for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowDown');
-    await page.evaluate(() => window.answer({ readiness: 'ready', busy: true })); await page.waitForTimeout(50);
+    await page.evaluate(() => window.answer({ readiness: 'offline', busy: false, starts: 'can' })); await page.waitForTimeout(50);
     assert.equal(await focused(), 'Local model Strata, checking…');
     await page.keyboard.press('Escape'); await openList();
+    assert.equal((await rows())[2], 'Local model Strata, starts when opened');
+    if (process.env.CAPTURE_CHOICE) await page.screenshot({ path: `${process.env.CAPTURE_CHOICE}-starts.png` });
+    await page.keyboard.press('Escape'); await page.evaluate(() => document.querySelector('#console-chooser').close());
+    await page.locator('.session-grid button').press('Shift+Enter'); await page.evaluate(() => window.answer({ readiness: 'ready', busy: true })); await openList();
     assert.equal((await rows())[2], 'Local model Strata, busy');
     for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowDown');
     if (process.env.CAPTURE_CHOICE) await page.screenshot({ path: `${process.env.CAPTURE_CHOICE}-list.png` });
     await page.keyboard.press('Enter');
-    assert.deepEqual([await trigger.evaluate(node => node === document.activeElement), await focused(), await chooser.locator('[name=model]').isVisible()], [true, 'Local model Strata, busy', false], 'its model is chosen already');
+    assert.deepEqual([await trigger.evaluate(node => node === document.activeElement), await focused(), await chooser.locator('[name=model]').isVisible()], [true, 'Local model Busy', false], 'its model is chosen already');
     if (process.env.CAPTURE_CHOICE) await page.screenshot({ path: `${process.env.CAPTURE_CHOICE}-chosen.png` });
     await chooser.locator('[name=cwd]').fill('off'); await chooser.getByRole('button', { name: 'Open console' }).click();
     await chooser.getByText('The local model is not running. Start its server, then try again.').waitFor();

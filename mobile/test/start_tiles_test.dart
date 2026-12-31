@@ -126,6 +126,7 @@ void main() {
     String note(String readiness, [Map more = const {}]) => localNote({'name': 'Qwen', 'readiness': readiness, ...more});
     expect([for (final state in ['ready', 'small-context', 'no-tools', 'unchecked', 'offline', 'locked', 'missing']) note(state)],
         ['Qwen, ready', 'Qwen, ready', 'Qwen, ready', 'Qwen, checking…', 'Qwen, not running', 'Qwen, not available', 'Qwen, not available']);
+    expect([note('offline', {'starts': 'can'}), note('offline', {'starts': 'now'})], ['Qwen, starts when opened', 'Qwen, starting…']);
     expect(localNote({'name': '', 'readiness': 'unconfigured'}), 'Not set up');
   });
 

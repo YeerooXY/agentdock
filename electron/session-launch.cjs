@@ -16,6 +16,7 @@ const { clean } = require('./chat-title.cjs');
 const { stripInheritedSessionEnv } = require('./agent-env.cjs');
 const { takenOver, firstMessage, typeFirstMessage } = require('./console-handoff.cjs');
 const { summarize } = require('./alert-summary.cjs');
+const { STRATA_MODEL } = require('./local-models.cjs');
 
 function removeEnv(env, names) { const set = new Set(names.map(x => x.toLowerCase())); for (const key of Object.keys(env)) if (set.has(key.toLowerCase())) delete env[key]; }
 function canonical(value) { const result = path.resolve(value).replace(/[\\/]+$/, ''); return process.platform === 'win32' ? result.toLowerCase() : result; }
@@ -59,6 +60,8 @@ class SessionLauncher {
     if (raw?.remoteHostId) return this.createRemote(raw);
     raw = h.getProjects()?.launch(raw) || raw;
     if (raw.nameMode != null && !['project', 'folder', 'custom'].includes(raw.nameMode)) throw new Error('Choose project naming or a custom chat title.');
+    // Before a place in the grid is chosen, because this can wait a moment.
+    const profiles = raw.model === STRATA_MODEL && await h.localProfiles?.() || h.getHub()?.config?.profiles || [];
     const opening = stage ? { slot: raw.slot, width: raw.width || 1, height: raw.height || 1, grid: h.getGrid(), plan: [] } : planOpening([...h.layoutItems(), ...h.starting.values()], raw, h.getGrid());
     if (!stage && h.starting.size && (JSON.stringify(opening.grid) !== JSON.stringify(h.getGrid()) || opening.plan.some(x => { const before = h.items.get(x.id) || h.starting.get(x.id); return before && ['slot','width','height'].some(k => x[k] !== before[k]); }))) throw new Error('Wait for the console to open before changing the layout.');
     opening.plan = opening.plan.filter(x => h.items.has(x.id));
@@ -113,7 +116,7 @@ class SessionLauncher {
       findProgram: n => h.findProgram(n), runtime: h.getRuntime(),
       bridgeHelper, atomicJson, shQuote, wslPath, quote, customLaunch, shellLaunch,
       provider: raw.provider, command: raw.command,
-      profiles: h.getHub()?.config?.profiles || []
+      profiles
     };
     const launched = strategy.launchArgs(adapterCtx);
     executable = launched.executable;

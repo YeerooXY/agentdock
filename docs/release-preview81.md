@@ -5,7 +5,8 @@ Install the new version on the PC and on the phone.
 ## New console
 
 - **Local model.** The model on your PC is a choice of its own. On the PC, right-click **+** and look under **Agent or shell**. On the phone it is a card below your accounts. It needs no account.
-- **Its state.** The choice says whether the model is ready, busy or not running. When it is not running, Paddock says so and opens nothing.
+- **Its state.** The choice says whether the model is ready, busy or not running. A model of Strata starts by itself when you open a console with it. The console opens at once, and what you write meanwhile is answered when the model is ready, after about a minute. It stops when its consoles are closed, or after 30 minutes without work. **Settings → Models and keys** can start and stop it too. When another model is not running, Paddock says so and opens nothing.
+- **Its RAM.** Choose how much RAM a model of Strata gets when you open the console, or later in **Settings → Models and keys**. The slider shows about how many tokens a second it will write and how much RAM stays free. The estimate corrects itself with the speed on your PC.
 - **Terminal.** The phone can open the shell of the PC.
 - **Continue in another agent** offers the local model too, on the PC and on the phone.
 

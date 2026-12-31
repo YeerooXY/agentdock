@@ -143,6 +143,7 @@ test('saving settings preserves the desktop stream and reconnects only v2 phones
   await handlers.settings({ consoleTextSize: '14' }); assert.equal(settings.consoleTextSize, 14);
   for (const size of [6, 22, 13.5, 'big']) await assert.rejects(async () => handlers.settings({ consoleTextSize: size }), /text size from the list/);
   assert.equal(settings.consoleTextSize, 14);
+  await handlers.settings({ localMemory: 24 }); for (const gb of [0, 24.5, 'all', null]) await assert.rejects(async () => handlers.settings({ localMemory: gb }), /with the slider/); assert.equal(settings.localMemory, 24);
   await handlers.settings({ planSteps: 'never' }); assert.equal(settings.planSteps, 'never');
   await handlers.settings({ restoreConsoles: false }); assert.equal(settings.planSteps, 'never', 'other settings leave it alone');
   await handlers.settings({ planSteps: 'sometimes' }); assert.equal(settings.planSteps, 'auto');

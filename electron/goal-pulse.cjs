@@ -14,7 +14,7 @@ const minutes = ms => `${Math.round(ms / MINUTE)} minutes`;
 
 class GoalPulse {
   /** `signs` reads the record of a console: a number that grows with it, and the step that is open. `model` asks the server
-   *  of the model on this PC: null when it does not answer. */
+   *  of the model on this PC: null when it does not answer, and the state 'starting' while Paddock starts it. */
   constructor(goals, { signs = async () => null, model = async () => undefined, every = EVERY_MS } = {}) { Object.assign(this, { goals, signs, model, every, runs: new Map(), timer: null, looked: 0 }); }
   of(goal) { if (!this.runs.has(goal.id)) this.runs.set(goal.id, { at: this.goals.now(), sign: null, step: null, model: null, last: '', knows: true, quiet: false, asks: false, told: false, tries: 0, away: 0, sent: '', sentAt: 0 }); return this.runs.get(goal.id); }
   /** Something came from the agent or from the check, or Paddock has just sent a message. */
@@ -47,7 +47,7 @@ class GoalPulse {
   }
   async look(goal, pulse) {
     const { goals } = this, session = goals.session(goal), { state } = goal, live = goals.state(goal); if (!session) return;
-    if (state === 'waiting') { if (live.waits?.model && await this.model() !== null && goal.state === 'waiting') goals.time.waited(goal); return; }
+    if (state === 'waiting') { if (live.waits?.model && !await this.away() && goal.state === 'waiting') goals.time.waited(goal); return; }
     const local = state === 'checking' ? goal.checker === STRATA_ACCOUNT : oneByOne(session);
     if (state === 'working') await this.listen(session, pulse); else Object.assign(pulse, { step: null, asks: false });
     const command = pulse.step && pulse.step.name !== 'Thinking', silent = () => goals.now() - pulse.at;
@@ -77,7 +77,8 @@ class GoalPulse {
     // Most servers cannot say that they are still reading, so their silence means less.
     Object.assign(pulse, { model: busy ? model : null, last: numbers, away: 0, knows: model?.state !== 'there' });
   }
-  async modelIsAway(goal, { check = false } = {}) { const session = this.goals.session(goal); return !!(check ? goal.checker === STRATA_ACCOUNT : session && oneByOne(session)) && await this.model() === null; }
+  async modelIsAway(goal, { check = false } = {}) { const session = this.goals.session(goal); return !!(check ? goal.checker === STRATA_ACCOUNT : session && oneByOne(session)) && await this.away(); }
+  async away() { const model = await this.model(); return model === null || model?.state === 'starting'; }
 
   async act(goal, pulse, { session, local, command, silent }) {
     const { goals } = this, name = goals.name(goal), time = minutes(silent);

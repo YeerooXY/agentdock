@@ -16,6 +16,7 @@ const { GoalTime, OVER } = require('./goal-time.cjs');
 const { GoalPulse } = require('./goal-pulse.cjs');
 const { GoalChanges } = require('./goal-changes.cjs');
 const plan = require('./goal-plan.cjs');
+const { STRATA_ACCOUNT } = require('./local-models.cjs');
 
 const MINUTES = 240, KEEP = 30, STALE_ROUNDS = 3, SETTLE_MS = 5000, FIRST_LOOK_MS = 20_000;
 const RUNS = new Set(['working', 'checking', 'waiting']), HELPING = new Set(['planning', 'checking']);
@@ -324,6 +325,8 @@ class Goals extends EventEmitter {
     timer.unref?.(); timers.add(timer);
   }
   quiet(goal) { const live = this.state(goal); for (const timer of live.timers) clearTimeout(timer); live.timers.clear(); live.controller?.abort(); live.controller = live.check = null; }
+  /** Whether a run counts on the model of this PC for its checks. */
+  checksLocally() { return this.items.some(goal => RUNS.has(goal.state) && goal.checker === STRATA_ACCOUNT); }
   /** The PC stays awake for these. It would not bring back a model that somebody stopped. */
   running() { return this.items.some(goal => HELPING.has(goal.state) || goal.state === 'waiting' && !!goal.waitUntil); }
   stop() { this.pulse.stop(); for (const goal of this.items) this.quiet(goal); }

@@ -47,6 +47,7 @@ export function mountShell(root, { consoleProviders, providerName }) {
       <div class="chooser-grid">
         <div class="shell-field"><span>Agent or shell</span><select name="provider" aria-label="Agent or shell">${consoleProviders().map(provider => `<option value="${provider}">${providerName(provider)}</option>`).join('')}</select><input type="hidden" name="accountId"></div>
         <label id="one-off-model">Model<select name="model"><option value="">Agent default</option><option value="__custom__">Enter a model</option></select></label>
+        <div id="one-off-memory"></div>
         <label id="one-off-custom-model" class="chooser-wide" hidden>Model name<input name="customModel" maxlength="200" spellcheck="false" autocomplete="off"></label>
         <label id="one-off-command" class="chooser-wide" hidden>Command<textarea name="command" rows="3" maxlength="4000" spellcheck="false"></textarea></label>
       </div>

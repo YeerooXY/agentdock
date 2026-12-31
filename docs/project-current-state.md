@@ -26,7 +26,7 @@ Packaged releases can lag the working tree; their feature set must be checked ag
 - Provider strategies: `electron/providers/` defines provider catalogs and capabilities; `electron/providers/strategies/` provides CLI-specific execution logic.
 - Passive checks: automatic refresh skips interactive Cursor/Antigravity usage CLIs; explicit Refresh retains native quota reads. Cached readings retain their original observation time.
 - Account routing: `electron/task-accounts.cjs` evaluates accounts, quota freshness, funding, and free-tier routes; `electron/usage-reading.cjs` decides whether a reading is current.
-- Local models: `electron/local-runtimes.cjs` finds servers on this PC; `electron/local-models.cjs` offers the chosen model to consoles and tasks.
+- Local models: `electron/local-runtimes.cjs` finds servers on this PC; `electron/local-models.cjs` offers the chosen model to consoles and tasks; `electron/strata-server.cjs` starts and stops Strata; `electron/local-memory.cjs` says how much RAM it can get and how fast it is then; `electron/local-model-relay.cjs` starts it for a message and holds the message until the model answers.
 
 ## Shared Tools, Task Scheduling, and Resolution
 

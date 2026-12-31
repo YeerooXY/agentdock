@@ -11,6 +11,7 @@ const { SshHosts } = require('./ssh-hosts.cjs');
 const { CodexAccount, RecentCodex, findProgram, nativeCodex, findClaude } = require('./adapters.cjs');
 const { findGit } = require('./git-program.cjs');
 const { STRATA_MODEL, strataTaskCandidates, StrataReadiness } = require('./local-models.cjs');
+const { StrataServer } = require('./strata-server.cjs');
 const { CHECK_EVERY_MS, BACKGROUND_CHECK_MS } = require('./usage-reading.cjs');
 const { runtimeFiles } = require('./runtime.cjs');
 const { initialSettings } = require('./settings.cjs');
@@ -460,6 +461,7 @@ async function quit() {
     const result = await dialog.showMessageBox(window, { type: 'question', buttons: ['Keep running', 'End consoles and quit'], defaultId: 0, cancelId: 0, message: `End ${active} open console${active === 1 ? '' : 's'} and quit?`, detail: endingAll(sessions.list(), 'This stops when you quit.', settings.restoreConsoles ? 'Your panels will reopen next time.' : 'Close the window to keep your sessions running in the system tray.') });
     if (result.response !== 1) return;
   }
+  localModels?.server?.leave();
   quitting = true; app.quit();
 }
 app.whenReady().then(() => guardStartup(async () => {
@@ -588,7 +590,9 @@ app.whenReady().then(() => guardStartup(async () => {
       local: ownerConsoles.records.get(item.consoleKey)?.local === true, owner: ownerConsoles.records.get(item.consoleKey)?.ownerTurn === true })) });
   workbench.delegation.admission = capacityReservations;
   workbench.localAssist.admission = capacityReservations;
-  localModels = workbench.localModels = new StrataReadiness({ getProfiles: () => hub?.config.profiles || [], saveProfile: profile => hub.saveProfile(profile), onChange: publish });
+  localModels = workbench.localModels = new StrataReadiness({ getProfiles: () => hub?.config.profiles || [], saveProfile: profile => hub.saveProfile(profile), onChange: publish,
+    server: testMode ? null : new StrataServer({ file: path.join(root, 'local-server.json'), chosen: () => settings.localMemory, onChange: publish, log: message => crash.log('WARN', message) }),
+    onProblem: message => workbench.alerts.send({ title: 'Local model', message, kind: 'error' }) });
   tasks = responsiveness.time('Task service setup', () => new TaskLoop(root, { ...taskAccounts, deferLoad: !startupCheck, getLeadUsage: job => require('./workflow-usage.cjs').leadUsage(job, messageUsage.items), admission: capacityReservations, getSettings: () => settings, getProfiles: () => hub?.config.profiles || [],
     grantWorkerTools: (job, running) => {
       if (!hub?.port || !runtime.node || !projects.get(job.projectId)) return null;
@@ -666,7 +670,7 @@ app.whenReady().then(() => guardStartup(async () => {
     return [];
   };
   sessions = new Sessions(root, { ssh, hub, claude, runtime, cliSetup, projects, accounts, credentialSwitch, draftBridge, grid: settings.grid, codexScrollback: () => settings.codexScrollback !== false,
-    getModels: modelChoices, beforeCreate: raw => raw?.model === STRATA_MODEL ? localModels.mustAnswer() : null,
+    getModels: modelChoices, beforeCreate: raw => raw?.model === STRATA_MODEL ? localModels.mustAnswer() : null, localProfiles: () => localModels.consoleProfiles(),
     isBusy: id => !!turns?.active.has(id), getThreadModel: (accountId, threadId) => getCodexAccount(accountId).threadModel(threadId), onLayout: ({ grid, plan }) => {
     const slotNames = { ...settings.slotNames };
     for (const item of plan) delete slotNames[sessions.items.get(item.id)?.slot];
@@ -678,6 +682,7 @@ app.whenReady().then(() => guardStartup(async () => {
   sessions.on('changed', () => capacityReservations.drain());
   workPower = new WorkPower(powerSaveBlocker);
   sessions.on('changed', updatePower);
+  sessions.on('changed', () => localModels.heard([...sessions.items.values()]));
   if (!testMode) new RunningNote(root, sessions);
   // Shell output does not change session state; recheck so a running build keeps the PC awake.
   setInterval(() => responsiveness.time('Power check', updatePower), 30000).unref();
@@ -893,6 +898,7 @@ app.whenReady().then(() => guardStartup(async () => {
   }, 1000).unref();
   if (!testMode && !safeMode) {
     setInterval(() => { responsiveness.time('Local model check', () => { void localModels.refresh(); }); }, 30000).unref();
+    setInterval(() => { void localModels.rest(workbench.goals.checksLocally() || [...capacityReservations.active.values()].some(item => item.local)).catch(error => crash.log('WARN', error.message)); }, 60000).unref();
     let appliedRecent;
     setInterval(() => {
       if (quitting) return;

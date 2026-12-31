@@ -8,6 +8,7 @@ const { slicesFromLegacy } = require('../electron/projections.cjs');
 const { busyState, busyCommands, terminalText, shownPreviews, shownGoal, goalSteps } = require('./fixtures/busy-state.cjs');
 const { runNow } = require('./fixtures/goal-run.cjs');
 const { samplePlan } = require('./fixtures/sample-plans.cjs');
+const { memoryChoice } = require('../electron/local-memory.cjs');
 const { changeDocument, RUN } = require('./fixtures/sample-document.cjs');
 const root = path.resolve(__dirname, '..'), dist = path.join(root, 'dist'), out = path.join(root, 'artifacts/busy-workspace');
 const argument = name => process.argv.find(value => value.startsWith(`--${name}=`))?.slice(name.length + 3).split(',').filter(Boolean);
@@ -44,6 +45,7 @@ const SCREENS = {
   chooser: [['.session-card.empty [data-action="new"]', { button: 'right' }]],
   'chooser-agents': [['.session-card.empty [data-action="new"]', { button: 'right' }], ['#console-chooser .shell-picker-trigger']],
   'chooser-local': [['.session-card.empty [data-action="new"]', { button: 'right' }], ['#console-chooser .shell-picker-trigger'], ['.shell-picker-options:popover-open [data-choice]:has-text("Local model")']],
+  'chooser-ram': [['.session-card.empty [data-action="new"]', { button: 'right' }], ['#console-chooser .shell-picker-trigger'], ['.shell-picker-options:popover-open [data-choice]:has-text("Local model")']],
   search: [['[data-action="open-search"]']],
   usage: [[rail('usage')]],
   'usage-add': [[rail('usage')], ['[data-action="usage-add"]']],
@@ -69,6 +71,7 @@ const SCREENS = {
   'settings-devices': settings('devices'),
   'settings-tools': settings('tools'),
   'settings-models': settings('api-settings'),
+  'settings-ram': settings('api-settings'),
   'settings-instructions': settings('instructions'),
   'settings-previews': settings('previews'),
   'first-run': [],
@@ -76,7 +79,7 @@ const SCREENS = {
   'projects-empty': [[rail('projects')]]
 };
 // Three consoles in the smallest window have no room for these menus; wide ones hide no tools. A phone on its side is lower than the window can be.
-const WITHOUT = { small: ['goal-new', 'account-menu', 'continue-chat', 'more-tools'], side: ['goal-new', 'account-menu', 'continue-chat', 'more-tools', 'chooser', 'chooser-agents', 'chooser-local'], wide: ['more-tools', 'goal-new'] };
+const WITHOUT = { small: ['goal-new', 'account-menu', 'continue-chat', 'more-tools'], side: ['goal-new', 'account-menu', 'continue-chat', 'more-tools', 'chooser', 'chooser-agents', 'chooser-local', 'chooser-ram'], wide: ['more-tools', 'goal-new'] };
 // Screens that need another state than the busy one.
 const withPreviews = state => { state.workbench.previews = shownPreviews(state.sessions); };
 const withGoal = step => state => { state.sessions[0].keepGoing = true; if (step) state.workbench.goals = [shownGoal(state.sessions[0], step)]; };
@@ -84,7 +87,13 @@ const withSteps = state => { withGoal()(state); state.workbench.goals = [goalSte
 const withRun = look => state => { withGoal('working')(state); state.workbench.goals = [runNow(goalSteps(state.sessions[0]), look)]; };
 const withPlan = stage => state => { state.tasks = [samplePlan(stage), ...state.tasks]; };
 const documented = run => state => { state.settings.knowledgeMode = 'read'; if (run) changeDocument(state, 'p-shop', { run }); };
+// Strata is off on a PC with 62 GB, 35 of them free, and a graphics card with 16 GB.
+const withModelOff = state => {
+  Object.assign(state.shared.profiles.find(item => item.id === 'strata'), { url: 'http://127.0.0.1:8080/v1/chat/completions', runtime: 'server', model: 'flash-next-125b-iq2_xs', context: 262144 });
+  state.localModel = { readiness: 'offline', context: null, starts: 'can', memory: memoryChoice({ weights: 33, card: 15.9, total: 61.6, free: 35.2 }) };
+};
 const CHANGES = {
+  'chooser-ram': withModelOff, 'settings-ram': withModelOff,
   project: documented(), 'project-part': documented(), 'project-copy': documented(), 'project-again': documented(), 'project-new-document': documented(), 'project-off': documented(), 'project-writing': documented({ ...RUN, update: true }),
   'chat-previews': withPreviews, 'chat-preview': withPreviews, 'chat-preview-ideas': withPreviews,
   'goal-new': withGoal(), 'goal-asks': withGoal('asking'), 'goal-list': withGoal('draft'), 'goal-failed': withGoal('failed'), 'goal-planning': withGoal('planning'), 'goal-bar': withGoal('working'), 'goal-proof': withGoal('checking'), 'goal-yours': withGoal('yours'), 'goal-steps': withSteps, 'goal-notes': withSteps,
@@ -122,7 +131,7 @@ async function openWorkspace(browser, options, url, errors, change, delay = 0) {
     if (delay && method !== 'state') await new Promise(resolve => setTimeout(resolve, delay));
     if (Object.hasOwn(busyCommands, method)) { const value = busyCommands[method](state, payload); await page.evaluate(() => window.fixturePublish()); return { ok: true, value }; }
     const value = { state, 'session.buffer': { data: terminalText[payload?.id ?? payload] || '', sequence: 0, launchId: state.sessions.find(session => session.id === (payload?.id ?? payload))?.launchId },
-      'console.skills': { skills: [{ id: 'web-ux-ui', name: 'web-ux-ui', description: 'Design and review interfaces.', insert: '/web-ux-ui ' }], tools: [{ name: 'blender', description: 'Edit a Blender scene.', insert: 'Use the blender tool: ' }] }, 'tasks.candidates': { accounts: [], implementers: [], reviewers: [] }, 'tasks.list': state.tasks, 'mobile.status': state.mobile, 'mobile.check-firewall': state.mobile, 'mobile.invite': { code: 'PADDOCK-SAMPLE', qr: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', expires: Date.now() + 300000 }, 'models.local.find': state.localModels }[method];
+      'console.skills': { skills: [{ id: 'web-ux-ui', name: 'web-ux-ui', description: 'Design and review interfaces.', insert: '/web-ux-ui ' }], tools: [{ name: 'blender', description: 'Edit a Blender scene.', insert: 'Use the blender tool: ' }] }, 'tasks.candidates': { accounts: [], implementers: [], reviewers: [] }, 'tasks.list': state.tasks, 'mobile.status': state.mobile, 'mobile.check-firewall': state.mobile, 'mobile.invite': { code: 'PADDOCK-SAMPLE', qr: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', expires: Date.now() + 300000 }, 'models.local.find': state.localModels, 'models.local.check': { ...state.localModel, busy: false } }[method];
     return { ok: true, value: value ?? [] };
   });
   await context.addInitScript(() => {

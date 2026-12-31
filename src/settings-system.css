@@ -242,7 +242,7 @@
 /* Local models: the chosen one first, then the servers that answered. */
 .settings-overlay .settings-content .local-ai { display: grid; gap: 14px; }
 .settings-overlay .settings-content .local-ai > .section-label { margin: 0; }
-.settings-overlay .settings-content .local-ai .section-label .secondary { display: inline-flex; align-items: center; gap: 8px; }
+.settings-overlay .settings-content .local-ai :is(.section-label, .local-model-controls) .secondary { display: inline-flex; align-items: center; gap: 8px; }
 .settings-overlay .settings-content .local-ai p { margin: 0; }
 .local-model-current { display: grid; gap: 14px; padding: 16px 18px; border: 1px solid color-mix(in srgb, var(--accent-blue) 34%, transparent); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--accent-blue) 7%, transparent); }
 .local-model-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
@@ -252,6 +252,9 @@
 .local-model-title .tool-status-pill { flex: none; }
 .local-model-controls { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; }
 .local-model-controls label { flex: 0 1 300px; margin: 0; }
+.local-model-controls .spinner { width: 16px; height: 16px; }
+.settings-overlay .settings-content .memory-choice { max-width: 420px; }
+.settings-overlay .settings-content .memory-choice .star-scale { margin: 0; }
 .local-model-need { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 10px 16px; }
 .local-server h3 { margin: 4px 0 2px; }
 .local-server ul { margin: 0; padding: 0; list-style: none; }

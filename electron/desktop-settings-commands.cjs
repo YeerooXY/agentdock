@@ -114,6 +114,11 @@ function desktopSettingsCommands(h) {
         if (!Number.isInteger(limit) || limit < 1 || limit > 10) throw new Error('Choose 1 to 10 tasks at once.');
         next.maxParallelTasks = limit;
       }
+      if (payload?.localMemory !== undefined) {
+        const gb = Number(payload.localMemory);
+        if (!Number.isInteger(gb) || gb < 1 || gb > 4096) throw new Error('Choose the memory for the local model with the slider.');
+        next.localMemory = gb;
+      }
       if (payload?.explorerWidth !== undefined) next.explorerWidth = validateExplorerWidth(payload.explorerWidth);
       if (typeof payload?.sidebarCollapsed === 'boolean') next.sidebarCollapsed = payload.sidebarCollapsed;
       if (typeof payload?.cursorBlink === 'boolean') next.cursorBlink = payload.cursorBlink;

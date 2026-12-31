@@ -9,6 +9,7 @@ import { limitAccountId } from '../ui/providers.js';
 import { gridCapacity, coveredSlots } from './panels.js';
 import { markProjectSelect } from '../project-colors.js';
 import { isLocal } from '../local-models-ui.js';
+import { memorySlider, followMemory } from '../local-memory-ui.js';
 
 const RECENT_KEY = 'console-recent';
 const recentChoices = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '{}'); } catch { return {}; } };
@@ -20,7 +21,7 @@ function rememberChoice(provider, accountId) {
 export function consoleChooser({ call, getState, view, providerName, consoleProviders, startChoices, shellMark, openSetup, projects, openNew, toast }) {
   const $ = selector => document.querySelector(selector);
   const dialog = $('#console-chooser'), form = $('#one-off-console-form');
-  let chooserOpener = null, chooserModelRequest = 0, localNow = null;
+  let chooserOpener = null, chooserModelRequest = 0, localNow = null, ram = null;
 
   // The window with the least left decides what an account can still do.
   function choiceUsage(provider, accountId) {
@@ -62,6 +63,14 @@ export function consoleChooser({ call, getState, view, providerName, consoleProv
   });
 
   const localChosen = () => isLocal({ accountId: form.elements.accountId.value });
+  // The RAM of the local model can be chosen while it is off. `ram` is what somebody chose in this window.
+  const memory = () => (localNow || getState().localModel)?.memory;
+  function memoryField() {
+    const box = $('#one-off-memory'), known = localChosen() ? memory() : null, input = box.querySelector('input'), gb = ram ?? known?.gb;
+    if (known?.free === undefined) box.textContent = '';
+    else if (input) followMemory(input, known, gb);
+    else box.innerHTML = memorySlider(known, gb);
+  }
   function fields() {
     const provider = form.elements.provider.value;
     picker.sync();
@@ -70,6 +79,7 @@ export function consoleChooser({ call, getState, view, providerName, consoleProv
     $('#one-off-custom-model').hidden = !customModel; form.elements.customModel.disabled = !customModel; form.elements.customModel.required = customModel;
     $('#one-off-permissions').disabled = !!form.elements.remoteHostId.value || consoleFeatures(provider).permissions !== true;
     $('#one-off-command').hidden = provider !== 'custom'; form.elements.command.disabled = provider !== 'custom'; form.elements.command.required = provider === 'custom';
+    memoryField();
   }
   async function models() {
     const request = ++chooserModelRequest, provider = form.elements.provider.value;
@@ -89,7 +99,7 @@ export function consoleChooser({ call, getState, view, providerName, consoleProv
     const occupied = coveredSlots(state);
     const slot = Number(button.dataset.slot) || Array.from({ length: gridCapacity(state) }, (_, i) => i + 1).find(x => !occupied.has(x));
     if (slot && occupied.has(slot)) return;
-    localNow = null; form.reset(); form.dataset.slot = slot || '';
+    localNow = ram = null; form.reset(); form.dataset.slot = slot || '';
     form.elements.remoteHostId.innerHTML = '<option value="">This PC</option>' + (state.sshHosts || []).map(h => `<option value="${escape(h.id)}">${escape(h.name)} (SSH)</option>`).join('');
     $('#chooser-remote-folder').hidden = true;
     $('#chooser-local-folder').hidden = false;
@@ -105,7 +115,7 @@ export function consoleChooser({ call, getState, view, providerName, consoleProv
     $('#console-chooser-title').textContent = slot ? `Console ${slot}` : 'New console';
     chooserOpener = button; dialog.showModal(); models(); form.elements.remoteHostId.focus();
     // The list says what the local model does now, not what it did at the last look.
-    if (startChoices().some(isLocal)) call('models.local.check').then(found => { localNow = found; if (dialog.open) picker.refresh(); }, () => {});
+    if (startChoices().some(isLocal)) call('models.local.check').then(found => { localNow = found; if (dialog.open) { picker.refresh(); memoryField(); } }, () => {});
   }
   const launchGesture = holdToChoose({ onChoose: choose, disabled: () => view.openingConsole || dialog.open });
   function selectProject(id, project = getState().projects?.find(x => x.id === id)) {
@@ -137,6 +147,7 @@ export function consoleChooser({ call, getState, view, providerName, consoleProv
     }
     chooserOpener = null;
   });
+  form.addEventListener('input', event => { if (event.target.name === 'localMemory') { ram = Number(event.target.value); memoryField(); } });
   document.addEventListener('change', event => {
     const input = event.target;
     if (input.form?.getAttribute('id') !== 'one-off-console-form') return;
@@ -172,7 +183,8 @@ export function consoleChooser({ call, getState, view, providerName, consoleProv
     },
     async submit(target, data) {
       target.querySelector('.form-error').textContent = '';
-      const { customModel, projectFolder, ...overrides } = data;
+      const { customModel, projectFolder, localMemory, ...overrides } = data;
+      if (localMemory && ram) await call('settings', { localMemory: ram });
       if (overrides.model === '__custom__') overrides.model = customModel;
       if (!overrides.accountId) delete overrides.accountId;
       await openNew(target.dataset.slot, { ...overrides, name: '' });

@@ -29,8 +29,8 @@ export function shellPicker(select, account, { mark, choices, escape: e, more })
     sync();
   }
   function sync() {
-    const chosen = current();
-    trigger.innerHTML = `${mark(chosen?.mark || select.value)}<span class="shell-picker-name">${e(chosen?.label || select.selectedOptions[0]?.text || 'Choose an agent')}${chosen?.detail ? `<small class="shell-picker-detail">${e(chosen.detail)}</small>` : ''}</span><svg class="shell-picker-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg>`;
+    const chosen = current(), detail = chosen?.now || chosen?.detail;
+    trigger.innerHTML = `${mark(chosen?.mark || select.value)}<span class="shell-picker-name">${e(chosen?.label || select.selectedOptions[0]?.text || 'Choose an agent')}${detail ? `<small class="shell-picker-detail">${e(detail)}</small>` : ''}</span><svg class="shell-picker-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg>`;
     trigger.firstElementChild?.setAttribute('aria-hidden', 'true');
     trigger.setAttribute('aria-label', 'Agent or shell: ' + (chosen?.label || select.selectedOptions[0]?.text || 'none'));
     trigger.disabled = select.disabled;

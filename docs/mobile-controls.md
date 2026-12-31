@@ -26,7 +26,7 @@ The compact message pill stays open beneath the terminal and grows within the ex
 
 **All consoles** has one bar with the number of consoles that need you, work or are ready. Tap a number to see only those. A worker that Paddock started for a task stands below the console that handed the task out, with a small robot on its logo. When that console is closed, the worker is under **Workers**. Tap a worker to follow it or to send it a message.
 
-Tap the chat name to switch consoles or choose **New console**. It shows every signed-in account with its plan and limits. Tap an account, then a project. Paddock names the console after its work. Below the accounts are **Local model**, which says whether the model on the PC is ready, busy or not running, and **Terminal**, the shell of the PC. Both need 0.6.0-preview.81 on the PC and the phone.
+Tap the chat name to switch consoles or choose **New console**. It shows every signed-in account with its plan and limits. Tap an account, then a project. Paddock names the console after its work. Below the accounts are **Local model**, which says whether the model on the PC is ready, busy or not running, and **Terminal**, the shell of the PC. Both need 0.6.0-preview.81 on the PC and the phone. A model of Strata starts when you open a console with it, with the RAM that was chosen on the PC.
 
 - Favourite projects come first, then the ones opened last. The star needs the same version on the PC.
 - Hold a project to change its picture and the image behind its row. The project's own page has a button for this too.

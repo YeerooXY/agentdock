@@ -259,6 +259,12 @@ function receive(next, knownSlices) {
     }
   }
   grid.noteOpenings(state, next);
+  // A console with the local model opens before the model is ready, and a message can start it as well. Its settings say it themselves.
+  if (state && view.page !== 'api-settings') {
+    const { starts: before, problem: known } = state.localModel || {}, { starts, problem } = next.localModel || {};
+    if (problem && problem !== known) toast(problem, true);
+    else if (starts === 'now' && before !== 'now') toast('The local model is starting. The first answer can take two minutes.');
+  }
   const panelsOpen = id => [...next.sessions, ...(next.codePanels || [])].some(session => session.id === id && isOpenConsole(session));
   if (view.expandedId && !panelsOpen(view.expandedId)) {
     view.expandedId = null;

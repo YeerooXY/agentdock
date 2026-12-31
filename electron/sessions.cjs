@@ -67,7 +67,7 @@ class Sessions extends EventEmitter {
     this.nativeCodex = dependencies.nativeCodex || nativeCodex;
     this.codexScrollback = dependencies.codexScrollback || (() => true);
     this.hub = dependencies.hub;
-    this.beforeCreate = dependencies.beforeCreate;
+    this.beforeCreate = dependencies.beforeCreate; this.localProfiles = dependencies.localProfiles;
     this.credentialSwitch = dependencies.credentialSwitch || null;
     this.studyContext = dependencies.studyContext || studyContext;
     this.projects = dependencies.projects;
@@ -104,7 +104,7 @@ class Sessions extends EventEmitter {
       isStopping: () => !!this.stopping, getGrid: () => this.grid, layoutItems: () => this.layoutItems(),
       commitLayout: (plan, grid) => this.commitLayout(plan, grid), emit: (...args) => this.emit(...args), listItem: id => this.list().find(item => item.id === id), write: (id, text) => this.write(id, text),
       getProjects: () => this.projects, getHub: () => this.hub, getAccounts: () => this.accounts, getCredentialSwitch: () => this.credentialSwitch,
-      getDraftBridge: () => this.draftBridge, getRuntime: () => this.runtime, getCliSetup: () => this.cliSetup, getClaude: () => this.claude, getSsh: () => this.ssh,
+      getDraftBridge: () => this.draftBridge, getRuntime: () => this.runtime, getCliSetup: () => this.cliSetup, getClaude: () => this.claude, getSsh: () => this.ssh, localProfiles: () => this.localProfiles?.(),
       findProgram: name => this.findProgram(name), nativeCodex: () => this.nativeCodex(), prepareCodexSession: (...args) => this.prepareCodexSession(...args),
       codexScrollback: () => this.codexScrollback(), studyContext: (...args) => this.studyContext(...args), playtimeDirectory
     });

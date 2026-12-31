@@ -2,7 +2,7 @@
 
 Paddock can use a model that runs on your own PC. It is free to use and your code stays on the PC. Three things use it:
 
-- Consoles. Right-click **+** on the PC, or open **New console** on the phone, and choose **Local model**. It runs in OpenCode and needs no account. When the model is not running, Paddock says so and opens nothing. While it is busy, a new chat waits for its turn. **Keep going until finished** works there too, also without any account: the same model then checks the work as the second agent. It takes one point of the list after the other, each in a chat of its own, because such a model loses sight of a long list in a long chat. A text that it wrote gets a chat of its own that tries to disprove each claim and number. When the model falls silent, Paddock sends the task again, and when its server is gone, the work waits until it answers. The model gets no pictures, so it judges a layout by what Paddock measures, and what only eyes can tell is left to you. On the phone these consoles open as a chat with the model's thoughts, steps and answers.
+- Consoles. Right-click **+** on the PC, or open **New console** on the phone, and choose **Local model**. It runs in OpenCode and needs no account. A model of Strata starts by itself then, see below. When another model is not running, Paddock says so and opens nothing. While it is busy, a new chat waits for its turn. **Keep going until finished** works there too, also without any account: the same model then checks the work as the second agent. It takes one point of the list after the other, each in a chat of its own, because such a model loses sight of a long list in a long chat. A text that it wrote gets a chat of its own that tries to disprove each claim and number. When the model falls silent, Paddock sends the task again, and when its server is gone, the work waits until it answers. The model gets no pictures, so it judges a layout by what Paddock measures, and what only eyes can tell is left to you. On the phone these consoles open as a chat with the model's thoughts, steps and answers.
 - Tasks. Small ones go to it first; you choose which.
 - Short text jobs that agents hand over with `dock/local_assist`.
 
@@ -17,6 +17,44 @@ Paddock can use a model that runs on your own PC. It is free to use and your cod
 4. Install OpenCode if the card asks for it. Paddock reaches local models through OpenCode.
 
 Paddock looks on the usual ports: 11434 (Ollama), 1234 (LM Studio) and 8080 (llama.cpp, Strata). Enter another address on this PC under **Server at another address**. Addresses on other computers and servers that need a key are refused.
+
+## Starting and stopping
+
+Paddock starts Strata for you on Windows. It takes the setup that you saved in Strata and used last for this address.
+
+- The console opens at once. The model needs about a minute, and a message that you send before that waits for it, so the first answer can take two minutes. A message in a console that came back after a restart starts the model too. When it cannot start, the chat gives the reason.
+- Paddock does not start it while another program, such as a game, uses more than a quarter of the graphics memory.
+- It stops about 2 minutes after its last console closed, after 30 minutes without work while a console is still open, and when you quit Paddock. The next message in the open console starts it again.
+- **Stop the model** in **Settings**, **Models and keys** stops it within seconds, also in the middle of an answer. Use it, or close its consoles, before you start a game. A chat that was at work ends then, and the next message starts the model again. A task or a check that uses the model at that moment gets up to 30 seconds to finish.
+- **Start the model** in the same place starts it without a console, for example for tasks. Then it runs until you stop it or quit Paddock.
+- Paddock never stops a model that you started in Strata.
+
+Start Ollama, LM Studio and llama.cpp in their own app.
+
+## How much RAM it gets
+
+Choose **RAM** in the new console, or in **Settings**, **Models and keys**. The slider shows the speed to expect and what stays free for other programs. The choice stays for every later start, also from the phone. While the model runs, a change counts from its next start.
+
+The model keeps the weights that it needs most in RAM and reads the others from the disk for every word. More RAM makes it faster and does not change how good its answers are. This is the estimate for a model with 33 GB of weights on an RTX 5080 with 16 GB, a Ryzen 9 9950X and a fast SSD:
+
+| RAM | Tokens a second | Measured |
+| --- | --- | --- |
+| 12 GB | 40 | 34 to 51 |
+| 16 GB | 50 | 39 to 55 |
+| 20 GB | 65 | 57 to 73 |
+| 22 GB | 70 | 69 to 82, once 40 |
+| 26 GB | 90 | 90 to 98 |
+| 30 GB | 110 | |
+| 34 GB | 130 | |
+
+The measured answers are stories, code and explanations, most of them in a console. Code is usually the slowest.
+
+- Paddock fits the estimate to the size of your model, your graphics card and your RAM. The speed of your processor and disk shows in the first answers, and they correct it. Long answers count more than short ones.
+- Until you choose, 8 GB stay free.
+- When less is free than you chose, the model takes what is there and leaves 4 GB for other programs.
+- It needs 16 GB of free RAM to start.
+- The graphics card is always filled almost completely, whatever you choose.
+- The slider is there for the models of Strata that can work with a limit. Others start the way they were saved. Ollama, LM Studio and llama.cpp decide for themselves how much RAM they take.
 
 ## Which tasks it takes
 
@@ -43,7 +81,8 @@ A plan in steps costs more to write than a short one, because the stronger model
 | Status | Meaning |
 | --- | --- |
 | Ready | Consoles and tasks can use it. |
-| Not running | The server does not answer. Start it. |
+| Not running | The server does not answer. **Start the model** does it for Strata; start other servers in their app. |
+| Starting | Strata loads the model. This takes about a minute. |
 | Context unknown | The server tells the size once the model is loaded. **Load the model** does that in Ollama. |
 | 4K context (or another small size) | Too small for agents. Raise it and load the model again. |
 | Text only | The model cannot use tools. Text jobs still work. |
@@ -89,7 +128,7 @@ The worker may read and edit files in its folder and run the task's own check co
 ## Checks for contributors
 
 ```sh
-node --test tests/local-runtimes.test.cjs tests/local-models.test.cjs tests/local-assist.test.cjs tests/plan-steps.test.cjs
+node --test tests/local-runtimes.test.cjs tests/local-models.test.cjs tests/strata-server.test.cjs tests/local-assist.test.cjs tests/plan-steps.test.cjs
 npm run build && node scripts/local-models-check.cjs
 node scripts/local-worker-check.cjs <path to the OpenCode program>
 ```

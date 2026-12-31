@@ -134,7 +134,7 @@ An agent can hand a piece of work to another agent and go on. Ask it to, or pres
 
 ## Local models
 
-A model on your PC can run consoles, small tasks and short text jobs. Press **Use** beside a model in **Settings → Models and keys**. Then choose **Local model** for a new console, on the PC or on the phone. The choice says whether the model is ready, busy or not running. [Local models](local-models.md) explains the setup and the 64K context that agents need.
+A model on your PC can run consoles, small tasks and short text jobs. Press **Use** beside a model in **Settings → Models and keys**. Then choose **Local model** for a new console, on the PC or on the phone. The choice says whether the model is ready, busy or not running. A model of Strata starts when you open a console with it, and you choose how much RAM it gets. [Local models](local-models.md) explains the setup and the 64K context that agents need.
 
 ## Phone
 

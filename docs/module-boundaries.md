@@ -118,7 +118,10 @@ worker candidates does not leave the service with an old captured array.
 
 `local-runtimes.cjs` finds Ollama, LM Studio, llama.cpp and Strata servers on this
 PC and lists their models. `local-models.cjs` turns the chosen one into the local
-account that tasks and consoles use; `docs/local-models.md` describes the setup.
+account that tasks and consoles use, and `strata-server.cjs` starts and stops Strata
+for it, with the amount of RAM and the expected speed from `local-memory.cjs`. Consoles reach such a model through `local-model-relay.cjs`, which starts it
+for a message and holds the message until the model answers; other servers and tasks
+are asked directly. `docs/local-models.md` describes the setup.
 `usage-reading.cjs` decides whether a stored allowance is still current.
 
 `move-file.cjs` replaces a file or folder and waits when Windows still holds it.

@@ -17,6 +17,9 @@ String localNote(Map local) {
   final state = switch (local['readiness']) {
     'unconfigured' => 'Not set up',
     'unchecked' => 'Checking…',
+    // The PC names a problem unless it can start the model itself.
+    'offline' when local['starts'] == 'now' => 'Starting…',
+    'offline' when local['starts'] == 'can' => 'Starts when opened',
     'offline' => 'Not running',
     'locked' || 'missing' => 'Not available',
     _ => local['busy'] == true ? 'Busy' : 'Ready',
@@ -108,8 +111,6 @@ class StartTile extends StatelessWidget {
             Text(
               note,
               textAlign: TextAlign.center,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 14, color: muted),
             ),
         ],

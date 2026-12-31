@@ -3,6 +3,7 @@
 // Its account and alias kept Strata's name, the first server Paddock supported:
 // saved routing, task records and settings refer to them.
 const { RUNTIMES, validId, readServer, findServers, loadOllamaModel } = require('./local-runtimes.cjs');
+const { LocalModelRelay } = require('./local-model-relay.cjs');
 const STRATA_MODEL = 'strata/local';
 const STRATA_ACCOUNT = 'opencode:strata';
 const PROFILE_ID = 'strata';
@@ -79,6 +80,7 @@ const UNREADY = {
   unconfigured: 'No local model is chosen. Choose one in Settings, Models and keys.',
   unchecked: 'Paddock has not reached the local model yet. Check that its server is running, then try again.',
   offline: 'The local model is not running. Start its server, then try again.',
+  stopped: 'The local model was stopped. Send your message again to start it.',
   locked: 'The local model server asks for a key. Turn that off for this PC, then try again.',
   missing: 'The chosen local model is no longer on its server. Choose another in Settings, Models and keys.',
   'no-tools': 'The local model cannot use tools, so it cannot work on files. Choose one that can in Settings, Models and keys.',
@@ -107,8 +109,9 @@ function readinessOf(profile, server) {
 // Discovery never starts inference or downloads a model. Saved configuration
 // alone does not establish that a local worker is available.
 class StrataReadiness {
-  constructor({ getProfiles, saveProfile = () => {}, fetcher = fetch, now = Date.now, onChange = () => {} }) {
-    Object.assign(this, { getProfiles, saveProfile, fetcher, now, onChange }); this.state = null; this.pending = null;
+  constructor({ getProfiles, saveProfile = () => {}, fetcher = fetch, now = Date.now, onChange = () => {}, onProblem = () => {}, server = null }) {
+    Object.assign(this, { getProfiles, saveProfile, fetcher, now, onChange, onProblem, server }); this.state = this.pending = null;
+    this.open = false; this.working = new Set(); this.served = false; this.relays = new Map();
   }
   profile() { try { return localProfile(this.getProfiles()); } catch { return null; } }
   place(profile) { return `${profile.origin} ${profile.model || ''}`; }
@@ -118,54 +121,117 @@ class StrataReadiness {
     const { place, ...state } = this.state; return state;
   }
   /** What the window shows. No check time, so an unchanged answer redraws nothing. */
-  summary() { const { readiness, context = null } = this.snapshot(); return { readiness, context }; }
+  summary() {
+    const { readiness, context = null } = this.snapshot(), { problem, starting } = this.server || {}, off = readiness === 'offline', starts = this.starts(), stops = !off && !starting && this.began();
+    return { readiness, context, ...starts, ...(off && problem ? { problem } : {}), ...(stops ? { stops } : {}), ...(starts.starts || stops ? this.room() : {}) };
+  }
+  /** The memory that a person can choose. What is free only matters before a start. */
+  room() {
+    const { memory } = this.snapshot(); if (!memory) return {};
+    const { steps, free, fits } = memory; return { memory: { gb: this.server.amount(memory), steps, ...(this.starts().starts === 'can' ? { free, fits } : {}) } };
+  }
+  /** Whether Paddock started the chosen model. */
+  began() { const { started } = this.server || {}; return !!started && started.origin === this.profile()?.origin; }
+  /** Whether Paddock can start the server that is off (`can`), or is doing it (`now`) after it has looked whether that works. */
+  starts() { const { readiness, starts } = this.snapshot(); return readiness !== 'offline' ? {} : this.server?.starting && this.server.started ? { starts: 'now' } : starts ? { starts: 'can' } : {}; }
   /** The model as a choice for a new console, as far as it is known. `problem` is the next step when it could not answer. */
   choice() {
-    const profile = this.profile(), { readiness } = this.snapshot();
-    return { name: profile ? modelName(profile) : '', readiness, busy: false, problem: consoleProblem(readiness) };
+    const profile = this.profile(), { readiness } = this.snapshot(), able = this.starts();
+    return { name: profile ? modelName(profile) : '', readiness, busy: false, problem: able.starts ? null : consoleProblem(readiness), ...able };
   }
   /** The same after asking its server. `busy` says that it works for somebody else at the moment. */
   async check() {
     const { available } = await this.refresh();
-    return { ...this.choice(), busy: available && ['reading', 'generating'].includes((await this.turn(this.profile()))?.state) };
+    const choice = this.choice();
+    return { ...choice, busy: available && ['reading', 'generating'].includes((await this.turn(this.profile()))?.state), ...(choice.starts ? this.room() : {}) };
   }
-  /** Before a new console opens: without its model it could not answer. */
-  async mustAnswer() { const problem = consoleProblem((await this.refresh()).readiness); if (problem) throw new Error(problem); }
+  /** Before a new console opens: without its model it could not answer. A model that Paddock can start is started, and the
+   *  console opens meanwhile. */
+  mustAnswer() { return this.start({ auto: true }); }
+  /** `auto` is a start for a console: such a model also stops by itself. */
+  async start({ auto = false } = {}) {
+    await this.server?.stopping?.catch(() => {}); await this.refresh(); const { problem, starts } = this.choice();
+    if (problem) throw new Error(problem);
+    if (starts !== 'can' || this.server.starting) return;
+    await this.server.start(this.profile(), { auto, done: async problem => { if (problem) this.onProblem(problem); await this.again(); } });
+  }
+  async stop() {
+    const stopped = this.server.stop(); for (const relay of this.relays.values()) relay.cut();
+    try { await stopped; } finally { await this.again(); }
+  }
+  /** After a change. A look that began before it says nothing about it. */
+  async again() { await this.pending; return this.refresh(); }
+  /** The saved connections for a new console. It reaches a model that Paddock can start through Paddock, so each message
+   *  starts it when it is off, for example in a console that came back after a restart. */
+  async consoleProfiles() {
+    const profiles = this.getProfiles(), profile = this.profile(); if (!await this.server?.preset(profile)) return profiles;
+    const { origin } = profile, relay = this.relays.get(origin) || new LocalModelRelay({ origin, start: () => this.wanted(origin), had: () => { this.served = true; }, stopping: () => !!this.server.stopping });
+    this.relays.set(origin, relay); const url = `${await relay.address()}/v1/chat/completions`;
+    return profiles.map(item => item.id === PROFILE_ID ? { ...item, url } : item);
+  }
+  /** A message came and the model is off. Returns when it is worth asking again, or throws what the person can do. */
+  async wanted(origin) {
+    // Somebody stopped it in the middle of their work. That does not bring it back by itself, for example under a game.
+    if (this.served) throw new Error(UNREADY.stopped);
+    if (this.profile()?.origin !== origin) throw new Error(UNREADY.offline);
+    await this.mustAnswer(); await this.server.starting;
+    if (this.server.problem) throw new Error(this.server.problem);
+  }
+  /** News of the consoles. `served` says that those at work had the model since the last new message in any of them. */
+  heard(sessions) {
+    const mine = sessions.filter(item => item.alive && item.launchModel === STRATA_MODEL), working = new Set(mine.filter(item => item.state === 'active').map(item => item.id));
+    this.served &&= working.size > 0 && [...working].every(id => this.working.has(id));
+    this.open = mine.length > 0; this.working = working;
+  }
+  /** Now and then: a model that nobody uses any more gives its memory back. `needed` says that other work counts on it. */
+  async rest(needed = false) {
+    const started = this.server?.started; if (!started) return;
+    const said = await this.metrics(started), turn = this.turnOf(said), busy = needed || this.working.size > 0 || ['reading', 'generating'].includes(turn?.state);
+    this.server.learn(said?.requests);
+    if (await this.server.rest({ busy, open: this.open, keep: !started.auto && this.began(), off: !turn })) await this.again();
+  }
   refresh() {
     if (this.pending) return this.pending;
     const profile = this.profile();
     if (!profile) { this.state = null; return Promise.resolve(this.snapshot()); }
     this.pending = (async () => {
-      const server = await readServer(profile.runtime || 'server', profile.origin, { fetcher: this.fetcher, only: profile.model || null });
+      const place = this.place(profile), server = await readServer(profile.runtime || 'server', profile.origin, { fetcher: this.fetcher, only: profile.model || null });
       const { loadedModel = null, ...found } = readinessOf(profile, server);
-      this.state = { place: this.place(profile), checkedAt: this.now(), available: found.readiness === 'ready', ...found, loadedModel };
+      if (server) this.server?.seen();
+      // While the model loads or runs, the free memory says nothing about the next start: what was known before stays.
+      const preset = !server && await this.server?.preset(profile), before = this.state?.place === place ? this.state.memory : null;
+      const memory = server || this.server?.starting ? before : await this.server?.memory(preset);
+      this.state = { place, checkedAt: this.now(), available: found.readiness === 'ready', ...found, loadedModel, ...(preset ? { starts: true } : {}), ...(memory ? { memory } : {}) };
       // The server decides the size when it loads a model; the next launch uses that size.
       if (profile.model && found.context && found.context !== profile.context && this.profile()?.model === profile.model) this.saveProfile({ ...this.saved(), context: found.context });
       this.onChange(); return this.snapshot();
     })().finally(() => { this.pending = null; });
     return this.pending;
   }
-  /** What Strata does in its one turn: how far it has read and written. Null for other servers, and when it does not answer. */
-  async turn(profile) {
+  /** What Strata says about itself. Null for other servers, and when it does not answer. */
+  async metrics(profile) {
     if ((profile.runtime || 'server') !== 'server') return null;
-    try {
-      const answer = await this.fetcher(`${profile.origin}/metrics`, { redirect: 'error', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
-      const { state, prompt_read: read, prompt_total: total, generated } = (await answer.json()).live;
-      return { state, ...(Number.isFinite(read) && Number.isFinite(total) ? { read, total } : {}), ...(Number.isFinite(generated) ? { generated } : {}) };
-    } catch { return null; }
+    try { return await (await this.fetcher(`${profile.origin}/metrics`, { redirect: 'error', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) })).json(); } catch { return null; }
   }
+  /** What it does in its one turn: how far it has read and written. */
+  turnOf(said) {
+    if (!said?.live) return null;
+    const { state, prompt_read: read, prompt_total: total, generated } = said.live;
+    return { state, ...(Number.isFinite(read) && Number.isFinite(total) ? { read, total } : {}), ...(Number.isFinite(generated) ? { generated } : {}) };
+  }
+  async turn(profile) { return this.turnOf(await this.metrics(profile)); }
   /** What the server does at this moment, or null when it does not answer. The others than Strata only say that they are
-   *  there. Undefined when no local model is chosen. */
+   *  there. `starting` while Paddock starts it, and undefined when no local model is chosen. */
   async activity() {
     const profile = this.profile(); if (!profile) return undefined;
-    return await this.turn(profile) || (await readServer(profile.runtime || 'server', profile.origin, { fetcher: this.fetcher, only: profile.model || null }) ? { state: 'there' } : null);
+    return await this.turn(profile) || (await readServer(profile.runtime || 'server', profile.origin, { fetcher: this.fetcher, only: profile.model || null }) ? { state: 'there' } : this.server?.starting ? { state: 'starting' } : null);
   }
   /** The choice shown for OpenCode consoles, with a note while its server does not answer. */
   async models() {
     const [choice] = strataModels(this.getProfiles());
     if (!choice) return [];
     const known = this.snapshot(), { readiness } = known.readiness === 'unchecked' ? await this.refresh() : known;
-    return [readiness === 'offline' ? { ...choice, name: `${choice.name}, not running` } : choice];
+    return [readiness === 'offline' && !this.starts().starts ? { ...choice, name: `${choice.name}, not running` } : choice];
   }
   saved() { return this.getProfiles().find(item => item.id === PROFILE_ID); }
   /** Servers on their usual ports, the address in use and one the user typed. */

@@ -61,6 +61,12 @@ test('a model that is switched off is waited for, without using up the time, and
   f.model = { state: 'idle' }; await f.pass(.25); await until(() => f.sent.length === 3); assert.deepEqual([f.goal().state, f.sent[2]], ['working', plan.againMessage(f.goals.items[0])]);
 });
 
+test('a model that Paddock starts is on its way, so nobody is told that it is away', async t => {
+  const f = local(t); await f.go(); f.model = { state: 'starting' }; await f.pass(1.5); assert.deepEqual([f.goal().state, f.alerts.filter(item => /waits/.test(item.title))], ['working', []]);
+  f.model = null; await f.pass(1); assert.equal(f.goal().state, 'waiting'); f.model = { state: 'starting' }; await f.pass(1); assert.equal(f.goal().state, 'waiting', 'a check could not ask it yet');
+  f.model = { state: 'idle' }; await f.pass(.25); assert.deepEqual([f.goal().state, f.sent.length], ['working', 1]);
+});
+
 test('a check by the model on this PC waits for it too, and is done again', async t => {
   const f = local(t, { checks: [{ wait: true }, new Error('The second agent gave no usable answer.'), {}] }), id = await f.go(); f.goals.items[0].checker = 'opencode:strata';
   f.stop(); await until(() => f.checked.length === 1); await f.pass(1); assert.equal(f.goal().state, 'checking'); f.model = null; await f.pass(1); await until(() => f.goal().state === 'waiting');
