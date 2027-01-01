@@ -116,8 +116,10 @@ test('tests that have passed stay near the time they needed', async t => {
   const cwd = project(t, {}), limits = [], after = globalThis.setTimeout; t.mock.method(globalThis, 'setTimeout', (action, ms, ...rest) => { if (ms > 60_000) limits.push(ms / 60_000); return after(action, ms > 60_000 && limits.length > 1 ? 1 : ms, ...rest); });
   const child = () => { const fake = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), kill: () => fake.emit('close', null) }); if (limits.length < 2) setImmediate(() => fake.emit('close', 0)); return fake; };
   const check = seconds => checkGoal({ goal: goalIn(cwd, null), points: [point('p1', 'test', { command: 'npm test', seconds })], session: {}, helper: {}, launch: child });
+  // A run within one millisecond counts as a second, because 0 means that no time is known.
+  const now = Date.now(); t.mock.method(Date, 'now', () => now);
   const first = (await check()).results.get('p1'), second = (await check(14)).results.get('p1');
-  assert.deepEqual([first.ok, first.seconds >= 1, limits], [true, true, [15, 5]]);
+  assert.deepEqual([first.ok, first.seconds, limits], [true, 1, [15, 5]]);
   assert.deepEqual([second.ok, second.note], [false, '"npm test" ran longer than 5 minutes. It took 14 seconds before. Try fewer cases in the new tests.']);
 });
 

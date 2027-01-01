@@ -33,7 +33,7 @@ async function runTests(points, { cwd, signal, launch }) {
   const results = new Map(), runs = new Map();
   for (const point of points) {
     const minutes = testMinutes(point), started = Date.now();
-    if (!runs.has(point.command)) runs.set(point.command, { ...await runCommand(point.command, { cwd, signal, launch, timeoutMs: minutes * 60_000 }), seconds: Math.ceil((Date.now() - started) / 1000) });
+    if (!runs.has(point.command)) runs.set(point.command, { ...await runCommand(point.command, { cwd, signal, launch, timeoutMs: minutes * 60_000 }), seconds: Math.max(1, Math.ceil((Date.now() - started) / 1000)) });
     if (signal?.aborted) throw new Error('Stopped.');
     const run = runs.get(point.command), { state } = checkOutcome(run);
     results.set(point.id, state === 'passed' ? { ok: true, note: '', seconds: run.seconds }
