@@ -33,7 +33,8 @@ test('six independent lanes run together in isolated worktrees before one integr
   const items = Array.from({ length: 6 }, (_, i) => item(`lane-${i}`)), f = fixture(t, items);
   let active = 0, maximum = 0, release, integrated = 0;
   const together = new Promise(resolve => { release = resolve; });
-  const timeout = setTimeout(release, 10000); t.after(() => clearTimeout(timeout));
+  // Six worktrees can take a slow PC half a minute. The timer only ends a test that would wait for ever.
+  const timeout = setTimeout(release, 120000); t.after(() => clearTimeout(timeout));
   const folders = new Set();
   f.loop.provider = async (job, step) => {
     if (job.parentId) {

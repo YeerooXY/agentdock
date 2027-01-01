@@ -42,6 +42,10 @@ On Windows, `python scripts/hidden-desktop.py 110 "node scripts/agent-programs-c
 
 `python scripts/hidden-desktop.py 290 "node scripts/unusual-folder-check.cjs <paths of claude and codex>"` copies the packed program from `release/win-unpacked` into the folder of a user whose name has an umlaut, an apostrophe and spaces, with an ampersand in the name of the project. A shell, both agents, the shared tools and an account switch with an unsent message must work there. It takes one minute.
 
+## The setup file
+
+`gh workflow run ci.yml --ref main -f tests=false` builds the setup files on GitHub and uses the one for Windows like a person: on a PC without Paddock, with its shortcuts, the first start and the removal, and over the last public version, whose settings must stay. It takes about 15 minutes. Nothing is installed on this PC.
+
 ## The commands behind the slash
 
 `node scripts/read-agent-commands.cjs <paths of claude and codex> antigravity` reads the `/` menu of Claude Code and Codex into `electron/agent-command-list.cjs`, which the phone shows. Antigravity's commands come from its [public reference](https://antigravity.google/docs/cli/reference), because the program does not start without its account. It takes about 15 seconds, needs no account and costs nothing. Run it before a release and commit the changed list.

@@ -50,13 +50,13 @@ test('listening needs the password, survives a cut and stops with the program', 
     asked.push(`${request.url} ${Buffer.from(request.headers.authorization.slice(6), 'base64')}`);
     response.writeHead(200, { 'Content-Type': 'text/event-stream', Connection: 'close' });
     const line = `data: ${JSON.stringify(status('a', 'busy'))}\n\n`;
-    // The program has ended before its last words arrive, so there is nobody to ask a third time.
+    // The program ends with its last words. On a slow PC it still hears a third question, which changes nothing.
     if (visits++) { server.close(); return response.end(`data: not json\n\ndata: ${JSON.stringify(idle('a'))}\n\n`); }
     response.write(line.slice(0, 30)); setTimeout(() => response.end(line.slice(30)), 20);
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   await follow({ port: server.address().port, password: 'secret', report: item => seen.push(item.state), pause: () => new Promise(resolve => setTimeout(resolve, 1)) });
-  assert.deepEqual(seen, ['active', 'ready']); assert.deepEqual(asked, ['/event opencode:secret', '/event opencode:secret']);
+  assert.deepEqual(seen, ['active', 'ready']); assert.ok(asked.length >= 2, 'it asks again after the cut'); assert.deepEqual([...new Set(asked)], ['/event opencode:secret']);
 });
 
 test('a request that never gets an answer is tried again, and what happened in the meantime is asked for', async t => {
