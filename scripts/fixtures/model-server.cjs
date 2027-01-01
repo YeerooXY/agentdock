@@ -70,7 +70,7 @@ async function modelServer(answer, { live } = {}) {
 function testAccount(accounts, provider, label, url, folder) {
   const { id } = accounts.create(provider, label), home = accounts.getAccount(id, provider).configDir; accounts.markLoginCompleted(id, true);
   const write = (name, value) => fs.writeFileSync(path.join(home, name), typeof value === 'string' ? value : JSON.stringify(value));
-  if (provider === 'codex') write('config.toml', `model = "gpt-5.2-codex"\nmodel_provider = "local"\ncheck_for_update_on_startup = false\n[analytics]\nenabled = false\n[model_providers.local]\nname = "Test server"\nbase_url = "${url}/v1"\nwire_api = "responses"\nrequires_openai_auth = false\n[projects.'${folder}']\ntrust_level = "trusted"\n`);
+  if (provider === 'codex') write('config.toml', `model = "gpt-5.2-codex"\nmodel_provider = "local"\ncheck_for_update_on_startup = false\n[analytics]\nenabled = false\n[model_providers.local]\nname = "Test server"\nbase_url = "${url}/v1"\nwire_api = "responses"\nrequires_openai_auth = false\n[projects.${JSON.stringify(folder)}]\ntrust_level = "trusted"\n`);
   else {
     write('key.cjs', "console.log('not-a-real-key-000000000000')");
     write('settings.json', { permissions: { defaultMode: 'default' }, apiKeyHelper: `node "${path.join(home, 'key.cjs').replaceAll('\\', '/')}"`, env: { ANTHROPIC_BASE_URL: url, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_AUTOUPDATER: '1' } });

@@ -19,6 +19,8 @@ home = os.path.join(root, 'test-data', 'home')
 log = os.path.join(root, 'artifacts', 'hidden-desktop', re.sub(r'[^a-z0-9]+', '-', command.lower()).strip('-')[:60] + '.log')
 for folder in (os.path.join(home, 'AppData', 'Roaming'), os.path.join(home, 'AppData', 'Local'), os.path.dirname(log)): os.makedirs(folder, exist_ok=True)
 AGENTS = re.compile(r'npm\\?$|\\\.local\\bin|codex|claude|cursor|copilot|kiro|opencode|antigravity|\\agy\\|grok|kimi', re.I)
+# A console of Paddock names the folder of its account here. A test must never write into it.
+for name in ('CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'CODEX_SQLITE_HOME'): os.environ.pop(name, None)
 os.environ.setdefault('PLAYWRIGHT_BROWSERS_PATH', os.path.join(os.environ['LOCALAPPDATA'], 'ms-playwright'))
 os.environ.update(USERPROFILE=home, HOME=home, APPDATA=os.path.join(home, 'AppData', 'Roaming'), LOCALAPPDATA=os.path.join(home, 'AppData', 'Local'),
                   PATH=os.pathsep.join(part for part in os.environ['PATH'].split(os.pathsep) if not AGENTS.search(part)))
