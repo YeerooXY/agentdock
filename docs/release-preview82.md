@@ -5,7 +5,9 @@ Install the new version on the PC and on the phone.
 ## Consoles
 
 - **Fixed: a console on the PC could freeze.** After a change of the account or the model, its window kept the old picture and showed neither your typing nor the answers, until you opened Paddock again. The chat itself went on.
-- In a narrow console, the focus goes to **More tools** after a dialog, where its tools are.
+- **An agent that stops by itself keeps its console.** It used to vanish without a word, for example when the agent had no connection. Now its last words stay, a line below says why it is gone, and **Try again** starts it with the same chat. The line names a folder that was moved.
+- A new agent draws its first screen for the real size of its console. It was drawn for another size before, and lines could break in the middle.
+- Enter in the name of a console goes on in that console. In a narrow console, the focus goes to **More tools** after a dialog, where its tools are.
 
 ## Notifications
 
@@ -16,6 +18,7 @@ Install the new version on the PC and on the phone.
 ## Accounts
 
 - **Settings → Accounts** lists every account. You add, rename, hide and remove them there. **Manage accounts** in the menu of an account name opens the same page.
+- **A sign-in tells you its result.** Paddock names the account that is signed in, or says that the sign-in was not completed and offers **Try again**.
 - **Removing an account keeps your chats.** The chats of Codex and the chats and notes of Claude Code move to the agent's own account, where `/resume` opens them. Until now they were deleted without a word. Paddock also names the consoles that end with the account, and asks once.
 - **Hidden accounts** stay out of **New console** and of the accounts to switch to, as long as the agent has another one.
 

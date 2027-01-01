@@ -210,7 +210,8 @@ The chats themselves stay where each agent keeps them, for example `~/.claude` o
 | --- | --- |
 | **New console** does not offer an account | It is hidden under **Settings → Accounts**, or it still needs its sign-in |
 | An agent you installed is missing | **Settings → Agents → Check for updates** looks for it again. It must start by its name in a new terminal |
-| A console did not open again | **Try reopening** in the console. The message says what failed |
+| An agent stopped by itself, or a console did not open again | The console shows its last words, and the line below says why. **Try again** starts it with the same chat |
+| A sign-in was not completed | **Try again** in its console, or **Settings → Accounts → Sign in** later |
 | No usage reading | Open the agent and sign in again, then press **Refresh** on **Usage** |
 | The phone does not connect | Both devices need Tailscale turned on and signed in to the same account. Then check **Settings → Devices → Connect a phone → Firewall** |
 | Paddock closes while starting | After two failed starts it opens in safe mode, without your consoles. Restart from the message at the top when it is fixed |
