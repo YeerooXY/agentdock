@@ -99,7 +99,7 @@ class _PairPageState extends State<PairPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(height: 44, child: DockMark()),
+                const DockMark(size: 44),
                 const SizedBox(height: 24),
                 Text(
                   'Connect your PC',

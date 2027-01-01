@@ -5,7 +5,7 @@
 .setup-heading>div:nth-child(2) { flex:1; min-width:0 }
 #first-run h1 { font-size:24px }
 #first-run-hint { margin:4px 0 0 }
-#first-run .setup-star { flex:none; margin:0 }
+#first-run .setup-star { display:grid; flex:none }
 #first-run .form-error { margin:0; padding:12px 28px 0 }
 .setup-columns { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:28px; padding:6px 28px 20px; overflow:auto; overscroll-behavior:contain }
 .setup-columns>section { min-width:0 }

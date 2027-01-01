@@ -1,13 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
   <defs>
-    <linearGradient id="pd-edge" x1="20" y1="20" x2="236" y2="236" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#89b4ff"/><stop offset="1" stop-color="#f19cda"/></linearGradient>
+    <radialGradient id="pd-night" cx=".5" cy=".42" r=".75"><stop offset="0" stop-color="#1f1a38"/><stop offset="1" stop-color="#0b0916"/></radialGradient>
+    <linearGradient id="pd-edge" x1="10" y1="10" x2="246" y2="246" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#89b4ff"/><stop offset="1" stop-color="#f19cda"/></linearGradient>
     <linearGradient id="pd-ink" x1="60" y1="70" x2="200" y2="196" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#a9c8ff"/><stop offset="1" stop-color="#f6a8e0"/></linearGradient>
   </defs>
-  <rect x="10" y="10" width="236" height="236" rx="50" fill="#0e0c1c"/>
-  <rect x="17" y="17" width="222" height="222" rx="44" fill="none" stroke="url(#pd-edge)" stroke-width="10"/>
-  <g fill="none" stroke="url(#pd-ink)" stroke-width="20">
-    <path d="M70 188 V76 H104 a29 29 0 0 1 0 58 H70" stroke-linejoin="round"/>
-    <circle cx="158" cy="159" r="25"/>
-    <path d="M183 134 V190"/>
-  </g>
+  <rect x="10" y="10" width="236" height="236" rx="53" fill="url(#pd-night)"/>
+  <rect x="13.5" y="13.5" width="229" height="229" rx="49.5" fill="none" stroke="url(#pd-edge)" stroke-width="7"/>
+  <path transform="translate(128 128) scale(.955) translate(-128 -130)" d="M70 192V76h34a29 29 0 0 1 0 58H70 M183 159a25 25 0 1 1 -50 0a25 25 0 1 1 50 0 M183 126v66" fill="none" stroke="url(#pd-ink)" stroke-width="21" stroke-linejoin="round"/>
 </svg>

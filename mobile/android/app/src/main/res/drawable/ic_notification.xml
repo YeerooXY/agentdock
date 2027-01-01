@@ -1,3 +1,9 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#ffffff" android:pathData="M3,3h6v2H5v4H3zM15,3h6v6h-2V5h-4zM3,15h2v4h4v2H3zM19,15h2v6h-6v-2h4zM12,6l2,4 4,2 -4,2 -2,4 -2,-4 -4,-2 4,-2z"/>
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/make-icon.cjs. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <group android:scaleX="0.158" android:scaleY="0.158" android:translateX="-7.987" android:translateY="-8.540">
+        <path android:pathData="M70 192V76h34a29 29 0 0 1 0 58H70" android:strokeWidth="21" android:strokeLineJoin="round" android:strokeColor="#ffffff"/>
+        <path android:pathData="M183 159a25 25 0 1 1 -50 0a25 25 0 1 1 50 0" android:strokeWidth="21" android:strokeLineJoin="round" android:strokeColor="#ffffff"/>
+        <path android:pathData="M183 126v66" android:strokeWidth="21" android:strokeLineJoin="round" android:strokeColor="#ffffff"/>
+    </group>
 </vector>

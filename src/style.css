@@ -454,8 +454,6 @@ button[data-action="new"].is-holding .new-console-mark>.icon { transform:scale(1
 #first-run::backdrop { background:#010103dc; backdrop-filter:blur(5px) }
 #first-run h1 { margin:0; font-weight:550; letter-spacing:-.6px; line-height:1.2 }
 #first-run-hint { color:#a2a8bd; font-size:14px }
-.setup-star { width:42px; height:42px; display:grid; place-items:center; border:1px solid #645a91; border-radius:12px; background:linear-gradient(135deg,#17213d,#2a1633); color:#cebcf6; margin-bottom:4px }
-.setup-star .icon { width:22px; height:22px }
 .setup-footer { display:flex; gap:14px; align-items:center; justify-content:space-between; margin-top:2px }
 .setup-footer>span { max-width:220px; color:#8f98b0; font-size:11px; line-height:1.6 }
 .setup-footer .primary { display:flex; align-items:center; gap:10px; white-space:nowrap }

@@ -52,11 +52,14 @@ void main() {
                 as BoxDecoration)
             .color!;
     List<Widget> others() => [
-      for (final type in [DockMark, SettingsPicture])
+      for (final (type, colored) in [
+        (DockMark, CustomPaint),
+        (SettingsPicture, ShaderMask),
+      ])
         tester.widget(
           find.descendant(
             of: find.byType(type),
-            matching: find.byType(ShaderMask),
+            matching: find.byType(colored),
           ),
         ),
       tester
