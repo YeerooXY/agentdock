@@ -181,3 +181,19 @@ test('checking for agent updates first finds agents installed in another termina
   assert.deepEqual(list.map(agent => agent.id), ['claude', 'kiro'], 'the page receives the list of agents');
   assert.ok(order.indexOf('look') < order.indexOf('versions'), 'a new agent gets its version checked too');
 });
+
+test('every help button of the window has its page, and a report names the version', async () => {
+  const fs = require('node:fs'), path = require('node:path'), opened = [], root = path.join(__dirname, '..');
+  const { docs } = require('../electron/desktop-system-commands.cjs').desktopSystemCommands({
+    app: { getVersion: () => '1.2.3-preview.4', getPath: () => path.join('profile', 'Paddock') }, shell: { openExternal: async url => opened.push(url), openPath: async folder => { opened.push(folder); return ''; } }
+  });
+  const files = fs.readdirSync(path.join(root, 'src'), { recursive: true }).filter(name => name.endsWith('.js')).map(name => fs.readFileSync(path.join(root, 'src', name), 'utf8'));
+  const names = new Set(files.flatMap(text => [...text.matchAll(/data-docs="([a-z-]+)"/g)].map(match => match[1])));
+  assert.ok(names.has('guide') && names.has('report') && names.has('logs'));
+  for (const name of names) await docs(name);
+  assert.equal(opened.length, names.size);
+  const report = new URL(opened.find(url => url.includes('/issues/new'))), form = fs.readFileSync(path.join(root, '.github/ISSUE_TEMPLATE', report.searchParams.get('template')), 'utf8');
+  assert.equal(report.searchParams.get('version'), '1.2.3-preview.4'); assert.match(form, /id: version/, 'the form has this field');
+  assert.ok(opened.includes(path.join('profile', 'Paddock', 'logs')));
+  await assert.rejects(docs('unknown'), /Unknown documentation link/);
+});

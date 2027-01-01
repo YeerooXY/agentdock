@@ -55,7 +55,7 @@ export function consoleChooser({ call, getState, view, providerName, consoleProv
       if (same.length > 1 && known.length) known.reduce((a, b) => b.left > a.left ? b : a).best = true;
     }
     const used = rows.filter(row => row.usedAt).sort((a, b) => b.usedAt - a.usedAt).slice(0, 5);
-    for (const row of rows) row.group = used.includes(row) ? 'Recent' : 'Other installed';
+    for (const row of rows) row.group = used.includes(row) ? 'Recent' : used.length ? 'Other installed' : 'Installed';
     return [...used, ...rows.filter(row => !used.includes(row))];
   }
   const picker = shellPicker(form.elements.provider, form.elements.accountId, {

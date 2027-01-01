@@ -68,7 +68,7 @@ async function ways(page) {
   await page.getByRole('button', { name: 'Open task settings' }).focus(); await page.keyboard.press('Enter'); await shown();
   assert.notEqual(await page.evaluate(() => document.activeElement.tagName), 'BODY', 'the focus moves along');
   await page.locator('.settings-navigation [data-page="general-settings"]').click(); await page.keyboard.press('Control+k');
-  await page.keyboard.type('delegated'); await page.keyboard.press('Enter'); await shown(); await page.locator('#routing-form').waitFor();
+  await page.keyboard.type('routing'); await page.keyboard.press('Enter'); await shown(); await page.locator('#routing-form').waitFor();
 }
 async function models(page, _calls, state) {
   const part = page.locator('#profile-editor'), title = part.locator('summary'), form = page.locator('#profile-form'), field = name => form.locator(`[name=${name}]`);

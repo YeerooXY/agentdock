@@ -4,14 +4,22 @@ import { pictureMarkup } from '../project-picture.js';
 import { projectDot } from '../project-colors.js';
 import { settingsSections } from '../settings-ui.js';
 
-const PAGES = [['consoles', 'Consoles', 'terminal'], ['projects', 'Projects', 'folders'], ['tasks', 'Tasks', 'clipboard'], ['usage', 'Usage', 'chart'], ['settings', 'Settings', 'settings']]
-  .map(([id, label, glyph]) => ({ kind: 'page', id, label, icon: glyph, detail: '' }));
+const PAGES = [['consoles', 'Consoles', 'terminal'], ['projects', 'Projects', 'folders'], ['tasks', 'Tasks', 'clipboard', 'workers plans delegated'], ['usage', 'Usage', 'chart', 'limits quota allowance left reset'], ['settings', 'Settings', 'settings']]
+  .map(([id, label, glyph, search]) => ({ kind: 'page', id, label, icon: glyph, detail: '', search }));
 // Listed only for a typed search, so the empty search stays short. The words
-// find a section by what is in it.
+// find a section by what is in it and by what people call it.
 const SETTINGS_WORDS = {
-  'general-settings': 'notifications startup shortcuts updates quit', appearance: 'theme colour color lighting stars text size animations cursor', 'console-settings': 'grid defaults permissions confirm end scrollback',
-  'agent-settings': 'install update version', 'account-settings': 'add remove hide rename subscriptions sign in login', 'task-settings': 'delegated routing accounts models reviews reviewers plans planner approval accept free paid limit', 'project-settings': 'setup documentation notes knowledge pdf', devices: 'phone mobile ssh remote computer previews',
-  tools: 'mcp skills integrations keys', 'api-settings': 'local models ollama lm studio llama strata api keys', instructions: 'guides rules', previews: 'images generator'
+  'general-settings': 'notifications startup restore shortcuts keyboard hotkeys check for updates version quit keep awake sleep help guide report a problem bug feedback logs about',
+  appearance: 'theme colour color dark light mode lighting rgb stars background picture wallpaper text font size zoom animations cursor christmas',
+  'console-settings': 'grid layout rows columns default agent shell powershell folder permissions prompts confirm end scrollback terminal',
+  'agent-settings': 'install uninstall update version claude codex copilot cursor antigravity opencode grok kimi kiro qwen cline droid pi',
+  'account-settings': 'add remove hide rename subscriptions sign in out login logout log',
+  'task-settings': 'delegated routing accounts models reviews reviewers plans planner approval accept free paid limit workers',
+  'project-settings': 'setup documentation notes knowledge memory pdf',
+  devices: 'phone mobile android pair pairing qr code tailscale firewall ssh linux remote computer previews',
+  tools: 'mcp servers skills integrations keys github blender unity meshy',
+  'api-settings': 'local models ollama lm studio llama strata api keys vault password',
+  instructions: 'guides rules prompt', previews: 'images pictures generator'
 };
 const SETTINGS_PAGES = settingsSections.map(([id, label]) => ({ kind: 'page', id, label, icon: 'settings', detail: 'Settings', search: SETTINGS_WORDS[id] }));
 const searchLabel = 'Search projects, consoles and pages';

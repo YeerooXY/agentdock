@@ -215,4 +215,4 @@ The chats themselves stay where each agent keeps them, for example `~/.claude` o
 | The phone does not connect | Both devices need Tailscale turned on and signed in to the same account. Then check **Settings → Devices → Connect a phone → Firewall** |
 | Paddock closes while starting | After two failed starts it opens in safe mode, without your consoles. Restart from the message at the top when it is fixed |
 
-Still stuck? [Open an issue](https://github.com/YeerooXY/agentdock/issues) with the version from **Settings → General** and the last lines of `logs/main.log`. Read them first: keys are removed, project names may not be.
+Still stuck? **Settings → General → Report a problem** opens a form on GitHub with your version filled in. **Open logs** beside it shows `main.log`; add its last lines. Read them first: keys are removed, project names may not be.

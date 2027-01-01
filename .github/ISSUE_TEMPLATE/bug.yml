@@ -34,5 +34,5 @@ body:
     id: log
     attributes:
       label: Log
-      description: The last lines of logs/main.log in Paddock's data folder. Remove anything private, such as project names.
+      description: The last lines of main.log. Settings, General, Open logs shows the file. Remove anything private, such as project names.
       render: text

@@ -1,5 +1,6 @@
 'use strict';
 const fs = require('node:fs');
+const path = require('node:path');
 const { definitions: integrationDefinitions } = require('./integrations.cjs');
 const { creativeTools } = require('./creative-tools.cjs');
 const { catalog: recommendedTools } = require('./mcp-catalog.cjs');
@@ -57,8 +58,10 @@ function desktopSystemCommands(h) {
       await shell.openExternal(url.href); return NO_VALUE;
     },
     'docs': async payload => {
+      if (payload === 'logs') { if (await shell.openPath(path.join(app.getPath('userData'), 'logs'))) throw new Error('The log folder could not be opened.'); return NO_VALUE; }
       const urls = { codex: 'https://learn.chatgpt.com/docs/codex/cli', claude: 'https://code.claude.com/docs/en/overview', openai: 'https://developers.openai.com/api/docs/pricing', anthropic: 'https://platform.claude.com/docs/en/about-claude/pricing' };
       Object.assign(urls, { tailscale: 'https://tailscale.com/download', git: 'https://git-scm.com/downloads', 'mobile-guide': 'https://github.com/YeerooXY/agentdock/blob/main/docs/android-setup.md', 'android-download': 'https://github.com/YeerooXY/agentdock/releases' });
+      Object.assign(urls, { guide: 'https://github.com/YeerooXY/agentdock/blob/main/docs/guide.md', report: `https://github.com/YeerooXY/agentdock/issues/new?template=bug.yml&version=${encodeURIComponent(app.getVersion())}` });
       for (const item of integrationDefinitions) urls[item.id] = item.docs;
       for (const item of creativeTools) urls[item.id] = item.docs;
       for (const item of recommendedTools) urls[item.id] = item.docs;

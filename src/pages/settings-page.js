@@ -70,6 +70,9 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
     };
     return `<section class="surface installed-agents-surface"><div class="section-label"><h2>Agents on this PC</h2><div class="agent-header-actions"><button type="button" class="secondary" data-agent-check-updates>Check for updates</button><button type="button" class="secondary" data-action="agent-setup">Set up agents</button></div></div><div class="directory-split"><div class="dir-column"><h3 class="dir-col-title">Installed</h3>${installed.length ? installed.map(agentRow).join('') : '<p class="field-hint">No agents detected on this PC yet.</p>'}</div><div class="dir-column"><h3 class="dir-col-title">Not installed</h3>${available.length ? available.map(agentRow).join('') : '<p class="field-hint">All supported agents are installed.</p>'}</div></div></section>`;
   }
+  function helpSettings() {
+    return '<section class="surface"><h2>Help</h2><div class="button-row"><button type="button" class="secondary" data-docs="guide">User guide ↗</button><button type="button" class="secondary" data-docs="report">Report a problem ↗</button><button type="button" class="secondary" data-docs="logs">Open logs</button></div></section>';
+  }
   function quitSettings() {
     return '<section class="surface"><div class="setting-row"><span><small>Ends every console. Closing the window keeps them running in the tray.</small></span><button class="secondary danger" data-action="quit">Quit Paddock</button></div></section>';
   }
@@ -144,7 +147,7 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
     else if (page === 'tools' || page === 'add-tools') content = tools.renderTracked();
     else if (page === 'instructions') content = tools.renderInstructions();
     else if (page === 'previews') content = pageHeading('', 'Previews', '');
-    else content = desktopSettings() + (panels.updates()?.render() || '') + shortcutSettings() + quitSettings();
+    else content = desktopSettings() + (panels.updates()?.render() || '') + shortcutSettings() + helpSettings() + quitSettings();
     return settingsShell(page, `<div class="settings-layout">${content}</div>`, icon('close'), state.settings.trimStyle || 'classic');
   }
   function launchDefaultsFields() {
