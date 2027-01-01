@@ -102,7 +102,7 @@ function toast(message, error = false) {
 const { providerName, consoleProviders, startChoices } = providerNames(getState);
 const { shellMark, readyIcon } = consoleMarks(providerName);
 const workerComposers = workerComposer({ call, escape, toast });
-const delegateComposers = delegateComposer({ call, escape, toast, icon, openTask: job => { taskLoops.open(job); navigatePage('tasks'); } });
+const delegateComposers = delegateComposer({ call, toast, icon, openTask: job => { taskLoops.open(job); navigatePage('tasks'); } });
 const previews = chatPreviews({ call, getState, escape, icon, toast, openPicture: id => workbench.openResult(id), focusConsole: id => focusTerminal(id) });
 const goals = goalsUi({ call, getState, escape, icon, toast, openPicture: (id, ids) => workbench.openResult(id, ids), focusConsole: id => focusTerminal(id) });
 mountShell($('#app'), { consoleProviders, providerName });
@@ -159,9 +159,9 @@ const commandSearch = installCommandSearch({ getState, providerName, openConsole
     await focusConsoleInGrid(console.id);
     await call('projects.opened', { id: projectId });
   },
-  openPage: page => { navigatePage(page); setTimeout(() => document.querySelector('#content:not([hidden])')?.focus({ preventScroll: true })); } });
+  openPage });
 const names = slotNames({ call, toast, getState });
-const accountMenuActions = installAccountMenus({ call, toast, renderPage, manage: () => navigatePage('account-settings') });
+const accountMenuActions = installAccountMenus({ call, toast, renderPage, manage: () => openPage('account-settings') });
 installMoreTools();
 const grid = consoleGrid({
   getState, view: readView, clearExpanded: () => { view.expandedId = null; }, appearance, terminals, workerComposers, delegateComposers, previews, goals, names, providerName, readyIcon, reducedMotion, applySidebar, lightingChanged: lights.changed,
@@ -407,6 +407,11 @@ function navigatePage(next) {
   grid.syncExpanded();
   view.page = next;
   renderPage();
+}
+// From the search or a menu, whose own control is gone afterwards.
+function openPage(page) {
+  navigatePage(page);
+  setTimeout(() => document.querySelector('#content:not([hidden])')?.focus({ preventScroll: true }));
 }
 function closeSettings() {
   navigatePage(isSettingsPage(pageBeforeSettings) ? 'consoles' : pageBeforeSettings);

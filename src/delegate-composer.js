@@ -1,7 +1,7 @@
 // Plan mode: a field under an owner console, opened from a header button. Enter sends the message to
 // the configured dispatcher, which splits it into worker tasks; the owner approves the plan here.
 // The field keeps its node, draft and plan status through output and status re-renders.
-export function delegateComposer({ call, escape: e, toast, openTask, icon = () => '' }) {
+export function delegateComposer({ call, toast, openTask, icon = () => '' }) {
   const drafts = new Map(), attachments = new Map(), plans = new Map(), forms = new Map(), open = new Set();
   let nextId = 0;
   const work = job => (job.plan?.subtasks || []).filter(sub => sub.kind !== 'question');
@@ -97,15 +97,14 @@ export function delegateComposer({ call, escape: e, toast, openTask, icon = () =
   }
 
   function build(card, session, key) {
-    const label = e(session.name || 'this console');
     const toggle = document.createElement('button');
     toggle.type = 'button'; toggle.className = 'icon-button delegate-toggle'; toggle.dataset.delegateToggle = key;
-    toggle.title = 'Plan mode'; toggle.setAttribute('aria-label', `Plan mode for ${session.name || 'this console'}`); toggle.setAttribute('aria-pressed', 'false');
+    toggle.title = 'Plan mode'; toggle.setAttribute('aria-pressed', 'false');
     toggle.innerHTML = icon('list');
     const form = document.createElement('form');
     form.dataset.delegateComposer = key; form.className = 'delegate-composer'; form.hidden = true; form.id = `delegate-composer-${++nextId}`;
     toggle.setAttribute('aria-controls', form.id);
-    form.innerHTML = `<textarea rows="1" maxlength="16000" aria-label="Plan a longer task from ${label}" title="Enter sends, Shift+Enter adds a line" placeholder="Plan a longer task"></textarea>
+    form.innerHTML = `<textarea rows="1" maxlength="16000" title="Enter sends, Shift+Enter adds a line" placeholder="Plan a longer task"></textarea>
       <div class="delegate-footer"><span role="status" aria-live="polite"></span><span class="delegate-actions" hidden><button type="button" class="primary" data-delegate="approve">Approve</button><button type="button" class="secondary" data-delegate="review">Review plan</button></span>
       <button type="button" class="secondary" data-delegate="attach">Attach latest screenshot</button><button type="button" class="secondary" data-delegate="remove-images" hidden>Remove screenshots</button></div>`;
     form.toggle = toggle;
@@ -152,6 +151,10 @@ export function delegateComposer({ call, escape: e, toast, openTask, icon = () =
     if (form && form.dataset.delegateComposer !== key) { remove(card); form = null; }
     if (!form || !card.querySelector('[data-delegate-toggle]')) { remove(card); form = build(card, session, key); setOpen(key, open.has(key), { focus: false }); }
     form.session = session;
+    // A console can get another name while it is open.
+    const name = session.name || 'this console';
+    form.toggle.setAttribute('aria-label', `Plan mode for ${name}`);
+    form.querySelector('textarea').setAttribute('aria-label', `Plan a longer task from ${name}`);
     show(key);
   }
   return { sync };

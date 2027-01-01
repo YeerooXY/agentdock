@@ -46,7 +46,9 @@ export function slotNames({ call, toast, getState }) {
     if (event.key === 'Escape' || event.key === 'Enter') {
       event.preventDefault(); event.stopPropagation();
       if (event.key === 'Escape') { field.value = field.dataset.original; field.removeAttribute('aria-invalid'); field.title = 'Name this console'; }
-      field.blur();
+      // Leaving the field saves it. The person goes on in this console, or opens one here.
+      const next = field.closest('.session-card')?.querySelector('.xterm-helper-textarea, [data-action="new"]');
+      if (next) next.focus({ preventScroll: true }); else field.blur();
     }
   });
   // A click on plus can blur an edited title; launches wait for that save.

@@ -56,6 +56,9 @@ async function tool(id, name) {
   const chat = (await until(async () => (await sessions())[0], 'the console')).id; assert.equal((await state(chat)).accountId, anna); await ready(chat);
   await write(chat, 'turn 1', 'Answer to turn 1.'); pass('a console opens with the chosen account, and the chat works');
 
+  await card(chat).locator('.console-name').click(); await page.keyboard.type('Sunday bread'); await page.keyboard.press('Enter');
+  await until(async () => (await state(chat)).name === 'Sunday bread', 'the new name'); assert.equal(await focused(), 'Terminal input'); pass('Enter in its name goes on in the console');
+
   await card(chat).locator('.console-account-toggle').click(); await page.getByRole('menuitem', { name: 'Switch to Berta' }).click();
   await until(async () => { const item = await state(chat); return item.accountId === berta && !item.switching; }, 'the switch to Berta', 70); await wait(600);
   if (/auto mode/i.test(await drawn(chat))) { await card(chat).locator('.xterm-screen').click(); await page.keyboard.press('Escape'); await wait(1200); }

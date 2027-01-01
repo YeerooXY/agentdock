@@ -95,7 +95,8 @@ async function eventually(predicate, message) {
   await emptyName.fill('Discard this'); await emptyName.press('Escape');
   assert.equal(await emptyName.inputValue(), 'Trader');
   const hoverPlus = page.locator('.session-card[data-slot="3"] [data-action=new]');
-  await hoverPlus.hover();
+  assert.equal(await hoverPlus.evaluate(el => el === document.activeElement), true, 'The name passes the focus on to Open console');
+  await hoverPlus.evaluate(el => el.blur()); await hoverPlus.hover();
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.session-card[data-slot="3"] .new-console-label')).opacity === '1');
   assert.ok(await hoverPlus.locator('.new-console-label').evaluate(el => el.getBoundingClientRect().width > 65));
   await capture({ path: path.join(artifacts, 'test-named-slot-hover.png') });

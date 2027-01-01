@@ -15,7 +15,7 @@ async function setup(page) {
   await page.addScriptTag({ content: source + `
     window.calls = []; window.opened = []; window.toasts = [];
     window.reply = { id: 'plan-1', state: 'plan-ready', plan: { subtasks: [{ kind: 'code' }, { kind: 'code' }, { kind: 'question' }] } };
-    window.composer = delegateComposer({ escape: s => String(s), toast: m => toasts.push(m), openTask: job => opened.push(job.id), icon: () => '<svg></svg>',
+    window.composer = delegateComposer({ toast: m => toasts.push(m), openTask: job => opened.push(job.id), icon: () => '<svg></svg>',
       call: async (name, args) => { calls.push([name, args]); if (window.planThroughHost) return window.planThroughHost(name, args); if (name === 'tasks.planMessage') { await new Promise(r => window.release = r); return window.reply; } return true; } });
     window.session = { id: 's1', consoleKey: 'k1', name: 'Console 1', cwd: 'C:/repo', alive: true, accountId: 'claude:default' };
     window.card = document.querySelector('.session-card');
@@ -43,6 +43,9 @@ test('Plan mode is hidden until its header button opens it; Escape closes it and
     assert.equal(await focusIs(page, '[data-delegate-toggle]'), true);
     for (let i = 0; i < 3; i++) await page.evaluate(() => composer.sync(card, { ...session, state: 'busy' }));
     assert.equal(await page.locator('.delegate-composer').isHidden(), true, 'stays closed through re-renders');
+    await page.evaluate(() => composer.sync(card, { ...session, name: 'Bakery' }));
+    assert.equal(await toggle.getAttribute('aria-label'), 'Plan mode for Bakery', 'the label follows a new name');
+    assert.equal(await page.locator('.delegate-composer textarea').getAttribute('aria-label'), 'Plan a longer task from Bakery');
     await toggle.click();
     assert.equal(await page.locator('.delegate-composer textarea').inputValue(), 'Draft', 'draft kept');
   } finally { await browser.close(); }
