@@ -58,13 +58,18 @@ await context.addInitScript(() => { window.dock = { call: async (m, p) => { cons
     await page.waitForFunction(() => document.querySelector('[data-project-setup]') === document.activeElement);
     await page.locator('[data-project-stop]').focus(); await page.keyboard.press('Enter'); await page.locator('#project-suggestion').waitFor({ state: 'hidden' });
     assert.equal(state.settings.suggestProjects, false);
-    assert.equal(await page.locator('.console-project').evaluate(x => x === document.activeElement), true);
+    assert.equal(await page.evaluate(() => document.activeElement.matches('.console-project, .console-more-tools > button')), true, `${name}: the focus stays on the console`);
+    // A narrow console keeps the folder in its menu.
+    const folder = async () => {
+      if (await page.locator('.console-project').isVisible()) return page.locator('.console-project').click();
+      await page.locator('.console-more-tools > button').first().click(); await page.getByRole('menuitem', { name: /^(Add to project|Project:)/ }).click();
+    };
     // Manual setup remains reachable after opting out, including create-from-chat.
-    await page.locator('.console-project').click(); await page.locator('[data-project-create]').click();
+    await folder(); await page.locator('[data-project-create]').click();
     assert.equal(await page.locator('#project-form [name=name]').inputValue(), 'Robonslaught');
     assert.equal(await page.locator('#project-form [name=folders]').inputValue(), state.sessions[0].cwd);
     await capture('new-project'); await page.keyboard.press('Escape');
-    await page.locator('.console-project').click(); await page.locator('#console-project-form [name=projectId]').selectOption(state.projects[0].id);
+    await folder(); await page.locator('#console-project-form [name=projectId]').selectOption(state.projects[0].id);
     const naming = page.locator('#console-project-form [name=useProjectName]'); assert.equal(await naming.isChecked(), false);
     await naming.focus(); await page.keyboard.press('Space'); assert.equal(await naming.isChecked(), true); await capture('title-choice');
     await page.locator('#console-project-form [type=submit]').click(); await page.locator('#console-project-picker').waitFor({ state: 'hidden' });
@@ -72,7 +77,7 @@ await context.addInitScript(() => { window.dock = { call: async (m, p) => { cons
     assert.equal(state.sessions[0].nameMode, 'project');
     const linkedPanel = page.locator(`.session-card[data-console-id="${state.sessions[0].id}"]`);
     await linkedPanel.locator('[data-action="toggle-console"]').click(); await linkedPanel.locator('.console-expand[aria-expanded=true]').waitFor(); await capture('linked-console');
-    await linkedPanel.locator('.console-project').click(); await page.locator('[data-project-view]').click();
+    await folder(); await page.locator('[data-project-view]').click();
     await page.locator('.project-card').waitFor(); assert.equal(await page.locator('[data-project-milestone]').count(), 0); await capture('configuration');
     await nav('settings'); await page.locator('.settings-navigation [data-page=project-settings]').click(); const toggle = page.locator('[data-setting=suggestProjects]');
     assert.equal(await toggle.isChecked(), false); await toggle.focus(); await page.keyboard.press('Space');

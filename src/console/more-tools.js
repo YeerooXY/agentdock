@@ -8,6 +8,9 @@ import { icon } from '../ui/icons.js';
 const picture = tool => tool.innerHTML.replace(/url\(#[^)]+\)/g, 'currentColor');
 const hiddenTools = header => [...header.querySelectorAll('.console-tools button, [data-delegate-toggle]')].filter(tool => !tool.getClientRects().length);
 
+/** A tool of a console header, or the menu that holds it while the header is too narrow. */
+export const reachableTool = tool => !tool || tool.getClientRects().length ? tool : tool.closest('.console-panel-header')?.querySelector('.console-more-tools > button');
+
 export const moreTools = slot => `<div class="console-more-tools"><button type="button" class="icon-button" data-account-menu-toggle aria-haspopup="menu" aria-expanded="false" aria-controls="more-tools-${slot}" aria-label="More tools for console ${slot}" title="More tools">${icon('more')}</button><div class="account-menu-items" id="more-tools-${slot}" popover="auto" role="menu" aria-label="Tools for console ${slot}"></div></div>`;
 
 export function installMoreTools() {

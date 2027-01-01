@@ -1,6 +1,7 @@
 import { markProjectSelect } from './project-colors.js';
 import { setBusy } from './ui/busy.js';
 import { isAgentChat } from './console/panels.js';
+import { reachableTool } from './console/more-tools.js';
 
 // Project suggestions never take focus from a running terminal.
 export function consoleProjects({ call, getState, getView, projects, navigate, escape: e, icon, toast }) {
@@ -27,6 +28,10 @@ export function consoleProjects({ call, getState, getView, projects, navigate, e
     const p = project(s.projectId), label = p ? `Project: ${p.name}` : 'Add to project';
     return `<button class="icon-button console-project ${p ? 'linked' : ''}" data-console-project="${e(s.id)}" title="${e(label)}" aria-label="${e(label)}">${icon('folder')}</button>`;
   }
+  function focusTool(id) {
+    const own = [...document.querySelectorAll('[data-console-project]')].filter(b => b.dataset.consoleProject === id);
+    reachableTool(own.find(b => b.getClientRects().length) || own[0])?.focus({ preventScroll: true });
+  }
   function sync() {
     const state = getState(); if (!state) return;
     for (const b of document.querySelectorAll('[data-console-project]')) {
@@ -35,7 +40,7 @@ export function consoleProjects({ call, getState, getView, projects, navigate, e
     }
     const view = getView(), selected = session(view.selectedId) || state.sessions.find(x => !x.dismissed && (x.alive || x.restoreError));
     const visible = state.settings.suggestProjects !== false && state.settings.setupComplete && ['consoles', 'overview'].includes(view.page) && selected && hasSubject(selected) && !project(selected.projectId);
-    if (!visible && !prompt.hidden && prompt.contains(document.activeElement)) document.querySelector(`[data-console-project="${prompt.dataset.sessionId}"]`)?.focus({ preventScroll: true });
+    if (!visible && !prompt.hidden && prompt.contains(document.activeElement)) focusTool(prompt.dataset.sessionId);
     prompt.hidden = !visible;
     if (visible) {
       prompt.dataset.sessionId = selected.id;
@@ -76,7 +81,7 @@ export function consoleProjects({ call, getState, getView, projects, navigate, e
     const focused = document.activeElement;
     if (focused && focused !== document.body && !dialog.contains(focused) && focused.getClientRects().length) return;
     if (opener?.isConnected && opener.getClientRects().length) opener.focus({ preventScroll: true });
-    else [...document.querySelectorAll('[data-console-project]')].find(b => b.dataset.consoleProject === targetId && b.getClientRects().length)?.focus({ preventScroll: true });
+    else focusTool(targetId);
   });
   form.elements.projectId.addEventListener('change', () => {
     syncSelection();
