@@ -107,12 +107,14 @@ export function fitRecords(records, { terminals, call, pixelRatio }) {
       if (record.size !== size) {
         record.size = size;
         // Agents such as Codex repaint their whole screen on every resize, so
-        // report only the size a console settles on after a drag.
+        // report only the size a console settles on after a drag. A program that
+        // just starts hears it at once, before it draws for a size nobody sees.
         clearTimeout(record.resizeTimer);
         record.resizeTimer = setTimeout(() => {
           if (terminals.get(record.id) !== record || record.size !== `${record.term.cols}:${record.term.rows}`) return;
+          record.reported = true;
           call('session.resize', { id: record.id, cols: record.term.cols, rows: record.term.rows }).catch(() => {});
-        }, 250);
+        }, record.reported ? 250 : 0);
       }
     } catch {}
   }
