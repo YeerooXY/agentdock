@@ -47,6 +47,14 @@ test('a normal quit, End, a shell and the end of Paddock leave an empty place', 
   assert.equal(f.now(open.id).alive, false); assert.equal(f.now(open.id).restoreError, undefined, 'Paddock itself ended it');
 });
 
+test('Ctrl+C right before the end is a quit, also when the program calls it an error', async t => {
+  const f = fixture(t), { id } = await f.open({ provider: 'codex' });
+  f.sessions.write(id, '\x03'); f.terminals[0].end(130);
+  assert.equal(f.now(id)?.restoreError, undefined); assert.deepEqual(f.sessions.savedConsoles(), []);
+  const later = await f.open({ provider: 'codex' }); f.sessions.write(later.id, '\x03'); f.sessions.items.get(later.id).quitKeyAt -= 60000;
+  f.terminals[1].end(1); assert.equal(f.now(later.id).restoreError, 'Codex stopped with error code 1.', 'it only stopped an answer a minute ago');
+});
+
 test('a saved chat that does not open says so, and a later stop gives its own reason', async t => {
   const f = fixture(t), entry = { slot: 1, provider: 'codex', name: 'Bakery', cwd: f.root, permissions: 'default', providerSessionId: crypto.randomUUID() };
   const first = await f.sessions.restore(entry); f.terminals[0].end(1);

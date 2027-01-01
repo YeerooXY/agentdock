@@ -20,9 +20,12 @@ const ASK_MS = 8000;
 /** Tells one version of a file from the next. On Windows two files in a row can have the same time. */
 const stampOf = ({ mtimeMs, size, ino }) => `${mtimeMs} ${size} ${ino}`;
 
-/** Why a program is gone that nobody quit. A normal quit follows a key and ends with 0. Its console stays open with its last words. */
+/** Why a program is gone that nobody quit. A normal quit follows a key and ends with 0, or comes right after Ctrl+C or Ctrl+D,
+ *  which some programs answer with an error code. The console of any other stays open with its last words. */
+const QUIT_KEY = /[\x03\x04]/, QUIT_TIME = 5000;
 function stoppedAlone(item, exitCode, { resumed = false } = {}) {
   const agent = agents.get(item.provider);
+  if (Date.now() - item.quitKeyAt < QUIT_TIME) return '';
   if (!agent || item.dismissed || item.taskId || ['login', 'setup', 'review'].includes(item.purpose) || !exitCode && item.lastInputAt) return '';
   if (resumed && !item.lastInputAt) return 'The saved chat could not be reopened. The console shows why.';
   return exitCode ? `${agent.name} stopped with error code ${exitCode}.` : `${agent.name} stopped by itself.`;
@@ -101,6 +104,7 @@ class SessionEventRuntime {
   /** The person pressed a key, which can answer an open permission question. */
   typed(item, data) {
     if (NO_ANSWER.test(data)) return;
+    if (QUIT_KEY.test(data)) item.quitKeyAt = Date.now();
     const paste = PASTE.test(data), kept = paste || item.request && data === '\r' && this.pasted.has(item);
     if (paste) this.pasted.add(item); else this.pasted.delete(item);
     if (typeof item.request === 'string' && !kept) { delete item.request; this.answered.add(item); this.host.emit('changed'); }
