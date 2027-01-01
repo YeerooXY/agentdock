@@ -65,7 +65,8 @@ async function eventually(predicate, message) {
   checks.push('A zero-filled limits cache preserves its exact bytes, reports recovery and allows startup and restart with unknown usage');
   await checkFirstRun({ app, page, invoke, dataDir, screenshot: path.join(artifacts, 'test-first-run.png') });
   checks.push('First launch validates and saves the chosen folder and console, preserves drafts, and stays completed after reload');
-  assert.equal(await page.locator('.session-card').count(), 9);
+  assert.equal(await page.locator('.session-card').count(), 4);
+  await invoke('grid.configure', { columns: 3, rows: 3 }); await eventually(async () => await page.locator('.session-card').count() === 9);
   await page.mouse.move(5, 5);
   await page.waitForFunction(() => [...document.querySelectorAll('.session-card.empty .new-console-label')].every(label => getComputedStyle(label).opacity === '0'));
   assert.equal(await page.locator('.app-footer, .local-note, #new-console, #content .page-heading, #content .grid-caption').count(), 0);

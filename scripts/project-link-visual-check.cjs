@@ -19,7 +19,7 @@ let browser; const reports = [];
     const small = ['android', 'iphone'].includes(name);
     state.mode = 'dashboard'; state.settings.suggestProjects = true; state.settings.sidebarCollapsed = small;
     state.settings.consoleDefaults.cwd = 'C:\\Projects\\Robonslaught'; state.sessions = state.sessions.slice(0, 1);
-    Object.assign(state.sessions[0], { name: 'Robonslaught', cwd: state.settings.consoleDefaults.cwd, projectId: null, nameMode: 'custom' });
+    Object.assign(state.sessions[0], { name: 'Robonslaught', cwd: state.settings.consoleDefaults.cwd, projectId: null, nameMode: 'custom', said: true });
     Object.assign(state.projects[0], { name: 'Robonslaught', category: 'Game', goals: 'Build a playable arena and finish a public demo.', nextStep: 'Gather playtest feedback', milestones: [{ text: 'Playable arena', done: true }, { text: 'Demo ready for players', done: false }], folders: [{ path: state.settings.consoleDefaults.cwd }] });
     await context.exposeFunction('fixtureCall', async (method, payload) => {
       let value;

@@ -1,5 +1,6 @@
 import { markProjectSelect } from './project-colors.js';
 import { setBusy } from './ui/busy.js';
+import { isAgentChat } from './console/panels.js';
 
 // Project suggestions never take focus from a running terminal.
 export function consoleProjects({ call, getState, getView, projects, navigate, escape: e, icon, toast }) {
@@ -20,6 +21,8 @@ export function consoleProjects({ call, getState, getView, projects, navigate, e
   let targetId, opener, busy = false;
   const session = id => getState()?.sessions.find(x => x.id === id && !x.dismissed && (x.alive || x.restoreError));
   const project = id => getState()?.projects?.find(x => x.id === id);
+  /** A sign-in belongs to no project, and a chat has a subject only after its first message. */
+  const hasSubject = s => !['login', 'setup'].includes(s.purpose) && (!isAgentChat(s) || !!s.said);
   function button(s) {
     const p = project(s.projectId), label = p ? `Project: ${p.name}` : 'Add to project';
     return `<button class="icon-button console-project ${p ? 'linked' : ''}" data-console-project="${e(s.id)}" title="${e(label)}" aria-label="${e(label)}">${icon('folder')}</button>`;
@@ -31,7 +34,7 @@ export function consoleProjects({ call, getState, getView, projects, navigate, e
       b.classList.toggle('linked', !!p); b.title = label; b.setAttribute('aria-label', label);
     }
     const view = getView(), selected = session(view.selectedId) || state.sessions.find(x => !x.dismissed && (x.alive || x.restoreError));
-    const visible = state.settings.suggestProjects !== false && state.settings.setupComplete && ['consoles', 'overview'].includes(view.page) && selected && !project(selected.projectId);
+    const visible = state.settings.suggestProjects !== false && state.settings.setupComplete && ['consoles', 'overview'].includes(view.page) && selected && hasSubject(selected) && !project(selected.projectId);
     if (!visible && !prompt.hidden && prompt.contains(document.activeElement)) document.querySelector(`[data-console-project="${prompt.dataset.sessionId}"]`)?.focus({ preventScroll: true });
     prompt.hidden = !visible;
     if (visible) {

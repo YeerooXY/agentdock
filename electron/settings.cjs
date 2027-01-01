@@ -19,7 +19,9 @@ function initialSettings(saved, folder, capabilities) {
   const defaults = {
     autoResolveTasks: true, autoApproveSmallPlans: false, planSteps: 'auto', notifications: true, restoreConsoles: true, confirmConsoleEnd: true, keepAwakeWhileWorking: true, suggestProjects: true, delegationPanels: true, phonePreviews: true,
     agentPermissions: 'default', codexScrollback: true, sidebarCollapsed: false, trimStyle: 'classic', trimWidth: 1, lighting: 'static', lightingSpeed: 'normal', starDensity: 2, ambientMotion: true, festiveEffects: false, launchEffect: true, cursorBlink: false,
-    slotNames: {}, slotTrims: {}, rates: {}, grid: { columns: 3, rows: 3 },
+    slotNames: {}, slotTrims: {}, rates: {},
+    // A laptop shows enough lines of four consoles. The grid grows with the fifth one.
+    grid: Object.keys(saved).length ? { columns: 3, rows: 3 } : { columns: 2, rows: 2 },
     // Pixels. Workspaces from before this setting keep the size their consoles had.
     consoleTextSize: Object.keys(saved).length ? 21 : 13,
     consoleDefaults: { provider: capabilities.codex ? 'codex' : capabilities.claude ? 'claude' : 'shell', cwd: folder, name: '', command: '' }
