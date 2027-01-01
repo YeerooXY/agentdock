@@ -46,9 +46,9 @@ The dot and the border show the state: working, ready for you, or needs you. The
 
 **Still running** means that the reply is finished and something it started goes on, such as a download, a watcher or another agent. Click it to see what. Closing the console, switching its account or model, and restarting or quitting Paddock would stop it, so Paddock names it and asks first. Claude Code and Codex on this PC tell Paddock about such work; other agents do not.
 
-**Settings → General** turns the Windows notification on and off, and lists every shortcut.
+**Settings → General** turns the Windows notification on and off, and lists every shortcut. A click on a notification opens its console.
 
-**Settings → Consoles** holds the defaults, the question before a console ends and the grid size, from 2 × 2 to 8 × 8. Click a cell for the size, or use the arrow keys and Enter. **Permissions** has two choices. **Agent defaults** leaves the agent's own prompts on. **Unrestricted** starts it without them, so it can change any file you can.
+**Settings → Consoles** holds the defaults, the question before a console ends and the grid size, from 2 × 2 to 8 × 8. Click a cell for the size, or use the arrow keys and Enter. A new installation starts with 2 × 2, and a full grid grows by itself. **Permissions** has two choices. **Agent defaults** leaves the agent's own prompts on. **Unrestricted** starts it without them, so it can change any file you can.
 
 After a restart Paddock opens your consoles again. Claude Code, Codex, Antigravity and OpenCode continue their chat; other agents and shells start new. **Settings → General → Restore previous consoles** turns this off.
 
@@ -96,7 +96,11 @@ Claude Code, Codex, Antigravity and OpenCode can work on something until it is r
 | Yes | Antigravity, Claude Code, Codex, Copilot, Cursor, Kimi Code, Kiro, OpenCode, Pi |
 | Not offered by the agent | Cline, Factory Droid, Grok Build, Qwen Code |
 
-**Settings → Agents** adds more accounts for Antigravity, Claude Code, Codex, Grok Build and Pi. Each gets its own sign-in folder on this PC.
+**Settings → Accounts** lists every account. **Manage accounts** in the menu of an account name opens the same page.
+
+- **Add** one for Antigravity, Claude Code, Codex, Grok Build or Pi. Give it a name, and a console opens for its sign-in. Each extra account has a folder of its own on this PC.
+- **Remove** an extra account. Paddock first names the consoles that end with it. Its sign-in and settings are deleted. The chats of Codex and the chats and notes of Claude Code move to the agent's own account, where `/resume` opens them. Chats of other agents are deleted with the account.
+- **Hide** an agent's own account that you do not use. It leaves **Usage**, and **New console** offers it only while the agent has no other account. Nothing is deleted.
 
 The account name in a console header turns into the amount once 10% or less is left, and into the time until the limit is back once it is used up. Click it to see the limit and your other accounts with what each has left. Claude Code and Codex can continue the same chat there. Paddock starts the chat on the new account first and closes the old one once the new one works. A message you were typing moves along. Paddock never switches by itself.
 
@@ -143,6 +147,8 @@ The Android app shows your consoles, projects, tasks and allowances, and tells y
 Consoles of Claude Code, Codex, Antigravity and OpenCode open as a chat: messages, short rows for what the agent did, plans and questions with their answers to tap. **⋮ → Show terminal** shows the terminal instead, for example to answer a question of Antigravity, and **⋮ → View options → Text & display** sets the view for every console.
 
 Tap the effort beside the model to change it in the open chat, also while the agent works. It counts from your next message. Tap the name of the model for another one.
+
+A notification opens its own chat. Android shows several as one entry, which opens the list of consoles; the arrow on it shows each one.
 
 A paired phone can type into your consoles. **Settings → Devices** removes a phone at once.
 
@@ -202,6 +208,7 @@ The chats themselves stay where each agent keeps them, for example `~/.claude` o
 
 | Problem | Try |
 | --- | --- |
+| **New console** does not offer an account | It is hidden under **Settings → Accounts**, or it still needs its sign-in |
 | An agent you installed is missing | **Settings → Agents → Check for updates** looks for it again. It must start by its name in a new terminal |
 | A console did not open again | **Try reopening** in the console. The message says what failed |
 | No usage reading | Open the agent and sign in again, then press **Refresh** on **Usage** |
