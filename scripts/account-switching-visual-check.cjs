@@ -32,11 +32,12 @@ function fixtureState() {
   state.sessions = [{
     id: consoleId, consoleKey: '33333333-3333-4333-8333-333333333333', projectId: null,
     slot: 1, width: 1, height: 1, name: 'Switch review', nameMode: 'custom', cwd: 'C:\\Paddock\\Fixture',
-    provider: 'codex', accountId: alpha, accountLabel: 'Alpha', launchId,
+    provider: 'codex', purpose: 'agent', switchMethod: 'resume', accountId: alpha, accountLabel: 'Alpha', launchId,
     switchTargets: [{ id: beta, label: 'Backup subscription profile', ready: true }],
     draftSupported: true, state: 'ready', alive: true, permissions: 'default', launchModel: 'gpt-5.2-codex',
     cols: 100, rows: 30, sequence: 0, buffer: '', providerSessionId: '44444444-4444-4444-8444-444444444444'
   }];
+  state.agents = ['codex', 'claude'].map(id => ({ id, name: id === 'codex' ? 'Codex' : 'Claude Code', installed: true }));
   state.accounts = [
     { id: alpha, provider: 'codex', label: 'Alpha', profile: true, loginCompletedAt: 1 },
     { id: beta, provider: 'codex', label: 'Backup subscription profile', profile: true, loginCompletedAt: 1 }
@@ -146,7 +147,7 @@ await context.addInitScript(initialState => {
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-target-account-id')), beta, `${name}: broadcast keeps menu focus`);
     assert.equal(await menu.evaluate(node => { const rect = node.getBoundingClientRect(); return rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth + 1 && rect.bottom <= innerHeight + 1; }), true, `${name}: menu stays inside the emulated viewport`);
     await page.keyboard.press('ArrowDown');
-    assert.equal(await page.evaluate(() => document.activeElement?.dataset.action), 'account-setup', `${name}: ArrowDown reaches setup`);
+    assert.equal(await page.evaluate(() => document.activeElement?.dataset.action), 'continue-chat', `${name}: ArrowDown reaches the next choice`);
     await page.keyboard.press('ArrowUp');
     assert.equal(await page.evaluate(() => document.activeElement?.dataset.action), 'account-switch', `${name}: ArrowUp returns to switch`);
     await page.keyboard.press('Escape');
@@ -176,7 +177,8 @@ await context.addInitScript(initialState => {
     assert.equal(bounds.expand.right <= bounds.end.left, true, `${name}: expand and end controls remain separate`);
     await page.screenshot({ path: path.join(shots, `${name}-account-header.png`) });
 
-    await page.locator('.sidebar-bottom [data-page=settings]').click(); await page.locator('.settings-navigation [data-page=agent-settings]').click();
+    await toggle.click(); await menu.waitFor({ state: 'visible' });
+    const manage = menu.getByRole('menuitem', { name: 'Manage accounts' }); if (options.hasTouch) await manage.tap(); else await manage.click();
     await page.locator('#account-profile-form').waitFor();
     const betaRow = page.locator('.account-profile-row').filter({ hasText: 'Backup subscription profile' });
     await betaRow.getByRole('button', { name: 'Rename' }).click();
@@ -208,6 +210,9 @@ await context.addInitScript(initialState => {
     assert.equal(await page.evaluate(() => window.__createCalls), 1, `${name}: profile created once after login-start failure`);
     assert.equal(await page.locator('.account-profile-row').filter({ hasText: longLabel }).count(), 1);
     await page.getByRole('button', { name: 'Retry sign-in' }).click();
+    // The sign-in console comes to the front. The form is empty for the next account.
+    await page.locator('#consoles-page').waitFor();
+    await page.locator('.sidebar-bottom [data-page=settings]').click(); await page.locator('.settings-navigation [data-page=account-settings]').click();
     await page.getByRole('button', { name: 'Add account' }).waitFor();
     assert.equal(await label.inputValue(), '', `${name}: successful retry clears the completed account label`);
     assert.equal(await page.locator('#account-profile-form [name="provider"]').inputValue(), 'codex', `${name}: successful retry resets the provider`);
@@ -215,7 +220,7 @@ await context.addInitScript(initialState => {
     assert.equal(await page.evaluate(() => window.__loginCalls), 2, `${name}: retry starts the same profile login`);
     assert.equal(await page.evaluate(() => window.__renameCalls), 2, `${name}: rename failure and retry use the in-app dialog`);
     assert.equal(await page.locator('.account-profile-row').filter({ hasText: longLabel }).count(), 1);
-    await page.screenshot({ path: path.join(shots, `${name}-agent-settings-accounts.png`) });
+    await page.screenshot({ path: path.join(shots, `${name}-account-settings.png`) });
     await page.evaluate(async () => { await document.fonts.ready; await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); });
     await page.addScriptTag({ url: '/_axe.js' });
     const violations = await page.evaluate(async () => (await window.axe.run(document, { runOnly: ['button-name', 'aria-allowed-attr', 'aria-required-children', 'aria-required-parent'] })).violations.map(item => ({ id: item.id, nodes: item.nodes.map(node => node.target) })));

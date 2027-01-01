@@ -22,7 +22,7 @@ test('nothing written: one form names who writes, what is left there and how lon
   assert.doesNotMatch(html, /name="folderIndex"/, 'one folder needs no choice'); assert.deepEqual(actions(html), []);
   const local = await view({ draft: { accountId: 'opencode:strata', wish: 'In <Hungarian>' }, data: data({ folders: [{ index: 0, label: 'Shop' }, { index: 1, label: 'Tools' }] }) });
   assert.match(local, /up to 45 minutes\./); assert.match(local, /In &lt;Hungarian&gt;<\/textarea>/); assert.match(local, /name="folderIndex"/);
-  assert.match(await view({ data: data({ writers: [] }) }), /No agent can write now[\s\S]*data-page="agent-settings"/);
+  assert.match(await view({ data: data({ writers: [] }) }), /No agent can write now[\s\S]*data-page="account-settings"/);
   const paid = await view({ data: data({ writers: [writer('claude:default', { model: '', funding: 'metered' })] }) });
   assert.match(paid, /Claude, its default model<\/option>/); assert.match(paid, /up to 20 minutes and is paid per use on this account\./);
 });

@@ -8,6 +8,7 @@ const { prepareWorktree } = require('./worktrees.cjs');
 const { closeReviewPanel } = require('./review-panel.cjs');
 const { updatedSlotTrims, moveSlotTrims } = require('./console-appearance.cjs');
 const { endSession } = require('./session-end.cjs');
+const { removeAccount } = require('./account-removal.cjs');
 const { validateConsoleDefaults } = require('./sessions.cjs');
 const { consoleModels } = require('./adapters.cjs');
 const { localLaunch } = require('./local-models.cjs');
@@ -75,16 +76,8 @@ function desktopSessionCommands(h) {
       publish(); return renamed;
     },
     'accounts.remove': async payload => {
-      const profile = accounts.get(payload);
-      if (!profile) throw new Error('Account profile not found.');
-      if ([...sessions.items.values()].some(item => item.alive && item.accountId === profile.id)) throw new Error('End the consoles using this account first.');
-      const { response } = await dialog.showMessageBox(getWindow(), { type: 'warning', buttons: ['Keep account', 'Remove account'], defaultId: 0, cancelId: 0, noLink: true,
-        message: `Remove ${profile.label}?`, detail: 'Paddock deletes this account\'s sign-in and settings folder. Chats stored with the provider are not affected.' });
-      if (response !== 1) return NO_VALUE;
-      codexAccounts.get(profile.id)?.stop(); codexAccounts.delete(profile.id);
-      await credentialSwitch.remove(profile.provider, profile.id);
-      accounts.remove(profile.id);
-      const limits = getLimits().filter(item => limitAccountId(item) !== profile.id);
+      if (!await removeAccount(payload, { accounts, sessions, accountsOfTasks: h.accountsOfTasks, credentialSwitch, codexAccounts, dialog, window: getWindow(), getSettings, persistSettings, worktrees })) return NO_VALUE;
+      const limits = getLimits().filter(item => limitAccountId(item) !== payload);
       setLimits(limits);
       try { atomicJson(path.join(root, 'limits.json'), limits); } catch (error) { setStorageError(error.message); }
       publish(); return true;

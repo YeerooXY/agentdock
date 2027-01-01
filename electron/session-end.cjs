@@ -2,7 +2,7 @@
 const { ordinaryConsole } = require('./worker-sessions.cjs');
 const { workOf } = require('./running-work.cjs');
 
-async function endSession(id, { sessions, getSettings, persistSettings, dialog, window, testMode, worktrees, forceConfirmation = false }) {
+async function endSession(id, { sessions, getSettings, persistSettings, dialog, window, testMode, worktrees, forceConfirmation = false, confirmed = false }) {
   const open = session => !session.dismissed && (session.alive || session.restoreError);
   const sameLaunch = session => (session.launchId || null) === (target.launchId || null);
   const target = sessions.list().find(session => session.id === id && open(session));
@@ -11,7 +11,7 @@ async function endSession(id, { sessions, getSettings, persistSettings, dialog, 
 
   const current = getSettings();
   let removeWorktree = false;
-  if (!testMode && (forceConfirmation || current.confirmConsoleEnd !== false)) {
+  if (!confirmed && !testMode && (forceConfirmation || current.confirmConsoleEnd !== false)) {
     const savedOnly = !!target.restoreError && !target.alive;
     // A worktree console can also remove its folder, but only when nothing is uncommitted.
     const tree = target.worktree && worktrees ? await worktrees.status(target.worktree).catch(() => null) : null;

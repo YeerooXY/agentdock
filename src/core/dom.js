@@ -15,7 +15,12 @@ function keyOf(node) {
   return null;
 }
 const kept = node => node.nodeType === 1 && node.matches(KEEP);
-const focusable = node => node.matches(FOCUSABLE) && !node.disabled && !node.closest('[hidden],[inert]');
+/** Whether a closed section covers the control. Its own heading stays in reach. */
+function folded(node) {
+  const section = node.closest('details:not([open])');
+  return !!section && (!section.querySelector(':scope > summary')?.contains(node) || !!section.parentElement && folded(section.parentElement));
+}
+const focusable = node => node.matches(FOCUSABLE) && !node.disabled && !node.closest('[hidden],[inert]') && !folded(node);
 // A heading that got the focus from code keeps it as well, although Tab does not stop there.
 const holdsFocus = node => focusable(node) || node.matches('[tabindex]') && !node.disabled && !node.closest('[hidden],[inert]');
 const isFocused = node => node.ownerDocument.activeElement === node;

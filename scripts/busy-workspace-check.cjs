@@ -70,6 +70,7 @@ const SCREENS = {
   'settings-appearance': settings('appearance'),
   'settings-consoles': settings('console-settings'),
   'settings-agents': settings('agent-settings'),
+  'settings-accounts': settings('account-settings'),
   'settings-tasks': settings('task-settings'),
   'settings-projects': settings('project-settings'),
   'settings-devices': settings('devices'),

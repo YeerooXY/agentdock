@@ -38,7 +38,7 @@ export function accountSwitchMenu(session, hostKey, providerName, state = null) 
   return `<div class="console-account-control"><button class="console-account-toggle" type="button" data-account-menu-toggle aria-haspopup="menu" aria-expanded="false" aria-controls="${menuId}" title="${title}" aria-label="${title.replace('\n', ', ')}">${left || escape(label)}</button><div id="${menuId}" class="account-menu-items" popover="auto" role="menu" aria-label="Account">${here}${others}${
     targets.map(target => item('account-switch', target, `Switch to ${target.label}`, state ? limitLine(accountAllowance(state, session.provider, target.id)) : '', !available)).join('')}${
     available || !targets.length && !others ? '' : `<p class="account-menu-note">${escape(unavailable)}</p>`}${move}${
-    targets.length ? `<div class="account-menu-more" role="group" aria-label="Set up an account">${targets.map(target => item('account-setup', target, `Set up ${target.label}`, '', false)).join('')}</div>` : ''}</div></div>`;
+    targets.length ? `<div class="account-menu-more" role="group" aria-label="Set up an account">${targets.map(target => item('account-setup', target, `Set up ${target.label}`, '', false)).join('')}</div>` : ''}<button role="menuitem" data-action="manage-accounts" data-key="manage-accounts"><span>Manage accounts</span></button></div></div>`;
 }
 // Replaces the header control only when its markup changes. An open menu is updated in place, so it and its focus stay.
 function replaceSwitchControl(host, selector, html, after) {
@@ -87,7 +87,7 @@ export function leaveAccountMenu(item) {
   return toggle;
 }
 // Installs the menu listeners and returns the menu item click actions.
-export function installAccountMenus({ call, toast, renderPage }) {
+export function installAccountMenus({ call, toast, renderPage, manage }) {
   function placeAccountPopover(toggle, menu) {
     const rect = toggle.getBoundingClientRect(), gutter = 8;
     const width = menu.getBoundingClientRect().width || 220;
@@ -214,6 +214,7 @@ export function installAccountMenus({ call, toast, renderPage }) {
       const setup = await call('accounts.setup', { id: button.dataset.id, launchId: button.dataset.launchId, targetAccountId: button.dataset.targetAccountId });
       leaveAccountMenu(button);
       if (setup?.cwd) toast(`Setup console opened in ${setup.cwd}.`);
-    }
+    },
+    'manage-accounts'(button) { leaveAccountMenu(button); manage(); }
   };
 }

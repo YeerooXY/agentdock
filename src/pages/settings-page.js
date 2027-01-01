@@ -135,7 +135,8 @@ export function settingsPage({ getState, getPage, call, toast, providerName, con
     let content;
     if (page === 'appearance') content = appearanceSettings();
     else if (page === 'console-settings') content = launchDefaults() + consoleOptions() + gridSettings();
-    else if (page === 'agent-settings') content = installedAgents() + accounts.render();
+    else if (page === 'agent-settings') content = installedAgents();
+    else if (page === 'account-settings') content = accounts.render();
     else if (page === 'task-settings') content = taskSettings();
     else if (page === 'project-settings') content = projectSettings();
     else if (page === 'devices') content = (panels.remoteHosts()?.html() || '') + (panels.phone()?.renderSettings() || '');

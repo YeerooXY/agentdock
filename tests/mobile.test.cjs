@@ -11,6 +11,7 @@ const { EventEmitter, once } = require('node:events');
 const { gunzipSync } = require('node:zlib');
 const { WebSocket } = require('ws');
 const { MobileCompanion } = require('../electron/mobile.cjs');
+const { AccountProfiles } = require('../electron/account-profiles.cjs');
 const { Results } = require('../electron/results.cjs');
 const { AlertEvents } = require('../electron/alerts.cjs');
 const { PromptLibrary } = require('../electron/prompt-library.cjs');
@@ -458,7 +459,7 @@ test('mobile launch starts an agent with a chosen signed-in account', async t =>
   t.after(() => c.ws.close());
   f.m.getDefaults = () => ({ provider: 'claude', cwd: f.root, permissions: 'default' });
   f.sessions.cliSetup = { snapshot: () => [{ id: 'claude', installed: true }] };
-  f.sessions.accounts = { choices: provider => provider !== 'claude' ? [] : [
+  f.sessions.accounts = { ready: AccountProfiles.prototype.ready, isHidden: () => false, choices: provider => provider !== 'claude' ? [] : [
     { id: 'claude:default', label: 'Main', profile: false },
     { id: 'work', label: 'Work', profile: true, loginCompletedAt: 1 },
     { id: 'pending', label: 'Pending', profile: true },

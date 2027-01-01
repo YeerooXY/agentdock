@@ -12,7 +12,9 @@ export function providerNames(getState) {
     const state = getState();
     const installed = provider => ['shell', 'custom'].includes(provider) || !!state.agents?.find(x => x.id === provider)?.installed || !!state.capabilities?.[provider];
     const rows = consoleProviders().filter(installed).flatMap(provider => {
-      const accounts = (state.accounts || []).filter(a => a.provider === provider && !a.unavailableReason && (!a.profile || a.loginCompletedAt));
+      const ready = (state.accounts || []).filter(a => a.provider === provider && !a.unavailableReason && (!a.profile || a.loginCompletedAt));
+      // A hidden account only counts while the agent has no other.
+      const shown = ready.filter(a => !state.settings?.usageHidden?.includes(a.id)), accounts = shown.length ? shown : ready;
       return accounts.length > 1 ? accounts.map(a => ({ provider, accountId: a.id, label: `${providerName(provider)}, ${a.label}` }))
         : [{ provider, accountId: accounts[0]?.id || '', label: providerName(provider) }];
     });

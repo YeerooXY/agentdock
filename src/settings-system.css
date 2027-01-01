@@ -126,7 +126,7 @@
 @media (max-height: 660px) and (min-width: 641px) {
   .settings-overlay .settings-header { padding-block: 12px; }
   .settings-overlay .settings-rail .settings-navigation { gap: 1px; }
-  .settings-overlay .settings-rail .settings-navigation button { min-height: 32px; padding-block: 5px; }
+  .settings-overlay .settings-rail .settings-navigation button { min-height: 29px; padding-block: 3px; }
 }
 .settings-overlay .settings-content .local-model-row button { flex: none; white-space: nowrap; }
 

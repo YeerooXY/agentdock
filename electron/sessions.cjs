@@ -140,7 +140,7 @@ class Sessions extends EventEmitter {
     leastSize: item.taskId ? null : leastSize(item),
     limitGroup: settingsAdapter(item.provider).limitGroup(item), limitReached: limitReached(item),
     ...(this.accounts && !item.taskId && changesModel(item.provider) && !['login', 'setup'].includes(item.purpose) ? {
-      ...(settingsAdapter(item.provider).switchMethod === 'resume' ? { switchTargets: this.accounts.choices(item.provider).filter(x => x.id !== item.accountId).map(({ id, label, loginCompletedAt }) => ({ id, label, ready: id.endsWith(':default') || !!loginCompletedAt })) } : {}),
+      ...(settingsAdapter(item.provider).switchMethod === 'resume' ? { switchTargets: this.accounts.choices(item.provider).filter(x => x.id !== item.accountId && !this.accounts.isHidden?.(x.id)).map(({ id, label, loginCompletedAt }) => ({ id, label, ready: id.endsWith(':default') || !!loginCompletedAt })) } : {}),
       switchBlock: switchBlock(item, this.isBusy(item.id))
     } : {})
   })).sort((a, b) => a.slot - b.slot); }

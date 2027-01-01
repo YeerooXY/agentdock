@@ -292,7 +292,7 @@ class _NewConsolePageState extends State<NewConsolePage> {
         ...switch (agent['accounts'] as List? ?? []) {
           final List accounts when accounts.isNotEmpty => [
             for (final (index, account) in accounts.indexed)
-              _card(
+              if (account['hidden'] != true) _card(
                 (
                   agent: agent['id'] as String,
                   // The PC default needs no ID, so older launches match.

@@ -201,4 +201,4 @@ async function copyConversation({ sourceConfig, targetConfig, provider, sessionI
   return { path: found.relative, bytes };
 }
 
-module.exports = { copyConversation, findConversation, hasConversation, matchingId, inside, checkedRoot, candidates, UUID };
+module.exports = { compareTranscripts, copyConversation, findConversation, hasConversation, matchingId, inside, checkedRoot, candidates, UUID };

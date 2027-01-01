@@ -17,8 +17,8 @@ const cleanLabel = value => {
 };
 
 class AccountProfiles {
-  constructor(root, { env = process.env, home = os.homedir(), registry = providerAccounts, onLoginCompleted = () => {} } = {}) {
-    this.onLoginCompleted = onLoginCompleted;
+  constructor(root, { env = process.env, home = os.homedir(), registry = providerAccounts, onLoginCompleted = () => {}, isHidden = () => false } = {}) {
+    this.onLoginCompleted = onLoginCompleted; this.isHidden = isHidden;
     root = require('./platform.cjs').realRoot(root);
     this.root = path.join(root, 'agent-accounts');
     this.file = path.join(root, 'agent-accounts.json');
@@ -69,6 +69,11 @@ class AccountProfiles {
       ...this.list(provider).map(x => ({ ...x, profile: true,
         ...(!this.provider(provider).namedProfiles ? { unavailableReason: 'Separate sign-in storage is unavailable. This account has been kept.' } : {}) }))
     ];
+  }
+  /** Signed-in accounts for a console, the agent's own one first. A hidden one is marked, unless the agent has no other. */
+  ready(provider) {
+    const ready = this.choices(provider).filter(x => !x.unavailableReason && (!x.profile || x.loginCompletedAt)), shown = ready.filter(x => !this.isHidden(x.id));
+    return ready.map(({ id, label }) => ({ id, label, ...(shown.length && !shown.some(x => x.id === id) ? { hidden: true } : {}) }));
   }
   directory(id) {
     if (!UUID.test(id || '')) throw new Error('Account profile not found.');

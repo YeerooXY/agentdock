@@ -25,7 +25,7 @@ const refusing = Error('The local model is not running.');
 function consoles(more = {}) {
   const opened = [], state = { off: false };
   return { opened, state, sessions: { items: new Map(), grid: { columns: 2, rows: 2 }, cliSetup: agents('opencode', 'codex'),
-    accounts: { choices: provider => provider === 'opencode' ? [{ id: 'opencode:default', label: 'OpenCode' }] : [] },
+    accounts: { ready: provider => provider === 'opencode' ? [{ id: 'opencode:default', label: 'OpenCode' }] : [] },
     async beforeCreate(launch) { if (launch.model === 'strata/local' && state.off) throw refusing; },
     async create(launch, options) { await this.beforeCreate(launch); opened.push([launch, options]); return { id: 'new' }; }, ...more } };
 }

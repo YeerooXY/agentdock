@@ -25,7 +25,7 @@ test('Usage cards offer Rename with Remove for named accounts and Hide for CLI a
     limits: [], usageChecks: [], settings: {}, ledger: [{ id: 'x', at: Date.now(), provider: 'strata', status: 'completed', model: 'm' }], agents: [] };
   const html = module.exports.usagePage({ getState: () => state, providerName: () => 'Claude Code' }).render();
   assert.match(html, new RegExp(`data-usage-remove="${named}" aria-label="Remove Work"`));
-  assert.match(html, /data-usage-hide="claude:default" aria-label="Hide Claude Code from Usage"/);
+  assert.match(html, /data-usage-hide="claude:default" aria-label="Hide Claude Code"/);
   assert.ok(!html.includes('data-usage-remove="claude:default"'));
   assert.equal((html.match(/data-action="account-rename"/g) || []).length, 2);
   assert.ok(!/API ledger|usage-analytics|Request log/.test(html));

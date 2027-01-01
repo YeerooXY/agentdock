@@ -38,7 +38,7 @@ export function renderProjectWorkspace({ project, appMode = 'off', data = null, 
   }
 
   function form(again) {
-    if (!data.writers.length) return `<p>No agent can write now. Sign in to one, or wait until its limit resets.</p><button type="button" class="secondary" data-page="agent-settings">Open agent settings</button>`;
+    if (!data.writers.length) return `<p>No agent can write now. Sign in to one, or wait until its limit resets.</p><button type="button" class="secondary" data-page="account-settings">Open accounts</button>`;
     const chosen = chosenWriter(data, draft), minutes = chosen.local ? 45 : 20;
     const left = writer => { const value = writer.local ? null : percent(writer); return value === null ? '' : `, ${Math.round(value)}% left`; };
     return `<form class="document-form" data-project-document-form>

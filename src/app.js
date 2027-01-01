@@ -115,7 +115,7 @@ const notices = startupNotices(getState, { call, toast, openAgents: () => {
 } });
 const openFile = filePreviewDialog({ call, toast, icon });
 const appearance = consoleAppearance({ call, getState });
-const accounts = accountSettings({ getState, call, toast, providerName, getPage, renderPage, navigate: navigatePage, reducedMotion, submitForm });
+const accounts = accountSettings({ getState, call, toast, providerName, getPage, renderPage, navigate: navigatePage, openConsole: id => focusConsoleInGrid(id), reducedMotion, submitForm });
 const delegated = delegatedTasks({ getState, call, toast, providerName, renderPage, submitForm });
 const renderHold = selectHold(renderPage);
 const terminals = consoleTerminals({
@@ -161,13 +161,13 @@ const commandSearch = installCommandSearch({ getState, providerName, openConsole
   },
   openPage: page => { navigatePage(page); setTimeout(() => document.querySelector('#content:not([hidden])')?.focus({ preventScroll: true })); } });
 const names = slotNames({ call, toast, getState });
-const accountMenuActions = installAccountMenus({ call, toast, renderPage });
+const accountMenuActions = installAccountMenus({ call, toast, renderPage, manage: () => navigatePage('account-settings') });
 installMoreTools();
 const grid = consoleGrid({
   getState, view: readView, clearExpanded: () => { view.expandedId = null; }, appearance, terminals, workerComposers, delegateComposers, previews, goals, names, providerName, readyIcon, reducedMotion, applySidebar, lightingChanged: lights.changed,
   panels: { reviewPanels: () => reviewPanels, projectChats: () => projectChats, motion: () => layoutMotion }
 });
-const usage = usagePage({ getState, call, toast, providerName, renderPage, openNewAccount: provider => accounts.openNewAccount(provider), openProvider: provider => openNew(undefined, { provider, name: '' }) });
+const usage = usagePage({ getState, call, toast, providerName, renderPage, openNewAccount: provider => accounts.openNewAccount(provider), setHidden: accounts.setHidden, openProvider: provider => openNew(undefined, { provider, name: '' }) });
 const tools = toolsPage({ getState, receiveState: receive, call, toast, getPage, renderPage, navigate: navigatePage, imageGenerator: () => imageGenerator, submitForm });
 const settings = settingsPage({ getState, getPage, call, toast, providerName, consoleProviders, appearance, wallpaper: background, accounts, delegated, tools, submitForm, renderPage,
   panels: { remoteHosts: () => remoteHosts, phone: () => phone, updates: () => updates } });
@@ -325,8 +325,8 @@ function receive(next, knownSlices) {
   tools.receive();
   syncIntegrationJobs(state);
   tools.afterReceive();
-  if (['overview', 'consoles', 'usage', 'agent-settings', 'task-settings'].includes(view.page) &&
-    (knownSlices ? (view.page === 'consoles' ? changedSlices.some(slice => ['sessions', 'panels', 'imageJobs', 'preferences', 'projects', 'accounts', 'usage', 'agents', 'shell', 'queues', 'prompts', 'delegations'].includes(slice)) : changedSlices.length > 0) : (changedSlices.length || !['usage', 'agent-settings', 'task-settings'].includes(view.page)))) renderPage();
+  if (['overview', 'consoles', 'usage', 'agent-settings', 'account-settings', 'task-settings'].includes(view.page) &&
+    (knownSlices ? (view.page === 'consoles' ? changedSlices.some(slice => ['sessions', 'panels', 'imageJobs', 'preferences', 'projects', 'accounts', 'usage', 'agents', 'shell', 'queues', 'prompts', 'delegations'].includes(slice)) : changedSlices.length > 0) : (changedSlices.length || !['usage', 'agent-settings', 'account-settings', 'task-settings'].includes(view.page)))) renderPage();
   terminals.disposeClosed(state);
   for (const [id, effect] of sessionEffects) {
     const panel = [...document.querySelectorAll('.session-grid .session-card[data-console-id]')].find(item => item.dataset.consoleId === id);

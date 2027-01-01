@@ -9,7 +9,7 @@
 .usage-provider-bar>span { display:flex; align-items:center; gap:7px; min-width:0; overflow-wrap:anywhere }.usage-provider-bar .account-mark { width:22px; height:22px }.usage-provider-bar .account-mark img { width:19px; height:19px }
 .usage-provider-bar>div { height:7px; background:#ffffff17; border-radius:5px; overflow:hidden }.usage-provider-bar i { display:block; height:100%; border-radius:5px; background:linear-gradient(90deg,var(--accent-blue),var(--accent-pink)) }
 .usage-provider-bar strong { font-size:11px; font-weight:500 }
-#content[data-view=agent-settings] .settings-layout { grid-template-columns:minmax(0,1fr) }
-#content[data-view=agent-settings] .account-switch-panel { display:grid; gap:16px; padding:24px 0 }
-#content[data-view=agent-settings] .settings-content h2 { text-transform:none; letter-spacing:0; font-size:17px }
+#content:is([data-view=agent-settings],[data-view=account-settings]) .settings-layout { grid-template-columns:minmax(0,1fr) }
+#content:is([data-view=agent-settings],[data-view=account-settings]) .account-switch-panel { display:grid; gap:16px; padding:24px 0 }
+#content:is([data-view=agent-settings],[data-view=account-settings]) .settings-content h2 { text-transform:none; letter-spacing:0; font-size:17px }
 @media(max-width:600px) {.usage-heading-actions { width:100% }.usage-heading-actions button { flex:1 }.usage-provider-chart { padding:12px } }

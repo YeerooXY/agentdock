@@ -42,12 +42,12 @@ function usageWindowRow(w, display) {
   return `<div class="usage-window ${known && left === 0 ? 'usage-window-empty' : ''}"><div class="usage-window-name"><span>${escape(name)}</span><small class="reset">${escape([usageResetText(w), credits].filter(Boolean).join(', '))}</small></div>${w.unlimited || w.notApplicable ? '<span class="usage-window-unlimited"></span>' : `<div class="meter ${known ? left <= 10 ? 'warning' : '' : 'unknown'}" role="progressbar" aria-label="${escape(display)} ${escape(name)} remaining" ${known ? `aria-valuenow="${left}"` : ''} aria-valuetext="${escape(label)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${left ?? 0}%"></span></div>`}<strong class="usage-window-value">${escape(label)}</strong></div>`;
 }
 
-export function usagePage({ getState, call, toast, providerName, renderPage, openNewAccount, openProvider }) {
+export function usagePage({ getState, call, toast, providerName, renderPage, openNewAccount, setHidden, openProvider }) {
   let addOpen = false;
   const $ = selector => document.querySelector(selector);
 
   // Named accounts can be removed (their sign-in folder is deleted). A CLI's own
-  // account keeps its sign-in, so it can only be hidden from Usage.
+  // account keeps its sign-in, so it can only be hidden.
   function accountActions(account, name, signIn) {
     const id = escape(account.id), label = escape(name), own = account.profile === true;
     // A named account has its own sign-in console. A CLI's own account signs in where it always does: in its console.
@@ -55,10 +55,10 @@ export function usagePage({ getState, call, toast, providerName, renderPage, ope
       : `<button type="button" class="subtle" data-usage-open="${escape(account.provider)}" aria-label="Open ${label} to sign in">Open to sign in</button>`;
     return `<div class="usage-row-actions">${signInButton}<button type="button" class="subtle" data-action="account-rename" data-id="${id}" data-label="${label}" aria-label="Rename ${label}">Rename</button>${own
       ? `<button type="button" class="subtle danger" data-usage-remove="${id}" aria-label="Remove ${label}">Remove</button>`
-      : `<button type="button" class="subtle" data-usage-hide="${id}" aria-label="Hide ${label} from Usage">Hide</button>`}</div>`;
+      : `<button type="button" class="subtle" data-usage-hide="${id}" aria-label="Hide ${label}">Hide</button>`}</div>`;
   }
   // After a card leaves the page, focus the same control on the next card, else the
-  // previous one, else Hidden accounts or Add subscription.
+  // previous one, else Hidden accounts or Add account.
   function successorFor(id) {
     const rows = [...document.querySelectorAll('.usage-row[data-usage-account-id]')].map(row => row.dataset.usageAccountId), at = rows.indexOf(id);
     return [rows[at + 1], rows[at - 1]].filter(Boolean);
@@ -77,10 +77,8 @@ export function usagePage({ getState, call, toast, providerName, renderPage, ope
     finally { if (button.isConnected) { button.removeAttribute('aria-disabled'); button.focus({ preventScroll: true }); } }
   }
   async function hideAccount(button) {
-    const id = button.dataset.usageHide, next = successorFor(id), state = getState();
-    const hidden = new Set(state.settings.usageHidden || []), shown = new Set(state.settings.usageShown || []);
-    hidden.add(id); shown.delete(id);
-    try { await call('settings', { usageHidden: [...hidden], usageShown: [...shown] }); toast('Hidden from Usage. Use Hidden accounts to show it again.'); await focusAfterRemoval(id, next); }
+    const id = button.dataset.usageHide, next = successorFor(id);
+    try { await setHidden(id, true); toast('The account is hidden. Hidden accounts shows it again.'); await focusAfterRemoval(id, next); }
     catch (error) { toast(error.message, true); }
   }
 
@@ -118,7 +116,7 @@ export function usagePage({ getState, call, toast, providerName, renderPage, ope
     const listed = [...subscriptions, ...limitOnly], visible = listed.filter(account => !hidden.has(account.id) && (account.hasUsage || account.inUse || shown.has(account.id)));
     const groups = new Map(); for (const account of visible) { if (!groups.has(account.provider)) groups.set(account.provider, []); groups.get(account.provider).push(account); }
     const legacyReadings = id => state.limits.filter(x => limitAccountId(x) === id);
-    const accountCards = [...groups.entries()].map(([provider, accounts]) => `<section class="usage-provider" data-key="usage-provider-${escape(provider)}" aria-labelledby="usage-provider-${escape(provider)}"><h2 id="usage-provider-${escape(provider)}" class="usage-provider-head sr-only">${accountMark(provider)}<span>${escape(providerName(provider))}</span>, <small>${accounts.length === 1 ? '1 account' : `${accounts.length} accounts`}</small></h2><div class="usage-rows">${accounts.map(account => usageRow(account, state.usageChecks?.find(item => item.accountId === account.id), legacyReadings(account.id))).join('')}</div></section>`).join('') || `<p class="section-note usage-empty">${hidden.size ? 'Every account is hidden. Use Hidden accounts to show one.' : 'No accounts to show. Add a subscription to see its limits.'}</p>`;
+    const accountCards = [...groups.entries()].map(([provider, accounts]) => `<section class="usage-provider" data-key="usage-provider-${escape(provider)}" aria-labelledby="usage-provider-${escape(provider)}"><h2 id="usage-provider-${escape(provider)}" class="usage-provider-head sr-only">${accountMark(provider)}<span>${escape(providerName(provider))}</span>, <small>${accounts.length === 1 ? '1 account' : `${accounts.length} accounts`}</small></h2><div class="usage-rows">${accounts.map(account => usageRow(account, state.usageChecks?.find(item => item.accountId === account.id), legacyReadings(account.id))).join('')}</div></section>`).join('') || `<p class="section-note usage-empty">${hidden.size ? 'Every account is hidden. Use Hidden accounts to show one.' : 'No accounts to show. Add one to see its limits.'}</p>`;
     const addable = listed.filter(account => !visible.includes(account));
     // Every provider is listed. Each tile says what adding it does today.
     const providerTile = provider => {
@@ -131,17 +129,14 @@ export function usagePage({ getState, call, toast, providerName, renderPage, ope
       return `<button type="button" class="usage-choice" ${attrs}>${accountMark(provider.id)}<span><strong>${escape(provider.name)}</strong><small>${note}</small></span></button>`;
     };
     const providers = [...(state.accountProviders || [])].sort((a, b) => a.name.localeCompare(b.name));
-    const addPanel = addOpen ? `<div class="usage-add" id="usage-add-panel" role="group" aria-label="Add a subscription"><div class="usage-choices">${providers.map(providerTile).join('')}</div></div>` : '';
+    const addPanel = addOpen ? `<div class="usage-add" id="usage-add-panel" role="group" aria-label="Add an account"><div class="usage-choices">${providers.map(providerTile).join('')}</div></div>` : '';
     return pageHeading('', 'Usage', 'Each limit covers the whole account, including use outside Paddock.', `<div class="usage-heading-actions"><button class="secondary" data-action="refresh" ${busyMarkup(state.refreshing)}>${icon('refresh')}${state.refreshing ? 'Checking accounts…' : 'Refresh'}</button>${hidden.size ? `<button type="button" class="secondary" data-action="usage-hidden" aria-expanded="${addOpen}" aria-controls="usage-add-panel">Hidden accounts (${hidden.size})</button>` : ''}</div>`) +
-      `<section class="surface account-switch-settings usage-subscriptions"><div class="usage-groups">${accountCards}</div><div class="usage-add-slot"><button type="button" class="usage-add-button" data-action="usage-add" aria-expanded="${addOpen}" aria-controls="usage-add-panel">${icon('plus')}Add subscription</button>${addPanel}</div></section>`;
+      `<section class="surface account-switch-settings usage-subscriptions"><div class="usage-groups">${accountCards}</div><div class="usage-add-slot"><button type="button" class="usage-add-button" data-action="usage-add" aria-expanded="${addOpen}" aria-controls="usage-add-panel">${icon('plus')}Add account</button>${addPanel}</div></section>`;
   }
 
   async function showAccount(id) {
-    const state = getState();
-    const shown = new Set(state.settings.usageShown || []), hidden = new Set(state.settings.usageHidden || []);
-    shown.add(id); hidden.delete(id);
     addOpen = false;
-    await call('settings', { usageShown: [...shown], usageHidden: [...hidden] });
+    await setHidden(id, false);
     void call('refresh').catch(() => {});
     toast('Added to Usage. Checking its limits.');
   }

@@ -485,11 +485,13 @@ app.whenReady().then(() => guardStartup(async () => {
   await startupStep('preparing the data folder', () => { root = app.getPath('userData'); fs.mkdirSync(root, { recursive: true }); root = require('./platform.cjs').realRoot(root); });
   crash.step = 'loading saved data'; crash.log('INFO', crash.step);
   // A newly signed-in Claude profile gets the skill packs the other agents have.
-  accounts = new AccountProfiles(root, { onLoginCompleted: () => { skillPacks?.refresh().then(() => skillPacks.syncProfiles()).then(publish, error => crash.log('WARN', `Skill sync: ${error.message}`)); } });
+  accounts = new AccountProfiles(root, { isHidden: id => (settings.usageHidden || []).includes(id), onLoginCompleted: () => { skillPacks?.refresh().then(() => skillPacks.syncProfiles()).then(publish, error => crash.log('WARN', `Skill sync: ${error.message}`)); } });
   // CLIs with one fixed system credential (Antigravity) switch accounts instead of separating folders.
   // Consoles, running task workers and reviews, by account.
   const accountsInUse = (provider, except = null) => [
     ...[...(sessions?.items.values() || []), ...(sessions?.pendingStages?.values() || [])].filter(item => item.alive && item.provider === provider && item.id !== except).map(item => item.accountId || `${provider}:default`),
+    ...accountsOfTasks(provider)];
+  const accountsOfTasks = provider => [
     ...[...(tasks?.jobs.values() || [])].filter(job => require('./task-plan.cjs').ACTIVE.has(job.state)).flatMap(job => [job.implementer, job.reviewer, job.planner]).filter(step => step?.provider === provider).map(step => step.accountId),
     ...[...(workbench?.delegation?.jobs?.values?.() || [])].filter(job => job.state === 'running' && job.reviewer?.provider === provider).map(job => job.reviewer.accountId)];
   credentialSwitch = new CredentialSwitch(root, { safeStorage, inUse: accountsInUse,
@@ -959,7 +961,7 @@ app.whenReady().then(() => guardStartup(async () => {
     vault, integrations, mcpCatalog, updates, localModels,
     getWindow: () => window, getSettings: () => settings, persistSettings, publish,
     getLimits: () => limits, setLimits: value => { limits = value; }, setStorageError: value => { storageError = value; },
-    newFolder, getCapabilities: () => capabilities, setCapabilities: value => { capabilities = value; },
+    newFolder, accountsOfTasks, getCapabilities: () => capabilities, setCapabilities: value => { capabilities = value; },
     getLedger: () => ledger, setLedger: value => { ledger = value; },
     getApiBusy: () => apiBusy, setApiBusy: value => { apiBusy = value; }, updatePower,
     setQuitting: value => { quitting = value; }, getMode: () => mode,

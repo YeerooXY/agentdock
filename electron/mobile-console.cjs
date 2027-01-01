@@ -24,17 +24,12 @@ function consoleChoices(sessions, defaults, local = null) {
   return {
     defaultProvider: defaults.provider || '',
     defaultFolder: defaults.cwd || '',
-    agents: catalog.map(({ id, name }) => ({ id, name, installed: installed.has(id), consoleFeatures: consoleFeaturesFor(id), accounts: readyAccounts(sessions, id).map(({ id, label }) => ({ id, label })) })),
+    agents: catalog.map(({ id, name }) => ({ id, name, installed: installed.has(id), consoleFeatures: consoleFeaturesFor(id), accounts: sessions.accounts?.ready(id) || [] })),
     projects: (sessions.projects?.list({ pictures: true, banners: true }) || []).filter(x => x.status !== 'archived')
       .map(({ id, name, color, picture, banner, starred, lastOpenedAt, updatedAt, folders }) => ({ id, name, color, ...(picture ? { picture } : {}), ...(banner ? { banner } : {}), starred: starred === true, openedAt: lastOpenedAt ?? updatedAt ?? null, folders: folders.map(({ label, path }) => ({ label, path })) })),
     hosts: sessions.ssh?.listMobile() || [],
     local: localChoice(sessions, local), terminal: process.platform === 'win32' ? 'PowerShell' : 'Shell',
   };
-}
-
-// Signed-in accounts a phone may start this agent with, the default first.
-function readyAccounts(sessions, provider) {
-  return (sessions.accounts?.choices(provider) || []).filter(x => !x.unavailableReason && (!x.profile || x.loginCompletedAt));
 }
 
 function mobileLaunch(sessions, defaults, payload) {
@@ -68,7 +63,7 @@ function mobileLaunch(sessions, defaults, payload) {
   }
   if (options.provider === 'opencode' && payload.accountId === STRATA_ACCOUNT) return localLaunch({ ...options, accountId: STRATA_ACCOUNT });
   if (payload.accountId !== undefined && payload.accountId !== '') {
-    if (typeof payload.accountId !== 'string' || !readyAccounts(sessions, options.provider).some(x => x.id === payload.accountId)) throw new Error('Choose a signed-in account for this agent.');
+    if (typeof payload.accountId !== 'string' || !sessions.accounts?.ready(options.provider).some(x => x.id === payload.accountId)) throw new Error('Choose a signed-in account for this agent.');
     options.accountId = payload.accountId;
   }
   if (payload.model !== undefined && payload.model !== '') {

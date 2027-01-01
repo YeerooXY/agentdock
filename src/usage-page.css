@@ -1,55 +1,55 @@
 /* Usage page: larger, higher-contrast text. Scoped so other pages keep their sizes. */
-#content:is([data-view=usage],[data-view=agent-settings]){--usage-muted:#b3bad0;--usage-soft:#d5daea}
-#content:is([data-view=usage],[data-view=agent-settings]) .plan{font-size:13px;color:var(--usage-muted)}
-#content:is([data-view=usage],[data-view=agent-settings]) .reset{font-size:14px;color:var(--usage-muted)}
-#content:is([data-view=usage],[data-view=agent-settings]) .section-note, #content:is([data-view=usage],[data-view=agent-settings]) .field-hint{font-size:14px;color:var(--usage-muted);line-height:1.6}
-#content:is([data-view=usage],[data-view=agent-settings]) h2{font-size:18px;line-height:1.35;margin:0}
-#content:is([data-view=usage],[data-view=agent-settings]) .section-label p,#content:is([data-view=usage],[data-view=agent-settings]) .section-label>span{font-size:14px;color:var(--usage-muted)}
-#content:is([data-view=usage],[data-view=agent-settings]) .subtle{font-size:14px}
-#content:is([data-view=usage],[data-view=agent-settings]) table{font-size:14px}
-#content:is([data-view=usage],[data-view=agent-settings]) th{font-size:13px;color:var(--usage-muted)}
-#content:is([data-view=usage],[data-view=agent-settings]) td{color:var(--usage-soft)}
-#content:is([data-view=usage],[data-view=agent-settings]) td small{font-size:13px;color:var(--usage-muted)}
-#content:is([data-view=usage],[data-view=agent-settings]) .empty-ledger h3{font-size:18px}
-#content:is([data-view=usage],[data-view=agent-settings]) .empty-ledger p{font-size:15px}
-#content:is([data-view=usage],[data-view=agent-settings]) .usage-project>summary{font-size:15px}
-#content:is([data-view=usage],[data-view=agent-settings]) .usage-project>summary>span:last-of-type{font-size:14px}
-#content:is([data-view=usage],[data-view=agent-settings]) .usage-project-filter,#content:is([data-view=usage],[data-view=agent-settings]) .usage-project-filter select{font-size:14px}
-#content:is([data-view=usage],[data-view=agent-settings]) .account-switch-settings{display:grid;gap:16px}
-#content:is([data-view=usage],[data-view=agent-settings]) .account-switch-settings>.section-label{margin:0}
-#content:is([data-view=usage],[data-view=agent-settings]) .account-profile-form{display:grid;grid-template-columns:minmax(150px,.7fr) minmax(180px,1fr) auto;gap:12px;align-items:end}
-#content:is([data-view=usage],[data-view=agent-settings]) .account-profile-form label{display:grid;gap:7px;color:var(--usage-muted);font-size:13px}
-#content:is([data-view=usage],[data-view=agent-settings]) .account-profile-form input,#content:is([data-view=usage],[data-view=agent-settings]) .account-profile-form select{min-width:0}
-#content:is([data-view=usage],[data-view=agent-settings]) .account-profile-form .form-error{grid-column:1/-1;margin:0}
-#content:is([data-view=usage],[data-view=agent-settings]) .account-profile-list{display:grid;gap:8px}
-#content:is([data-view=usage],[data-view=agent-settings]) .account-profile-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;background:#090b11;border:1px solid #272c3b;border-radius:6px}
-#content:is([data-view=usage],[data-view=agent-settings]) .account-profile-row>div,#content:is([data-view=usage],[data-view=agent-settings]) .account-profile-row>span{display:flex;align-items:center;gap:8px;min-width:0}
-#content:is([data-view=usage],[data-view=agent-settings]) .account-profile-row>div>span{display:grid;gap:3px}
-#content:is([data-view=usage],[data-view=agent-settings]) .account-profile-row small{color:var(--usage-muted)}
-#content:is([data-view=usage],[data-view=agent-settings]) .account-profile-row>span{flex-wrap:wrap;justify-content:flex-end}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]){--usage-muted:#b3bad0;--usage-soft:#d5daea}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .plan{font-size:13px;color:var(--usage-muted)}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .reset{font-size:14px;color:var(--usage-muted)}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .section-note, #content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .field-hint{font-size:14px;color:var(--usage-muted);line-height:1.6}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) h2{font-size:18px;line-height:1.35;margin:0}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .section-label p,#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .section-label>span{font-size:14px;color:var(--usage-muted)}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .subtle{font-size:14px}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) table{font-size:14px}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) th{font-size:13px;color:var(--usage-muted)}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) td{color:var(--usage-soft)}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) td small{font-size:13px;color:var(--usage-muted)}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .empty-ledger h3{font-size:18px}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .empty-ledger p{font-size:15px}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .usage-project>summary{font-size:15px}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .usage-project>summary>span:last-of-type{font-size:14px}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .usage-project-filter,#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .usage-project-filter select{font-size:14px}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-switch-settings{display:grid;gap:16px}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-switch-settings>.section-label{margin:0}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-profile-form{display:grid;grid-template-columns:minmax(150px,.7fr) minmax(180px,1fr) auto;gap:12px;align-items:end}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-profile-form label{display:grid;gap:7px;color:var(--usage-muted);font-size:13px}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-profile-form input,#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-profile-form select{min-width:0}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-profile-form .form-error{grid-column:1/-1;margin:0}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-profile-list{display:grid;gap:8px}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-profile-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;background:#090b11;border:1px solid #272c3b;border-radius:6px}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-profile-row>div,#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-profile-row>span{display:flex;align-items:center;gap:8px;min-width:0}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-profile-row>div>span{display:grid;gap:3px}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-profile-row small{color:var(--usage-muted)}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-profile-row>span{flex-wrap:wrap;justify-content:flex-end}
 @media(max-width:700px){
-  #content:is([data-view=usage],[data-view=agent-settings]) .account-profile-form{grid-template-columns:1fr}
-  #content:is([data-view=usage],[data-view=agent-settings]) .account-profile-row{align-items:flex-start;flex-direction:column}
-  #content:is([data-view=usage],[data-view=agent-settings]) .account-profile-row>span{justify-content:flex-start}
+  #content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-profile-form{grid-template-columns:1fr}
+  #content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-profile-row{align-items:flex-start;flex-direction:column}
+  #content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-profile-row>span{justify-content:flex-start}
 }
 /* Subscriptions: only set-up accounts are listed; others are added from this panel. */
-#content:is([data-view=usage],[data-view=agent-settings]) .account-switch-settings>.section-label{flex-wrap:wrap}
-#content:is([data-view=usage],[data-view=agent-settings]) .usage-add{border:1px solid var(--line);border-radius:8px;padding:14px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
-#content:is([data-view=usage],[data-view=agent-settings]) .usage-add>p{font-size:14px;color:var(--usage-muted)}
-#content:is([data-view=usage],[data-view=agent-settings]) .usage-empty{font-size:14px;color:var(--usage-muted);grid-column:1/-1}
-#content:is([data-view=usage],[data-view=agent-settings]) .account-switch-settings{grid-template-columns:minmax(0,1fr)}
-#content:is([data-view=usage],[data-view=agent-settings]) .account-switch-settings>.section-label>div{min-width:0}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-switch-settings>.section-label{flex-wrap:wrap}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .usage-add{border:1px solid var(--line);border-radius:8px;padding:14px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .usage-add>p{font-size:14px;color:var(--usage-muted)}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .usage-empty{font-size:14px;color:var(--usage-muted);grid-column:1/-1}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-switch-settings{grid-template-columns:minmax(0,1fr)}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-switch-settings>.section-label>div{min-width:0}
 /* The original subscriptions class remains a hook for the visual checks. */
-#content:is([data-view=usage],[data-view=agent-settings]) .usage-subscriptions{padding:0;border:0;background:none}
-#content:is([data-view=usage],[data-view=agent-settings]) .account-switch-panel{display:grid;gap:16px}
-#content:is([data-view=usage],[data-view=agent-settings]) .account-switch-panel>.section-label{margin:0}
-#content:is([data-view=usage],[data-view=agent-settings]) .account-profile-form{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-#content:is([data-view=usage],[data-view=agent-settings]) .account-profile-form>button{grid-column:1/-1;justify-self:start}
-#content:is([data-view=usage],[data-view=agent-settings]) .account-profile-form label{margin:0}
-#content:is([data-view=usage],[data-view=agent-settings]) .account-profile-row{flex-wrap:wrap}
-#content:is([data-view=usage],[data-view=agent-settings]) .account-profile-row>div>span{overflow-wrap:anywhere}
-#content:is([data-view=usage],[data-view=agent-settings]) .message-usage{margin-top:16px}
-@media(max-width:700px){#content:is([data-view=usage],[data-view=agent-settings]) .account-profile-form{grid-template-columns:minmax(0,1fr)}}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .usage-subscriptions{padding:0;border:0;background:none}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-switch-panel{display:grid;gap:16px}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-switch-panel>.section-label{margin:0}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-profile-form{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-profile-form>button{grid-column:1/-1;justify-self:start}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-profile-form label{margin:0}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-profile-row{flex-wrap:wrap}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-profile-row>div>span{overflow-wrap:anywhere}
+#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .message-usage{margin-top:16px}
+@media(max-width:700px){#content:is([data-view=usage],[data-view=agent-settings],[data-view=account-settings]) .account-profile-form{grid-template-columns:minmax(0,1fr)}}
 /* Usage: one card per account. Name column, a divider, then one line per
    limit (name and reset, bar, amount left). Add subscription comes last. */
 #content[data-view=usage] .page-heading h1{display:flex;align-items:center;gap:14px}
