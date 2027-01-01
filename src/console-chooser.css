@@ -6,8 +6,9 @@
   width: 500px;
   max-width: calc(100vw - 28px);
   max-height: calc(100dvh - 28px);
-  overflow: auto;
-  padding: clamp(14px, 4vw, 24px);
+  overflow: hidden;
+  --chooser-pad: clamp(14px, 4vw, 24px);
+  padding: var(--chooser-pad);
   border: 0;
   border-radius: 18px;
   color: var(--theme-text);
@@ -43,6 +44,14 @@
 @keyframes chooser-open { from { opacity: 0; transform: translateY(14px) scale(.94) } }
 @keyframes chooser-rise { from { opacity: 0; transform: translateY(8px) } }
 
+/* In a low window only the choices scroll: the heading and the buttons stay in view. */
+#one-off-console-form { display: flex; flex-direction: column; max-height: calc(100dvh - 28px - 2 * var(--chooser-pad)) }
+#console-chooser .chooser-choices {
+  min-height: 0;
+  overflow-y: auto;
+  margin-inline: calc(-1 * var(--chooser-pad));
+  padding-inline: var(--chooser-pad);
+}
 #console-chooser .chooser-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 18px }
 #console-chooser h2 { flex: 1; margin: 0; font-size: 21px; line-height: 1.2; letter-spacing: -.02em }
 #console-chooser :is(.chooser-badge, .chooser-heading button) {
@@ -72,6 +81,7 @@
   border-radius: 14px;
   background: color-mix(in oklab, var(--theme-text) 4%, transparent);
 }
+#console-chooser .chooser-section:first-child { margin-top: 0 }
 #console-chooser h3 {
   display: flex;
   align-items: center;
@@ -191,7 +201,7 @@
   #console-chooser .chooser-grid { grid-template-columns: minmax(0, 1fr) }
 }
 @media (max-height: 640px) {
-  #console-chooser { padding: 14px }
+  #console-chooser { --chooser-pad: 14px }
   #console-chooser .chooser-heading { margin-bottom: 12px }
   #console-chooser .chooser-section { padding: 10px; margin-top: 8px }
   #console-chooser .dialog-footer { margin-top: 12px }

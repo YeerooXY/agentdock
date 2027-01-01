@@ -1,6 +1,6 @@
 'use strict';
 // Renders the busy workspace (scripts/fixtures/busy-state.cjs) headlessly and measures it.
-// Usage: node scripts/busy-workspace-check.cjs [--profiles=pc,wide,small,mac,android,iphone,side] [--screens=consoles,usage,...]
+// Usage: node scripts/busy-workspace-check.cjs [--profiles=pc,wide,small,laptop,mac,android,iphone,side] [--screens=consoles,usage,...]
 // Build the renderer first. Screenshots go to artifacts/busy-workspace. --dist=<folder> checks another build, so that an open
 // Paddock keeps the files it loads later (npx vite build --outDir <folder>).
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http');
@@ -19,6 +19,8 @@ const PROFILES = {
   wide: [chromium, { viewport: { width: 2000, height: 1100 } }],
   // The smallest window Paddock can have (minWidth and minHeight in electron/main.cjs).
   small: [chromium, { viewport: { width: 720, height: 520 } }],
+  // The screen of a small laptop, 1366 x 768 at 125%, with the taskbar.
+  laptop: [chromium, { viewport: { width: 1093, height: 582 }, deviceScaleFactor: 1.25 }],
   mac: [webkit, { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } }],
   android: [chromium, { ...devices['Pixel 7'], viewport: { width: 360, height: 740 } }],
   iphone: [webkit, devices['iPhone 13']],
@@ -180,6 +182,9 @@ const measure = touch => {
     const size = parseFloat(getComputedStyle(element).fontSize);
     if (size && size < 11) found.push(`text ${size}px: ${name(element)}`);
   }
+  // The button that ends a dialog is in view without scrolling.
+  const last = layer.matches('dialog') && layer.querySelector('.dialog-footer .primary');
+  if (last && visible(last)) { const box = last.getBoundingClientRect(); if (!last.contains(document.elementFromPoint(box.x + box.width / 2, box.bottom - 4))) found.push(`out of view: ${name(last)}`); }
   // A console header always shows a readable name and every control it has.
   for (const header of layer.querySelectorAll('.console-panel-header')) {
     const edge = header.getBoundingClientRect().right, field = header.querySelector('.console-name');
@@ -216,10 +221,12 @@ async function main() {
       } finally { await browser.close(); }
     }));
   } finally { server.close(); }
+  // Page errors, unreachable screens and sideways scrolling fail; sizes are listed for a person to judge.
+  const fails = line => /^(page error|not reached|page scrolls|off screen|out of view|cut off|narrow name|broken word)/.test(line);
+  for (const findings of Object.values(report)) findings.sort((a, b) => fails(b) - fails(a));
   for (const [key, findings] of Object.entries(report).sort()) console.log(`${key}\n${findings.slice(0, 14).map(line => `  ${line}`).join('\n')}${findings.length > 14 ? `\n  and ${findings.length - 14} more` : ''}`);
   if (!Object.keys(report).length) console.log('No findings.');
-  // Page errors, unreachable screens and sideways scrolling fail; sizes are listed for a person to judge.
-  if (Object.values(report).flat().some(line => /^(page error|not reached|page scrolls|off screen|cut off|narrow name|broken word)/.test(line))) process.exitCode = 1;
+  if (Object.values(report).flat().some(fails)) process.exitCode = 1;
 }
 
 if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });

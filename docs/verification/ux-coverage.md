@@ -41,6 +41,7 @@ The Mac and phone profiles test the markup in other engines and sizes. Paddock i
 | `scripts/busy-workspace-check.cjs` | Sideways scroll, cut names, covered or small controls, overlaps, page errors on 39 screens and 7 profiles | No findings on the PC and Mac sizes. On touch profiles only the console header, see below |
 | `scripts/keyboard-press-check.cjs` | Where the focus is while an answer is on its way, after it arrived and when news redraws the screen | No findings. PC: 941 controls pressed, 937 watched. Mac: 953 and 950 |
 | `scripts/release-flow-check.cjs` | Eleven tasks by keyboard and mouse: first start, new project, writing a documentation, reading and copying one, plan form, a running plan, search, More tools, tool form, accounts for delegated tasks, phone setup | 44 of 44 on PC, Mac, Android and iPhone profiles |
+| `scripts/calm-window-check.cjs` | How often moving colors change and stars are drawn, and that everything stands still without the focus, with Background motion off and with reduced motion | Passed on PC, Mac, Android and iPhone profiles |
 | `scripts/settings-flow-check.cjs` | The settings pages by mouse and keyboard: controls that belong to the current choice only, saving, adding and editing tools and model APIs, opened parts after a refresh, focus | 36 of 36 on PC, Mac, Android and iPhone profiles |
 | Paddock's own interface rules and axe | Names, roles, contrast, spacing | axe 4.14 with the WCAG A and AA rules, 39 screens in PC and Android size: contrast and roles without findings. Two kinds of hints are left, see below |
 
@@ -149,3 +150,21 @@ These older picture checks expect screens that changed before 0.6.0-preview.66 a
   - **Replay opening** under **Appearance** played out of sight when its sample was scrolled away. It brings the sample into view first now, and the check starts from that position.
   - axe with every part open in all twelve themes: no violations. The seven desktop suites ran in the real app on an invisible desktop.
   - Not seen: a real Mac, a screen reader.
+- 1 January 2027, after preview 81: looks that move, and small laptops.
+  - Load of an idle window with nine consoles, in percent of one core of a Ryzen 9 9950X, window and graphics process together, and in brackets the load of its small graphics chip. Real app on an invisible desktop, 1920 x 1040, before and after:
+
+    | Look | Preview 81 | Now |
+    | --- | --- | --- |
+    | Default, with stars | 27 (7) | 16 (6) |
+    | One console waits, stars off | 41 (20) | 5 (2) |
+    | RGB on one console, stars off | 29 | 7 (3) |
+    | RGB on the whole window | 78 | 22 (10) |
+    | Spectrum | 108 | 24 (12) |
+    | Breathe | 28 | 8 (5) |
+    | Wave | 29 (40) | 8 (7) |
+    | Christmas theme with Christmas effects | 98 (27) | 31 (9) |
+
+  - RGB, Redline, Spectrum, Breathe and Christmas were drawn at the same moment in both versions, in Chromium and WebKit. Christmas used the same random numbers, at 100, 125 and 200%. Edges of single flakes differ, and the text in the search field is smoothed in another way in some pictures of both versions. Small moving flakes change their brightness as little as before.
+  - `busy-workspace-check` has a profile for a laptop with 1366 x 768 at 125%, and it reports a dialog whose main button is out of view. **New console** hid **Open console** there with a local model, and at 720 x 520 with every agent. Only the choices scroll now. Tab and Shift+Tab went through the dialog at 720 x 520, 1093 x 582 and, in WebKit, 1000 x 540. At 1280, 1440 and 2000 px it looks as before.
+  - All screens in eight profiles, `settings-flow-check` (36 of 36), `release-flow-check` (44 of 44), 162 controls of the changed screens with the keyboard, and the seven desktop suites in the real app.
+  - Not seen: a real slow laptop, a real Mac, and how much battery the phone app needs for its sky.

@@ -205,6 +205,8 @@ async function resize(id, edge, dx, dy, cancel = false, snapshot) {
   await call('grid.configure', { columns: 3, rows: 5 }); await call('session.layout', { id: first.id, width: 1, height: 1 });
   const low = firstPanel.locator('.terminal-instance'), rows = () => low.evaluate(pane => { const box = pane.getBoundingClientRect(); return [...pane.querySelectorAll('.xterm-rows > div')].map(row => { const { top, bottom } = row.getBoundingClientRect(); return { text: row.textContent.trim(), seen: top >= box.top - 1 && bottom <= box.bottom + 1 }; }); });
   const newest = async () => { const all = (await rows()).filter(row => row.text); return all.some(row => row.text === 'LOW_LINE_30') && all.at(-1).seen; };
+  // A prompt with the name of this folder can fill the line exactly and leave the cursor on an empty one.
+  await call('session.input', { id: first.id, data: 'cd /\r' });
   await call('session.input', { id: first.id, data: shellCommand.count('LOW_LINE_', 30) + '\r' }); await until(newest);
   assert.ok((await rows()).length > (await rows()).filter(row => row.seen).length, 'the console is lower than its terminal');
   await capture('low-console'); await low.hover(); await page.mouse.wheel(0, -9000); await until(async () => (await rows())[0].seen && !await newest());

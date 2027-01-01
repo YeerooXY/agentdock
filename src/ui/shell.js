@@ -27,6 +27,7 @@ export function mountShell(root, { consoleProviders, providerName }) {
 <dialog id="console-chooser" aria-labelledby="console-chooser-title">
   <form id="one-off-console-form">
     <header class="chooser-heading"><span class="chooser-badge">${icon('terminal')}</span><h2 id="console-chooser-title">Open console</h2><button type="button" class="icon-button" data-action="cancel-console" aria-label="Close chooser">${icon('close')}</button></header>
+    <div class="chooser-choices">
     <section class="chooser-section" aria-labelledby="chooser-where">
       <h3 id="chooser-where">Where</h3>
       <div class="chooser-grid">
@@ -61,6 +62,7 @@ export function mountShell(root, { consoleProviders, providerName }) {
         </div>
       </fieldset>
     </section>
+    </div>
     <p class="form-error" role="alert"></p><div class="dialog-footer"><button type="button" class="secondary" data-action="cancel-console">Cancel</button><button type="submit" class="primary">Open console</button></div>
   </form>
 </dialog>
