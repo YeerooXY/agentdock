@@ -16,8 +16,8 @@ const USAGE_STATUS = {
 };
 const STALE_WHY = { 'check-failed': 'The last check failed.', 'no-observation': 'No reading time.', 'reset-passed': 'A reset time has passed.', age: 'No recent check.' };
 function usageStatusLabel(check) {
-  if (!check) return 'Not checked';
-  // A check in progress shows on the "Last refreshed" line, not as a chip.
+  // The line above the name already says that no check ran yet or that one runs now.
+  if (!check) return '';
   if (check.status === 'current' || check.status === 'refreshing') return '';
   if (check.status === 'unsupported' && check.reason === 'no-source') return 'No quota source';
   return USAGE_STATUS[check.status] || 'Not checked';
