@@ -8,6 +8,7 @@ const { Client } = require('@modelcontextprotocol/sdk/client/index.js');
 const { StdioClientTransport } = require('@modelcontextprotocol/sdk/client/stdio.js');
 const { StreamableHTTPClientTransport } = require('@modelcontextprotocol/sdk/client/streamableHttp.js');
 const { SSEClientTransport } = require('@modelcontextprotocol/sdk/client/sse.js');
+const { AjvJsonSchemaValidator } = require('@modelcontextprotocol/sdk/validation/ajv');
 const { readJson, atomicJson, validateKeyId } = require('./storage.cjs');
 const { moveFile } = require('./move-file.cjs');
 const { textResult, describedTools } = require('./tool-contract.cjs');
@@ -26,6 +27,12 @@ const { defaults: imageDefaults, imageSettings, imageInstructions } = require('.
 const { compileSchema, schemaProblems } = require('./tool-schema.cjs');
 const { searchTools, shortDescription } = require('./tool-search.cjs');
 const DEFAULT_INSTRUCTIONS = 'Keep replies short, natural and direct. Lead with the result. Skip filler and repeated explanations.\nFollow the project’s instructions. Ask when a missing detail changes the work.\nUse the shared tools when they help with the task.';
+// The SDK prepares a check for the answers of every tool as soon as it connects, and Paddock stood still meanwhile: one second
+// for 300 tools. This prepares the check of a tool with its first answer.
+const answerChecks = () => {
+  const checks = new AjvJsonSchemaValidator();
+  return { getValidator: schema => { let check; return answer => (check ||= checks.getValidator(schema))(answer); } };
+};
 const DEFAULT_PROFILES = [
   { id: 'openai', name: 'OpenAI', protocol: 'responses', url: 'https://api.openai.com/v1/responses', keyId: 'openai' },
   { id: 'anthropic', name: 'Anthropic', protocol: 'anthropic', url: 'https://api.anthropic.com/v1/messages', keyId: 'anthropic' }
@@ -224,7 +231,7 @@ class SharedHub extends EventEmitter {
     }
     if (!this.clients.has(connection.id)) {
       const promise = (async () => {
-        const client = new Client({ name: 'agent-dock', version: '0.2.0' });
+        const client = new Client({ name: 'agent-dock', version: '0.2.0' }, { jsonSchemaValidator: answerChecks() });
         let transport;
         if (connection.type === 'stdio') {
           const env = {};

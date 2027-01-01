@@ -6,7 +6,7 @@ const { normalizePlanSteps } = require('./plan-steps.cjs');
 const { frameStyles, lightingStyles } = require('./console-appearance.cjs');
 const { REVIEWERS } = require('./delegation.cjs');
 const { validateExplorerWidth } = require('./domain.cjs');
-const { findClaude, nativeCodex } = require('./adapters.cjs');
+const { findClaude, nativeCodex, searchWslClaude } = require('./adapters.cjs');
 const { findGit } = require('./git-program.cjs');
 const { validateConsoleDefaults } = require('./sessions.cjs');
 const { normalizeOwnPicture } = require('./own-picture.mjs');
@@ -46,7 +46,7 @@ function desktopSettingsCommands(h) {
       if (testMode && !process.env.PADDOCK_SKILLS_HOME) throw new Error('Skill installs need a temporary home in tests.');
       const value = await skillPacks.uninstall(payload); hub.writeSummary(); return value;
     },
-    'agents.refresh': async () => { cliSetup.refresh(); refreshSkills(); return refreshAgents(); },
+    'agents.refresh': async () => { if (!testMode) await searchWslClaude(); cliSetup.refresh(); refreshSkills(); return refreshAgents(); },
     'agents.install': async payload => {
       const result = await cliSetup.install(payload); refreshSkills(); refreshAgents(); return result;
     },

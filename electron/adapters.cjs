@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const { spawn, spawnSync } = require('node:child_process');
+const { execFile, spawn } = require('node:child_process');
 const { Worker } = require('node:worker_threads');
 const { codexLimits } = require('./domain.cjs');
 const { UsageError, responseError } = require('./subscription-usage.cjs');
@@ -49,21 +49,30 @@ function locateCodex() {
   }
   return null;
 }
-function findClaude() {
+function nativeClaude() {
   const ext = process.platform === 'win32' ? '.exe' : '';
   const found = findProgram('claude') || [path.join(os.homedir(), '.local', 'bin', 'claude' + ext), path.join(os.homedir(), '.claude', 'local', 'claude' + ext)].find(x => fs.existsSync(x));
   // An installation with npm starts this program through a .cmd file, which changes quotes in arguments.
   const packaged = ext && found && path.join(path.dirname(found), 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe');
   const native = packaged && fs.existsSync(packaged) ? packaged : found;
-  if (native) return { kind: 'native', path: native, label: { win32: 'Windows', darwin: 'macOS', linux: 'Linux' }[process.platform] || process.platform };
-  if (process.platform !== 'win32') return null;
-  const list = spawnSync('wsl.exe', ['--list', '--quiet'], { encoding: 'utf16le', windowsHide: true, timeout: 5000 });
-  for (const distro of (list.stdout || '').replaceAll('\0', '').split(/\r?\n/).map(x => x.trim()).filter(x => x && !x.startsWith('docker-'))) {
-    const found = spawnSync('wsl.exe', ['-d', distro, '--', 'sh', '-lc', 'command -v claude || test ! -x "$HOME/.local/bin/claude" || printf "%s\\n" "$HOME/.local/bin/claude"'], { encoding: 'utf8', windowsHide: true, timeout: 8000 });
-    const command = (found.stdout || '').trim().split(/\r?\n/).find(x => x.startsWith('/'));
-    if (command) return { kind: 'wsl', path: command, distro, label: `${distro} (WSL)` };
-  }
-  return null;
+  return native ? { kind: 'native', path: native, label: { win32: 'Windows', darwin: 'macOS', linux: 'Linux' }[process.platform] || process.platform } : null;
+}
+// Claude Code inside WSL, as the last search found it.
+let wslClaude = null, wslSearch = null;
+const findClaude = () => nativeClaude() || wslClaude;
+const askWsl = (args, options) => new Promise(resolve => execFile('wsl.exe', args, { windowsHide: true, ...options }, (_error, text) => resolve(String(text || '').replaceAll('\0', ''))));
+/** Looks for Claude Code inside WSL when Windows has none. The question starts Linux. That takes seconds, so nothing waits for it at the start. */
+function searchWslClaude({ ask = askWsl, native = nativeClaude, platform = process.platform } = {}) {
+  if (platform !== 'win32' || native()) return Promise.resolve(null);
+  return wslSearch ||= (async () => {
+    const list = await ask(['--list', '--quiet'], { encoding: 'utf16le', timeout: 20_000 });
+    for (const distro of list.split(/\r?\n/).map(x => x.trim()).filter(x => x && !x.startsWith('docker-'))) {
+      const found = await ask(['-d', distro, '--', 'sh', '-lc', 'command -v claude || test ! -x "$HOME/.local/bin/claude" || printf "%s\\n" "$HOME/.local/bin/claude"'], { encoding: 'utf8', timeout: 60_000 });
+      const command = found.trim().split(/\r?\n/).find(x => x.startsWith('/'));
+      if (command) return { kind: 'wsl', path: command, distro, label: `${distro} (WSL)` };
+    }
+    return null;
+  })().then(found => wslClaude = found).finally(() => { wslSearch = null; });
 }
 function wslPath(value) {
   const match = /^([a-zA-Z]):[\\/](.*)$/.exec(value);
@@ -249,4 +258,4 @@ class RecentCodex {
     return promise;
   }
 }
-module.exports = { findProgram, nativeCodex, findClaude, wslPath, consoleModels, CodexAccount, RecentCodex, summarizeLog };
+module.exports = { findProgram, nativeCodex, findClaude, searchWslClaude, wslPath, consoleModels, CodexAccount, RecentCodex, summarizeLog };

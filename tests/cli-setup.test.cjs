@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { CliSetup, installEnvironment, runInstaller, verifyExecutable, sanitizeDiagnostic } = require('../electron/cli-setup.cjs');
 const { catalog } = require('../electron/cli-catalog.cjs');
-const { findProgram, findClaude } = require('../electron/adapters.cjs');
+const { findProgram, findClaude, searchWslClaude } = require('../electron/adapters.cjs');
 const { NO_QUESTION_TOOLS } = require('../electron/providers/strategies/claude.cjs');
 const { prepareCli, saveManagedMcp } = require('../electron/cli-launch.cjs');
 const { Sessions, validateConsoleDefaults } = require('../electron/sessions.cjs');
@@ -40,6 +40,18 @@ test('an agent installed with npm starts from a file that this system can run', 
   assert.equal(findClaude().path, path.join(folder, 'claude' + end));
   fs.mkdirSync(path.dirname(program), { recursive: true }); fs.writeFileSync(program, '');
   assert.equal(findClaude().path, windows ? program : path.join(folder, 'claude'), 'arguments reach the program of the npm package unchanged');
+});
+test('the search for Claude Code inside WSL runs in the background and is asked for once at a time', async () => {
+  const asked = [], none = { native: () => null, platform: 'win32' };
+  const ask = async args => { asked.push(args.slice(0, 2).join(' ')); await new Promise(resolve => setImmediate(resolve)); return args[0] === '--list' ? 'docker-desktop\r\nDebian\r\nUbuntu\r\n' : args[1] === 'Ubuntu' ? 'Welcome\n/home/me/.local/bin/claude\n' : ''; };
+  const [first, second] = await Promise.all([searchWslClaude({ ...none, ask }), searchWslClaude({ ...none, ask })]);
+  assert.deepEqual(first, { kind: 'wsl', path: '/home/me/.local/bin/claude', distro: 'Ubuntu', label: 'Ubuntu (WSL)' });
+  assert.equal(second, first); assert.deepEqual(asked, ['--list --quiet', '-d Debian', '-d Ubuntu']);
+  const never = () => assert.fail('WSL stays asleep');
+  assert.equal(await searchWslClaude({ ask: never, native: () => ({ kind: 'native' }), platform: 'win32' }), null);
+  assert.equal(await searchWslClaude({ ask: never, native: () => null, platform: 'linux' }), null);
+  // Looking again after an uninstall forgets it.
+  assert.equal(await searchWslClaude({ ...none, ask: async () => '' }), null);
 });
 test('optional installer uses only selected official recipes, skips installed tools and reports progress', async t => {
   const { root, runtime } = fixture(t), found = new Map([['codex', 'codex.exe']]), calls = [], states = [], verified = [];

@@ -40,7 +40,7 @@ function loginPath({ env = process.env, run = spawnSync } = {}) {
   let shellPath = '';
   try {
     const marker = '__PADDOCK_PATH__';
-    const result = run(userShell(env), ['-ilc', `printf '${marker}%s${marker}' "$PATH"`], { encoding: 'utf8', timeout: 5000, env });
+    const result = run(userShell(env), ['-ilc', `printf '${marker}%s${marker}' "$PATH"`], { encoding: 'utf8', timeout: 15_000, env });
     shellPath = new RegExp(`${marker}(.*)${marker}`).exec(result.stdout || '')?.[1] || '';
   } catch {}
   const parts = [...shellPath.split(path.delimiter), ...(env.PATH || '').split(path.delimiter), ...extras].filter(Boolean);

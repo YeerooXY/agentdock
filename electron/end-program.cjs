@@ -6,7 +6,8 @@ const fs = require('node:fs'), path = require('node:path');
 const { isWindows, powershell } = require('./platform.cjs');
 
 const isShell = item => /(?:^|[\\/])-?(?:bash|sh|zsh|dash|fish|pwsh|powershell)(?:\.exe)?$/i.test(item.file);
-const LIMITS = { timeout: 3000, maxBuffer: 8 * 1024 * 1024, windowsHide: true };
+// A slow PC needs several seconds for the list. Without it the commands would stay behind unseen.
+const LIMITS = { timeout: 10_000, maxBuffer: 8 * 1024 * 1024, windowsHide: true };
 const run = (file, args) => new Promise(resolve => execFile(file, args, LIMITS, (_error, text) => resolve(String(text || ''))));
 const WINDOWS_LIST = "Get-CimInstance -Query 'SELECT ProcessId, ParentProcessId, CreationDate, ExecutablePath FROM Win32_Process' | Where-Object CreationDate | ForEach-Object { '{0} {1} {2} {3}' -f $_.ProcessId, $_.ParentProcessId, ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds(), $_.ExecutablePath }";
 
@@ -26,6 +27,14 @@ async function windowsPrograms() {
 }
 const otherPrograms = () => execFileSync('ps', ['-axo', 'pid=,ppid=,pgid=,comm='], { ...LIMITS, encoding: 'utf8' }).split('\n')
   .map(line => /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/.exec(line)).filter(Boolean).map(([, pid, parent, group, file]) => ({ pid: +pid, parent: +parent, group, file }));
+
+// Consoles that close at the same moment, as all do when Paddock quits, share one list.
+let listing = null;
+function runningPrograms() {
+  if (!isWindows) return otherPrograms();
+  if (!listing) { listing = windowsPrograms(); setImmediate(() => { listing = null; }); }
+  return listing;
+}
 
 /** The commands of a running program: the shells it opened, what came from them, and whatever shares a group with one of these. */
 function commandsOf(list, program) {
@@ -49,7 +58,7 @@ async function endProgram(session) {
   const { terminal, state, background } = session, works = ['active', 'attention'].includes(state) || background?.length > 0;
   if (!works || !Number.isInteger(terminal.pid)) return terminal.kill();
   let left = [];
-  try { left = commandsOf(isWindows ? await windowsPrograms() : otherPrograms(), terminal.pid); }
+  try { left = commandsOf(await runningPrograms(), terminal.pid); }
   finally { terminal.kill(); }
   if (!left.length) return;
   if (isWindows) await run(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe'), ['/F', '/T', ...left.flatMap(pid => ['/PID', String(pid)])]);

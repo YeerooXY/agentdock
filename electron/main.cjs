@@ -8,7 +8,7 @@ const os = require('node:os');
 const { pathToFileURL } = require('node:url');
 const { Vault, readJson, atomicJson, atomicJsonAsync } = require('./storage.cjs');
 const { SshHosts } = require('./ssh-hosts.cjs');
-const { CodexAccount, RecentCodex, findProgram, nativeCodex, findClaude } = require('./adapters.cjs');
+const { CodexAccount, RecentCodex, findProgram, nativeCodex, findClaude, searchWslClaude } = require('./adapters.cjs');
 const { findGit } = require('./git-program.cjs');
 const { STRATA_MODEL, strataTaskCandidates, StrataReadiness } = require('./local-models.cjs');
 const { StrataServer } = require('./strata-server.cjs');
@@ -865,6 +865,10 @@ app.whenReady().then(() => guardStartup(async () => {
       void consoleRestore.then(() => { if (!quitting) return startupStep('Phone connection', () => mobile.start(), { optional: true }); });
       void startupStep('Recent chats', async () => { recent = await recentReader.scanAsync(); if (!quitting) publishUsageHistory(); }, { optional: true });
       runUsageChecks();
+      if (!sessions.claude) void startupStep('Claude Code in WSL', async () => {
+        const found = await searchWslClaude(); if (!found || quitting) return;
+        sessions.claude = found; capabilities = { ...capabilities, claude: true, claudeLocation: found.label }; cliSetup.refresh(); publish();
+      }, { optional: true });
       if (!safeMode) void localModels.refresh();
       if (process.platform === 'win32' && !app.isPackaged) {
         void startupStep('Development shortcuts', () => developmentShortcuts({ shell, desktop: app.getPath('desktop'),

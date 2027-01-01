@@ -60,6 +60,15 @@ test('MCP tool discovery, schema checking, bound credentials and invocation use 
   assert.deepEqual(await hub.list(), []);
   await assert.rejects(() => hub.invoke('dock_call', { tool: 'fixture/echo', arguments: { value: 'x' } }), /unavailable/);
 });
+test('the check of an answer is prepared when a tool first answers, not for every tool at the connection', async t => {
+  const { hub } = fixture(t), call = name => hub.invoke('dock_call', { tool: `answers/${name}`, arguments: {} });
+  await hub.saveConnection({ id: 'answers', name: 'Answers', type: 'stdio', command: process.execPath, args: [path.join(__dirname, 'fixtures', 'mcp-answers.cjs')] });
+  assert.equal((await hub.test('answers')).count, 3, 'a description that cannot be used no longer stops the whole connection');
+  for (let i = 0; i < 2; i++) assert.equal((await call('right')).structuredContent.value, 7);
+  assert.match((await call('wrong')).content[0].text, /does not match/); assert.equal((await call('wrong')).isError, true);
+  assert.equal((await call('nonsense')).isError, true);
+  assert.equal((await call('right')).structuredContent.value, 7);
+});
 test('private bridge requires its session token, rejects browser origins, and revokes ended sessions', async t => {
   const { hub } = fixture(t); await hub.start();
   const env = hub.grant('session');
