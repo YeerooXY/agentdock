@@ -79,20 +79,21 @@ async function startApp(profile, env = process.env, more = [], first = []) {
   const call = (method, payload) => page.evaluate(async ([name, value]) => { const answer = await window.dock.call(name, value); if (!answer.ok) throw Error(answer.error); return answer.value; }, [method, payload]);
   return { app, page, call };
 }
-/** Pairs a freshly installed phone app the way a person does, except that the code is typed. */
-async function pair(phone, call) {
+/** Pairs a freshly installed phone app the way a person does, except that the code is typed. `alerts` turns them on. */
+async function pair(phone, call, { alerts = false } = {}) {
   const free = net.createServer(); await new Promise(resolve => free.listen(0, '127.0.0.1', resolve)); const { port } = free.address(); await new Promise(resolve => free.close(resolve));
   // Paddock accepts phones only over Tailscale. The emulator reaches this PC's own address there.
   const host = (await call('state')).mobile.interfaces.find(item => item.tailscale)?.address;
   assert.ok(host, 'This check needs Tailscale turned on.');
   await call('mobile.configure', { enabled: true, host, port });
   const { code } = await call('mobile.invite');
-  adb('shell', 'pm', 'clear', APP); adb('shell', 'pm', 'grant', APP, 'android.permission.POST_NOTIFICATIONS');
+  // A run that stopped early can leave the list of notifications open.
+  adb('shell', 'cmd', 'statusbar', 'collapse'); adb('shell', 'pm', 'clear', APP); adb('shell', 'pm', 'grant', APP, 'android.permission.POST_NOTIFICATIONS');
   adb('shell', 'am', 'start', '-n', `${APP}/${APP}.MainActivity`);
   await phone.see('Connect'); await phone.type(code); await phone.tap('Connect');
   let pending; for (let i = 0; i < 40 && !pending; i++) { await wait(500); pending = (await call('state')).mobile.pendingPairing; }
   assert.ok(pending, 'the phone asked to be paired'); await phone.see(new RegExp(pending.code.replace(/(\d{3})(\d{3})/, '$1 ?$2')));
   await call('mobile.decide-pairing', { id: pending.id, allow: true });
-  await phone.tap('Not now');
+  await phone.tap(alerts ? 'Turn on' : 'Not now');
 }
 module.exports = { emulator, testProfile, startApp, pair, wait };

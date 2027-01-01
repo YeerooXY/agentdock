@@ -44,6 +44,13 @@ function developmentShortcuts({ shell, desktop, programs, projectDir, icon, exec
     if (!shell.writeShortcutLink(shortcut, exists ? 'update' : 'create', details)) throw new Error(`Could not save shortcut: ${shortcut}`);
     updated.push(shortcut);
   }
+  // Electron adds this one for clicks on notifications, and Windows takes their icon from it.
+  const own = path.join(programs, 'Electron.lnk');
+  if (fs.existsSync(own)) {
+    const current = shell.readShortcutLink(own);
+    if (current.appUserModelId === APP_ID && path.resolve(current.target).toLowerCase() === path.resolve(executable).toLowerCase() && (current.icon !== icon || current.args !== args)
+      && shell.writeShortcutLink(own, 'update', { target: current.target, args, icon, iconIndex: 0, description: 'Open Paddock' })) updated.push(own);
+  }
   return updated;
 }
 

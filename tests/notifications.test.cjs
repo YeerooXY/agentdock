@@ -26,7 +26,7 @@ test('background notifications remain available and delayed fallback checks curr
   class Notice extends EventEmitter { static isSupported() { return true; } show() {} }
   const center = new DockNotifications({ Notification: Notice, getWindow: () => ({ isDestroyed: () => false, isFocused: () => focused }), getTray: () => ({ displayBalloon() { balloons++; } }) });
   center.show({ title: 'Fixture', kind: 'ready' });
-  const notice = [...center.live][0]; assert.ok(notice);
+  const notice = [...center.live.values()][0]; assert.ok(notice);
   focused = true; notice.emit('failed');
   assert.equal(balloons, 0, 'returning to Paddock suppresses the delayed native fallback');
 });
@@ -65,7 +65,7 @@ test('native notification clicks preserve window placement before routing the no
     const center = new DockNotifications({ Notification: Notice, getWindow: () => window, getTray: () => null,
       reveal: () => showWindow(window, placement, maximized) });
     const item = { kind: 'ready', sessionId: 'closed-console', resultId: 'saved-result', destination: 'results' };
-    center.show(item); const notice = [...center.live][0]; assert.ok(notice);
+    center.show(item); const notice = [...center.live.values()][0]; assert.ok(notice);
     notice.emit('click');
     await new Promise(resolve => setImmediate(resolve));
     assert.deepEqual(events, [...calls, 'focus', ['dock:notice', item]]);
@@ -89,4 +89,31 @@ test('unsupported native notifications use the same activation for the tray ball
   let balloon, shown = false;
   const center = new DockNotifications({ Notification: { isSupported: () => false }, getTray: () => ({ displayBalloon: x => balloon = x }), getWindow: () => ({ isDestroyed: () => false, webContents: { send: () => {} } }), reveal: () => shown = true });
   center.show({ title: 'Review ready', resultId: 'a' }); assert.equal(balloon.title, 'Review ready'); await center.balloonClick(); assert.equal(shown, true);
+});
+
+test('a notification opens its own chat long after its banner, and each console has one at most', async () => {
+  const shown = [], sent = [];
+  class Notice extends EventEmitter {
+    static isSupported() { return true; }
+    static handleActivation(callback) { Notice.stale = callback; }
+    constructor(options) { super(); this.options = options; }
+    show() { shown.push(`show ${this.options.id} ${this.options.title}`); }
+    close() { shown.push(`close ${this.options.id} ${this.options.title}`); this.emit('close', { reason: 'applicationHidden' }); }
+  }
+  let revealed = 0;
+  const window = { isDestroyed: () => false, isFocused: () => false, webContents: { send: (_channel, item) => sent.push(item.sessionId) } };
+  const center = new DockNotifications({ Notification: Notice, getWindow: () => window, getTray: () => null, reveal: () => { revealed++; } });
+  const notice = id => center.live.get(id);
+  for (const [sessionId, title] of [['a', 'first'], ['b', 'second'], ['a', 'third']]) center.show({ id: title, sessionId, title });
+  assert.deepEqual(shown, ['show a first', 'show b second', 'close a first', 'show a third'], 'the older one goes before the new one comes');
+  for (const id of ['a', 'b']) notice(id).emit('close', { reason: 'timedOut' });
+  assert.deepEqual([...center.live.keys()], ['b', 'a'], 'Windows still has both in its notification centre');
+  notice('b').emit('click'); await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(sent, ['b'], 'not the chat of the newest one'); assert.deepEqual([...center.live.keys()], ['a']);
+  center.show({ id: 'x', sessionId: 'c', title: 'fourth' }); notice('c').emit('close', { reason: 'userCanceled' });
+  assert.equal(notice('c'), undefined, 'a dismissed one is forgotten');
+  center.clear('c'); center.clear('a'); assert.equal(shown.at(-1), 'close a third', 'seeing the console takes its notification away');
+  center.show({ id: 'y', sessionId: 'd', title: 'fifth' }); center.show({ id: 'z', title: 'sixth' }); center.clear();
+  assert.deepEqual(shown.slice(-2), ['close d fifth', 'close z sixth']); assert.equal(center.live.size, 0);
+  revealed = 0; Notice.stale(); assert.equal(revealed, 1, 'one from before a crash still opens Paddock');
 });

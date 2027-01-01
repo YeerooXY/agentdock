@@ -40,6 +40,11 @@ class AlertRelay {
             'key': '$pc:${event['sessionId'] ?? event['id']}',
             'title': event['title'],
             'text': event['message'] is String ? event['message'] : '',
+            // What a tap opens.
+            if (event['sessionId'] is String) ...{
+              'pc': pc,
+              'session': event['sessionId'],
+            },
           });
         }
       }
@@ -53,6 +58,8 @@ class AlertRelay {
           _notify({
             'key': '$pc:${s['id']}',
             'title': '${s['name']} is ${s['state']}',
+            'pc': pc,
+            'session': s['id'],
           });
         }
       }

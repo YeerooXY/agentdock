@@ -51,6 +51,12 @@ class DockClient extends ChangeNotifier implements ConsoleScope {
 
   /// Fires when the selected console changes.
   final selectionSignal = DockSignal();
+
+  /// Fires when a tapped notification selected its console.
+  final openedSignal = DockSignal();
+
+  /// Whether that tap was on all notifications together.
+  bool openedAll = false;
   Object? _connectionSeen, _appearanceSeen;
   String? _selectionSeen;
 
@@ -288,6 +294,7 @@ class DockClient extends ChangeNotifier implements ConsoleScope {
           stayConnected = false;
         }
       }
+      await _reviewAlerts();
       if (pairing != null) await connect();
     } catch (_) {
       status =
@@ -822,7 +829,49 @@ class DockClient extends ChangeNotifier implements ConsoleScope {
     selected = id;
     inputError = '';
     notifyListeners();
+    if (stayConnected) {
+      unawaited(
+        background
+            .invokeMethod('clear', {'key': '$activePC:$id'})
+            .catchError((_) {}),
+      );
+    }
     await subscribe();
+  }
+
+  /// Opening Paddock reviews the alerts, so they leave the shade. A tapped one
+  /// shows its console, and the others stay until theirs is opened.
+  Future<void> _reviewAlerts() async {
+    try {
+      final opened = await background.invokeMethod<Object>('opened');
+      if (opened is Map && await _showOpened(opened)) return;
+      await background.invokeMethod('clear');
+    } catch (_) {
+      /* Tests and older Android builds have no such channel. */
+    }
+  }
+
+  /// True when the notifications of the other consoles stay.
+  Future<bool> _showOpened(Map opened) async {
+    final pc = opened['pc'], session = opened['session'];
+    if (pc is! String || session is! String) return false;
+    openedAll = session.isEmpty;
+    if (openedAll) {
+      openedSignal.fire();
+      return false;
+    }
+    if (pc != activePC) {
+      if (devices.find(pc) == null) return false;
+      _selections[pc] = session;
+      await switchPC(pc);
+    } else {
+      // Without a connection the next state tells whether it still exists.
+      if (connected && sessionMap(session) == null) return false;
+      // The page opens at once. The PC may answer later, after a new connection.
+      unawaited(select(session).catchError((_) {}));
+    }
+    openedSignal.fire();
+    return true;
   }
 
   /// Discard phone scrollback, preserving the active screen, parser modes and
@@ -891,8 +940,7 @@ class DockClient extends ChangeNotifier implements ConsoleScope {
     foreground = value;
     _transport.setForeground(value);
     if (value) {
-      // Opening Paddock reviews the alerts; clear them from the shade.
-      unawaited(background.invokeMethod('clear').catchError((_) {}));
+      unawaited(_reviewAlerts());
       attempts = 0;
       connect();
       if (connected) unawaited(subscribe().catchError((_) {}));
@@ -1040,6 +1088,7 @@ class DockClient extends ChangeNotifier implements ConsoleScope {
     connectionSignal.dispose();
     appearanceSignal.dispose();
     selectionSignal.dispose();
+    openedSignal.dispose();
     _terminals.dispose();
     super.dispose();
   }

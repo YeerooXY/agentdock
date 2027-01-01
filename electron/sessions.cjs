@@ -401,7 +401,7 @@ class Sessions extends EventEmitter {
     for (const [id, old] of this.items) if (!old.alive && !old.restoreError && plan.some(x => x.slot === old.slot)) this.items.delete(id);
     this.emit('changed');
   }
-  acknowledge(id) { const item = this.items.get(id); if (item && ['ready', 'attention'].includes(item.state)) { item.state = 'open'; this.emit('changed'); } }
+  acknowledge(id) { const item = this.items.get(id); if (item && ['ready', 'attention'].includes(item.state)) { item.state = 'open'; this.emit('acknowledged', id); this.emit('changed'); } }
   cancelPendingStages(id) {
     for (const [launchId, session] of this.pendingStages) {
       if (session.id !== id) continue;

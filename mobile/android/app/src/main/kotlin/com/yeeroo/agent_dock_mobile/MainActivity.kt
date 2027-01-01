@@ -14,6 +14,11 @@ class MainActivity : FlutterActivity() {
             notificationPermission = null
         } else if (media?.permissionResult(requestCode) != true) super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        if (savedInstanceState == null) BackgroundConnection.remember(intent)
+        super.onCreate(savedInstanceState)
+    }
+    override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); BackgroundConnection.remember(intent) }
     override fun onStart() { super.onStart(); media?.start() }
     override fun onStop() { media?.stop(); super.onStop() }
     override fun onDestroy() { dictation?.cancel(); super.onDestroy() }

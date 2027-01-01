@@ -5,12 +5,19 @@ function isForeground(window) {
     window.isVisible?.() !== false && window.isMinimized?.() !== true);
 }
 
-// Keep native notifications alive until they close, including while Paddock is in
-// the tray. The same activation path handles Windows toast and balloon clicks.
+// Windows keeps a notification in its notification centre long after the banner is gone. A click there reaches
+// Paddock only while it holds the notice, so a notice stays here until it is opened or dismissed, or until its console
+// is seen. Each console has one at most, like on the phone. The balloon clicks of the tray take the same way.
 class DockNotifications {
   constructor({ Notification, getTray, getWindow, reveal, icon }) {
     Object.assign(this, { Notification, getTray, getWindow, reveal, icon });
-    this.live = new Set(); this.balloonClick = null;
+    this.live = new Map(); this.balloonClick = null;
+    // Windows can still show one from before a crash. Its chat is unknown.
+    Notification?.handleActivation?.(() => this.reveal());
+  }
+  /** Takes the notice of a console or task out of the notification centre, or all of them. */
+  clear(key) {
+    for (const id of key ? [key] : [...this.live.keys()]) { const notice = this.live.get(id); this.live.delete(id); notice?.close(); }
   }
   async open(item) {
     const window = this.getWindow();
@@ -21,6 +28,7 @@ class DockNotifications {
   }
   show(item) {
     if (isForeground(this.getWindow())) return;
+    const key = String(item.sessionId || item.taskId || item.id).slice(0, 64), forget = notice => { if (this.live.get(key) === notice) this.live.delete(key); };
     const activate = () => this.open(item).catch(() => this.reveal());
     const fallback = () => {
       if (isForeground(this.getWindow())) return;
@@ -32,13 +40,15 @@ class DockNotifications {
     };
     if (!this.Notification.isSupported()) { fallback(); return; }
     try {
-      const notice = new this.Notification({ title: item.title, body: item.message || 'Ready for your review.', icon: this.icon });
-      this.live.add(notice);
-      notice.once('click', activate);
-      notice.once('close', () => this.live.delete(notice));
-      notice.once('failed', () => { this.live.delete(notice); fallback(); });
+      // Closing the older one later would take the new one with it: Windows knows both by the same id.
+      this.clear(key);
+      const notice = new this.Notification({ id: key, title: item.title, body: item.message || 'Ready for your review.', icon: this.icon });
+      this.live.set(key, notice);
+      notice.once('click', () => { forget(notice); return activate(); });
+      notice.on('close', details => { if (details?.reason !== 'timedOut') forget(notice); });
+      notice.once('failed', () => { forget(notice); fallback(); });
       notice.show();
-      if (this.live.size > 64) { const oldest = this.live.values().next().value; oldest.close(); this.live.delete(oldest); }
+      if (this.live.size > 64) this.clear(this.live.keys().next().value);
     } catch { fallback(); }
   }
 }

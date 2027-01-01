@@ -104,6 +104,7 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
     );
     changes = Listenable.merge([c, attachments]);
     c.addListener(syncProjectAccess);
+    c.openedSignal.addListener(showOpened);
     attachments.watchScreenshots(() {
       Future<void>.delayed(const Duration(seconds: 2), () {
         if (mounted) unawaited(attachments.checkLatestImage(run));
@@ -116,6 +117,7 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     c.removeListener(syncProjectAccess);
+    c.openedSignal.removeListener(showOpened);
     attachments.dispose();
     composer.dispose();
     terminalFocus.dispose();
@@ -214,6 +216,15 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
       terminalKeyboard = false;
     });
     unawaited(run(() => c.setStreaming(page == HomePages.console)));
+  }
+
+  /// The console of a tapped notification comes before whatever was open. A
+  /// tap on several together shows the list of consoles.
+  void showOpened() {
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    showConsoleOverview = c.openedAll;
+    selectPage(HomePages.console);
   }
 
   void selectConsole(String id) {

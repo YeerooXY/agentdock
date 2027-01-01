@@ -153,6 +153,7 @@ export function workbenchUI({ call, getState, escape: e, toast, openNoticeConsol
     const image = data().results.find(x => x.image && (x.id === item.resultId || item.reviewId && x.reviewId === item.reviewId));
     if (image) await preview(image.id);
     else if (getState().sessions.some(x => x.id === item.sessionId)) await openNoticeConsole(item.sessionId);
+    else if (item.sessionId) toast('This console is closed.');
   }
   return {
     openNotice,

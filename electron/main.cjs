@@ -743,6 +743,7 @@ app.whenReady().then(() => guardStartup(async () => {
     if (workbench.previews.announced(session) || workbench.goals.holds(session)) return;
     workbench.alerts.send(completionNotice({ key: `${session.id}:${session.updatedAt}:${session.state}`, title: session.name + (session.state === 'ready' ? ' is ready' : ' needs you'), message: session.summary || '', kind: session.state === 'ready' ? 'ready' : 'question' }, { sessionId: session.id, consoleKey: session.consoleKey || session.id, turnId: session.turnId }));
   });
+  sessions.on('acknowledged', id => notifications?.clear(id));
   const seenExits = new Set();
   sessions.on('changed', () => {
     for (const item of sessions.list()) if (item.purpose !== 'login' && !item.alive && !item.dismissed && (item.restoreError || item.exitCode) && !seenExits.has(item.id)) {
@@ -1008,6 +1009,7 @@ app.on('before-quit', event => {
   if (cleanupStarted) return;
   cleanupStarted = true; quitting = true;
   startConsoleRestore?.();
+  notifications?.clear();
   workPower?.dispose();
   consoleServers?.dispose();
   responsiveness.dispose();

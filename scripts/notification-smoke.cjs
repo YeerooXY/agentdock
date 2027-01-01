@@ -25,7 +25,7 @@ async function until(check) { const end = Date.now() + 15000; while (Date.now() 
       const center = new DockNotifications({ Notification: Notice, getWindow: () => window, getTray: () => null,
         reveal: () => window.webContents.executeJavaScript("window.dock.call('show')") });
       center.show(item);
-      const notice = [...center.live][0];
+      const notice = [...center.live.values()][0];
       if (notice) notice.emit('click');
       else await center.open(item);
     }, item);
