@@ -3,7 +3,7 @@
 // are on. A panel that shows it hides its shared sky and keeps the same rules:
 // at most 24 frames a second, one still picture without motion, and no work in
 // hidden windows or behind dialogs. festive_sky.dart draws the same on the phone.
-import { glowSprite, snowSprite, flakeSprite, flameSprite } from './festive-sprites.js';
+import { stamp, glowSprite, snowSprite, flakeSprite, flameSprite } from './festive-sprites.js';
 
 const density = [0, 22, 48, 90, 150]; // particles per 100 000 px²
 const budget = 1450; // for all panels together
@@ -17,7 +17,7 @@ const pictures = {
 };
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const panels = new Map(); // every panel with a shared sky, and its Christmas sky if it has one
-let level = 2, moving = true, frame = 0, last = 0;
+let level = 2, moving = true, frame = 0, timer = 0, last = 0;
 // The clock of all slow waves. It never starts over, so nothing repeats.
 let seconds = Math.random() * 600;
 
@@ -34,7 +34,7 @@ function particle() {
 
 class FestiveSky {
   constructor(host, shared) {
-    this.host = host; this.shared = shared; this.dust = []; this.snow = [];
+    this.host = host; this.shared = shared; this.dust = []; this.snow = []; this.due = 0;
     this.canvas = document.createElement('canvas'); this.canvas.className = 'festive-sky'; this.canvas.setAttribute('aria-hidden', 'true');
     this.context = this.canvas.getContext('2d');
     // The light of the candles covers the whole panel. As a layer of its own it is never drawn again, only dimmed.
@@ -59,7 +59,6 @@ class FestiveSky {
     if (!w || !h) return;
     const strength = .55 + level * .14, count = Math.ceil(this.wanted * share / (candles + snowing));
     g.setTransform(ratio, 0, 0, ratio, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, w, h); g.globalCompositeOperation = 'lighter';
-    g.imageSmoothingQuality = 'medium'; // small stamps would flicker as they move
     if (candles) { this.candleLight(strength); this.flames(); this.drift(this.dust, count, dt, strength, false); }
     if (snowing) {
       if (this.host.id !== 'consoles-page') this.fairyLights(strength);
@@ -90,14 +89,14 @@ class FestiveSky {
         const angle = p.phase + t * .16 * (i % 2 ? -1 : 1), turn = Math.cos(angle) * ratio, lean = Math.sin(angle) * ratio;
         size = 11 + p.size * 3; g.globalAlpha = strength * .5;
         g.setTransform(turn, lean, -lean, turn, x * ratio, y * ratio);
-        g.drawImage(flakeSprite(), -size / 2, -size / 2, size, size);
+        stamp(g, flakeSprite(), 0, 0, size, size * ratio);
         g.setTransform(ratio, 0, 0, ratio, 0, 0);
         continue;
       } else {
         image = near ? snowSprite() : glowSprite('#ffffff'); size = near ? 7 + p.size * 4 : 3 + p.depth * p.depth * 8;
         g.globalAlpha = Math.min(1, near ? strength * .22 : shine * (.9 + .1 * sway));
       }
-      g.drawImage(image, x - size / 2, y - size / 2, size, size);
+      stamp(g, image, x, y, size, size * ratio);
     }
   }
   // The light of candles that stand below the panel.
@@ -108,17 +107,17 @@ class FestiveSky {
   flames() {
     const skin = this.host.querySelector(':scope > .console-skin');
     if (!skin || document.body.dataset.background !== 'theme') return;
-    const { context: g, w, h } = this, tall = skin.dataset.shape === 'tall', art = pictures[tall ? 'tall' : 'wide'];
+    const { context: g, w, h, ratio } = this, tall = skin.dataset.shape === 'tall', art = pictures[tall ? 'tall' : 'wide'];
     const scale = Math.max(w / art.width, h / art.height), left = (w - art.width * scale) / 2, top = art.top ?? h - art.height * scale;
     art.flames.forEach(([fx, fy], i) => {
       const light = .74 + .13 * Math.sin(seconds * 1.3 + i * 2.1) + .08 * Math.sin(seconds * 7.3 + i * 4) + .05 * Math.sin(seconds * 11.9 + i);
       const x = left + fx * art.width * scale, y = top + fy * art.height * scale, r = 768 * scale * .24;
-      g.globalAlpha = light; g.drawImage(flameSprite(), x - r, y - r, r * 2, r * 2);
+      g.globalAlpha = light; stamp(g, flameSprite(), x, y, r * 2, r * 2 * ratio);
     });
   }
   // Small lights on a string below the header. Each one brightens and dims in its own time.
   fairyLights(strength) {
-    const { context: g, w, host } = this, top = host.querySelector(':scope > .console-panel-header,:scope > .empty-panel-header')?.offsetHeight || 0;
+    const { context: g, w, ratio, host } = this, top = host.querySelector(':scope > .console-panel-header,:scope > .empty-panel-header')?.offsetHeight || 0;
     const arcs = Math.max(2, Math.round(w / 130)), arc = w / arcs, perArc = 5;
     g.globalAlpha = 1; g.strokeStyle = '#ffffff29'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, top + 2);
     for (let i = 0; i < arcs; i++) g.quadraticCurveTo((i + .5) * arc, top + 34, (i + 1) * arc, top + 2);
@@ -128,8 +127,8 @@ class FestiveSky {
       const part = (i % perArc + .5) / perArc, x = (Math.floor(i / perArc) + part) * arc, y = top + 5 + 64 * part * (1 - part);
       const seed = i * 2.4, light = .62 + .25 * Math.sin(seconds * (.5 + i % 7 * .09) + seed) + .13 * Math.sin(seconds * (.83 + i % 5 * .07) + seed * 1.7);
       const image = glowSprite(bulbs[i % 4]);
-      g.globalAlpha = Math.min(1, strength * light * .62); g.drawImage(image, x - 15, y - 15, 30, 30);
-      g.globalAlpha = Math.min(1, strength * (.4 + .6 * light)); g.drawImage(image, x - 3, y - 3, 6, 6);
+      g.globalAlpha = Math.min(1, strength * light * .62); stamp(g, image, x, y, 30, 30 * ratio);
+      g.globalAlpha = Math.min(1, strength * (.4 + .6 * light)); stamp(g, image, x, y, 6, 6 * ratio);
     }
   }
 }
@@ -142,21 +141,26 @@ function drawAll(dt) {
   const shown = [...panels.values()].filter(sky => sky?.visible);
   for (const sky of shown) sky.measure();
   const wanted = shown.reduce((sum, sky) => sum + sky.wanted, 0);
-  for (const sky of shown) sky.draw(dt, Math.min(1, budget / Math.max(1, wanted)));
+  for (const sky of shown) {
+    sky.due += dt;
+    // Behind the consoles only the gaps between them show this sky, so four pictures a second are enough.
+    if (dt && sky.host.id === 'consoles-page' && sky.due < .24) continue;
+    sky.draw(sky.due, Math.min(1, budget / Math.max(1, wanted))); sky.due = 0;
+  }
   return shown.length;
 }
 function tick(now) {
   frame = 0;
   if (paused()) return;
-  if (now - last >= 42) {
-    const dt = Math.min(.1, (now - last) / 1000);
-    last = now; seconds += dt;
-    // Showing a page again starts the clock again.
-    if (!drawAll(dt)) return;
-  }
-  frame = requestAnimationFrame(tick);
+  if (now - last < 42) { frame = requestAnimationFrame(tick); return; }
+  const dt = Math.min(.1, (now - last) / 1000);
+  last = now; seconds += dt;
+  // Showing a page again starts the clock again.
+  if (!drawAll(dt)) return;
+  // The loop sleeps until the next picture is due, instead of waking the page for every frame of the screen.
+  timer = setTimeout(() => { timer = 0; frame = requestAnimationFrame(tick); }, 38);
 }
-function wake() { if (!frame && !paused() && [...panels.values()].some(Boolean)) { last = performance.now(); frame = requestAnimationFrame(tick); } }
+function wake() { if (!frame && !timer && !paused() && [...panels.values()].some(Boolean)) { last = performance.now(); frame = requestAnimationFrame(tick); } }
 
 /** Gives a panel its Christmas sky, or its shared one back. True when that changed something. */
 function sync(host) {

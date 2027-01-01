@@ -13,8 +13,8 @@
 .goal-progress i { flex:1 1 0; height:5px; border-radius:3px; background:#2b3245; transition:background-color .3s ease-out }
 .goal-progress i[data-status="ok"] { background:#7bd3a3 }
 .goal-progress i[data-status="bad"] { background:#f2bd77 }
-.goal-progress i[data-status="now"] { background:#8ab8ff; animation:goal-now 2.4s ease-in-out infinite }
-@keyframes goal-now { 50% { opacity:.45 } }
+.goal-progress i[data-status="now"] { background:#8ab8ff; animation:goal-now 2.4s steps(3) infinite }
+@keyframes goal-now { 12.5%,87.5% { opacity:.93 } 25%,75% { opacity:.72 } 37.5%,62.5% { opacity:.52 } 50% { opacity:.45 } }
 .session-card .goal-bar .icon-button { flex:0 0 44px; width:44px; height:44px }
 [data-goal-tool][data-on] { background:color-mix(in srgb, var(--frame-a, #89b4ff) 30%, transparent) }
 

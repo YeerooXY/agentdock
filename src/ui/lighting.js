@@ -1,5 +1,6 @@
 // Lighting runs on one clock: every frame's wave reads its own window position
 // and new continuous animations join the existing phase, including its pauses.
+// Consoles that wait pulse together, so that one picture serves them all.
 
 // Where a panel stands in the window. Its box on the screen would be wrong
 // while the panel still slides to its new place.
@@ -27,7 +28,7 @@ export function lighting() {
       }
       const groups = new Map();
       for (const animation of document.getAnimations()) {
-        if (!/^light-(wave|breathe|spectrum)$/.test(animation.animationName || '')) continue;
+        if (!/^(light-(wave|breathe)|console-ready-trace|ready-(dot|glow)|goal-now)$/.test(animation.animationName || '')) continue;
         const group = groups.get(animation.animationName) || [];
         group.push(animation); groups.set(animation.animationName, group);
       }

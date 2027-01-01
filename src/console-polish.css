@@ -42,10 +42,12 @@ input.console-name { color:var(--accent-pink); font-weight:550 }
 #consoles-page { padding:12px 14px 20px }
 [data-action=fullscreen] { color:var(--accent-pink) }
 .console-panel-header [data-action=toggle-console]:hover,[data-action=fullscreen]:hover { background:linear-gradient(120deg,#89b4ff20,#f19cda20) }
-.consoles-only .session-card.ready { animation:console-ready 3.2s ease-in-out infinite }
-.status.ready .dot,.dot.ready { animation:ready-dot 3.2s ease-in-out infinite }
-@keyframes console-ready { 0%,100% { box-shadow:0 0 0 1px #62d99a20,0 0 8px #62d99a12 } 50% { box-shadow:0 0 0 1px #62d99a80,0 0 18px #62d99a35 } }
-@keyframes ready-dot { 0%,100% { opacity:.65; box-shadow:0 0 0 transparent } 50% { opacity:1; box-shadow:0 0 9px #62d99a90 } }
+/* A console can wait for hours. Slow pulses change the opacity alone and move in steps, so the graphics card draws ten
+   pictures a second for them. Without the steps it draws every picture of the screen, a fifth of a weak card's time. */
+.status.ready .dot,.dot.ready { position:relative; animation:ready-dot 3.2s steps(4) infinite }
+.status.ready .dot::after,.dot.ready::after { content:''; position:absolute; inset:0; border-radius:inherit; box-shadow:0 0 9px #62d99a90; opacity:0; animation:ready-glow 3.2s steps(4) infinite; animation-play-state:inherit }
+@keyframes ready-dot { 0%,100% { opacity:.65 } 12.5%,87.5% { opacity:.7 } 25%,75% { opacity:.82 } 37.5%,62.5% { opacity:.95 } 50% { opacity:1 } }
+@keyframes ready-glow { 0%,100% { opacity:0 } 12.5%,87.5% { opacity:.13 } 25%,75% { opacity:.5 } 37.5%,62.5% { opacity:.87 } 50% { opacity:1 } }
 .session-card.console-dragging { opacity:.4 }
 .console-drag-preview { position:fixed; z-index:10000; pointer-events:none; overflow:hidden; border:1px solid var(--accent-pink); border-radius:9px; background:var(--console-black); box-shadow:0 15px 65px #000b,0 0 24px #89b4ff28; opacity:.96 }
 .console-drag-preview .session-card { background:var(--console-black); border:0; padding:0; border-radius:8px; overflow:hidden }
@@ -137,7 +139,7 @@ input:not([type=checkbox]):focus-visible,textarea:focus-visible,select:focus-vis
 }
 @media(prefers-reduced-motion:reduce) {
   .console-resize,.console-resize::after,.resize-footprint { transition:none }
-  .consoles-only .session-card.ready,.status.ready .dot,.dot.ready { animation:none }
+  .status.ready .dot,.dot.ready,.status.ready .dot::after,.dot.ready::after { animation:none }
 }
 .tool-policy { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px 14px; align-items:end; margin-top:14px; padding-top:14px; border-top:1px solid #2a2e3f }
 .tool-policy label { margin:0!important; font-size:13px }

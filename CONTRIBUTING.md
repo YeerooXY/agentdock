@@ -41,6 +41,7 @@ Rendered checks draw the built window with invented data in Chromium and WebKit,
 node scripts/busy-workspace-check.cjs   # every page: overflow, cut names, small targets, overlaps
 node scripts/release-flow-check.cjs     # keyboard and mouse through the main flows
 node scripts/keyboard-press-check.cjs   # presses every control with Enter or Space and watches the focus
+node scripts/calm-window-check.cjs      # how often moving looks draw, and when they stand still
 ```
 
 On Windows a desktop test can run without showing a window:

@@ -35,7 +35,7 @@
 [data-frame=redline] {
   --theme-surface:#150909; --theme-header:rgb(40 14 19 / .94);
   --theme-pattern:repeating-linear-gradient(0deg,transparent 0 37px,#ff555509 38px 39px),radial-gradient(ellipse at 50% 120%,#ff3d4226,transparent 70%);
-  --theme-glow:color-mix(in srgb,var(--frame-b) calc(var(--redline-glow) * 1%),transparent);
+  --theme-glow:color-mix(in srgb,var(--frame-b) 22%,transparent);
 }
 [data-frame=cyber] {
   --theme-surface:#080b17; --theme-header:rgb(14 22 41 / .94);
@@ -92,9 +92,9 @@
 .consoles-only .session-card.ready { --frame-state:#62d99a; --frame-border:linear-gradient(#62d99a,#31865d) }
 .consoles-only .session-card.attention { --frame-state:#e7b967; --frame-border:linear-gradient(#e7b967,#8c6933) }
 .consoles-only .session-card.error { --frame-state:#ff9292; --frame-border:linear-gradient(#ff9292,#a64a4a) }
-.consoles-only .session-card.ready .theme-trace { animation:console-ready-trace 3.2s ease-in-out infinite }
+.consoles-only .session-card.ready .theme-trace { animation:console-ready-trace 3.2s steps(4) infinite }
 .consoles-only .session-card.ready .theme-trace::before,.consoles-only .session-card.ready .theme-trace::after { background:linear-gradient(90deg,transparent,#62d99a,transparent); box-shadow:0 0 8px #62d99a }
-@keyframes console-ready-trace { 0%,100% { opacity:.4 } 50% { opacity:1 } }
+@keyframes console-ready-trace { 0%,100% { opacity:.4 } 12.5%,87.5% { opacity:.48 } 25%,75% { opacity:.7 } 37.5%,62.5% { opacity:.92 } 50% { opacity:1 } }
 .consoles-only .session-card[data-frame=fiery][data-state=active]:not(.empty)::after {
   content:''; position:absolute; z-index:2; left:12px; right:12px; bottom:1px; height:3px; pointer-events:none;
   background:linear-gradient(90deg,transparent,#ff5127 20%,#ffc02d 50%,#ff5127 80%,transparent); opacity:.6; filter:blur(2px);
@@ -135,10 +135,8 @@ body[data-trim=normal] { --window-black:#0c0f15 }
 .preview-cursor { display:inline-block; height:14px; width:7px; vertical-align:-2px; margin-left:8px; background:var(--frame-a) }
 .theme-preview-caption { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-top:14px; color:#b5c1d5; font-size:12px }
 .theme-preview-caption .secondary { padding:7px 10px; min-height:36px; font-size:12px }
-body[data-ambient=off],body[data-visual-paused=true] { animation-play-state:paused }
 /* Freeze the covered workspace while a modal is open. This also avoids
    repeatedly repainting a full-window modal backdrop in WebKit. */
-body:has(dialog[open]) { animation-play-state:paused }
 body:has(dialog[open]) .session-grid :is(.theme-trace,.theme-wave) { animation-play-state:paused }
 body[data-ambient=off] :is(.theme-trace,.status .dot,.dot.ready), body[data-visual-paused=true] :is(.theme-trace,.status .dot,.dot.ready) { animation-play-state:paused!important }
 body.console-expanded .sidebar-edge,
@@ -166,6 +164,5 @@ body[data-opening-motion=off] .session-card[data-frame=fiery]::after { display:n
   .launch-burst,canvas.console-state-effect { display:none }
   .session-card[data-frame=fiery]::after { display:none }
   .console-skin { transition:none }
-  body { animation:none!important }
   .theme-trace { animation:none!important }
 }

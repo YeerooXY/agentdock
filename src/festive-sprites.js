@@ -1,11 +1,25 @@
-// The small pictures of the Christmas sky, each drawn once.
+// The small pictures of the Christmas sky, each drawn once, with smaller versions of half the size down to 2 pixels.
 const sprites = new Map();
 function sprite(name, size, paint) {
   if (!sprites.has(name)) {
-    const canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
-    paint(canvas.getContext('2d'), size); sprites.set(name, canvas);
+    const versions = [];
+    for (let side = size; side >= 2; side = Math.floor(side / 2)) {
+      const canvas = document.createElement('canvas'), g = canvas.getContext('2d'); canvas.width = canvas.height = side;
+      if (versions.length) g.drawImage(versions.at(-1), 0, 0, side, side); else paint(g, size);
+      versions.push(canvas);
+    }
+    sprites.set(name, versions);
   }
   return sprites.get(name);
+}
+/**
+ * Draws a picture around a point, `pixels` wide on the screen, from the version nearest to that width. One large
+ * picture would flicker as it moves, and `imageSmoothingQuality` makes its small versions anew for every stamp:
+ * snow in nine consoles took most of a processor core that way.
+ */
+export function stamp(g, versions, x, y, size, pixels) {
+  const step = Math.round(Math.log2(versions[0].width / pixels));
+  g.drawImage(versions[Math.max(0, Math.min(versions.length - 1, step))], x - size / 2, y - size / 2, size, size);
 }
 function disc(g, size, stops) {
   const fill = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);

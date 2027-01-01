@@ -37,6 +37,7 @@ import { icon, pdMark } from './ui/icons.js';
 import { providerNames } from './ui/providers.js';
 import { mountShell } from './ui/shell.js';
 import { lighting } from './ui/lighting.js';
+import { movingColors } from './ui/moving-colors.js';
 import { selectHold } from './ui/select-hold.js';
 import { startupNotices, pendingCliUpdates } from './ui/startup-notices.js';
 import { applyTheme, ensureBackdropSky } from './ui/theme-sync.js';
@@ -106,6 +107,7 @@ const previews = chatPreviews({ call, getState, escape, icon, toast, openPicture
 const goals = goalsUi({ call, getState, escape, icon, toast, openPicture: (id, ids) => workbench.openResult(id, ids), focusConsole: id => focusTerminal(id) });
 mountShell($('#app'), { consoleProviders, providerName });
 const submitForm = formSubmitter(toast);
+movingColors();
 const lights = lighting(), background = wallpaper({ call });
 const notices = startupNotices(getState, { call, toast, openAgents: () => {
   navigatePage('agent-settings');

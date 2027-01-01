@@ -1,28 +1,18 @@
-/* One inherited clock keeps all RGB frames, accents and stars in phase,
-   including consoles opened later. Stepped colors limit full-page restyles. */
+/* ui/moving-colors.js changes the RGB pair, for consoles opened later in the same phase. */
 @property --rgb-blue { syntax:'<color>'; inherits:true; initial-value:#ff7895 }
 @property --rgb-pink { syntax:'<color>'; inherits:true; initial-value:#80bfff }
-@property --redline-glow { syntax:'<number>'; inherits:true; initial-value:22 }
-body { --rgb-clock:none; --trim-clock:none; animation:var(--rgb-clock) 12s steps(24) infinite,var(--trim-clock) 2.6s steps(16) infinite }
-body[data-rgb=on] { --rgb-clock:console-rgb }
-body[data-pulse=on] { --trim-clock:console-redline }
 body[data-accent=hot-pink] { --accent-blue:#ffa3dc; --accent-pink:#ff3da8 }
 body[data-accent=redline] { --accent-blue:#ff9b91; --accent-pink:#ff4763 }
 body[data-accent=rgb] { --accent-blue:var(--rgb-blue); --accent-pink:var(--rgb-pink) }
-@keyframes console-rgb {
-  0% { --rgb-blue:#ff7895; --rgb-pink:#80bfff; --chroma-turn:0deg }
-  17% { --rgb-blue:#ffbd80; --rgb-pink:#b79bff; --chroma-turn:60deg }
-  33% { --rgb-blue:#e6ff85; --rgb-pink:#ff8fe3; --chroma-turn:120deg }
-  50% { --rgb-blue:#85ffb1; --rgb-pink:#ff7895; --chroma-turn:180deg }
-  67% { --rgb-blue:#80dfff; --rgb-pink:#ffbd80; --chroma-turn:240deg }
-  83% { --rgb-blue:#b79bff; --rgb-pink:#85ffb1; --chroma-turn:300deg }
-  100% { --rgb-blue:#ff7895; --rgb-pink:#80bfff; --chroma-turn:360deg }
-}
-@keyframes console-redline { 50% { --redline-glow:36 } }
+/* Text and borders take the moving pair at once. A transition would start again with every change and redraw the page all the time. */
+[data-colors-move] :is(.primary,.secondary,.subtle,.icon-button) { transition-property:scale,background-color }
+[data-colors-move] input.console-name { transition-property:border-color,box-shadow }
+[data-colors-move] :is(.console-grip,.background-settings .chooser-segments span) { transition-property:background-color }
+.theme-choice:is([data-colors-move],[data-colors-move] *) { transition-property:transform }
 
 /* Frame colors are separate from terminal content and status indicators. */
 [data-frame] { --frame-a:var(--accent-blue); --frame-b:var(--accent-pink); --frame-glow:18%; --frame-edge:64% }
-[data-frame=redline] { --frame-glow:calc(var(--redline-glow) * 1%) }
+[data-frame=redline] { --frame-glow:22% }
 [data-frame=gamer] { --frame-a:var(--rgb-blue); --frame-b:var(--rgb-pink) }
 .consoles-only .session-card[data-frame],
 .consoles-only .session-card.empty:is(:hover,:focus-within) {
@@ -32,7 +22,7 @@ body[data-accent=rgb] { --accent-blue:var(--rgb-blue); --accent-pink:var(--rgb-p
 }
 .consoles-only .session-card:is(.active,:hover,:focus-within) { --frame-edge:100%; --frame-glow:25% }
 .consoles-only .session-card { border-width:var(--trim-width,1px)!important }
-.consoles-only .session-card.active[data-frame=redline] { --frame-glow:calc(var(--redline-glow) * 1%) }
+.consoles-only .session-card.active[data-frame=redline] { --frame-glow:22% }
 .consoles-only .session-card.ready { border-color:#62d99a }
 .consoles-only .session-card.attention { border-color:#c9a05d }
 .consoles-only .session-card.error { border-color:#ef8a86 }
@@ -78,7 +68,6 @@ body[data-accent=rgb] { --accent-blue:var(--rgb-blue); --accent-pink:var(--rgb-p
   .console-panel-header .icon-button,.empty-panel-header .icon-button { width:32px; height:40px }
 }
 @media (prefers-reduced-motion:reduce) {
-  body { animation:none!important }
   .toggle-row input[type=checkbox], .toggle-row input[type=checkbox]::before, .toggle-row input[type=checkbox]::after { transition:none!important }
   .console-exit { display:none }
 }

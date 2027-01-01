@@ -49,9 +49,6 @@ export function applyTheme(state, { settingsOpen, appearance, wallpaper, lightin
   setSkyLevel(starLevel(settings), settings.ambientMotion !== false);
   body.dataset.openingMotion = settings.launchEffect === false ? 'off' : 'on';
   appearance.syncSettings();
-  const trims = [settings.trimStyle, ...Object.values(settings.slotTrims || {})];
-  body.dataset.rgb = trims.includes('gamer') ? 'on' : 'off';
-  body.dataset.pulse = 'off';
   lightingChanged();
   body.style.setProperty('--trim-width', (settings.trimWidth || 1) + 'px');
 }

@@ -3,7 +3,7 @@
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { terminalTheme } from '../console-themes.js';
-import { terminalOutput } from '../terminal-output.js';
+import { terminalOutput, outputWait } from '../terminal-output.js';
 import { fileLinks, webLinkHandler } from '../file-links.js';
 import { playConsoleStateEffect } from '../console-effects.js';
 import { escapeHtml as escape } from '../html-escape.js';
@@ -16,7 +16,19 @@ const credentialPaste = /-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk-[a-z0-9_-]{2
 // view: { page, expandedId, selectedId, windowMoving } owned by the app.
 export function consoleTerminals({ call, toast, getState, view, openFile, acknowledge, selectConsole, onWrite, lightUp, motion }) {
   const terminals = new Map();
-  let fitTimer, fitFrame;
+  let fitTimer, fitFrame, pictureMs = 0, timing = false;
+
+  // The time from the start of a picture with new output until the window is free again.
+  function timePicture() {
+    if (timing) return;
+    timing = true;
+    const start = document.timeline.currentTime;
+    setTimeout(() => { timing = false; pictureMs += (performance.now() - start - pictureMs) / 5; });
+  }
+  // Nobody sees a console behind an expanded one or behind another page, yet xterm draws it all the same.
+  const covered = record => !['consoles', 'overview'].includes(view.page) || (!!view.expandedId && view.expandedId !== record.id);
+  const outputOf = record => terminalOutput((data, done) => queueTerminalWrite(record, data).then(() => { keepFollowing(record); done?.(); }), onWrite,
+    () => outputWait(covered(record) ? Infinity : pictureMs, record.node.contains(document.activeElement)));
 
   // Per-console text size, changed with the A− / A+ buttons in its header.
   // A viewer preference: kept in this window's storage, never sent to the PC.
@@ -83,7 +95,7 @@ export function consoleTerminals({ call, toast, getState, view, openFile, acknow
       else resolve();
     }));
     record.writeChain = operation.catch(() => {});
-    record.output = terminalOutput((data, done) => queueTerminalWrite(record, data).then(() => { keepFollowing(record); done?.(); }), onWrite);
+    record.output = outputOf(record);
     return operation;
   }
 
@@ -119,8 +131,8 @@ export function consoleTerminals({ call, toast, getState, view, openFile, acknow
       const term = new Terminal({ cols: session.cols || 110, rows: session.rows || 30, fontFamily: 'Cascadia Code, Consolas, monospace', fontSize: textSize(session.id, compact), lineHeight: 1.22, cursorBlink: !!state.settings.cursorBlink, scrollback: 3000, allowTransparency: true, disableStdin: !!session.switching, theme: terminalTheme(themeId), linkHandler: webLinkHandler(openWeb) });
       const fit = new FitAddon(); term.loadAddon(fit); term.open(node);
       record = { id, term, fit, node, compact, themeId, loading: true, queued: [], follow: true, scrollAnchor: null, launchId: session.launchId || null, least: session.leastSize, writeChain: Promise.resolve() }; terminals.set(id, record);
-      record.output = terminalOutput((data, done) => queueTerminalWrite(record, data).then(() => { keepFollowing(record); done?.(); }), onWrite);
-      term.onRender(() => showNewest(record));
+      record.output = outputOf(record);
+      term.onRender(() => { showNewest(record); timePicture(); });
       // Only the user's own scrolling stops a console following new output. Moves,
       // resizes and hidden periods can leave xterm's viewport behind otherwise.
       for (const event of ['wheel', 'keyup', 'pointerup']) node.addEventListener(event, e => {

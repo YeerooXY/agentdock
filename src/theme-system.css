@@ -11,17 +11,9 @@ body[data-trim=gamer] { --accent-blue:var(--rgb-blue); --accent-pink:var(--rgb-p
 body[data-speed=slow] { --light-speed:1.8 }
 body[data-speed=fast] { --light-speed:.5 }
 
-/* Spectrum cycles live surfaces together. Named palette samples keep their own colors. */
-body[data-lighting=spectrum] { --rgb-clock:none; animation:light-spectrum calc(10s * var(--light-speed)) steps(60) infinite; --accent-blue:var(--spec-a); --accent-pink:var(--spec-b) }
+/* Spectrum moves live surfaces together, see ui/moving-colors.js. Named palette samples keep their own colors. */
+body[data-lighting=spectrum] { --accent-blue:var(--spec-a); --accent-pink:var(--spec-b) }
 body[data-lighting=spectrum] :is(#sidebar,#content,.settings-overlay,#consoles-page,.session-card)[data-frame] { --frame-a:var(--spec-a); --frame-b:var(--spec-b) }
-@keyframes light-spectrum {
-  0%,100% { --spec-a:#ff577f; --spec-b:#ffb35c }
-  17% { --spec-a:#ffcd56; --spec-b:#9dff6a }
-  33% { --spec-a:#45ed98; --spec-b:#33e0ff }
-  50% { --spec-a:#00e5ff; --spec-b:#5b8cff }
-  67% { --spec-a:#8f7bff; --spec-b:#d466ff }
-  83% { --spec-a:#ff5db4; --spec-b:#ff577f }
-}
 
 /* Interface surfaces follow the accent pair. */
 .sidebar { position:relative; background:color-mix(in srgb,var(--accent-pink) 3%,var(--window-black,#07080c)); border-right-color:color-mix(in srgb,var(--accent-blue) 14%,#1c1f2b) }
@@ -63,13 +55,14 @@ body:is([data-trim=void],[data-trim=redline]) .primary :is(.icon-blue,.icon-pink
 .theme-halo { inset:-1px; border-radius:12px; box-shadow:0 0 6px var(--frame-a),0 0 22px color-mix(in srgb,var(--frame-b) 70%,transparent) }
 [data-frame=void]>:where(.console-skin)>.theme-halo { box-shadow:0 0 14px color-mix(in srgb,var(--frame-a) 45%,transparent) }
 body[data-lighting=wave] .theme-wave { opacity:1 }
-body[data-lighting=wave] .theme-wave::before { animation:light-wave calc(5s * var(--light-speed)) linear infinite }
+/* 24 steps a second, like every moving background. One step changes a color by a hundredth. */
+body[data-lighting=wave] .theme-wave::before { animation:light-wave calc(5s * var(--light-speed)) steps(120) infinite }
 body[data-lighting=wave] [data-frame=gamer]>.console-skin>.theme-wave::after { content:''; animation:light-wave calc(5s * var(--light-speed)) linear infinite }
 body[data-opening-motion=off] [data-frame=gamer]>.console-skin>.theme-wave::after { display:none }
 body[data-lighting=wave] .theme-halo { opacity:.22 }
 @keyframes light-wave { from { transform:translateX(0) } to { transform:translateX(var(--wave-len)) } }
-body[data-lighting=breathe] .theme-wave,body[data-lighting=breathe] .theme-halo { animation:light-breathe calc(4s * var(--light-speed)) ease-in-out infinite }
-@keyframes light-breathe { 0%,100% { opacity:.3 } 50% { opacity:.55 } }
+body[data-lighting=breathe] .theme-wave,body[data-lighting=breathe] .theme-halo { animation:light-breathe calc(4s * var(--light-speed)) steps(5) infinite }
+@keyframes light-breathe { 0%,100% { opacity:.3 } 12.5%,87.5% { opacity:.33 } 25%,75% { opacity:.425 } 37.5%,62.5% { opacity:.52 } 50% { opacity:.55 } }
 body[data-lighting=spectrum] .theme-wave { opacity:1 }
 body[data-lighting=spectrum] .theme-wave::before { background:linear-gradient(90deg,var(--frame-a),var(--frame-b)); left:0; width:100% }
 body[data-lighting=spectrum] .theme-halo { opacity:.35 }
@@ -82,14 +75,13 @@ body[data-lighting=breathe] .lit :is(.theme-wave,.theme-halo) { animation-name:l
 .sidebar-edge { position:absolute; top:0; right:-1px; bottom:0; width:2px; overflow:hidden; pointer-events:none; opacity:0 }
 .sidebar-edge::before { content:''; position:absolute; top:0; bottom:0; left:calc(-1 * var(--panel-x,0px) - var(--wave-len)); width:calc(100vw + var(--wave-len) * 2); background:repeating-linear-gradient(90deg,var(--accent-blue) 0,color-mix(in srgb,var(--accent-pink) 85%,#000) calc(var(--wave-len) * .5),var(--accent-blue) var(--wave-len)) }
 body[data-lighting=wave] .sidebar-edge { opacity:.9 }
-body[data-lighting=wave] .sidebar-edge::before { animation:light-wave calc(5s * var(--light-speed)) linear infinite }
-body[data-lighting=breathe] .sidebar-edge { animation:light-breathe calc(4s * var(--light-speed)) ease-in-out infinite }
+body[data-lighting=wave] .sidebar-edge::before { animation:light-wave calc(5s * var(--light-speed)) steps(120) infinite }
+body[data-lighting=breathe] .sidebar-edge { animation:light-breathe calc(4s * var(--light-speed)) steps(5) infinite }
 body[data-lighting=spectrum] .sidebar-edge { opacity:.9 }
 body[data-lighting=spectrum] .sidebar-edge::before { background:linear-gradient(var(--accent-blue),var(--accent-pink)); left:0; width:100% }
 body:is([data-ambient=off],[data-visual-paused=true]) :is(.theme-wave,.theme-halo,.sidebar-edge),
 body:is([data-ambient=off],[data-visual-paused=true]) :is(.theme-wave,.sidebar-edge)::before,
 body:is([data-ambient=off],[data-visual-paused=true]) :is(.theme-wave,.sidebar-edge)::after { animation-play-state:paused!important }
-body:is([data-ambient=off],[data-visual-paused=true]) { animation-play-state:paused }
 
 /* Classic keeps its own pastel pair even when another theme is the default. */
 [data-frame=hot-pink] {
@@ -347,4 +339,4 @@ body[data-stars=off] #content>.page-background-layer>.panel-sky { opacity:0 }
 .console-panel-header .console-account-toggle { display:block; line-height:26px }
 
 /* Pause decorative motion while the window is not focused. Status dots and progress keep running. */
-body[data-window-idle=true], body[data-window-idle=true] :is(.theme-wave,.theme-halo,.theme-trace,.sidebar-edge), body[data-window-idle=true] :is(.theme-wave,.theme-halo,.sidebar-edge,.console-skin)::before, body[data-window-idle=true] :is(.theme-wave,.theme-halo,.sidebar-edge,.console-skin)::after { animation-play-state:paused !important }
+body[data-window-idle=true] :is(.theme-wave,.theme-halo,.theme-trace,.sidebar-edge), body[data-window-idle=true] :is(.theme-wave,.theme-halo,.sidebar-edge,.console-skin)::before, body[data-window-idle=true] :is(.theme-wave,.theme-halo,.sidebar-edge,.console-skin)::after { animation-play-state:paused !important }
