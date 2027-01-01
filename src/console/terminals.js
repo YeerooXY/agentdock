@@ -166,6 +166,8 @@ export function consoleTerminals({ call, toast, getState, view, openFile, acknow
       fileLinks(term, value => openFile(id, value), openWeb);
       // Ctrl+V in a local agent console also pastes clipboard images as a file path.
       term.attachCustomKeyEventHandler(e => {
+        // Tab belongs to the program, as long as there is one. Then it leads to the line below.
+        if (e.key === 'Tab' && !getState().sessions.find(item => item.id === id)?.alive) return false;
         if (e.type === 'keydown' && (e.ctrlKey || e.metaKey) && !e.altKey && e.code === 'KeyC' && (term.hasSelection() || e.shiftKey)) {
           e.preventDefault(); e.stopPropagation();
           if (term.hasSelection()) call('clipboard.write', term.getSelection()).catch(error => toast(error.message, true));

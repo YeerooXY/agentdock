@@ -262,7 +262,7 @@ function receive(next, knownSlices) {
       closeConsoleSnapshot($(`.session-grid [data-console-id="${previous.id}"]`));
     }
   }
-  grid.noteOpenings(state, next);
+  grid.noteOpenings(state, next); accounts.receive(state, next);
   // A console with the local model opens before the model is ready, and a message can start it as well. Its settings say it themselves.
   if (state && view.page !== 'api-settings') {
     const { starts: before, problem: known } = state.localModel || {}, { starts, problem } = next.localModel || {};
@@ -496,8 +496,11 @@ const actions = {
   'paste-screenshot': () => terminals.pasteScreenshot(view.selectedId),
   async 'retry-session'(button) {
     setBusy(button);
-    try { const restored = await call('session.retry', button.dataset.id); if (view.expandedId === button.dataset.id) { view.expandedId = restored.id; view.selectedId = restored.id; } renderPage(); }
-    finally { setBusy(button, false); }
+    try {
+      const restored = await call('session.retry', button.dataset.id); view.selectedId = restored.id;
+      if (view.expandedId === button.dataset.id) view.expandedId = restored.id;
+      renderPage(); await focusTerminal(restored.id);
+    } finally { setBusy(button, false); }
   }
 };
 ignoreBusyPresses();

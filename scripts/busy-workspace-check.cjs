@@ -32,6 +32,7 @@ const settings = page => [['.sidebar-bottom [data-page="settings"]'], [`.setting
 const SCREENS = {
   consoles: [],
   'account-switching': [],
+  stopped: [],
   'chat-previews': [],
   'chat-preview': [['[data-preview-open="preview-start"]']],
   'chat-preview-ideas': [['[data-preview-open="preview-icons"]'], ['[data-preview="earlier"]']],
@@ -116,6 +117,11 @@ const CHANGES = {
     Object.assign(state.settings, { setupComplete: false, consoleDefaults: { ...state.settings.consoleDefaults, cwd: 'C:\\Users\\Alex', provider: 'shell' } });
   },
   'projects-empty': state => { Object.assign(state, { projects: [], sessions: [] }); },
+  // One agent could not start, a server is out of reach and a saved chat has no folder any more.
+  stopped: state => {
+    const reasons = ['Claude Code stopped with error code 1.', 'SSH disconnected. The remote session may still be running.', 'The folder seasonal-bakery-website-with-a-long-name was not found.'];
+    for (const [index, session] of state.sessions.slice(0, 3).entries()) Object.assign(session, { alive: false, state: 'error', restoreError: reasons[index], ...(index === 1 ? { remote: { hostId: 'server' } } : {}) });
+  },
   'account-switching': state => {
     for (const [index, session] of state.sessions.slice(0, 2).entries()) Object.assign(session, { switching: true, switchTitle: index ? 'Changing the model settings' : 'Switching to Work', switchStep: index ? 'Reading the model list' : 'Opening the conversation' });
   },

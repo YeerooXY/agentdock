@@ -136,11 +136,20 @@ export function accountSettings({ getState, call, toast, providerName, getPage, 
     },
     'cancel-account-rename'() { $('#account-rename-dialog').close(); }
   };
+  /** Says that a sign-in worked. It happens in the browser, so the message waits until the person is back. */
+  function receive(before, next) {
+    for (const account of next.accounts || []) {
+      const known = before?.accounts?.find(item => item.id === account.id);
+      if (!known || !account.loginCompletedAt || account.loginCompletedAt === known.loginCompletedAt) continue;
+      const show = () => toast(`${account.label} is signed in.`);
+      if (document.hasFocus()) show(); else addEventListener('focus', show, { once: true });
+    }
+  }
   // Opens the add-account form for a provider, from Usage.
   function openNewAccount(provider) {
     draft.provider = provider; navigate('account-settings');
     const select = $('#account-profile-form [name=provider]'); if (select && !select.disabled) select.value = provider;
     const form = $('#account-profile-form'); form?.scrollIntoView({ block: 'center', behavior: reducedMotion.matches ? 'auto' : 'smooth' }); form?.elements.label.focus({ preventScroll: true });
   }
-  return { render: accountsPage, submits, actions, openNewAccount, setHidden };
+  return { render: accountsPage, submits, actions, openNewAccount, setHidden, receive };
 }

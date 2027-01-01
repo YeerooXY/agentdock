@@ -12,8 +12,10 @@ fs.mkdirSync(out, { recursive: true });
 const { profile, repo, remove } = testProfile('accounts', { consoleDefaults: { provider: 'claude' } });
 // The own account of Claude Code is an empty folder here, so the check never touches a real one.
 const bin = path.join(profile, 'bin'), ownHome = path.join(profile, 'claude-own'), own = path.join(ownHome, 'projects');
-// Stands in for a program that signs in. It opens no browser.
-fs.mkdirSync(bin); fs.writeFileSync(path.join(bin, process.platform === 'win32' ? 'grok.cmd' : 'grok'), process.platform === 'win32' ? '@echo Open the sign-in page\r\n@pause >nul\r\n' : '#!/bin/sh\necho Open the sign-in page\nread -r line\n', { mode: 0o755 });
+// Stands in for a program that signs in. It opens no browser. With n the sign-in fails, with y it works.
+fs.mkdirSync(bin); fs.writeFileSync(path.join(bin, process.platform === 'win32' ? 'grok.cmd' : 'grok'), process.platform === 'win32'
+  ? '@echo off\r\necho Open the sign-in page\r\nchoice /c yn /n >nul\r\nif errorlevel 2 (echo The page was closed& exit /b 1)\r\necho {"me":{"key":"not-a-real-key"}}> "%GROK_HOME%\\auth.json"\r\n'
+  : '#!/bin/sh\necho Open the sign-in page\nread -r line\n[ "$line" = n ] && echo The page was closed && exit 1\necho \'{"me":{"key":"not-a-real-key"}}\' > "$GROK_HOME/auth.json"\n', { mode: 0o755 });
 
 const started = Date.now(), pass = text => console.log(`${((Date.now() - started) / 1000).toFixed(0).padStart(4)} s  PASS ${text}`);
 let app, server;
@@ -60,10 +62,23 @@ let app, server;
   pass('Remove account ends the console, keeps the chat and deletes the rest');
 
   await page.locator('#account-profile-form [name=provider]').selectOption('grok'); await page.locator('#account-profile-form [name=label]').fill('Spare'); await page.keyboard.press('Enter');
-  const signIn = await until(async () => (await call('state')).sessions.find(item => item.purpose === 'login'), 'the sign-in console');
-  await until(() => page.evaluate(id => document.activeElement.closest('.session-card')?.dataset.consoleId === id, signIn.id), 'the focus in the sign-in console'); await wait(900); await picture('4-sign-in');
+  const signingIn = () => until(async () => (await call('state')).sessions.find(item => item.purpose === 'login' && item.alive), 'the sign-in console');
+  const focusIn = id => until(() => page.evaluate(id => document.activeElement.closest('.session-card')?.dataset.consoleId === id && document.activeElement.matches('textarea'), id), 'the focus in the sign-in console');
+  const signIn = await signingIn(); await focusIn(signIn.id); await wait(900); await picture('4-sign-in');
   assert.equal(await page.locator('#project-suggestion').isVisible(), false, 'a sign-in belongs to no project');
   pass('a new account opens its sign-in console, ready to type');
+
+  const bar = page.locator('.stopped-bar'); await page.keyboard.type('n'); await page.keyboard.press('Enter'); await bar.waitFor(); await wait(400); await picture('5-failed');
+  assert.match(await bar.innerText(), /The sign-in was not completed\./); assert.match(await page.locator(`[data-console-id="${signIn.id}"] .xterm-rows`).innerText(), /The page was closed/, 'its last words stay');
+  await page.keyboard.press('Tab'); assert.match(await focused(), /^Try again, console \d+$/); await page.keyboard.press('Enter');
+  const second = await signingIn(); assert.notEqual(second.id, signIn.id); await focusIn(second.id); await until(async () => !await bar.count(), 'the line goes away', 3); await wait(700);
+  pass('a sign-in that fails keeps its last words, and Tab and Enter start it again');
+
+  await page.keyboard.type('y'); await page.keyboard.press('Enter'); await until(async () => !(await call('state')).sessions.some(item => item.id === second.id && (item.alive || item.restoreError)), 'the end of the sign-in');
+  await page.evaluate(() => dispatchEvent(new Event('focus'))); await until(async () => /^Spare is signed in\.$/.test(await page.locator('#toast').innerText()), 'the message', 5); await picture('6-signed-in');
+  assert.match(await focused(), /^Open console \d+$/, 'the focus stays in its place');
+  await page.getByRole('button', { name: /^Settings/ }).click(); await page.getByRole('button', { name: 'Accounts', exact: true }).click(); assert.match(await row('Spare').innerText(), /Grok Build, signed in/);
+  pass('a sign-in that works says so, and the account is ready');
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
   await app?.close().catch(() => {}); server?.close(); await wait(1000);
   remove();

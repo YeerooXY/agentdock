@@ -96,7 +96,7 @@ class Sessions extends EventEmitter {
       root: this.root, agentHome: this.agentHome, get items() { return facade.items; }, pendingStages: this.pendingStages, loginAccounts: this.loginAccounts,
       setupAccounts: this.setupAccounts, contexts: this.contexts, eventTimes: this.eventTimes, codexIdentities: this.codexIdentities,
       getHub: () => this.hub, getDraftBridge: () => this.draftBridge, getAccounts: () => this.accounts,
-      getCredentialSwitch: () => this.credentialSwitch, emit: (...args) => this.emit(...args), listItem: id => this.list().find(item => item.id === id)
+      getCredentialSwitch: () => this.credentialSwitch, emit: (...args) => this.emit(...args), listItem: id => this.list().find(item => item.id === id), isStopping: () => !!this.stopping
     });
     this.launcher = new SessionLauncher({
       root: this.root, get items() { return facade.items; }, starting: this.starting, pendingStages: this.pendingStages, contexts: this.contexts,
@@ -223,7 +223,11 @@ class Sessions extends EventEmitter {
       return this.list().find(x => x.id === item.id);
     } catch (error) {
       const id = crypto.randomUUID();
-      const item = { ...entry, launchModel: entry.model || '', id, alive: false, state: 'error', restoreError: error.message, buffer: `Could not reopen this console.\r\n${error.message}\r\n`, sequence: 0, cols: 110, rows: 30, createdAt: Date.now(), updatedAt: Date.now(), terminal: null };
+      // A folder that was moved or renamed, or a drive that is not connected.
+      const gone = entry.cwd && !entry.remoteHostId && !fs.existsSync(entry.cwd);
+      const reason = gone ? `The folder ${path.basename(entry.cwd)} was not found.` : error.message;
+      const words = gone ? `${entry.cwd} was not found.\r\nPut the folder back and try again, or remove this console.` : error.message;
+      const item = { ...entry, launchModel: entry.model || '', id, alive: false, state: 'error', restoreError: reason, buffer: `Could not reopen this console.\r\n${words}\r\n`, sequence: 0, cols: 110, rows: 30, createdAt: Date.now(), updatedAt: Date.now(), terminal: null };
       if (pin) item.requestedSettings = pin;
       this.items.set(id, item); this.emit('changed');
       return this.list().find(x => x.id === id);
@@ -234,6 +238,8 @@ class Sessions extends EventEmitter {
     if (!item?.restoreError) throw new Error('This console does not need to be reopened.');
     const entry = this.savedConsoles().find(x => x.slot === item.slot);
     this.items.delete(id);
+    // A sign-in starts over. It keeps its console when that fails.
+    if (item.purpose === 'login') return this.createLoginConsole(item.accountId, item.cwd).catch(error => { this.items.set(id, item); throw error; });
     return this.restore(entry);
   }
   async create(raw, options) {

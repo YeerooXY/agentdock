@@ -6,6 +6,7 @@ const { sessionPolicy } = require('./providers/index.cjs');
 const { settingsAdapter } = require('./provider-settings.cjs');
 const { screenText, menuOpen, keepOutput } = require('./terminal-screen.cjs');
 const { BackgroundWork } = require('./background-work.cjs');
+const { byId: agents } = require('./cli-catalog.cjs');
 
 // Arrow keys, focus reports and the terminal's own replies. Every other key can answer an open question.
 const NO_ANSWER = /^(?:\x1b\[[A-DIO]|\x1bO[A-D]|\x1b\[[?>\d;]*[cRn]|\x1b[\]P][^\x07\x1b]*(?:\x07|\x1b\\))+$/;
@@ -18,6 +19,14 @@ const ASK_MS = 8000;
 
 /** Tells one version of a file from the next. On Windows two files in a row can have the same time. */
 const stampOf = ({ mtimeMs, size, ino }) => `${mtimeMs} ${size} ${ino}`;
+
+/** Why a program is gone that nobody quit. A normal quit follows a key and ends with 0. Its console stays open with its last words. */
+function stoppedAlone(item, exitCode, { resumed = false } = {}) {
+  const agent = agents.get(item.provider);
+  if (!agent || item.dismissed || item.taskId || ['login', 'setup', 'review'].includes(item.purpose) || !exitCode && item.lastInputAt) return '';
+  if (resumed && !item.lastInputAt) return 'The saved chat could not be reopened. The console shows why.';
+  return exitCode ? `${agent.name} stopped with error code ${exitCode}.` : `${agent.name} stopped by itself.`;
+}
 
 /** Whether a used-up limit ended the last turn, and the console still has a model that counts against it. */
 const limitReached = item => !!item.stoppedBy && !(item.stoppedBy.resetsAt <= Date.now()) && item.stoppedBy.group === settingsAdapter(item.provider).limitGroup(item);
@@ -45,9 +54,8 @@ class SessionEventRuntime {
       if (session.purpose === 'setup' && h.setupAccounts.get(session.accountId) === session) h.setupAccounts.delete(session.accountId);
       if (h.items.get(id) !== session) { session.state = 'ended'; session.exitResolve?.(); h.emit('changed'); return; }
       h.contexts.delete(id); session.state = 'ended';
-      if (resumeId && exitCode !== 0 && !session.dismissed) {
-        session.state = 'error'; session.restoreError = 'The saved conversation could not be reopened. Check the console output, then try again.';
-      }
+      const reason = !h.isStopping?.() && stoppedAlone(session, exitCode, { resumed: !!resumeId });
+      if (reason) Object.assign(session, { state: 'error', restoreError: reason });
       if (session.purpose === 'login' && h.getAccounts()) h.getAccounts().markLoginCompleted(session.accountId, exitCode === 0);
       void h.getCredentialSwitch()?.release(session.provider);
       h.emit('changed');
@@ -57,20 +65,23 @@ class SessionEventRuntime {
   bindLogin(session, { switched = false } = {}) {
     const h = this.host, { id, launchId, accountId, terminal } = session;
     terminal.onData(data => { session.buffer = keepOutput(session.buffer, data); session.lastOutputAt = Date.now(); h.emit('output', { id, launchId, data, sequence: ++session.sequence }); });
+    // Its last words say why it failed, so the console stays open then.
+    const failed = reason => { if (!session.dismissed && !h.isStopping?.()) Object.assign(session, { state: 'error', restoreError: reason }); };
+    const unconfirmed = 'The sign-in was not completed.';
     terminal.onExit(({ exitCode }) => {
       session.alive = false; session.state = 'ended'; session.exitCode = exitCode; session.updatedAt = Date.now();
       if (h.loginAccounts.get(accountId) === session) h.loginAccounts.delete(accountId);
       if (switched) {
         void h.getCredentialSwitch().completeLogin(session.provider, accountId).then(result => {
           h.getAccounts().markLoginCompleted(accountId, result.completed);
-          if (!result.completed) session.loginError = result.duplicate ? 'This Google account is already added in Paddock. Sign in with a different account.' : 'Sign-in was not confirmed. Reopen this account and complete the provider sign-in.';
-        }, () => { session.loginError = 'Paddock could not save this sign-in. Try again.'; })
+          if (!result.completed) failed(result.duplicate ? 'This Google account is already in Paddock. Sign in with a different one.' : unconfirmed);
+        }, () => failed('Paddock could not save this sign-in.'))
           .finally(() => { void h.getCredentialSwitch().release(session.provider); h.emit('changed'); });
       } else if (exitCode === 0 && !session.dismissed) {
         const completed = h.getAccounts().hasCredentials(accountId, session.provider) !== false;
         h.getAccounts().markLoginCompleted(accountId, completed);
-        if (!completed) session.loginError = 'Sign-in was not confirmed. Reopen this account and complete the provider sign-in.';
-      }
+        if (!completed) failed(unconfirmed);
+      } else failed(unconfirmed);
       h.emit('changed');
     });
   }
@@ -80,7 +91,7 @@ class SessionEventRuntime {
     terminal.onData(data => { session.buffer = keepOutput(session.buffer, data); h.emit('output', { id, data, sequence: ++session.sequence }); });
     terminal.onExit(({ exitCode }) => {
       session.alive = false; session.state = 'ended'; session.exitCode = exitCode;
-      if (!session.dismissed) { session.state = 'error'; session.restoreError = 'SSH disconnected. Reconnect to reattach the remote session.'; }
+      if (!session.dismissed) { session.state = 'error'; session.restoreError = 'SSH disconnected. The remote session may still be running.'; }
       session.updatedAt = Date.now(); h.emit('changed');
     });
   }

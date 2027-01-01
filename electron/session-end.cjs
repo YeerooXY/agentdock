@@ -11,8 +11,9 @@ async function endSession(id, { sessions, getSettings, persistSettings, dialog, 
 
   const current = getSettings();
   let removeWorktree = false;
-  if (!confirmed && !testMode && (forceConfirmation || current.confirmConsoleEnd !== false)) {
-    const savedOnly = !!target.restoreError && !target.alive;
+  // A sign-in that failed has nothing to lose.
+  const savedOnly = !!target.restoreError && !target.alive, empty = savedOnly && target.purpose === 'login';
+  if (!confirmed && !testMode && !empty && (forceConfirmation || current.confirmConsoleEnd !== false)) {
     // A worktree console can also remove its folder, but only when nothing is uncommitted.
     const tree = target.worktree && worktrees ? await worktrees.status(target.worktree).catch(() => null) : null;
     const removable = !!tree && !tree.dirty;

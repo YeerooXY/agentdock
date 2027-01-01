@@ -293,7 +293,7 @@ test('missing project folders stay in their panel for retry while other panels r
   fs.rmdirSync(project);
   const second = fixture(t, first.root); await second.workspace.restore();
   const failed = second.sessions.list().find(x => x.slot === 3);
-  assert.match(failed.restoreError, /existing project folder/);
+  assert.equal(failed.restoreError, 'The folder moved-project was not found.');
   assert.equal(second.sessions.list().find(x => x.slot === 7).alive, true);
   assert.equal(second.saved().length, 2);
   await assert.rejects(() => second.sessions.create({ slot: 3, provider: 'shell', cwd: first.root }), /already open/);

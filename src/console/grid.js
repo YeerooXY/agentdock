@@ -5,7 +5,7 @@ import { openConsoleEffect } from '../console-effects.js';
 import { mountSky, refreshSky } from '../console-sky.js';
 import { projectDot } from '../project-colors.js';
 import { icon } from '../ui/icons.js';
-import { stateMark, syncStateMark } from './state-mark.js';
+import { stateMark, syncStateMark, syncStopped } from './state-mark.js';
 import { launchHint, isOpenConsole, isAgentChat, isReady, gridSize, gridCapacity, allPanels, coveredSlots, openPanel, resizeHandles, newConsoleMark } from './panels.js';
 import { accountSwitchMenu, syncConsoleSwitchUi, syncSwitchCover } from './account-menu.js';
 import { moreTools } from './more-tools.js';
@@ -141,9 +141,7 @@ export function consoleGrid({ getState, view, clearExpanded, appearance, termina
       syncConsoleSwitchUi(panel, session, providerName, state);
       panel.querySelector('.console-ready-badge').hidden = !isReady(session);
       panel.querySelector('[data-console-drag]').setAttribute('aria-label', `Move console ${slot}${isReady(session) ? ', ready for you' : ''}`);
-      if (session.restoreError && !panel.querySelector('[data-action="retry-session"]')) {
-        panel.querySelector('.console-panel-header [data-action="toggle-console"]').insertAdjacentHTML('beforebegin', `<button class="icon-button" data-action="retry-session" data-id="${session.id}" aria-label="Retry console ${slot}" title="Try reopening">${icon('refresh')}</button>`);
-      }
+      syncStopped(panel, session);
       const expand = panel.querySelector('[data-action="toggle-console"]');
       const isExpandedNow = expanded?.id === session.id;
       expand.setAttribute('aria-label', `${isExpandedNow ? 'Restore console ' + slot + ' to the grid (Ctrl+Shift+Enter)' : 'Expand console ' + slot}`);

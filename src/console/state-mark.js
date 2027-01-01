@@ -1,5 +1,5 @@
 // The state of a console in its header. While something still runs after the reply, it opens a list of what that is.
-// Opening, placement and closing come from account-menu.js.
+// Opening, placement and closing come from account-menu.js. A console whose program is gone has a line below it.
 import { escapeHtml as escape } from '../html-escape.js';
 import { patchChildren } from '../core/dom.js';
 import { icon } from '../ui/icons.js';
@@ -30,4 +30,17 @@ export function syncStateMark(panel, session) {
   mark.innerHTML = content(session); mark.dataset.shown = shown;
   // The button is gone, so the person goes on in the terminal.
   if (focused) (mark.querySelector('button') || panel.querySelector('.xterm-helper-textarea'))?.focus({ preventScroll: true });
+}
+
+/** Why the program of a console is gone, and the way back. Its last words stay above. */
+export function syncStopped(panel, session) {
+  let bar = panel.querySelector('.stopped-bar');
+  if (!session.restoreError) { bar?.remove(); return; }
+  if (!bar) {
+    const label = session.remote ? 'Reconnect' : 'Try again';
+    bar = document.createElement('div'); bar.className = 'stopped-bar';
+    bar.innerHTML = `<p role="status"></p><button type="button" class="secondary" data-action="retry-session" data-id="${escape(session.id)}" aria-label="${label}, console ${session.slot}">${label}</button>`;
+    panel.querySelector('.console-panel-body').after(bar);
+  }
+  const reason = bar.querySelector('p'); if (reason.textContent !== session.restoreError) reason.textContent = session.restoreError;
 }
