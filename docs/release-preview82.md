@@ -2,6 +2,11 @@
 
 Install the new version on the PC and on the phone.
 
+## Consoles
+
+- **Fixed: a console on the PC could freeze.** After a change of the account or the model, its window kept the old picture and showed neither your typing nor the answers, until you opened Paddock again. The chat itself went on.
+- In a narrow console, the focus goes to **More tools** after a dialog, where its tools are.
+
 ## Notifications
 
 - **Each one opens its own chat.** On the phone, a tap used to open the chat that was open last. On the PC, a notification did nothing once its banner was gone.
@@ -35,6 +40,8 @@ Install the new version on the PC and on the phone.
 
 - A new installation starts with four large places instead of nine small ones. A full grid grows by itself.
 - Paddock asks about a project after the first message of a chat, and never for a sign-in.
+- **Settings → General → Help** has the user guide, a form to report a problem, and the logs.
+- The search at the top finds settings by everyday words, such as font, dark, login, pair or keyboard.
 
 ## App icon
 

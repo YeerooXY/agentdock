@@ -36,6 +36,12 @@ On Windows, `python scripts/hidden-desktop.py 110 "node scripts/agent-programs-c
 
 `node scripts/background-work-check.cjs <paths of claude and codex>` opens six chats that leave something running after their reply: a command, two commands, a watcher, another agent, a command of Codex and a chat with nothing. Each name must show in the header while it runs and disappear at its end. The check opens the list with the keyboard, looks at the focus and takes pictures into `artifacts/background-work`. It takes one minute. Claude Code and Codex tell what still runs in files of their own, so run it after one of them was updated.
 
+## A day in the real window
+
+`python scripts/hidden-desktop.py 290 "node scripts/everyday-check.cjs <paths of claude and codex>"` works with Paddock like a person, with the mouse and the keyboard, and looks at what the window draws after every step: a console with a chosen account, a message, another account, the same chat in Codex, a new session with a handoff, one console that fills the window, a restart of Paddock, and the end of a console. The installed Claude Code and Codex run with invented accounts, and a small server on this PC answers. It takes one minute, and its pictures are in `artifacts/everyday`. Run it before every release.
+
+`python scripts/hidden-desktop.py 290 "node scripts/unusual-folder-check.cjs <paths of claude and codex>"` copies the packed program from `release/win-unpacked` into the folder of a user whose name has an umlaut, an apostrophe and spaces, with an ampersand in the name of the project. A shell, both agents, the shared tools and an account switch with an unsent message must work there. It takes one minute.
+
 ## The commands behind the slash
 
 `node scripts/read-agent-commands.cjs <paths of claude and codex> antigravity` reads the `/` menu of Claude Code and Codex into `electron/agent-command-list.cjs`, which the phone shows. Antigravity's commands come from its [public reference](https://antigravity.google/docs/cli/reference), because the program does not start without its account. It takes about 15 seconds, needs no account and costs nothing. Run it before a release and commit the changed list.
