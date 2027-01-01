@@ -347,6 +347,8 @@ async function eventually(predicate, message) {
   await eventually(async () => !(await invoke('state')).sessions.find(x => x.id === customConsole.id).alive);
   checks.push('Holding plus opens a one-time chooser without launching; custom commands use the selected slot and folder, errors keep the draft, and defaults remain unchanged');
   const keyPlus = page.locator('.session-card.empty[data-slot="5"] [data-action=new]');
+  // The window reports a closed dialog with its next picture, and that report ends a press. A slow machine draws it late.
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
   await keyPlus.focus(); await page.keyboard.down('Space'); await chooser.waitFor({ state: 'visible' }); await page.keyboard.up('Space');
   await page.keyboard.press('Escape'); await chooser.waitFor({ state: 'hidden' });
   assert.equal((await invoke('state')).sessions.filter(x => x.alive).length, activeBeforeChooser);
