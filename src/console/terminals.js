@@ -192,23 +192,11 @@ export function consoleTerminals({ call, toast, getState, view, openFile, acknow
       }, { capture: true });
       record.ready = call('session.buffer', id).then(buffer => {
         if (terminals.get(id) !== record) return;
-        const expectedLaunchId = getState().sessions.find(item => item.id === id)?.launchId || null;
-        const queued = record.queued.filter(packet => (packet.launchId || null) === expectedLaunchId);
-        const resetIndex = queued.findLastIndex(packet => packet.reset);
-        let baseline = '', launchId, tail;
-        if (resetIndex >= 0) {
-          const resetPacket = queued[resetIndex]; launchId = resetPacket.launchId; baseline = resetPacket.data || '';
-          tail = queued.slice(resetIndex + 1).filter(packet => packet.launchId === launchId && packet.sequence > resetPacket.sequence);
-        } else {
-          launchId = expectedLaunchId;
-          baseline = (buffer.launchId || null) === expectedLaunchId ? buffer.data : '';
-          tail = queued.filter(packet => (!packet.launchId || packet.launchId === launchId) && packet.sequence > (buffer.sequence || 0));
-        }
+        const reset = record.queued[0]?.reset ? record.queued[0] : null, { launchId, sequence, data } = reset || buffer;
         record.launchId = launchId || null;
-        const text = baseline + tail.map(packet => packet.data).join('');
+        const text = (data || '') + record.queued.filter(packet => packet !== reset && (packet.launchId || null) === record.launchId && packet.sequence > (sequence || 0)).map(packet => packet.data).join('');
         record.queued = []; record.loading = false;
-        if (resetIndex >= 0) resetTerminal(record, { launchId, data: text });
-        else queueTerminalWrite(record, text);
+        queueTerminalWrite(record, text);
         return record.writeChain.then(() => { scheduleFits(); });
       }).catch(error => { record.loading = false; toast(error.message, true); });
     }
@@ -227,19 +215,13 @@ export function consoleTerminals({ call, toast, getState, view, openFile, acknow
     return record;
   }
 
+  // A program that starts again in its console sends its whole screen first. The state can name the new launch after that,
+  // so only the output says which launch the terminal shows.
   function receiveOutput(packet) {
     const state = getState();
     const record = terminals.get(packet.id); if (!record) return;
-    const expectedLaunchId = state?.sessions.find(session => session.id === packet.id)?.launchId || null;
-    if ((packet.launchId || null) !== expectedLaunchId) return;
-    if (packet.reset) {
-      if (record.loading) {
-        record.queued.push(packet);
-        record.queued = record.queued.filter((item, index, all) => item.reset ? index === all.findLastIndex(candidate => candidate.reset) : true);
-        record.launchId = packet.launchId || null;
-      } else resetTerminal(record, packet);
-      return;
-    }
+    if (packet.reset) { if (record.loading) record.queued = [packet]; else resetTerminal(record, packet); return; }
+    if (record.loading) { record.queued.push(packet); return; }
     if ((record.launchId || null) !== (packet.launchId || null)) return;
     const now = performance.now();
     if (state?.settings.launchEffect !== false && (record.lastOutputAt == null || now - record.lastOutputAt > 900) && (record.lastOutputFxAt == null || now - record.lastOutputFxAt > 1500)) {
@@ -248,7 +230,7 @@ export function consoleTerminals({ call, toast, getState, view, openFile, acknow
     }
     record.lastOutputAt = now;
     if (document.body.dataset.lighting === 'reactive' && Date.now() - (record.litAt || 0) > 700) { record.litAt = Date.now(); lightUp(record.node.closest('.session-card')); }
-    if (record.loading) record.queued.push(packet); else record.output.push(packet.data);
+    record.output.push(packet.data);
   }
 
   // Applies state that every open terminal follows, and disposes closed consoles.

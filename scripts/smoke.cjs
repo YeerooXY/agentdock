@@ -27,10 +27,10 @@ async function eventually(predicate, message) {
   throw new Error((typeof message === 'function' ? await message() : message) || 'Timed out waiting for application state');
 }
 (async () => {
-  const problems = [], checks = [];
+  const problems = [], checks = []; let asked = 'nothing';
   // Every passed step is printed at once, so a run that hangs shows where. The limit ends it.
   checks.push = text => { console.log(`PASS ${text}`); return Array.prototype.push.call(checks, text); };
-  setTimeout(() => { console.error(`FAIL: the test did not finish in 6 minutes. The last step was: ${checks.at(-1) || 'none'}`); process.exit(1); }, 360000).unref();
+  setTimeout(() => { console.error(`FAIL: the test did not finish in 6 minutes. The last step was: ${checks.at(-1) || 'none'}. The app was asked last for: ${asked}`); process.exit(1); }, 360000).unref();
   await checkHiddenStartup({ root });
   await checkUserData({ root });
   checks.push('Rename startup restores the existing profile, preserves an established Paddock profile and isolates explicit test data');
@@ -51,9 +51,9 @@ async function eventually(predicate, message) {
       ['#content', '#consoles-page', '#sidebar', '#console-chooser'].every(selector => document.querySelector(selector).getAnimations().every(animation => animation.playState === 'finished')));
     await page.screenshot(options);
   };
-  const invoke = (method, payload) => page.evaluate(async ([m, p]) => {
+  const invoke = (method, payload) => { if (method !== 'state') asked = method; return page.evaluate(async ([m, p]) => {
     const result = await window.dock.call(m, p); if (!result.ok) throw new Error(result.error); return result.value;
-  }, [method, payload]);
+  }, [method, payload]); };
   assert.deepEqual((await invoke('state')).limits, []);
   assert.match((await invoke('state')).storageError, /Cached usage limits were damaged/);
   const recoveredLimits = fs.readdirSync(dataDir).filter(name => name.startsWith('limits.json.') && name.endsWith('.corrupt'));
@@ -452,6 +452,10 @@ async function eventually(predicate, message) {
   checks.push('Dragging works in dashboard and fullscreen; close hides to tray and reopening preserves fullscreen and all running consoles');
   const tenth = await page.evaluate(cwd => window.dock.call('session.create', { provider: 'shell', cwd }), root);
   assert.equal(tenth.ok, true); assert.equal(tenth.value.slot, 10); assert.equal((await invoke('state')).grid.rows, 4);
+  // A switch of the account starts the program again. Its screen comes before the state that names the new launch.
+  await app.evaluate(({ BrowserWindow }, id) => { for (const packet of [{ sequence: 1, reset: true, data: 'NEW_SCREEN ' }, { sequence: 2, data: 'TYPED_LATER' }]) BrowserWindow.getAllWindows()[0].webContents.send('dock:output', { id, launchId: 'next-launch', ...packet }); }, tenth.value.id);
+  await eventually(async () => renderedText(await page.locator(`.session-card[data-console-id="${tenth.value.id}"] .xterm-rows`).innerText()).includes('NEW_SCREENTYPED_LATER'), 'A console shows what its program writes after a switch');
+  checks.push('A console whose program starts again shows the new screen and what follows');
   await invoke('session.end', tenth.value.id); await eventually(async () => !(await invoke('state')).sessions.find(x => x.id === tenth.value.id)?.alive); await invoke('grid.configure', { columns: 3, rows: 3 });
   const bridgeFile = path.join(dataDir, 'completion-fixture-bridge.json');
   await invoke('session.input', { id: session.id, data: shellCommand.saveBridge(bridgeFile) + '\r' });
