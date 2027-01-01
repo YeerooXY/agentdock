@@ -168,6 +168,30 @@ jobs:
           Start-Process "$folder\Uninstall Paddock.exe" -ArgumentList '/S' -Wait
           for ($i = 0; (Test-Path "$folder\Paddock.exe") -and $i -lt 60; $i++) { Start-Sleep 1 }
           if (Test-Path "$folder\Paddock.exe") { throw 'Paddock is still there after uninstalling.' }
+      # What everybody else does: the new setup file runs over the public version before, which has settings.
+      - name: Test an update
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $folder = "$env:LOCALAPPDATA\Programs\Paddock"; $settings = "$env:APPDATA\Paddock\settings.json"; $words = '{"setupComplete":true}'
+          $env:VERSION = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          function Get-InstalledVersion { node -p "JSON.parse(require('@electron/asar').extractFile(process.argv[1], 'package.json')).version" "$folder\resources\app.asar" }
+          $before = gh release list --limit 10 --json tagName,isDraft --jq '[.[] | select(.isDraft | not) | .tagName | select(. != "v" + env.VERSION)][0]'
+          gh release download $before --pattern '*-Setup-x64.exe' --dir before
+          Start-Process (Get-Item before/*-Setup-x64.exe).FullName -ArgumentList '/S' -Wait
+          if ("v$(Get-InstalledVersion)" -ne $before) { throw "Expected $before, found $(Get-InstalledVersion)" }
+          New-Item (Split-Path $settings) -ItemType Directory -Force | Out-Null; Set-Content $settings $words -NoNewline
+          Start-Process (Get-Item release/Paddock-*-Setup-x64.exe).FullName -ArgumentList '/S' -Wait
+          if ((Get-InstalledVersion) -ne $env:VERSION) { throw "The update left $(Get-InstalledVersion)" }
+          if ((Get-Content $settings -Raw) -ne $words) { throw 'The update changed the settings.' }
+          $entries = @(Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' | Get-ItemProperty | Where-Object DisplayName -eq 'Paddock')
+          if ($entries.Count -ne 1) { throw "Windows lists Paddock $($entries.Count) times." }
+          node scripts/packaged-smoke.cjs "--app=$folder\Paddock.exe" 2>&1 | Tee-Object -Append test.log
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "PASS: $before became $env:VERSION and kept its settings." | Tee-Object -Append test.log
       - name: Report failing tests
         if: failure()
         shell: bash
