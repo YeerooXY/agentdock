@@ -198,7 +198,11 @@ async function resize(id, edge, dx, dy, cancel = false, snapshot) {
   await page.reload(); await page.waitForSelector('.session-grid'); assert.equal(await page.locator('body').getAttribute('data-trim'), 'blue'); assert.equal(await page.locator('body').getAttribute('data-lighting'), 'wave');
   assert.deepEqual(errors, []);
   await call('mode', 'dashboard');
-  await app.evaluate(({ BrowserWindow }, bounds) => BrowserWindow.getAllWindows()[0].setBounds(bounds), restoredBounds);
+  // macOS ignores a new size until it has finished leaving fullscreen, which takes a busy machine longer than Paddock waits.
+  await until(() => app.evaluate(({ BrowserWindow }, bounds) => {
+    const window = BrowserWindow.getAllWindows()[0]; window.setBounds(bounds);
+    const now = window.getBounds(); return Object.keys(bounds).every(key => now[key] === bounds[key]);
+  }, restoredBounds));
   await call('mode', 'fullscreen'); await call('mode', 'dashboard');
   assert.deepEqual(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds()), restoredBounds, 'leaving fullscreen restores the previous window');
   // With five rows of consoles only one to three lines fit into each. The newest stay in view, and scrolling back reaches the first.
