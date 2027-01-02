@@ -16,7 +16,7 @@ export function shellPicker(select, account, { mark, choices, escape: e, more, n
   select.classList.add('shell-picker-value');
   select.tabIndex = -1;
   select.setAttribute('aria-hidden', 'true');
-  let rows = [];
+  let rows = [], shown = '';
   const key = row => `${row.provider}|${row.accountId || ''}`;
   const current = () => rows.find(row => row.provider === select.value && (row.accountId || '') === (account.value || ''))
     || rows.find(row => row.provider === select.value);
@@ -30,8 +30,9 @@ export function shellPicker(select, account, { mark, choices, escape: e, more, n
   }
   function sync() {
     const chosen = current(), detail = chosen?.now || chosen?.detail;
-    trigger.innerHTML = `${mark(chosen?.mark || select.value)}<span class="shell-picker-name">${e(chosen?.label || select.selectedOptions[0]?.text || 'Choose an agent')}${detail ? `<small class="shell-picker-detail">${e(detail)}</small>` : ''}</span><svg class="shell-picker-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg>`;
-    trigger.firstElementChild?.setAttribute('aria-hidden', 'true');
+    // Leaving a field redraws the form while the mouse is down on this button. The click counts only on the same elements.
+    const markup = `${mark(chosen?.mark || select.value)}<span class="shell-picker-name">${e(chosen?.label || select.selectedOptions[0]?.text || 'Choose an agent')}${detail ? `<small class="shell-picker-detail">${e(detail)}</small>` : ''}</span><svg class="shell-picker-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg>`;
+    if (markup !== shown) { trigger.innerHTML = shown = markup; trigger.firstElementChild?.setAttribute('aria-hidden', 'true'); }
     trigger.setAttribute('aria-label', `${name}: ` + (chosen?.label || select.selectedOptions[0]?.text || 'none'));
     trigger.disabled = select.disabled;
     for (const button of list.querySelectorAll('[data-choice]')) button.setAttribute('aria-pressed', String(rows[button.dataset.choice] === chosen));
@@ -48,7 +49,7 @@ export function shellPicker(select, account, { mark, choices, escape: e, more, n
     list.style.maxHeight = `${height}px`;
     list.style.top = down ? `${box.bottom + gap}px` : `${box.top - gap - Math.min(height, list.scrollHeight)}px`;
   }
-  list.addEventListener('beforetoggle', event => { if (event.newState === 'open') render(); });
+  list.addEventListener('beforetoggle', event => { if (event.newState !== 'open') return; trigger.focus({ preventScroll: true }); render(); });
   list.addEventListener('toggle', event => {
     const open = event.newState === 'open';
     trigger.setAttribute('aria-expanded', String(open));

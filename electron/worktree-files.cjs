@@ -43,13 +43,24 @@ async function listedFiles(repository) {
   return [...found];
 }
 
+/** Tells for a folder of the worktree whether a link leads there, such as the packages that tasks share. */
+function linkedFolders(worktree) {
+  const known = new Map();
+  return function linked(folder) {
+    if (folder === '.') return false;
+    if (!known.has(folder)) known.set(folder, linked(path.posix.dirname(folder)) || !!fs.lstatSync(path.join(worktree, folder), { throwIfNoEntry: false })?.isSymbolicLink());
+    return known.get(folder);
+  };
+}
+
 /** Copies the listed files into a new worktree. Returns what the person has to know about it, or nothing. */
 async function takeIgnoredFiles(repository, worktree, { maxFiles = MAX_FILES, maxMegabytes = MAX_MB } = {}) {
   if (!fs.statSync(path.join(repository, LIST), { throwIfNoEntry: false })?.isFile()) return '';
   let copied = 0, bytes = 0, over = 0;
   const failed = [];
   try {
-    const listed = await listedFiles(repository);
+    // What is behind a link is there already, and Git refuses to look at it on Linux and the Mac.
+    const linked = linkedFolders(worktree), listed = (await listedFiles(repository)).filter(name => !linked(path.posix.dirname(name)));
     // The worktree has to ignore them too. Otherwise they would stand there as changes, and an agent could commit what is in them.
     const ignored = !listed.length ? [] : await git(worktree, ['check-ignore', '-z', '--stdin'], listed.join('\0')).catch(error => { if (error.code === 1) return []; throw error; });
     for (const [at, name] of ignored.entries()) {

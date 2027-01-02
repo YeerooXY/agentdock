@@ -40,6 +40,8 @@ On Windows, `python scripts/hidden-desktop.py 110 "node scripts/agent-programs-c
 
 `python scripts/hidden-desktop.py 290 "node scripts/everyday-check.cjs <paths of claude and codex>"` works with Paddock like a person, with the mouse and the keyboard, and looks at what the window draws after every step: a console with a chosen account, a message, another account, the same chat in Codex, a new session with a handoff, one console that fills the window, a restart of Paddock, and the end of a console. The installed Claude Code and Codex run with invented accounts, and a small server on this PC answers. It takes one minute, and its pictures are in `artifacts/everyday`. Run it before every release.
 
+`python scripts/hidden-desktop.py 290 "node scripts/schedule-agent-check.cjs <paths of claude and codex>"` makes schedules in the real window and lets the clock start them: a run of Claude Code that first answers a question of the program, two runs of Codex in the same chat, and a chat that goes on by itself once its used up limit is back. It uses invented accounts and a server on this PC, and takes two minutes. Run it after a change to schedules or limits.
+
 `python scripts/hidden-desktop.py 290 "node scripts/unusual-folder-check.cjs <paths of claude and codex>"` copies the packed program from `release/win-unpacked` into the folder of a user whose name has an umlaut, an apostrophe and spaces, with an ampersand in the name of the project. A shell, both agents, the shared tools and an account switch with an unsent message must work there. It takes one minute.
 
 ## The setup file

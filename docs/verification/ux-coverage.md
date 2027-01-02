@@ -189,4 +189,5 @@ These older picture checks expect screens that changed before 0.6.0-preview.66 a
   - `limit-menu-check` has a used up chat that goes on by itself until the person stops that.
   - The phone page, its editor and the notices ran as widget tests in both themes, with large text and on a phone on its side.
   - The windows for a schedule, the first setup and **Continue in another agent** load when they open. The focus goes to the same place as before.
-  - Not seen: a run with a real agent, a real used up limit, a real sign-in to Windows, a real phone, a real Mac, a screen reader.
+  - `schedule-agent-check` is new: the installed Claude Code and Codex run schedules in the real window, and a chat goes on after its limit. It found that the first click on the agent got lost after typing, in **New schedule** and in **New console**. Both windows keep the button now, and `schedule-window-check` clicks this way.
+  - Not seen: a limit that a provider really used up, a real sign-in to Windows, a real phone, a real Mac, a screen reader.
