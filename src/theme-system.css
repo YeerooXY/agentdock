@@ -258,7 +258,7 @@ body:not([data-lighting=static]) .console-skin::after { inset:calc(var(--trim-wi
 [data-frame=gamer] { --theme-texture:url('./textures/gamer.webp') }
 [data-frame=normal] { --theme-texture:url('./textures/normal.webp') }
 body[data-background=theme] .console-skin::after,
-body[data-background=theme] #content:is([data-view=projects],[data-view=usage])>.page-background-layer>.page-backdrop {
+body[data-background=theme] #content:is([data-view=projects],[data-view=schedules],[data-view=usage])>.page-background-layer>.page-backdrop {
   background:linear-gradient(color-mix(in srgb,var(--theme-surface) var(--texture-veil,52%),transparent),color-mix(in srgb,var(--theme-surface) var(--texture-veil,52%),transparent)),var(--theme-texture,none) var(--texture-place,center) / cover no-repeat,var(--theme-surface);
 }
 body:not([data-background=none]) .theme-chip { background:linear-gradient(color-mix(in srgb,var(--theme-surface) 25%,transparent),color-mix(in srgb,var(--theme-surface) 25%,transparent)),var(--theme-texture,none) center / cover no-repeat,var(--theme-surface) }

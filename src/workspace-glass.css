@@ -1,8 +1,8 @@
 /* Selected direction: luminous blue/violet glass, compact cards, readable content. */
-.workspace:has(#content:is([data-view=projects],[data-view=tasks],[data-view=results],[data-view=usage]):not([hidden])) { background:radial-gradient(ellipse at 8% 16%,color-mix(in srgb,var(--accent-blue) 18%,transparent),transparent 42%),radial-gradient(ellipse at 85% 80%,color-mix(in srgb,var(--accent-pink) 14%,transparent),transparent 48%) }
-#content:is([data-view=projects],[data-view=tasks],[data-view=results],[data-view=usage]) { color:#f1f4ff }
-#content:is([data-view=projects],[data-view=tasks],[data-view=results],[data-view=usage]) .page-heading h1::after { display:none }
-.project-card, .task-list button, .task-detail { --glass-glow:var(--accent-pink); border:1px solid color-mix(in srgb,var(--accent-blue) 50%,#ffffff55)!important; background:radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--accent-blue) 25%,transparent),transparent 53%),radial-gradient(ellipse at 100% 100%,color-mix(in srgb,var(--glass-glow) 28%,transparent),transparent 70%),linear-gradient(145deg,color-mix(in srgb,var(--accent-blue) 25%,#12151e99),color-mix(in srgb,var(--accent-blue) 12%,#0b0e1699) 48%,color-mix(in srgb,var(--accent-pink) 20%,#12121d99))!important; box-shadow:inset 0 1px 1px #fff6,inset 1px 0 1px #d6e8ff2e,inset 0 -1px 0 #b0caff4d,0 7px 24px #03081766,0 0 22px color-mix(in srgb,var(--glass-glow) 18%,transparent)!important; backdrop-filter:blur(20px) saturate(155%); border-radius:14px!important }
+.workspace:has(#content:is([data-view=projects],[data-view=schedules],[data-view=tasks],[data-view=results],[data-view=usage]):not([hidden])) { background:radial-gradient(ellipse at 8% 16%,color-mix(in srgb,var(--accent-blue) 18%,transparent),transparent 42%),radial-gradient(ellipse at 85% 80%,color-mix(in srgb,var(--accent-pink) 14%,transparent),transparent 48%) }
+#content:is([data-view=projects],[data-view=schedules],[data-view=tasks],[data-view=results],[data-view=usage]) { color:#f1f4ff }
+#content:is([data-view=projects],[data-view=schedules],[data-view=tasks],[data-view=results],[data-view=usage]) .page-heading h1::after { display:none }
+.project-card, .schedule-card, .task-list button, .task-detail { --glass-glow:var(--accent-pink); border:1px solid color-mix(in srgb,var(--accent-blue) 50%,#ffffff55)!important; background:radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--accent-blue) 25%,transparent),transparent 53%),radial-gradient(ellipse at 100% 100%,color-mix(in srgb,var(--glass-glow) 28%,transparent),transparent 70%),linear-gradient(145deg,color-mix(in srgb,var(--accent-blue) 25%,#12151e99),color-mix(in srgb,var(--accent-blue) 12%,#0b0e1699) 48%,color-mix(in srgb,var(--accent-pink) 20%,#12121d99))!important; box-shadow:inset 0 1px 1px #fff6,inset 1px 0 1px #d6e8ff2e,inset 0 -1px 0 #b0caff4d,0 7px 24px #03081766,0 0 22px color-mix(in srgb,var(--glass-glow) 18%,transparent)!important; backdrop-filter:blur(20px) saturate(155%); border-radius:14px!important }
 .project-card:nth-child(3n + 2) { --glass-glow:var(--accent-blue) }
 .project-card:nth-child(3n) { --glass-glow:var(--accent-pink) }
 .project-card:hover { border-color:#d3e3ffbf!important; box-shadow:inset 0 1px 1px #fffb,0 8px 26px #03081766,0 0 26px color-mix(in srgb,var(--glass-glow) 28%,transparent)!important }
@@ -48,16 +48,16 @@
   .project-filters { grid-template-columns:repeat(2,minmax(0,1fr)) }.project-filters>label:first-child { grid-column:1/-1 }
   .project-card { padding:20px }.task-detail { padding:18px }
 }
-@media(prefers-reduced-transparency:reduce) { .project-card,.task-list button,.task-detail { background:color-mix(in srgb,var(--accent-blue) 15%,#151820)!important; backdrop-filter:none } }
+@media(prefers-reduced-transparency:reduce) { .project-card,.schedule-card,.task-list button,.task-detail { background:color-mix(in srgb,var(--accent-blue) 15%,#151820)!important; backdrop-filter:none } }
 #content[data-view=projects] .project-card-footer { border:0; padding:14px 0 0 }
 #content[data-view=projects] .project-card { display:flex; flex-direction:column }
 #content[data-view=projects] .project-card-footer .project-actions>button { width:100% }
 #content[data-view=projects] .project-more { min-width:0 }
 .task-list .task-status { justify-self:start; align-self:center; width:auto }
-#content:is([data-view=projects],[data-view=tasks],[data-view=results],[data-view=usage])>.page-background-layer::after { background:radial-gradient(ellipse at 12% 30%,color-mix(in srgb,var(--accent-blue) 23%,transparent),transparent 50%),radial-gradient(ellipse at 95% 80%,color-mix(in srgb,var(--accent-pink) 25%,transparent),transparent 55%),color-mix(in srgb,var(--accent-blue) 5%,#080a10d9) }
+#content:is([data-view=projects],[data-view=schedules],[data-view=tasks],[data-view=results],[data-view=usage])>.page-background-layer::after { background:radial-gradient(ellipse at 12% 30%,color-mix(in srgb,var(--accent-blue) 23%,transparent),transparent 50%),radial-gradient(ellipse at 95% 80%,color-mix(in srgb,var(--accent-pink) 25%,transparent),transparent 55%),color-mix(in srgb,var(--accent-blue) 5%,#080a10d9) }
 #content[data-view=projects] #project-cards .project-more[open] { grid-column:1/-1 }
 .page-back { margin-bottom:6px }.page-back .subtle { margin-left:-9px }
-/* Projects and Usage share the terminal sky without the page-wide veil. */
-#content:is([data-view=projects],[data-view=usage])>.page-background-layer::after { display:none }
-body[data-stars=on] #content:is([data-view=projects],[data-view=usage])>.page-background-layer>.panel-sky { opacity:.75 }
-body[data-background=none] #content:is([data-view=projects],[data-view=usage])>.page-background-layer>.page-backdrop { background:var(--theme-pattern),var(--theme-surface) }
+/* Projects, Schedules and Usage share the terminal sky without the page-wide veil. */
+#content:is([data-view=projects],[data-view=schedules],[data-view=usage])>.page-background-layer::after { display:none }
+body[data-stars=on] #content:is([data-view=projects],[data-view=schedules],[data-view=usage])>.page-background-layer>.panel-sky { opacity:.75 }
+body[data-background=none] #content:is([data-view=projects],[data-view=schedules],[data-view=usage])>.page-background-layer>.page-backdrop { background:var(--theme-pattern),var(--theme-surface) }

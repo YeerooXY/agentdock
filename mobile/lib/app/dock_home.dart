@@ -32,6 +32,7 @@ import '../features/goals/goal_panel.dart';
 import '../features/previews/chat_preview.dart';
 import '../features/previews/chat_preview_card.dart';
 import '../features/previews/chat_preview_page.dart';
+import '../features/schedules/schedule.dart' show scheduleCounts;
 import '../pair_page.dart';
 import '../projects_page.dart';
 import '../settings_page.dart';
@@ -280,6 +281,9 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
     ),
   );
 
+  void waitForLimit(LaunchTarget target, String method) =>
+      unawaited(run(() => c.request(method, target.identity)));
+
   void consoleAction(String action, Map<String, dynamic> session) {
     switch (action) {
       case 'copy':
@@ -439,6 +443,7 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
                   onSetup: (id) => unawaited(run(() => c.select(id))),
                 ),
                 onContinue: continueElsewhere,
+                onWait: waitForLimit,
                 onApp: () => showAppOptions(context, c, run),
                 onView: viewOptions,
                 onConsoleAction: consoleAction,
@@ -489,6 +494,7 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
               : HomeNavigationBar(
                   page: page,
                   projectAccess: canReadProjects(c),
+                  waiting: scheduleCounts(c).attention,
                   onPage: selectPage,
                 ),
         ),
@@ -643,6 +649,7 @@ class _DockHomeState extends State<DockHome> with WidgetsBindingObserver {
                       onSetup: (id) => unawaited(run(() => c.select(id))),
                     ),
                     onContinue: continueElsewhere,
+                    onWait: waitForLimit,
                   ),
               ],
               if (terminalKeyboard)

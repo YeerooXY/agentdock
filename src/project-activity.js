@@ -24,6 +24,12 @@ export function taskCounts(state) {
   return { running: tasks.filter(item => runningStates.has(item.state)).length, attention: tasks.filter(item => needsAttention(item, newest.get(owner(item)))).length };
 }
 
+/** Runs of schedules that are at work, and the questions and suggestions that wait for the person. */
+export function scheduleCounts(state) {
+  const all = state.workbench?.schedules || [], among = states => all.filter(item => states.includes(item.runs[0]?.state)).length;
+  return { running: among(['starting', 'working']), attention: among(['asking']) + all.filter(item => item.proposed).length };
+}
+
 // Folder matching uses the most specific registered project; explicit bindings win.
 export function projectActivity(state) {
   const projects = state.projects || [];

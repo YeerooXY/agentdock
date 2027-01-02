@@ -1,4 +1,5 @@
-#console-chooser {
+/* The dialog that opens a console, and the one for a schedule in the same look (schedule-editor.css has what is its own). */
+:is(#console-chooser, #schedule-editor) {
   --chooser-field: color-mix(in oklab, var(--theme-surface) 94%, var(--frame-a));
   --chooser-line: color-mix(in oklab, var(--theme-text) 14%, transparent);
   --chooser-muted: color-mix(in oklab, var(--theme-text) 72%, var(--theme-surface));
@@ -18,7 +19,7 @@
   backdrop-filter: blur(22px) saturate(140%);
   box-shadow: 0 40px 90px -24px #000d, inset 0 0 0 1px var(--chooser-line);
 }
-#console-chooser::before {
+:is(#console-chooser, #schedule-editor)::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -30,31 +31,31 @@
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
 }
-#console-chooser::backdrop {
+:is(#console-chooser, #schedule-editor)::backdrop {
   background:
     radial-gradient(ellipse 430px 330px at calc(50% - 230px) calc(50% - 200px), color-mix(in oklab, var(--frame-a) 48%, transparent), transparent),
     radial-gradient(ellipse 390px 320px at calc(50% + 245px) calc(50% + 220px), color-mix(in oklab, var(--frame-b) 50%, transparent), transparent),
     color-mix(in oklab, var(--theme-surface) 78%, transparent);
   backdrop-filter: blur(7px);
 }
-#console-chooser[open] { animation: chooser-open 290ms var(--chooser-spring) both }
-#console-chooser[open] .chooser-section { animation: chooser-rise 230ms var(--chooser-spring) both }
-#console-chooser[open] .chooser-section:nth-of-type(2) { animation-delay: 35ms }
-#console-chooser[open] .chooser-section:nth-of-type(3) { animation-delay: 70ms }
+:is(#console-chooser, #schedule-editor)[open] { animation: chooser-open 290ms var(--chooser-spring) both }
+:is(#console-chooser, #schedule-editor)[open] .chooser-section { animation: chooser-rise 230ms var(--chooser-spring) both }
+:is(#console-chooser, #schedule-editor)[open] .chooser-section:nth-of-type(2) { animation-delay: 35ms }
+:is(#console-chooser, #schedule-editor)[open] .chooser-section:nth-of-type(3) { animation-delay: 70ms }
 @keyframes chooser-open { from { opacity: 0; transform: translateY(14px) scale(.94) } }
 @keyframes chooser-rise { from { opacity: 0; transform: translateY(8px) } }
 
 /* In a low window only the choices scroll: the heading and the buttons stay in view. */
-#one-off-console-form { display: flex; flex-direction: column; max-height: calc(100dvh - 28px - 2 * var(--chooser-pad)) }
-#console-chooser .chooser-choices {
+:is(#one-off-console-form, #schedule-form) { display: flex; flex-direction: column; max-height: calc(100dvh - 28px - 2 * var(--chooser-pad)) }
+:is(#console-chooser, #schedule-editor) .chooser-choices {
   min-height: 0;
   overflow-y: auto;
   margin-inline: calc(-1 * var(--chooser-pad));
   padding-inline: var(--chooser-pad);
 }
-#console-chooser .chooser-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 18px }
-#console-chooser h2 { flex: 1; margin: 0; font-size: 21px; line-height: 1.2; letter-spacing: -.02em }
-#console-chooser :is(.chooser-badge, .chooser-heading button) {
+:is(#console-chooser, #schedule-editor) .chooser-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 18px }
+:is(#console-chooser, #schedule-editor) h2 { flex: 1; margin: 0; font-size: 21px; line-height: 1.2; letter-spacing: -.02em }
+:is(#console-chooser, #schedule-editor) :is(.chooser-badge, .chooser-heading button) {
   display: grid;
   place-items: center;
   flex: none;
@@ -64,25 +65,25 @@
   margin: 0;
   border-radius: 12px;
 }
-#console-chooser .chooser-badge {
+:is(#console-chooser, #schedule-editor) .chooser-badge {
   color: #14101c;
   background: linear-gradient(140deg, var(--frame-a), color-mix(in oklab, var(--frame-b) 75%, white));
   box-shadow: 0 8px 20px -8px var(--frame-a);
 }
-#console-chooser .chooser-heading button {
+:is(#console-chooser, #schedule-editor) .chooser-heading button {
   color: var(--chooser-muted);
   background: color-mix(in oklab, var(--theme-text) 8%, transparent);
 }
-#console-chooser :is(.chooser-heading, .chooser-project, .folder-input) .icon { stroke: currentColor }
-#console-chooser .chooser-section {
+:is(#console-chooser, #schedule-editor) :is(.chooser-heading, .chooser-project, .folder-input) .icon { stroke: currentColor }
+:is(#console-chooser, #schedule-editor) .chooser-section {
   padding: 14px;
   margin-top: 12px;
   border: 1px solid var(--chooser-line);
   border-radius: 14px;
   background: color-mix(in oklab, var(--theme-text) 4%, transparent);
 }
-#console-chooser .chooser-section:first-child { margin-top: 0 }
-#console-chooser h3 {
+:is(#console-chooser, #schedule-editor) .chooser-section:first-child { margin-top: 0 }
+:is(#console-chooser, #schedule-editor) h3 {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -91,7 +92,7 @@
   font-size: 12px;
   font-weight: 700;
 }
-#console-chooser h3::before {
+:is(#console-chooser, #schedule-editor) h3::before {
   content: '';
   width: 7px;
   height: 7px;
@@ -99,17 +100,17 @@
   background: linear-gradient(140deg, var(--frame-a), var(--frame-b));
   box-shadow: 0 0 9px var(--frame-a);
 }
-#console-chooser .chooser-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
-#console-chooser .chooser-wide { grid-column: 1 / -1 }
-#console-chooser :is(.chooser-grid label, .chooser-field, .shell-field) {
+:is(#console-chooser, #schedule-editor) .chooser-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+:is(#console-chooser, #schedule-editor) .chooser-wide { grid-column: 1 / -1 }
+:is(#console-chooser, #schedule-editor) :is(.chooser-grid label, .chooser-field, .shell-field) {
   display: flex;
   flex-direction: column;
   gap: 5px;
   min-width: 0;
   margin: 0;
 }
-#console-chooser :is(label, legend, .shell-field > span) { color: var(--chooser-muted); font-size: 12px; font-weight: 600 }
-#console-chooser :is(input:not([type]), select, textarea, .shell-picker-trigger) {
+:is(#console-chooser, #schedule-editor) :is(label, legend, .shell-field > span) { color: var(--chooser-muted); font-size: 12px; font-weight: 600 }
+:is(#console-chooser, #schedule-editor) :is(input:not([type]), input[type=date], input[type=time], select, textarea, .shell-picker-trigger) {
   width: 100%;
   min-height: 44px;
   padding: 7px 10px;
@@ -121,14 +122,14 @@
   font-size: 13px;
   transition: box-shadow 180ms ease;
 }
-#console-chooser select { padding-right: 32px }
-#console-chooser .shell-picker { min-width: 0 }
-#console-chooser .shell-picker-trigger { min-height: 44px }
-#console-chooser .shell-picker-chevron { stroke: var(--chooser-muted) }
-#console-chooser .shell-picker-detail { color: var(--chooser-muted); font-size: 11px }
-#console-chooser .chooser-project { display: flex; gap: 6px }
-#console-chooser .chooser-project select { flex: 1; min-width: 0 }
-#console-chooser #chooser-new-project {
+:is(#console-chooser, #schedule-editor) select { padding-right: 32px }
+:is(#console-chooser, #schedule-editor) .shell-picker { min-width: 0 }
+:is(#console-chooser, #schedule-editor) .shell-picker-trigger { min-height: 44px }
+:is(#console-chooser, #schedule-editor) .shell-picker-chevron { stroke: var(--chooser-muted) }
+:is(#console-chooser, #schedule-editor) .shell-picker-detail { color: var(--chooser-muted); font-size: 11px }
+:is(#console-chooser, #schedule-editor) .chooser-project { display: flex; gap: 6px }
+:is(#console-chooser, #schedule-editor) .chooser-project select { flex: 1; min-width: 0 }
+:is(#console-chooser, #schedule-editor) #chooser-new-project {
   display: grid;
   place-items: center;
   flex: 0 0 44px;
@@ -136,15 +137,15 @@
   border-radius: 13px;
   color: var(--frame-a);
 }
-#console-chooser .folder-input input { padding-right: 44px; font-family: 'Cascadia Mono', Consolas, monospace }
-#console-chooser .folder-input button { inset: 1px 1px 1px auto; height: auto; color: var(--chooser-muted); border-radius: 12px }
-#console-chooser :is(.chooser-heading button, .folder-input button):hover { background: color-mix(in oklab, var(--theme-text) 14%, transparent) }
+:is(#console-chooser, #schedule-editor) .folder-input input { padding-right: 44px; font-family: 'Cascadia Mono', Consolas, monospace }
+:is(#console-chooser, #schedule-editor) .folder-input button { inset: 1px 1px 1px auto; height: auto; color: var(--chooser-muted); border-radius: 12px }
+:is(#console-chooser, #schedule-editor) :is(.chooser-heading button, .folder-input button):hover { background: color-mix(in oklab, var(--theme-text) 14%, transparent) }
 
-#one-off-permissions { min-width: 0; padding: 0; margin: 0; border: 0 }
-#one-off-permissions legend { padding: 0 0 5px }
+:is(#one-off-permissions, #schedule-editor fieldset) { min-width: 0; padding: 0; margin: 0; border: 0 }
+:is(#one-off-permissions, #schedule-editor fieldset) legend { padding: 0 0 5px }
 #one-off-permissions:disabled .chooser-segments { opacity: .55 }
 #one-off-permissions:disabled input { cursor: default }
-#console-chooser .chooser-segments {
+:is(#console-chooser, #schedule-editor) .chooser-segments {
   position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -154,7 +155,7 @@
   border-radius: 13px;
   background: var(--chooser-field);
 }
-#console-chooser .chooser-segments::before {
+:is(#console-chooser, #schedule-editor) .chooser-segments::before {
   content: '';
   position: absolute;
   inset: 3px auto 3px 3px;
@@ -164,21 +165,21 @@
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--frame-a) 65%, transparent), 0 4px 12px -5px var(--frame-a);
   transition: transform 260ms var(--chooser-spring);
 }
-#console-chooser .chooser-segments:has([value="default"]:checked)::before { transform: translateX(100%) }
-#console-chooser .chooser-segments label { display: grid; position: relative; margin: 0; text-align: center }
-#console-chooser .chooser-segments input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
-#console-chooser .chooser-segments span { display: grid; place-items: center; padding: 3px; border-radius: 10px }
-#console-chooser .chooser-segments input:checked + span { color: var(--theme-text) }
-#console-chooser .form-error:empty { display: none }
-#console-chooser .dialog-footer { justify-content: flex-end; gap: 10px; margin-top: 20px }
-#console-chooser .dialog-footer button { min-height: 44px; padding: 0 18px; border-radius: 13px; font-weight: 650 }
-#console-chooser .secondary {
+:is(#console-chooser, #schedule-editor) .chooser-segments:has(label:last-child > :checked)::before { transform: translateX(100%) }
+:is(#console-chooser, #schedule-editor) .chooser-segments label { display: grid; position: relative; margin: 0; text-align: center }
+:is(#console-chooser, #schedule-editor) .chooser-segments input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
+:is(#console-chooser, #schedule-editor) .chooser-segments span { display: grid; place-items: center; padding: 3px; border-radius: 10px }
+:is(#console-chooser, #schedule-editor) .chooser-segments input:checked + span { color: var(--theme-text) }
+:is(#console-chooser, #schedule-editor) .form-error:empty { display: none }
+:is(#console-chooser, #schedule-editor) .dialog-footer { justify-content: flex-end; gap: 10px; margin-top: 20px }
+:is(#console-chooser, #schedule-editor) .dialog-footer button { min-height: 44px; padding: 0 18px; border-radius: 13px; font-weight: 650 }
+:is(#console-chooser, #schedule-editor) .secondary {
   background: color-mix(in oklab, var(--theme-text) 8%, transparent);
   border: 1px solid var(--chooser-line);
   color: var(--theme-text);
 }
-#console-chooser .secondary:hover { background: color-mix(in oklab, var(--theme-text) 15%, transparent) }
-#console-chooser .primary {
+:is(#console-chooser, #schedule-editor) .secondary:hover { background: color-mix(in oklab, var(--theme-text) 15%, transparent) }
+:is(#console-chooser, #schedule-editor) .primary {
   position: relative;
   overflow: hidden;
   border: 1px solid color-mix(in oklab, var(--frame-a) 65%, transparent);
@@ -186,7 +187,7 @@
   color: #fff;
   box-shadow: 0 8px 22px -8px var(--frame-a);
 }
-#console-chooser .primary::after {
+:is(#console-chooser, #schedule-editor) .primary::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -194,33 +195,33 @@
   background: linear-gradient(110deg, transparent 30%, #fff4 50%, transparent 70%);
   transform: translateX(-120%);
 }
-#console-chooser .primary:is(:hover, :focus-visible)::after { animation: chooser-sweep 280ms ease-out }
+:is(#console-chooser, #schedule-editor) .primary:is(:hover, :focus-visible)::after { animation: chooser-sweep 280ms ease-out }
 @keyframes chooser-sweep { to { transform: translateX(120%) } }
 
 @media (max-width: 400px) {
-  #console-chooser .chooser-grid { grid-template-columns: minmax(0, 1fr) }
+  :is(#console-chooser, #schedule-editor) .chooser-grid { grid-template-columns: minmax(0, 1fr) }
 }
 @media (max-height: 640px) {
-  #console-chooser { --chooser-pad: 14px }
-  #console-chooser .chooser-heading { margin-bottom: 12px }
-  #console-chooser .chooser-section { padding: 10px; margin-top: 8px }
-  #console-chooser .dialog-footer { margin-top: 12px }
+  :is(#console-chooser, #schedule-editor) { --chooser-pad: 14px }
+  :is(#console-chooser, #schedule-editor) .chooser-heading { margin-bottom: 12px }
+  :is(#console-chooser, #schedule-editor) .chooser-section { padding: 10px; margin-top: 8px }
+  :is(#console-chooser, #schedule-editor) .dialog-footer { margin-top: 12px }
 }
 @media (prefers-reduced-motion: reduce) {
-  #console-chooser, #console-chooser *, #console-chooser *::before, #console-chooser *::after {
+  :is(#console-chooser, #schedule-editor), :is(#console-chooser, #schedule-editor) *, :is(#console-chooser, #schedule-editor) *::before, :is(#console-chooser, #schedule-editor) *::after {
     animation: none !important;
     transition: none !important;
   }
 }
 /* The project colour mark sits left of the selected project name. */
-#console-chooser select.project-color-select { padding-left: 28px }
+:is(#console-chooser, #schedule-editor) select.project-color-select { padding-left: 28px }
 /* The RAM of the local model: a slider with its amount, and below it what that means. In a new console the slider stands
    beside the agent, where other agents have their model. */
 .memory-choice .star-scale { display: grid; grid-template-columns: 1fr auto; gap: 0 12px }
 .memory-choice .star-scale input[type=range] { grid-column: 1 / -1; min-height: 44px !important; margin: 0 }
 .memory-words { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; margin: 0; color: var(--muted); font-size: 13px }
-#console-chooser :is(#one-off-memory, .memory-choice) { display: contents }
-#console-chooser .memory-choice .star-scale { display: grid; gap: 5px 12px }
-#console-chooser .memory-choice output { color: var(--theme-text) }
-#console-chooser .memory-choice input { --fill: var(--frame-a) }
-#console-chooser .memory-words { grid-column: 1 / -1; color: var(--chooser-muted) }
+:is(#console-chooser, #schedule-editor) :is(#one-off-memory, .memory-choice) { display: contents }
+:is(#console-chooser, #schedule-editor) .memory-choice .star-scale { display: grid; gap: 5px 12px }
+:is(#console-chooser, #schedule-editor) .memory-choice output { color: var(--theme-text) }
+:is(#console-chooser, #schedule-editor) .memory-choice input { --fill: var(--frame-a) }
+:is(#console-chooser, #schedule-editor) .memory-words { grid-column: 1 / -1; color: var(--chooser-muted) }

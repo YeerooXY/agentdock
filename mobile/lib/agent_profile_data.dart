@@ -79,91 +79,104 @@ const consoleFeaturesJson = r'''
     "modelChoices": true,
     "mobileModelChoices": true,
     "liveModelMenu": true,
-    "permissions": true
+    "permissions": true,
+    "reports": true
   },
   "claude": {
     "model": true,
     "modelChoices": true,
     "mobileModelChoices": true,
     "liveModelMenu": true,
-    "permissions": true
+    "permissions": true,
+    "reports": true
   },
   "antigravity": {
     "model": true,
     "modelChoices": true,
     "mobileModelChoices": true,
     "liveModelMenu": false,
-    "permissions": true
+    "permissions": true,
+    "reports": true
   },
   "copilot": {
     "model": true,
     "modelChoices": false,
     "mobileModelChoices": false,
     "liveModelMenu": false,
-    "permissions": true
+    "permissions": true,
+    "reports": false
   },
   "opencode": {
     "model": true,
     "modelChoices": true,
     "mobileModelChoices": false,
     "liveModelMenu": true,
-    "permissions": true
+    "permissions": true,
+    "reports": true
   },
   "cursor": {
     "model": true,
     "modelChoices": false,
     "mobileModelChoices": false,
     "liveModelMenu": false,
-    "permissions": true
+    "permissions": true,
+    "reports": false
   },
   "grok": {
     "model": true,
     "modelChoices": false,
     "mobileModelChoices": false,
     "liveModelMenu": false,
-    "permissions": true
+    "permissions": true,
+    "reports": false
   },
   "kiro": {
     "model": true,
     "modelChoices": false,
     "mobileModelChoices": false,
     "liveModelMenu": false,
-    "permissions": true
+    "permissions": true,
+    "reports": false
   },
   "qwen": {
     "model": true,
     "modelChoices": false,
     "mobileModelChoices": false,
     "liveModelMenu": false,
-    "permissions": true
+    "permissions": true,
+    "reports": false
   },
   "kimi": {
     "model": true,
     "modelChoices": false,
     "mobileModelChoices": false,
     "liveModelMenu": false,
-    "permissions": true
+    "permissions": true,
+    "reports": false
   },
   "cline": {
     "model": true,
     "modelChoices": false,
     "mobileModelChoices": false,
     "liveModelMenu": false,
-    "permissions": true
+    "permissions": true,
+    "reports": false
   },
   "droid": {
     "model": false,
     "modelChoices": false,
     "mobileModelChoices": false,
     "liveModelMenu": false,
-    "permissions": true
+    "permissions": true,
+    "reports": false
   },
   "pi": {
     "model": true,
     "modelChoices": false,
     "mobileModelChoices": false,
     "liveModelMenu": false,
-    "permissions": false
+    "permissions": false,
+    "reports": false
   }
 }
 ''';

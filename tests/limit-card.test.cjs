@@ -49,6 +49,23 @@ test('the menu offers the models that still have a limit left', async () => {
   } finally { modelLists.clear(); }
 });
 
+test('a chat whose limit is used up can go on by itself, and the menu says when', async () => {
+  const { accountSwitchMenu } = await import('../src/console/account-menu.js'), { nearTime } = await import('../src/ui/format.js');
+  const now = Date.now(), state = usedPercent => ({ limits: [], usageChecks: [{ accountId: 'work', status: 'current', lastReadings: [{ windows: [{ key: '5', label: '5-hour', minutes: 300, usedPercent, resetsAt: now + 2 * HOUR }] }] }] });
+  const session = { id: 's', launchId: 'one', provider: 'claude', accountId: 'work', accountLabel: 'Work', switchMethod: 'none', purpose: 'agent', alive: true, draftSupported: true, keepGoing: true, said: true };
+  const menu = (usedPercent, more) => accountSwitchMenu({ ...session, ...more }, 'panel', () => 'Claude Code', state(usedPercent)), row = html => /data-action="limit-wait"[^>]*data-method="(\w+)"><span>([^<]+)</.exec(html)?.slice(1);
+  const title = html => /aria-label="(Account: [^"]+)"/.exec(html)[1], signs = html => html.match(/console-account-left">(.*?)<\/span>/)[1].match(/<svg/g).length;
+  const plain = menu(100); assert.deepEqual(row(plain), ['start', 'Go on when it is back']); assert.match(words(plain), /5-hour limit used up Go on when it is back Continue in another agent Manage accounts$/); assert.equal(signs(plain), 1);
+  // Something is left, the agent does not report when it is done, or the chat is still empty.
+  for (const [used, more] of [[96], [100, { keepGoing: false }], [100, { said: false }]]) assert.equal(row(menu(used, more)), undefined);
+  const at = now + 2 * HOUR, says = `This chat goes on by itself ${nearTime(at)}.`, waits = menu(100, { goesOn: { at, reason: '' } });
+  assert.deepEqual(row(waits), ['stop', 'Stop waiting']); assert.match(waits, new RegExp(`account-menu-note">${says}<`)); assert.match(title(waits), new RegExp(`^Account: Work, Used up \\(5-hour\\), resets in .*, ${says}$`)); assert.equal(signs(waits), 2);
+  // The limit is back, and it waits for the person or begins right now.
+  const reason = 'Your unsent text stands in the chat.', back = menu(20, { goesOn: { at: null, reason } });
+  assert.deepEqual(row(back), ['stop', 'Stop waiting']); assert.equal(title(back), `Account: Work, 80% left (5-hour), resets in 2h 0m, ${reason}`.replace('2h 0m', title(back).match(/resets in ([^,]+)/)[1]));
+  assert.match(words(menu(20, { goesOn: { at: null, reason: '' } })), /This chat goes on now\. Stop waiting/); assert.equal(menu(20, {}), '');
+});
+
 test('the window asks for the models of a console and changes its model', async () => {
   const items = new Map([['s', { alive: true, launchId: 'one', provider: 'antigravity', accountId: 'agy' }]]), asked = [], changed = [];
   const { 'session.models': read, 'session.settings': change } = require('../electron/desktop-session-commands.cjs').desktopSessionCommands({ sessions: { items,

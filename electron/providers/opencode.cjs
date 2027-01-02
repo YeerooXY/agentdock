@@ -3,7 +3,7 @@ module.exports = {
   id: 'opencode',
   settings: { strategy: 'opencode', resumeFlag: '--session' },
   session: { persistConversation: true },
-  console: { modelChoices: true, liveModelMenu: true },
+  console: { modelChoices: true, liveModelMenu: true, reports: true },
   catalog: {
     name: 'OpenCode',
     command: 'opencode',

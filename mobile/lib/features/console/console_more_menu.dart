@@ -8,6 +8,7 @@ import '../previews/chat_preview.dart';
 import 'command_target.dart';
 import 'console_terminal_pane.dart';
 import 'continue_chat_sheet.dart';
+import 'limit_wait.dart';
 
 const _green = Color(0xff74c69a),
     _amber = Color(0xffefbc7a),
@@ -32,6 +33,7 @@ class ConsoleMoreMenu extends StatefulWidget {
     required this.onManage,
     required this.onSwitchAccount,
     required this.onContinue,
+    required this.onWait,
     required this.onApp,
     required this.onView,
     required this.onConsoleAction,
@@ -50,6 +52,7 @@ class ConsoleMoreMenu extends StatefulWidget {
   final void Function(String action, LaunchTarget target) onManage;
   final void Function(LaunchTarget target, String accountId) onSwitchAccount;
   final ValueChanged<LaunchTarget> onContinue;
+  final void Function(LaunchTarget target, String method) onWait;
   final VoidCallback onApp;
   final ValueChanged<Map<String, dynamic>> onView;
   final void Function(String action, Map<String, dynamic> session)
@@ -90,6 +93,14 @@ class _ConsoleMoreMenuState extends State<ConsoleMoreMenu> {
     if (action == 'continue') {
       if (target != null) {
         widget.onContinue(target);
+      } else {
+        _tell('This console changed. Open its menu again.');
+      }
+      return;
+    }
+    if (action.startsWith('waits.')) {
+      if (target != null) {
+        widget.onWait(target, action);
       } else {
         _tell('This console changed. Open its menu again.');
       }
@@ -155,6 +166,8 @@ class _ConsoleMoreMenuState extends State<ConsoleMoreMenu> {
     final usage = c.state['usage'], now = DateTime.now();
     Allowance allowance(Object? id) => accountAllowance(usage, id, now);
     final readyTargets = switchTargets(session, usage, now);
+    final own = consoleAllowance(session, usage, now);
+    final wait = limitWait(c, session, own), waits = goesOnText(session, now);
     final project = (c.state['projects'] as List? ?? const [])
         .whereType<Map>()
         .where((item) => item['id'] == session['projectId'])
@@ -171,7 +184,20 @@ class _ConsoleMoreMenuState extends State<ConsoleMoreMenu> {
           child: _account(
             mark,
             'Account, ${session['accountLabel']}',
-            consoleAllowance(session, usage, now),
+            own,
+          ),
+        ),
+      if (wait != null)
+        PopupMenuItem(
+          value: wait.method,
+          enabled: c.connected,
+          child: _line(
+            _icon(
+              waits.isEmpty ? Icons.play_arrow_rounded : Icons.stop_rounded,
+              _amber,
+            ),
+            wait.label,
+            more: waits.isEmpty ? null : waits,
           ),
         ),
       for (final target in readyTargets)

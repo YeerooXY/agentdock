@@ -1,10 +1,9 @@
 // A usage limit as a card: a large number and a row of cells that empties like a tank.
 // The phone draws the same one (limit_card.dart). account-menu.css gives it its look.
 import { escapeHtml as escape } from '../html-escape.js';
-import { amountLeft } from './format.js';
+import { amountLeft, capital } from './format.js';
 
 const CELLS = 20;
-const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** "Gemini weekly" is the weekly limit of the Gemini models. The limit of a whole account has no owner. */
 export function limitParts(limit) {

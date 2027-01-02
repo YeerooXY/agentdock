@@ -8,7 +8,7 @@
 }
 :is(input:not([type=checkbox],[type=radio],[type=range]),select,textarea):focus-visible:not(.xterm-helper-textarea) { border-color:color-mix(in srgb,var(--accent-pink) 75%,#fff)!important }
 /* A hidden radio or checkbox passes its focus to the choice that is drawn for it. */
-.chooser-segments input:focus-visible + span,.console-color-options label:has(:focus-visible),.theme-choice:has(:focus-visible) { box-shadow:var(--focus-glow) }
+:is(.chooser-segments, .schedule-days) input:focus-visible + span,.console-color-options label:has(:focus-visible),.theme-choice:has(:focus-visible) { box-shadow:var(--focus-glow) }
 :is(a,summary):focus-visible { border-radius:var(--radius-sm) }
 :is(.primary,.secondary,.subtle,.icon-button):focus-visible { scale:1.03 }
 @media (prefers-reduced-motion:no-preference) {

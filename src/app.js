@@ -4,14 +4,12 @@
 // src/console and shared interface helpers in src/ui.
 import '@xterm/xterm/css/xterm.css';
 import './styles.css';
-import { firstRun } from './first-run.js';
 import { mobileUI } from './mobile-ui.js';
 import { windowDragging } from './window-drag.js';
 import { consoleDragging } from './console-drag.js';
 import { consoleLayoutUI } from './console-layout-ui.js';
 import { consoleMotion } from './console-motion.js';
 import { newSessionDialog } from './console/new-session.js';
-import { continueChatDialog, continueChoices } from './console/continue-chat.js';
 import { skillsPicker } from './console/skills-picker.js';
 import { closeConsoleSnapshot, playConsoleStateEffect } from './console-effects.js';
 import { consoleAppearance } from './console-appearance.js';
@@ -25,6 +23,7 @@ import { chatPreviews } from './chat-previews-ui.js';
 import { goalsUi } from './goals-ui.js';
 import { reviewPanelUI } from './review-panel-ui.js';
 import { taskLoopUI } from './task-loop-ui.js';
+import { schedulesUI } from './schedules-ui.js';
 import { imageGenerationUI } from './image-generation-ui.js';
 import { sshUI } from './ssh-ui.js';
 import { updatesUI } from './updates-ui.js';
@@ -53,7 +52,7 @@ import { installCommandSearch } from './ui/command-search.js';
 import { slotNames } from './console/slot-names.js';
 import { installAccountMenus, leaveAccountMenu } from './console/account-menu.js';
 import { installMoreTools } from './console/more-tools.js';
-import { taskCounts } from './project-activity.js';
+import { attentionLabel, scheduleCounts, taskCounts } from './project-activity.js';
 import { usagePage } from './pages/usage-page.js';
 import { accountSettings } from './pages/accounts-settings.js';
 import { delegatedTasks } from './pages/delegated-tasks.js';
@@ -71,6 +70,8 @@ let expansionRequest = 0, expansionModeIntent = null, stateReceiveVersion = 0;
 let renderedView = null, viewAnimation, pageBeforeSettings = 'consoles';
 let bareFullscreen = false, fullscreenPending = false; // set when F11, not a console expansion, entered fullscreen
 const getState = () => state, getPage = () => view.page;
+// Pages that are reached from another one, which they lead back to.
+const ABOVE = { tasks: ['projects', 'Projects'], schedules: ['projects', 'Projects'] };
 // Feature modules created at the end of startup.
 let reviewPanels, setup, workbench, layoutMotion, phone, projects, projectChats, imageGenerator, updates, taskLoops, remoteHosts;
 const viewFade = [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'translateY(0)' }], viewFadeTiming = { duration: 160, easing: 'cubic-bezier(.22,1,.36,1)' };
@@ -169,6 +170,8 @@ const grid = consoleGrid({
 });
 const usage = usagePage({ getState, call, toast, providerName, renderPage, openNewAccount: provider => accounts.openNewAccount(provider), setHidden: accounts.setHidden, openProvider: provider => openNew(undefined, { provider, name: '' }) });
 const tools = toolsPage({ getState, receiveState: receive, call, toast, getPage, renderPage, navigate: navigatePage, imageGenerator: () => imageGenerator, submitForm });
+const schedules = schedulesUI({ call, toast, getState, getPage, renderPage, escape, icon, providerName, startChoices, shellMark, submitForm, openSetup: () => setup.open(),
+  async openConsole(id) { await focusConsoleInGrid(id); await acknowledgeSession(id); } });
 const settings = settingsPage({ getState, getPage, call, toast, providerName, consoleProviders, appearance, wallpaper: background, accounts, delegated, tools, submitForm, renderPage,
   panels: { remoteHosts: () => remoteHosts, phone: () => phone, updates: () => updates } });
 
@@ -202,7 +205,7 @@ function renderPage() {
       else pageFade = true;
     }
   }
-  document.querySelectorAll('[data-page]').forEach(button => button.classList.toggle('selected', button.dataset.page === (page === 'tasks' ? 'projects' : page) || button.closest('.sidebar-bottom') && settingsView));
+  document.querySelectorAll('[data-page]').forEach(button => button.classList.toggle('selected', button.dataset.page === (ABOVE[page]?.[0] || page) || button.closest('.sidebar-bottom') && settingsView));
   document.querySelectorAll('.sidebar [data-page]').forEach(button => { if (button.classList.contains('selected') && !button.classList.contains('brand')) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current'); });
   if (consoleView) {
     grid.render();
@@ -210,10 +213,10 @@ function renderPage() {
     if (leaving) $('#consoles-page').focus({ preventScroll: true });
     return;
   }
-  const renderer = settingsView ? settings.render : { projects: () => projects.render(), tasks: () => taskLoops.render(), usage: usage.render }[page] || settings.render;
+  const renderer = settingsView ? settings.render : { projects: () => projects.render(), tasks: () => taskLoops.render(), schedules: schedules.render, usage: usage.render }[page] || settings.render;
   const leftFocus = changed && leaving;
   const backgroundLayer = content.querySelector(':scope > .page-background-layer');
-  const markup = (state.storageError ? `<div class="error-banner" role="alert">${escape(state.storageError)}</div>` : '') + (page === 'tasks' ? `<div class="page-back"><button type="button" class="subtle" data-page="projects">${icon('back')}Projects</button></div>` : '') + renderer();
+  const markup = (state.storageError ? `<div class="error-banner" role="alert">${escape(state.storageError)}</div>` : '') + (ABOVE[page] ? `<div class="page-back"><button type="button" class="subtle" data-page="${ABOVE[page][0]}">${icon('back')}${ABOVE[page][1]}</button></div>` : '') + renderer();
   // The same view is patched in place; a different view is replaced outright.
   if (changed || !content.firstElementChild || content.dataset.patched !== page) { content.innerHTML = markup; content.dataset.patched = page; }
   else patchChildren(content, markup);
@@ -228,6 +231,7 @@ function renderPage() {
   }
   workbench?.mount();
   taskLoops?.mount();
+  schedules.mount();
   if (settingsOpening && !view.windowMoving && !reducedMotion.matches) { viewAnimation?.cancel(); viewAnimation = $('.settings-overlay')?.animate([{ opacity: 0, transform: 'scale(1.03)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 220, easing: 'cubic-bezier(.22,1,.36,1)' }); }
   lights.changed();
   if (settingsSwitch && !view.windowMoving && !reducedMotion.matches) { viewAnimation?.cancel(); viewAnimation = $('.settings-content')?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' }); }
@@ -314,9 +318,9 @@ function receive(next, knownSlices) {
   const readyCount = state.sessions.filter(isReady).length;
   $('#ready-count').textContent = readyCount; $('#ready-count').hidden = !readyCount;
   $('#ready-count').closest('button').setAttribute('aria-label', readyCount ? `Consoles, ${readyCount} ready for you` : 'Consoles');
-  const waiting = taskCounts(state).attention;
+  const waiting = taskCounts(state).attention + scheduleCounts(state).attention;
   $('#task-count').textContent = waiting; $('#task-count').hidden = !waiting;
-  $('#task-count').closest('button').setAttribute('aria-label', waiting ? `Projects, ${waiting} ${waiting === 1 ? 'task needs' : 'tasks need'} you` : 'Projects');
+  $('#task-count').closest('button').setAttribute('aria-label', waiting ? `Projects, ${attentionLabel(waiting)}` : 'Projects');
   const updateCount = pendingCliUpdates(state).length + (state.updates?.release ? 1 : 0);
   $('#update-count').textContent = updateCount; $('#update-count').hidden = !updateCount;
   $('#update-count').closest('button').setAttribute('aria-label', updateCount ? `Settings, ${updateCount} ${updateCount === 1 ? 'update' : 'updates'} available` : 'Settings');
@@ -325,8 +329,8 @@ function receive(next, knownSlices) {
   tools.receive();
   syncIntegrationJobs(state);
   tools.afterReceive();
-  if (['overview', 'consoles', 'usage', 'agent-settings', 'account-settings', 'task-settings'].includes(view.page) &&
-    (knownSlices ? (view.page === 'consoles' ? changedSlices.some(slice => ['sessions', 'panels', 'imageJobs', 'preferences', 'projects', 'accounts', 'usage', 'agents', 'shell', 'queues', 'prompts', 'delegations'].includes(slice)) : changedSlices.length > 0) : (changedSlices.length || !['usage', 'agent-settings', 'account-settings', 'task-settings'].includes(view.page)))) renderPage();
+  if (['overview', 'consoles', 'usage', 'schedules', 'agent-settings', 'account-settings', 'task-settings'].includes(view.page) &&
+    (knownSlices ? (view.page === 'consoles' ? changedSlices.some(slice => ['sessions', 'panels', 'imageJobs', 'preferences', 'projects', 'accounts', 'usage', 'agents', 'shell', 'queues', 'prompts', 'delegations'].includes(slice)) : changedSlices.length > 0) : (changedSlices.length || !['usage', 'schedules', 'agent-settings', 'account-settings', 'task-settings'].includes(view.page)))) renderPage();
   terminals.disposeClosed(state);
   for (const [id, effect] of sessionEffects) {
     const panel = [...document.querySelectorAll('.session-grid .session-card[data-console-id]')].find(item => item.dataset.consoleId === id);
@@ -450,7 +454,7 @@ async function openNew(slot, overrides = null) {
 
 // Buttons with a data-action. Page controllers contribute their own actions.
 const actions = {
-  ...usage.actions, ...accounts.actions, ...tools.actions, ...accountMenuActions, ...notices.actions,
+  ...usage.actions, ...accounts.actions, ...tools.actions, ...schedules.actions, ...accountMenuActions, ...notices.actions,
   'close-settings': () => closeSettings(),
   async 'toggle-console'(button) {
     if (view.expandedId === button.dataset.id) restoreExpandedConsole();
@@ -480,10 +484,10 @@ const actions = {
     if (!session) return;
     newSessionDialog(session, button, { call, opened: next => showOpened(next.id) });
   },
-  'continue-chat'(button) {
+  async 'continue-chat'(button) {
     const session = state.sessions.find(item => item.id === button.dataset.id);
     if (!session) return;
-    const trigger = leaveAccountMenu(button) || button;
+    const trigger = leaveAccountMenu(button) || button, { continueChatDialog, continueChoices } = await import('./console/continue-chat.js');
     continueChatDialog(session, trigger, { call, toast, choices: continueChoices(session, state, startChoices()), setUp: () => setup.open(), opened: async (next, label) => {
       await showOpened(next.id);
       if (next.waits) toast(`When ${label} is ready, the first message stands in its box. Press Enter to send it.`);
@@ -528,7 +532,7 @@ document.addEventListener('click', async event => {
 });
 // Form submits by form id. Projects, console projects and image generation handle their own.
 const submits = {
-  ...accounts.submits, ...delegated.submits, ...tools.submits, ...settings.submits,
+  ...accounts.submits, ...delegated.submits, ...tools.submits, ...settings.submits, ...schedules.submits,
   'one-off-console-form': (form, data) => submitForm(form, () => chooser.submit(form, data), {
     onDone: submit => {
       if (chooser.isOpen() && !form.contains(document.activeElement)) submit?.focus({ preventScroll: true });
@@ -584,7 +588,10 @@ projectChats = consoleProjects({ call, getState, getView: () => ({ page: view.pa
 imageGenerator = imageGenerationUI({ call, getState, escape, toast });
 remoteHosts = sshUI({ call, escape, getState, toast, render: renderPage, providerName });
 updates = updatesUI({ call, getState, escape, icon, toast });
-setup = firstRun({ call, escape, icon, pdMark, getState });
+// The setup loads when it opens: at the first start, or from a button.
+let loadingSetup = null;
+const firstStart = () => loadingSetup ||= import('./first-run.js').then(({ firstRun }) => firstRun({ call, escape, icon, pdMark, getState }));
+setup = { open: async () => (await firstStart()).open(), async receive() { if (loadingSetup || !state.settings.setupComplete) (await firstStart()).receive(); } };
 windowDragging(call, getState);
 layoutMotion = consoleMotion({ render: grid.render, fit: terminals.scheduleFits });
 consoleDragging({ call, toast, motion: layoutMotion });

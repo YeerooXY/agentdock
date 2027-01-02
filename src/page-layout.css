@@ -6,24 +6,24 @@
   .page[data-width=wide] { --page-max:var(--page-wide) }
 }
 /* Views whose markup is built outside these stylesheets get the same widths here. */
-#content[data-view]:is([data-view=usage],[data-view=projects],[data-view=tasks],[data-view=results])>:not(dialog,[hidden]) { width:100%; max-width:var(--page-max, var(--page-default)); margin-inline:auto; min-width:0 }
+#content[data-view]:is([data-view=usage],[data-view=projects],[data-view=schedules],[data-view=tasks],[data-view=results])>:not(dialog,[hidden]) { width:100%; max-width:var(--page-max, var(--page-default)); margin-inline:auto; min-width:0 }
 #content:is([data-view=tasks],[data-view=results]) { --page-max:var(--page-wide) }
-#content:is([data-view=usage],[data-view=projects]) { --page-max:var(--page-default) }
+#content:is([data-view=usage],[data-view=projects],[data-view=schedules]) { --page-max:var(--page-default) }
 
 /* Shared spacing for the redesigned pages. Console layout is independent. */
-#content:is([data-view=projects],[data-view=results],[data-view=usage]) { padding:28px 30px; min-width:0 }
+#content:is([data-view=projects],[data-view=schedules],[data-view=results],[data-view=usage]) { padding:28px 30px; min-width:0 }
 #content[data-view=tasks] { padding:28px 30px }
-#content:is([data-view=projects],[data-view=results],[data-view=usage])>.page-heading { gap:16px; flex-wrap:wrap }
+#content:is([data-view=projects],[data-view=results],[data-view=usage])>.page-heading,.schedule-page>.page-heading { gap:16px; flex-wrap:wrap }
 #content:is([data-view=projects],[data-view=tasks],[data-view=results],[data-view=usage]) .page-heading { margin-bottom:22px }
-#content:is([data-view=projects],[data-view=results],[data-view=usage]) .page-heading h1 { font-size:28px; line-height:1.22; letter-spacing:-.6px }
+#content:is([data-view=projects],[data-view=schedules],[data-view=results],[data-view=usage]) .page-heading h1 { font-size:28px; line-height:1.22; letter-spacing:-.6px }
 #content[data-view=tasks] .page-heading h1 { font-size:28px; letter-spacing:-.6px }
 .settings-title { font-size:30px; line-height:1.22; letter-spacing:-.8px }
-#content:is([data-view=projects],[data-view=results],[data-view=usage]) :is(.primary,.secondary),.settings-content :is(.primary,.secondary) { min-height:40px; padding:10px 14px; border-radius:6px }
+#content:is([data-view=projects],[data-view=schedules],[data-view=results],[data-view=usage]) :is(.primary,.secondary),.settings-content :is(.primary,.secondary) { min-height:40px; padding:10px 14px; border-radius:6px }
 #content:is([data-view=projects],[data-view=results],[data-view=usage]) .section-label { gap:16px }
 
 /* Results keep the existing console/turn groups, with a viewer alongside. */
 @media(max-width:600px) {
-  #content:is([data-view=projects],[data-view=tasks],[data-view=results],[data-view=usage]) { padding:20px 16px }
+  #content:is([data-view=projects],[data-view=schedules],[data-view=tasks],[data-view=results],[data-view=usage]) { padding:20px 16px }
 }
 
 /* Settings: one darker panel with sections divided by lines, not separate cards. */

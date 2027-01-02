@@ -2,6 +2,9 @@
 const crypto = require('node:crypto');
 const { byId: agents } = require('./cli-catalog.cjs');
 const { readScreen, menuOpen } = require('./terminal-screen.cjs');
+const { hasConversation } = require('./account-history.cjs');
+const { defaultId } = require('./account-profiles.cjs');
+const { localLaunch } = require('./local-models.cjs');
 
 function handoffText(value) {
   if (value == null || value === '') return '';
@@ -46,6 +49,17 @@ async function continueChat(sessions, chats, { id, launchId, provider, accountId
   catch (error) { chats.forget(consoleKey); throw error; }
 }
 
+/** Opens an earlier chat again, in a console of its own. */
+async function reopenChat(sessions, { chatId, consoleKey, ...from }) {
+  const { accountId, ...launch } = localLaunch(from), { provider } = launch, { accounts } = sessions;
+  // The others keep their chats in a database of their own, and say by themselves when one is gone.
+  const files = ['claude', 'codex'].includes(provider) && accounts && sessions.claude?.kind !== 'wsl';
+  if (files && !await hasConversation(accounts.getAccount(accountId || defaultId(provider), provider).configDir, provider, chatId)) throw Error('This chat is no longer on this PC.');
+  // What is left of a console that could not be reopened.
+  for (const old of [...sessions.items.values()]) if (consoleKey && old.consoleKey === consoleKey && !old.alive) await sessions.end(old.id);
+  return sessions.create({ ...launch, consoleKey, nameMode: 'custom' }, { resumeId: chatId, ...(accountId ? { accountId } : {}) });
+}
+
 /** For agents that take no first message when they start: it is typed into their message box, and the person sends it.
  *  A question on the screen, such as a sign-in or a trusted folder, is answered first. */
 async function typeFirstMessage(session, text, { write, pause = ms => new Promise(resolve => setTimeout(resolve, ms).unref()), tries = 300 } = {}) {
@@ -64,4 +78,4 @@ async function typeFirstMessage(session, text, { write, pause = ms => new Promis
   }
   return false;
 }
-module.exports = { handoffText, takenOver, firstMessage, freshSession, continueChat, typeFirstMessage };
+module.exports = { handoffText, takenOver, firstMessage, freshSession, continueChat, reopenChat, typeFirstMessage };

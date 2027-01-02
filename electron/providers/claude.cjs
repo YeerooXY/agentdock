@@ -3,7 +3,7 @@ module.exports = {
   id: 'claude',
   settings: { strategy: 'claude' },
   session: { persistConversation: true, steering: true, titles: { works: '^[◐◑◒◓⠀-⣿] ' } },
-  console: { modelChoices: true, mobileModelChoices: true, liveModelMenu: true, permissions: true },
+  console: { modelChoices: true, mobileModelChoices: true, liveModelMenu: true, permissions: true, reports: true },
   screen: { selectors: ['❯'], banner: 'Claude Code v|^[▐▛▜▝▘█▀▌ ]+$', emptyPrompts: [] },
   catalog: {
     name: 'Claude Code',

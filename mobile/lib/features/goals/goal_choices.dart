@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../agent_identity.dart';
+import '../../choice_sheet.dart';
 import '../../dock_style.dart';
 import 'goal.dart';
 
@@ -20,30 +21,8 @@ class GoalChoice<T> extends StatelessWidget {
   final ValueChanged<T> onChosen;
 
   Future<void> _choose(BuildContext context) async {
-    final chosen = await showModalBottomSheet<T>(
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (context) => SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final option in options)
-              ListTile(
-                minTileHeight: 52,
-                leading: mark?.call(option),
-                title: Text(words(option)),
-                selected: option == value,
-                trailing: option == value ? const Icon(Icons.check) : null,
-                onTap: () => Navigator.pop(context, option),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (chosen != null && chosen != value && context.mounted) onChosen(chosen);
+    final chosen = await chooseOne(context, options: options, value: value, words: words, mark: mark);
+    if (chosen != null && context.mounted) onChosen(chosen);
   }
 
   @override

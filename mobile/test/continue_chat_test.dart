@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:agent_dock_mobile/app/dock_app.dart';
 import 'package:agent_dock_mobile/core/protocol/request_tracker.dart';
+import 'package:agent_dock_mobile/features/schedules/schedule.dart' show nearTime;
 import 'package:agent_dock_mobile/live_agent_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -356,6 +357,85 @@ void main() {
     // With a model of the other group the account is fine.
     c.state['usage'] = [usage(27)];
     update(c, {'limitGroup': 'gemini', 'limitReached': false});
+    await tester.pumpAndSettle();
+    expect(card, findsNothing);
+  });
+
+  testWidgets('a used-up chat can go on by itself, from its notice and its menu', (
+    tester,
+  ) async {
+    final c = elsewhere(used: 100), card = find.byKey(const ValueKey('low-usage'));
+    addTearDown(c.dispose);
+    Finder inCard(String text) =>
+        find.descendant(of: card, matching: find.text(text));
+    List<String> asked() => [for (final call in c.calls) if (call.startsWith('waits.')) call];
+    const start = 'Go on when it is back', stop = 'Stop waiting';
+    await tester.pumpWidget(DockApp(client: c));
+    await tester.pumpAndSettle();
+    // The chat is still empty, the agent does not say when it is done, or the PC is older.
+    expect(inCard(start), findsNothing);
+    update(c, {'said': true, 'keepGoing': true});
+    await tester.pumpAndSettle();
+    expect(inCard(start), findsNothing);
+    c.state['capabilities'] = [...c.state['capabilities'] as List, 'console.waits'];
+    c.notifyListeners();
+    await tester.pumpAndSettle();
+    final place = tester.getTopLeft(inCard('Switch to Beta'));
+    // The same button stops it, so two quick taps are one.
+    final at = DateTime.now().add(const Duration(hours: 2));
+    c.onRequest = (method, _) async {
+      if (method.startsWith('waits.')) {
+        update(c, {'goesOn': method == 'waits.start' ? {'at': at.millisecondsSinceEpoch, 'reason': ''} : null});
+      }
+    };
+    await tester.tap(inCard(start));
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.tap(inCard(stop));
+    await tester.pumpAndSettle();
+    expect(asked(), ['waits.start']);
+    expect(c.payloads[c.calls.indexOf('waits.start')], {'id': 'one', 'consoleKey': c.sessions.single['consoleKey'], 'launchId': c.sessions.single['launchId']});
+    final says = 'This chat goes on by itself ${nearTime(at, DateTime.now())}.';
+    expect(inCard(says), findsOneWidget);
+    expect(tester.getSemantics(inCard(says)).flagsCollection.isLiveRegion, isTrue);
+    expect(inCard('Switch to Beta'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(inCard(stop));
+    await tester.pumpAndSettle();
+    expect(asked(), ['waits.start', 'waits.stop']);
+    expect(tester.getTopLeft(inCard('Switch to Beta')), place);
+
+    // Closed, the notice comes back once the chat waits, and then the menu still has the button.
+    await tester.tap(find.byTooltip('Close limit notice'));
+    await tester.pumpAndSettle();
+    expect(card, findsNothing);
+    for (var i = 0; i < 2; i++) {
+      await openMenu(tester);
+      await tester.tap(find.text(start));
+      await tester.pumpAndSettle();
+      expect(inCard(says), findsOneWidget);
+      await tester.tap(find.byTooltip('Close limit notice'));
+      await tester.pumpAndSettle();
+      expect(card, findsNothing);
+      await openMenu(tester);
+      expect(find.text(says), findsOneWidget);
+      await tester.tap(find.text(stop));
+      await tester.pumpAndSettle();
+      expect(card, findsNothing);
+    }
+    expect(asked().length, 6);
+
+    // The limit is back, and only the person can clear the way.
+    const reason = 'Your unsent text stands in the chat. The message goes out once that is gone.';
+    c.state['usage'] = [account('codex:alpha', 3), ...(c.state['usage'] as List).skip(1)];
+    update(c, {'goesOn': {'at': null, 'reason': reason}});
+    await tester.pumpAndSettle();
+    expect(inCard(reason), findsOneWidget);
+    expect(find.descendant(of: card, matching: find.byType(TextButton)), findsOneWidget);
+    expect(inCard('97%'), findsNothing);
+    update(c, {'goesOn': {'at': null, 'reason': ''}});
+    await tester.pumpAndSettle();
+    expect(inCard('This chat goes on now.'), findsOneWidget);
+    update(c, {'goesOn': null});
     await tester.pumpAndSettle();
     expect(card, findsNothing);
   });

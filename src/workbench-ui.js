@@ -149,7 +149,7 @@ export function workbenchUI({ call, getState, escape: e, toast, openNoticeConsol
   }, true);
   async function openNotice(item) {
     if (!item) return;
-    if (['usage', 'tools', 'projects'].includes(item.destination)) { navigate(item.destination); return; }
+    if (['usage', 'tools', 'projects', 'schedules'].includes(item.destination)) { navigate(item.destination); return; }
     const image = data().results.find(x => x.image && (x.id === item.resultId || item.reviewId && x.reviewId === item.reviewId));
     if (image) await preview(image.id);
     else if (getState().sessions.some(x => x.id === item.sessionId)) await openNoticeConsole(item.sessionId);

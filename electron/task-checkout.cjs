@@ -4,6 +4,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { permitted } = require('./code-panel.cjs');
 const { localArtifactsPathspec } = require('./capture-files.cjs');
+const { takeIgnoredFiles } = require('./worktree-files.cjs');
 
 function linkDependencies(repo, workFolder) {
   const source = path.join(repo, 'node_modules'), target = path.join(workFolder, 'node_modules');
@@ -12,6 +13,12 @@ function linkDependencies(repo, workFolder) {
     fs.symlinkSync(source, target, process.platform === 'win32' ? 'junction' : 'dir');
     return true;
   } catch { return false; }
+}
+
+// What a fresh worktree lacks: the installed packages, and the ignored files that the repository names. Returns what the person has to know.
+function fillWorktree(repo, workFolder) {
+  linkDependencies(repo, workFolder);
+  return takeIgnoredFiles(repo, workFolder);
 }
 
 async function snapshotCheckout(loop, job, head) {
@@ -73,4 +80,4 @@ async function recoverFile(loop, job, file, staged) {
   return destination;
 }
 
-module.exports = { linkDependencies, snapshotCheckout, publishScreenshot, recoverFile };
+module.exports = { linkDependencies, fillWorktree, snapshotCheckout, publishScreenshot, recoverFile };

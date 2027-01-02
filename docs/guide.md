@@ -24,6 +24,8 @@ Each agent signs in by itself. Open its console and follow its login. Paddock ha
 
 Closing the window keeps the consoles running in the system tray. **Quit Paddock** in the tray menu or in **Settings → General** ends them.
 
+**Settings → General → Start with Windows** opens Paddock in the tray when you sign in. On a Mac, add Paddock under **System Settings → General → Login Items**. On Linux, add it to the startup programs of your desktop.
+
 ## Consoles
 
 | To do this | Do that |
@@ -104,6 +106,8 @@ Claude Code, Codex, Antigravity and OpenCode can work on something until it is r
 
 The account name in a console header turns into the amount once 10% or less is left, and into the time until the limit is back once it is used up. Click it to see the limit and your other accounts with what each has left. Claude Code and Codex can continue the same chat there. Paddock starts the chat on the new account first and closes the old one once the new one works. A message you were typing moves along. Paddock never switches by itself.
 
+A chat of Claude Code or Codex that stopped at a used up limit can go on by itself once the limit is back. Click the account name and choose **Go on when it is back**. On the phone, the choice is in the notice above the chat and in the menu of the chat. **Stop waiting** takes it back. **Settings → General → Go on when a limit is back** does it for every chat. Paddock has to run at that time.
+
 Antigravity counts its Gemini models apart from its Claude and GPT models. The header shows the limit of the model in use. Once that is nearly used up, the menu also shows the other limits. Press **Choose a Gemini model** and pick one, or **Change model** on the phone. The chat goes on with it.
 
 No account left? [Continue in another agent](#continue-in-another-agent) works between all agents. On the phone, a card above the message box offers both ways once 10% or less is left.
@@ -132,9 +136,21 @@ An agent can hand a piece of work to another agent and go on. Ask it to, or pres
 
 - **Which account.** Paddock takes a connected account that fits the size of the task and has the most left. **Settings → Tasks → Delegated tasks** can fix accounts and models for small, medium and large tasks, leave models out and say how an account is paid. An account that is paid per use gets a task only when you choose it.
 - **Where.** A task works on the current branch, one at a time, or in its own Git worktree, several at once.
+- **Files that Git ignores.** A new worktree lacks them, for example `.env`. Write their names into a file called `.worktreeinclude` in the project folder, in the form of a `.gitignore`, and Paddock copies them into each new worktree, up to 1,000 files and 200 MB. Tasks with restricted permissions do not get them.
 - **Follow it.** **Projects → Tasks** lists what runs, waits, needs you or is done. Open a task for its progress, checks, review and changes. **Stop** ends it.
 - **Finish.** A task counts as done once its checks pass and any review approves it. In a plan, a worker that changed no files is not done until a review or you say so. Changes in a separate worktree wait until you accept them. **Settings → Tasks** can turn the automatic part off, let small plans start without your approval and set how many tasks run together.
 - **Clear the list.** **Close finished** takes finished tasks off the list, on the PC and on the phone. Results of the last seven days that still wait for you stay. Files and reports are kept.
+
+## Schedules
+
+Paddock can give an agent a message at a later time, for example every weekday at 8:00. **Schedules** on the **Projects** page shows them all, on the PC and on the phone.
+
+- **When.** Once, or on the days you choose, and every few hours until a time if you want.
+- **Who.** Claude Code, Codex, Antigravity, OpenCode or a model on this PC, in a project or a folder. Every run opens a new chat or goes on in the same one.
+- **Paddock has to run.** The tray is enough. A run that was missed while the PC was off comes once, at the next start. With a used up limit, a run waits until the limit is back.
+- **An agent can suggest a schedule.** Ask it to. Nothing runs before you turn the schedule on.
+- **Permissions.** You choose them on the PC. The phone shows them and cannot change them.
+- **Look at a run.** Each one shows whether it works, needs you, is done or failed. Press it to open its chat.
 
 ## Local models
 
@@ -197,6 +213,8 @@ Everything is on your PC, in `%APPDATA%\Paddock` on Windows, `~/Library/Applicat
 | `agents/`, `integrations/`, `skill-packs/`, `updates/` | Things Paddock downloaded for you |
 | `limits.json`, `message-usage.json`, `ledger.json` | Readings, token counts and costs. No prompts and no answers |
 | `mobile.json` | The phone connection and the paired phones, encrypted |
+| `schedules.json` | Your schedules with their messages and last runs |
+| `limit-waits.json` | The chats that wait for a limit |
 | `backgrounds/` | Your own background picture |
 | `chat-previews.json` | What agents showed in a chat, for 30 days. The pictures are in `results/` |
 | `sessions/`, `tasks/`, `results/`, `screenshots/` | Files of consoles and tasks, pictures and reports |

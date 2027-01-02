@@ -1,7 +1,7 @@
 name: agent_dock_mobile
 description: A private Android companion for Paddock terminals.
 publish_to: 'none'
-version: 0.6.0-preview.82+82
+version: 0.6.0-preview.83+83
 
 environment:
   sdk: ^3.13.5

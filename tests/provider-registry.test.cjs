@@ -105,5 +105,7 @@ test('console choices carry registry flags and steering uses one provider policy
   assert.deepEqual(registry.ids.filter(id => registry.consoleFeaturesFor(id).modelChoices), ['codex', 'claude', 'antigravity', 'opencode']);
   assert.deepEqual(registry.ids.filter(id => registry.consoleFeaturesFor(id).mobileModelChoices), ['codex', 'claude', 'antigravity']);
   assert.deepEqual(registry.ids.filter(id => registry.consoleFeaturesFor(id).liveModelMenu), ['codex', 'claude', 'opencode']);
+  // Only these can keep going and have schedules, because nobody else says when a turn is over.
+  assert.deepEqual(registry.ids.filter(id => registry.consoleFeaturesFor(id).reports), ['codex', 'claude', 'antigravity', 'opencode']);
   assert.deepEqual(registry.ids.filter(id => registry.sessionPolicy(id).steering), ['codex', 'claude', 'kiro']);
 });

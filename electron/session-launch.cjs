@@ -182,7 +182,7 @@ class SessionLauncher {
     if (raw.continues) session.continues = raw.continues;
     if (resumeModel) { session.model = resumeModel; session.modelId = resumeModel; session.settingsAt = Date.now(); }
     if (playtimeDataDir) session.playtimeDataDir = playtimeDataDir;
-    if (trackingWarning) session.buffer = trackingWarning;
+    session.buffer = `${typeof raw.notice === 'string' ? `Paddock: ${raw.notice}\r\n` : ''}${trackingWarning || ''}`;
     if (!stage) h.items.set(id, session);
     else h.pendingStages.set(launchId, session);
     h.events.bindAgent(session, { resumeId: fresh ? null : resumeId });

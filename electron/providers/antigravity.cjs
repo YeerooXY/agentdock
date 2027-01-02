@@ -2,7 +2,7 @@
 module.exports = {
   id: 'antigravity',
   settings: { strategy: 'antigravity', resumeFlag: '--conversation' },
-  console: { modelChoices: true, mobileModelChoices: true },
+  console: { modelChoices: true, mobileModelChoices: true, reports: true },
   session: { identityEvents: 'tagged-uuid', persistConversation: true, statusReports: true },
   catalog: {
     name: 'Google Antigravity',

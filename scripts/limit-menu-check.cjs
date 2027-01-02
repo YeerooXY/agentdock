@@ -66,7 +66,7 @@ async function review(name, engine, address) {
       assert.deepEqual(await menu.locator('.limit-models button').allInnerTexts(), ['Neon', 'Helium', 'Orchestrator Neon']);
       await keys('ArrowRight'); assert.equal(await active(page), 'use-model gemini-4-helium'); await picture('models');
       await publish(); await page.waitForTimeout(100); assert.equal(await active(page), 'use-model gemini-4-helium');
-      await keys('Home', 'End'); assert.equal(await active(page), 'continue-chat'); await keys('ArrowDown'); assert.equal(await active(page), 'use-model gemini-4-neon');
+      await keys('Home', 'End'); assert.equal(await active(page), 'manage-accounts'); await keys('ArrowDown'); assert.equal(await active(page), 'use-model gemini-4-neon');
     });
     await step('a chosen model is applied, and focus goes on to the terminal', async () => {
       await keys('Space'); await page.locator('#toast').filter({ hasText: 'Now using Gemini Neon.' }).waitFor();
@@ -89,6 +89,25 @@ async function review(name, engine, address) {
       state.sessions[0].switchBlock = 'Wait until the current reply is finished.'; await publish(); await page.waitForTimeout(150);
       assert.equal(await menu.locator('[data-action=use-model]:not(:disabled)').count(), 0); assert.equal(await active(page), 'continue-chat', 'focus moves on from a control that is off');
       await picture('busy'); delete state.sessions[0].switchBlock; await keys('Escape'); state.usageChecks[0] = antigravity(false); await publish();
+    });
+    await step('a used up chat goes on by itself, until the person stops that', async () => {
+      const [smart] = state.sessions, at = Date.now() + 4.2 * HOUR, toast = text => page.locator('#toast').filter({ hasText: text }).waitFor(), row = menu.locator('[data-action=limit-wait]'), asked = method => calls.filter(([name]) => name === `workbench.waits.${method}`);
+      Object.assign(smart, { keepGoing: true, said: true }); await publish(); await page.waitForTimeout(100);
+      answers['workbench.waits.start'] = async () => { smart.goesOn = { at, reason: '' }; setTimeout(publish, 120); return { at }; }; answers['workbench.waits.stop'] = async () => { delete smart.goesOn; setTimeout(publish, 120); return true; };
+      await toggle(1).focus(); await keys('Enter'); assert.equal(await active(page), 'limit-wait'); assert.equal(await row.innerText(), 'Go on when it is back'); await page.waitForTimeout(600); await picture('wait-offer');
+      // A held Enter repeats, and the menu it closed would open again below it.
+      await page.keyboard.down('Enter'); for (let i = 0; i < 6; i++) { await page.waitForTimeout(40); await page.keyboard.down('Enter'); } await page.keyboard.up('Enter');
+      await toast(/^This chat goes on by itself (today|tomorrow) at /); await page.waitForTimeout(200); assert.deepEqual(asked('start').map(([, payload]) => payload), [{ id: 'console-0', launchId: 'launch-0' }]); assert.equal(asked('stop').length, 0); assert.equal(await menu.count(), 0); assert.equal(await active(page), 'toggle 1');
+      assert.match(await toggle(1).getAttribute('aria-label'), /, resets in 4h 1\dm, This chat goes on by itself (today|tomorrow) at [^,]+\.$/); assert.equal(await toggle(1).locator('svg').count(), 2); await picture('wait-header');
+      // The limit is back, and only the person can clear the way. The open menu says so, and the focus stays.
+      await keys('Enter'); await page.waitForTimeout(500); await picture('waits'); assert.equal(await active(page), 'limit-wait'); assert.equal(await row.innerText(), 'Stop waiting');
+      const reading = state.usageChecks[0].lastReadings[0].windows, spent = reading[3].usedPercent; reading[3].usedPercent = 2; smart.goesOn = { at: null, reason: 'Your unsent text stands in the chat. The message goes out once that is gone.' }; await publish(); await page.waitForTimeout(200);
+      assert.equal(await active(page), 'limit-wait'); assert.match(await menu.innerText(), /Your unsent text stands in the chat/); assert.equal(await menu.locator('.limit-low').count(), 0); await picture('wait-text');
+      await keys('Space'); await toast('This chat no longer goes on by itself.'); assert.equal(asked('stop').length, 1); await page.waitForTimeout(250); assert.equal(await toggle(1).count(), 0, 'nothing is left to choose'); assert.equal(await active(page), 'terminal 1');
+      reading[3].usedPercent = spent; await publish(); answers['workbench.waits.start'] = async () => { throw new Error('This chat goes on by itself already.'); };
+      // The second click of a pair hits the terminal below the closed menu.
+      await toggle(1).click(); await row.dblclick({ delay: 5 }); await toast('This chat goes on by itself already.'); assert.equal(asked('start').length, 2); assert.equal(await active(page), 'terminal 1');
+      delete smart.keepGoing; await publish(); await page.waitForTimeout(100);
     });
     await step('switching the account closes the menu', async () => {
       await toggle(2).click(); assert.equal(await active(page), 'account-switch codex:default'); await keys('Enter'); await page.waitForTimeout(150);

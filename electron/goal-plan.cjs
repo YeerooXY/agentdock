@@ -1,5 +1,6 @@
 'use strict';
 // What "finished" means for a piece of work: the words a second agent gets to write it down, and what it may answer.
+const { ids: providers, consoleFeaturesFor } = require('./providers/index.cjs');
 
 const KINDS = ['try', 'look', 'test', 'read', 'claim', 'you'];
 const MAX_POINTS = 8;
@@ -155,7 +156,7 @@ function jsonOf(answer) {
   try { return JSON.parse(String(answer).slice(from, to + 1)); } catch { throw new Error('The answer is no valid JSON.'); }
 }
 // These programs tell Paddock when their turn ends. Without that nobody would know when to check.
-const REPORTS = new Set(['claude', 'codex', 'antigravity', 'opencode']);
+const REPORTS = new Set(providers.filter(id => consoleFeaturesFor(id).reports));
 const canKeepGoing = item => !!item?.alive && REPORTS.has(item.provider) && !item.kind && !item.taskId && !item.remote && !['login', 'setup'].includes(item.purpose);
 
-module.exports = { canKeepGoing, KINDS, MAX_POINTS, CHECKED, STEP, ANSWER, text, pointText, command, isLocal, appOf, pointsOf, planPrompt, parsePlan, due, breaker, testMinutes, firstMessage, roundMessage, againMessage, changeMessage, stepMessage, timeUpMessage, isOwn, jsonOf };
+module.exports = { canKeepGoing, REPORTS, KINDS, MAX_POINTS, CHECKED, STEP, ANSWER, text, pointText, command, isLocal, appOf, pointsOf, planPrompt, parsePlan, due, breaker, testMinutes, firstMessage, roundMessage, againMessage, changeMessage, stepMessage, timeUpMessage, isOwn, jsonOf };

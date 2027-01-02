@@ -152,14 +152,22 @@ test('quota stops preserve a worktree and a new provider continues the same task
 
 test('worktree startup imports only selected local files and keeps shared scratch out of Git', async t => {
   const f = fixture(t, [{ type: 'implement' }, { code: 0 }]);
+  // The ignored files that the repository names come along by themselves, and never into the task's changes.
+  fs.writeFileSync(path.join(f.repo, '.gitignore'), '.env\n*.log\n'); fs.writeFileSync(path.join(f.repo, '.worktreeinclude'), '.env\n');
+  git(f.repo, 'add', '.'); git(f.repo, 'commit', '-qm', 'settings');
+  fs.writeFileSync(path.join(f.repo, '.env'), 'KEY=local'); fs.writeFileSync(path.join(f.repo, 'run.log'), 'noise');
   edit(f.repo);
   fs.writeFileSync(path.join(f.repo, 'selected.txt'), 'selected');
   fs.writeFileSync(path.join(f.repo, 'other.txt'), 'other');
   const staged = git(f.repo, 'status', '--porcelain');
   const job = await f.start({ workflow: 'worktree', reviewer: null, includeUncommitted: ['app.js', 'selected.txt'] });
-  await f.done(job);
+  const finished = await f.done(job);
   assert.match(fs.readFileSync(path.join(job.workFolder, 'app.js'), 'utf8'), /b = 2/);
   assert.equal(fs.readFileSync(path.join(job.workFolder, 'selected.txt'), 'utf8'), 'selected');
+  assert.equal(fs.readFileSync(path.join(job.workFolder, '.env'), 'utf8'), 'KEY=local');
+  assert.equal(fs.existsSync(path.join(job.workFolder, 'run.log')), false);
+  assert.match(finished.finalDiff, /b = 2/);
+  assert.doesNotMatch(JSON.stringify(finished), /KEY=local/);
   assert.equal(fs.existsSync(path.join(job.workFolder, 'other.txt')), false);
   const { shareFiles } = require('../electron/task-files.cjs');
   const shared = shareFiles(job, ['other.txt']);

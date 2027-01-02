@@ -1,6 +1,6 @@
 import { projectWorkspaceController } from './pages/project-workspace-controller.js';
 import { nextProjectColor, projectColor, projectDot, projectPalette } from './project-colors.js';
-import { projectActivity, attentionLabel, taskCounts } from './project-activity.js';
+import { projectActivity, attentionLabel, scheduleCounts, taskCounts } from './project-activity.js';
 import { pictureMarkup, readProjectPicture } from './project-picture.js';
 export function projectsUI({ call, getState, escape: e, icon, toast, renderPage, openNew, getPage = () => 'projects' }) {
   const workspace = projectWorkspaceController({ call, getState, getPage, renderPage, escape: e, icon, toast });
@@ -83,8 +83,10 @@ export function projectsUI({ call, getState, escape: e, icon, toast, renderPage,
 
   function refreshCards(force = false) {
     if (workspace.sync()) return;
-    const tasks = document.querySelector('[data-tasks-button]'), next = tasksButton();
-    if (tasks && tasks.dataset.shown !== next) { const template = document.createElement('template'); template.innerHTML = next; tasks.innerHTML = template.content.firstElementChild.innerHTML; tasks.dataset.shown = next; }
+    for (const page of ['tasks', 'schedules']) {
+      const button = document.querySelector(`[data-${page}-button]`), next = pageButton(page);
+      if (button && button.dataset.shown !== next) { const template = document.createElement('template'); template.innerHTML = next; button.innerHTML = template.content.firstElementChild.innerHTML; button.dataset.shown = next; }
+    }
     const host = document.querySelector('#project-cards'); if (!host) return;
     if (!force && host.contains(document.activeElement) && document.activeElement.closest('form')) return;
     const fingerprint = JSON.stringify([projects(), [...projectActivity(getState())].map(([id, value]) => [id, value.running, value.consoles, value.attention]), query, category, status]);
@@ -107,16 +109,16 @@ export function projectsUI({ call, getState, escape: e, icon, toast, renderPage,
       } else card?.querySelector(focusSelector)?.focus({ preventScroll: true });
     }
   }
-  // Tasks belong to projects; the button says what is running and what waits.
-  function tasksButton() {
-    const { running, attention } = taskCounts(getState());
+  // Tasks and schedules belong to projects; their buttons say what is running and what waits.
+  function pageButton(page) {
+    const [label, count] = { tasks: ['Tasks', taskCounts], schedules: ['Schedules', scheduleCounts] }[page], { running, attention } = count(getState());
     const detail = [running && `${running} running`, attention && attentionLabel(attention)].filter(Boolean).join(', ');
-    return `<button type="button" class="secondary" data-page="tasks" data-tasks-button>Tasks${detail ? `<span class="tasks-button-detail" ${attention ? 'data-attention' : ''}>${detail}</span>` : ''}</button>`;
+    return `<button type="button" class="secondary" data-page="${page}" data-${page}-button>${label}${detail ? `<span class="tasks-button-detail" ${attention ? 'data-attention' : ''}>${detail}</span>` : ''}</button>`;
   }
   function render() {
     const detail = workspace.render(); if (detail) return detail;
     const categories = [...new Set(projects().map(x => x.category).filter(Boolean))].sort();
-    return `<div class="page-heading"><h1>Projects</h1><div class="project-actions"><button type="button" class="secondary" data-action="switch-project" aria-haspopup="dialog" aria-keyshortcuts="Control+Shift+K">Switch project</button>${tasksButton()}<button class="primary" data-project-new>${icon('plus')}New project</button></div></div><div class="project-filters"><label>Find a project<input data-project-search value="${e(query)}" type="search" placeholder="Name or category"></label><label>Category<select data-project-category><option value="">All categories</option>${categories.map(x => `<option ${x === category ? 'selected' : ''}>${e(x)}</option>`).join('')}</select></label><label>Status<select data-project-status>${[['open','Open projects'],['planning','Planning'],['active','Active'],['paused','Paused'],['complete','Complete'],['archived','Archived'],['','All projects']].map(([v, label]) => `<option value="${v}" ${v === status ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div><div class="project-cards" id="project-cards">${cards()}</div>`;
+    return `<div class="page-heading"><h1>Projects</h1><div class="project-actions"><button type="button" class="secondary" data-action="switch-project" aria-haspopup="dialog" aria-keyshortcuts="Control+Shift+K">Switch project</button>${pageButton('tasks')}${pageButton('schedules')}<button class="primary" data-project-new>${icon('plus')}New project</button></div></div><div class="project-filters"><label>Find a project<input data-project-search value="${e(query)}" type="search" placeholder="Name or category"></label><label>Category<select data-project-category><option value="">All categories</option>${categories.map(x => `<option ${x === category ? 'selected' : ''}>${e(x)}</option>`).join('')}</select></label><label>Status<select data-project-status>${[['open','Open projects'],['planning','Planning'],['active','Active'],['paused','Paused'],['complete','Complete'],['archived','Archived'],['','All projects']].map(([v, label]) => `<option value="${v}" ${v === status ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div><div class="project-cards" id="project-cards">${cards()}</div>`;
   }
   function edit(id, callback, trigger = document.activeElement, seed = {}) {
     if (saving) return;

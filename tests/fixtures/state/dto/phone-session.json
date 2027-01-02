@@ -93,6 +93,7 @@
     ],
     "limitGroup": null,
     "limitReached": false,
+    "goesOn": null,
     "purpose": "agent",
     "taskId": null,
     "sliceId": null,

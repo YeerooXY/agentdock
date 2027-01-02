@@ -17,7 +17,7 @@ function initialSettings(saved, folder, capabilities) {
   try { knowledgeWorker = normalizeKnowledgeWorker(saved.knowledgeWorker); } catch { knowledgeWorker = null; }
   try { skillAuto = normalizeSkillAuto(saved.skillAuto || {}, { recover: true }); } catch { skillAuto = {}; }
   const defaults = {
-    autoResolveTasks: true, autoApproveSmallPlans: false, planSteps: 'auto', notifications: true, restoreConsoles: true, confirmConsoleEnd: true, keepAwakeWhileWorking: true, suggestProjects: true, delegationPanels: true, phonePreviews: true,
+    autoResolveTasks: true, autoApproveSmallPlans: false, planSteps: 'auto', notifications: true, restoreConsoles: true, confirmConsoleEnd: true, keepAwakeWhileWorking: true, goOnAfterLimits: false, suggestProjects: true, delegationPanels: true, phonePreviews: true,
     agentPermissions: 'default', codexScrollback: true, sidebarCollapsed: false, trimStyle: 'classic', trimWidth: 1, lighting: 'static', lightingSpeed: 'normal', starDensity: 2, ambientMotion: true, festiveEffects: false, launchEffect: true, cursorBlink: false,
     slotNames: {}, slotTrims: {}, rates: {},
     // A laptop shows enough lines of four consoles. The grid grows with the fifth one.

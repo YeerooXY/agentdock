@@ -22,6 +22,15 @@ const written = options => at => new Date(at).toLocaleString('en-GB', options);
 export const day = written({ day: 'numeric', month: 'long', year: 'numeric' });
 export const clock = written({ hour: '2-digit', minute: '2-digit' });
 export const dayAndTime = written({ dateStyle: 'medium', timeStyle: 'short' });
+/** A time as people say it: "today at 09:00", "Monday at 09:00" within a week, "3 January at 09:00" after that. */
+export function nearTime(at, now = Date.now()) {
+  const midnight = value => new Date(value).setHours(0, 0, 0, 0), days = Math.round((midnight(at) - midnight(now)) / 86_400_000);
+  const year = new Date(at).getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' };
+  const name = { '-1': 'yesterday', 0: 'today', 1: 'tomorrow' }[days] || (Math.abs(days) < 7 ? written({ weekday: 'long' }) : written({ day: 'numeric', month: 'long', ...year }))(at);
+  return `${name} at ${clock(at)}`;
+}
+/** The same words at the start of a sentence. */
+export const capital = text => text.slice(0, 1).toUpperCase() + text.slice(1);
 export function badge(status) { return `<span class="status ${escape(status)}"><span class="dot"></span>${escape(statusLabels[status] || status)}</span>`; }
 export function pageHeading(eyebrow, title, description, action = '') {
   return `<div class="page-heading"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1><p>${description}</p></div>${action}</div>`;

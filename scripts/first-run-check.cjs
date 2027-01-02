@@ -7,7 +7,7 @@ async function checkFirstRun({ app, page, invoke, dataDir, screenshot }) {
   assert.equal((await invoke('state')).settings.setupComplete, false);
   // Skipping leaves the app usable and offers the setup again at the next start.
   await page.keyboard.press('Escape');
-  assert.equal(await page.locator('#first-run').evaluate(el => el.open), false);
+  await page.waitForTimeout(500); assert.equal(await page.locator('#first-run').isVisible(), false);
   await page.reload();
   await page.locator('#first-run[open]').waitFor();
   const form = page.locator('#first-run-form');
@@ -39,7 +39,7 @@ async function checkFirstRun({ app, page, invoke, dataDir, screenshot }) {
   const saved = JSON.parse(fs.readFileSync(path.join(dataDir, 'settings.json'), 'utf8'));
   assert.equal(saved.setupComplete, true); assert.equal(saved.consoleDefaults.cwd, folder); assert.equal(saved.consoleDefaults.provider, 'shell');
   await page.reload(); await page.waitForSelector('.session-grid');
-  assert.equal(await page.locator('#first-run').evaluate(el => el.open), false);
+  await page.waitForTimeout(500); assert.equal(await page.locator('#first-run').isVisible(), false);
   return folder;
 }
 module.exports = { checkFirstRun };

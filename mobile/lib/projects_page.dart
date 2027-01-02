@@ -13,6 +13,8 @@ import 'features/console/project_look.dart';
 import 'tasks_page.dart';
 import 'features/projects/documentation.dart';
 import 'features/projects/documentation_page.dart';
+import 'features/schedules/schedule.dart';
+import 'features/schedules/schedules_page.dart';
 
 bool canReadProjects(DockClient client) =>
     (client.state['capabilities'] as List? ?? []).contains('projects.read');
@@ -212,6 +214,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
             ),
           ],
           if (selected == null) ...[
+            if (widget.client.supports('schedules')) schedulesTile(),
             if (projects != null && projects!.isEmpty)
               const Text(
                 'No projects yet. Create one in Paddock on your PC.',
@@ -343,6 +346,22 @@ class _ProjectsPageState extends State<ProjectsPage> {
         ),
     ];
   }
+
+  Widget schedulesTile() => ListenableBuilder(
+    listenable: widget.client,
+    builder: (context, _) {
+      final counts = scheduleCounts(widget.client), words = scheduleCountWords(counts);
+      return tile(
+        leading: Icon(Icons.schedule, color: blue),
+        title: 'Schedules',
+        state: words.isEmpty ? null : Text(words, style: TextStyle(color: counts.attention > 0 ? const Color(0xffffcd75) : blue)),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute<void>(builder: (_) => SchedulesPage(client: widget.client)),
+        ),
+      );
+    },
+  );
 
   Widget documentationTile(String id) => ListenableBuilder(
     listenable: widget.client,

@@ -53,6 +53,7 @@ const { SkillPacks, claudeSkillProfiles } = require('./skill-packs.cjs');
 const { taskGuidance } = require('./task-guidance.cjs');
 const { ledgerSummary } = require('./domain.cjs');
 const { APP_ID, taskbarIcon, developmentShortcuts } = require('./windows-identity.cjs');
+const { SignInStart } = require('./sign-in-start.cjs');
 const { CodePanel } = require('./code-panel.cjs');
 const { Screenshots, clipboardReader } = require('./screenshots.cjs');
 const { endMobileSession } = require('./session-end.cjs');
@@ -82,8 +83,7 @@ const { courseFromArgs, profileFromArgs, openCourseConsole } = require('./course
 const { createDesktopCommands } = require('./desktop-commands.cjs');
 const { NO_VALUE } = require('./command-result.cjs');
 app.setName('Paddock');
-const appModelId = APP_ID;
-if (process.platform === 'win32') app.setAppUserModelId(appModelId);
+if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
 const testMode = process.argv.includes('--smoke-test');
 // Restart preflight validates an isolated copy without presenting a test window.
 const startupCheck = testMode && process.argv.includes('--startup-check');
@@ -103,7 +103,7 @@ let mode = 'dashboard', quitting = false, refreshing = false, lastRefresh = 0, a
 let modeTarget = null, modeTask, modeSequence = 0, transitioning = false;
 let dashboardRestore = null;
 let trayHidden = false, windowDrag = null, hiddenPlacement = null, windowMaximized = false;
-let limits = [], recent = [], accountError = null, capabilities = {}, storageError = null, workspaceError = null, shortcutAvailable = false;
+let limits = [], recent = [], accountError = null, capabilities = {}, storageError = null, workspaceError = null, shortcutAvailable = false, signInStart = null;
 let pollingSessionEvents = null, startupSkills, consoleRestore, startConsoleRestore;
 const crash = new CrashReport(app.getPath('userData'));
 const stallProfiler = secondInstance ? null : require('./stall-profiler.cjs').startStallProfiler(crash.root, message => crash.log('INFO', message));
@@ -256,7 +256,7 @@ function serviceSnapshot(includeTasks) {
     usageAccounts: usageAccounts(), usageChecks: subscriptionUsage?.snapshot() || [], delegations: workbench?.delegation?.snapshot() || [],
     ...(includeTasks && { tasks: tasks?.snapshot() || [] }),
     sshHosts: ssh?.list() || [], capabilities, projects: projects?.list({ pictures: true }) || [], mobile: mobile?.snapshot(), workbench: workbench?.snapshot(), vault: { available: vault?.available() || false, entries: vault?.list() || [] },
-    ...usageHistorySnapshot(), shared: hub?.snapshot(), updates: updates?.snapshot(), grid: sessions?.grid || settings?.grid, settings, storageError, workspaceError, shortcutAvailable, safeMode, startupNotices: crash.notices,
+    ...usageHistorySnapshot(), shared: hub?.snapshot(), updates: updates?.snapshot(), grid: sessions?.grid || settings?.grid, settings, storageError, workspaceError, shortcutAvailable, startsWithWindows: signInStart?.on ?? null, safeMode, startupNotices: crash.notices,
     integrations: integrations?.snapshot(hub?.config.connections || [], vault?.list() || []), toolCatalog: mcpCatalog?.snapshot(hub?.config.connections || []) || [],
     toolLimits: Object.fromEntries((hub?.config.connections || []).map(x => [x.id, { models: policyLimits[x.id]?.models?.order || [], unit: budgetUnit(x.id) }])), localModel: localModels?.summary(), newFolder: newFolder(), version: app.getVersion(), screenshot: screenshots?.snapshot() || null };
 }
@@ -269,7 +269,7 @@ async function confirmToolCall({ connection, tool, args }) {
   return response === 0;
 }
 function publish() { syncState(); }
-function updatePower() { workPower?.update({ enabled: settings?.keepAwakeWhileWorking === true, sessions: sessions?.list() || [], apiBusy: apiBusy || workbench?.goals.running() === true }); }
+function updatePower() { workPower?.update({ enabled: settings?.keepAwakeWhileWorking === true, sessions: sessions?.list() || [], apiBusy: apiBusy || workbench?.running() === true }); }
 function persistSettings(next) { atomicJson(path.join(root, 'settings.json'), next); settings = next; updatePower(); }
 function revealWindow() {
   if (startupCheck) return;
@@ -713,7 +713,7 @@ app.whenReady().then(() => guardStartup(async () => {
   hub.earlierChat = (session, part) => continuedChats.part(session, part);
   turns.on('tracking-error', ({ owner, message }) => workbench.alerts.send({ title: 'Code capture needs attention', message, sessionId: owner, kind: 'error' }));
   prompts.on('changed', publish);
-  mobile = new MobileCompanion(root, safeStorage, { codePanel, sessions, continuedChats, localModels, concepts: workbench.concepts, redactImageText: value => hub.redact(value), skillSources: () => ({ home: skillPacks.home, connections: hub.config.connections }), results: workbench.results, chatPreviews: workbench.previews, goals: workbench.goals, phonePreviews: () => settings.phonePreviews !== false, alerts: workbench.alerts, prompts, getUsage: usageSnapshot, getUsageTurns: () => [...(messageUsage?.items || []), ...apiMessages(ledger || [])], refreshUsage: refreshLimits, getDefaults: () => ({ ...settings.consoleDefaults, permissions: settings.agentPermissions }), worktrees, endMobileSession: (id, choice, valid) => endMobileSession(id, choice, valid, { sessions, getSettings: () => settings, persistSettings, worktrees }), getModels: modelChoices, toolsStatus: true, getSettings: () => { const shared = hub.snapshot(), keys = vault.list(); return { shared, keys, integrations: integrations.snapshot(shared.connections, keys), setupRequests: workbench.snapshot().setupRequests, redact: value => hub.redact(value) }; }, stateSync: { history: phoneHistory, enabled: stateV2Enabled }, getTasks: () => tasks, knowledge: workbench.knowledgeAccess, documents: workbench.documents, networkScript: app.isPackaged ? path.join(process.resourcesPath, 'mobile-network.ps1') : path.join(__dirname, 'mobile-network.ps1'), program: process.execPath, testMode });
+  mobile = new MobileCompanion(root, safeStorage, { codePanel, sessions, continuedChats, localModels, concepts: workbench.concepts, redactImageText: value => hub.redact(value), skillSources: () => ({ home: skillPacks.home, connections: hub.config.connections }), results: workbench.results, chatPreviews: workbench.previews, goals: workbench.goals, schedules: workbench.schedules, waits: workbench.waits, phonePreviews: () => settings.phonePreviews !== false, alerts: workbench.alerts, prompts, getUsage: usageSnapshot, getUsageTurns: () => [...(messageUsage?.items || []), ...apiMessages(ledger || [])], refreshUsage: refreshLimits, getDefaults: () => ({ ...settings.consoleDefaults, permissions: settings.agentPermissions }), worktrees, endMobileSession: (id, choice, valid) => endMobileSession(id, choice, valid, { sessions, getSettings: () => settings, persistSettings, worktrees }), getModels: modelChoices, toolsStatus: true, getSettings: () => { const shared = hub.snapshot(), keys = vault.list(); return { shared, keys, integrations: integrations.snapshot(shared.connections, keys), setupRequests: workbench.snapshot().setupRequests, redact: value => hub.redact(value) }; }, stateSync: { history: phoneHistory, enabled: stateV2Enabled }, getTasks: () => tasks, knowledge: workbench.knowledgeAccess, documents: workbench.documents, networkScript: app.isPackaged ? path.join(process.resourcesPath, 'mobile-network.ps1') : path.join(__dirname, 'mobile-network.ps1'), program: process.execPath, testMode });
   mobile.on('changed', publish);
   mobile.on('pairing-requested', () => { if (settings.notifications && !testMode) notifications?.show({ title: 'Approve a phone?', message: 'Compare the codes on your PC and phone before allowing access.', destination: 'phone-pairing' }); });
   const savedLimits = readJson(path.join(root, 'limits.json'), [], {
@@ -725,7 +725,7 @@ app.whenReady().then(() => guardStartup(async () => {
   if (kept.length !== limits.length) { limits = kept; persistLimits(); }
   subscriptionUsage.seed(limits);
   sessions.on('changed', publish);
-  sessions.on('changed', () => workbench.goals.watch());
+  sessions.on('changed', () => workbench.watch());
   sessions.on('switch-failed', x => crash.log('WARN', `${x.settings ? 'Model' : 'Account'} change in ${x.provider} failed after ${x.seconds} s (${x.step}): ${x.message}`));
   sessions.on('changed', () => { for (const item of sessions.items.values()) if (!item.alive && turns.active.has(item.id)) turns.finish(item.id).catch(() => {}); });
   sessions.on('output', data => { if (window && !window.isDestroyed()) window.webContents.send('dock:output', data); });
@@ -742,7 +742,7 @@ app.whenReady().then(() => guardStartup(async () => {
   });
   sessions.on('owner-message', item => workbench.previews.answered(item.consoleKey || item.id));
   sessions.on('attention', session => {
-    if (workbench.previews.announced(session) || workbench.goals.holds(session)) return;
+    workbench.schedules.said(session); if (workbench.previews.announced(session) || workbench.goals.holds(session)) return;
     workbench.alerts.send(completionNotice({ key: `${session.id}:${session.updatedAt}:${session.state}`, title: session.name + (session.state === 'ready' ? ' is ready' : ' needs you'), message: session.summary || '', kind: session.state === 'ready' ? 'ready' : 'question' }, { sessionId: session.id, consoleKey: session.consoleKey || session.id, turnId: session.turnId }));
   });
   sessions.on('acknowledged', id => notifications?.clear(id));
@@ -790,7 +790,7 @@ app.whenReady().then(() => guardStartup(async () => {
     window.setAppDetails({ appIconPath: icon, appIconIndex: 0,
       relaunchCommand: `"${process.execPath}"${app.isPackaged ? '' : ` "${app.getAppPath()}"`}`, relaunchDisplayName: 'Paddock' });
     // Set the identity after its relaunch properties, before the window is shown.
-    window.setAppDetails({ appId: appModelId });
+    window.setAppDetails({ appId: APP_ID });
   }
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', event => event.preventDefault());
@@ -811,7 +811,7 @@ app.whenReady().then(() => guardStartup(async () => {
   window.on('close', event => { if (!quitting) { event.preventDefault(); hideToTray(); } });
   window.on('maximize', () => { windowMaximized = true; });
   window.on('unmaximize', () => { if (!window.isMinimized()) windowMaximized = false; });
-  window.on('focus', () => { if (!tasks.loading) verifyTasks(); });
+  window.on('focus', () => { if (signInStart.read()) publish(); if (!tasks.loading) verifyTasks(); });
   window.on('focus', () => { if (!safeMode && !testMode && windowReady) runUsageChecks(); });
   window.on('focus', () => { if (!safeMode && windowReady) void startupStep('Screenshot checks', () => screenshots.refresh(), { optional: true }); });
   let readyShown = false, startupComplete = false;
@@ -872,7 +872,7 @@ app.whenReady().then(() => guardStartup(async () => {
         const found = await searchWslClaude(); if (!found || quitting) return;
         sessions.claude = found; capabilities = { ...capabilities, claude: true, claudeLocation: found.label }; cliSetup.refresh(); publish();
       }, { optional: true });
-      if (!safeMode) void localModels.refresh();
+      if (!safeMode) { void localModels.refresh(); void consoleRestore.then(() => workbench.schedules.beginSoon()); }
       if (process.platform === 'win32' && !app.isPackaged) {
         void startupStep('Development shortcuts', () => developmentShortcuts({ shell, desktop: app.getPath('desktop'),
           programs: path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs'), projectDir: app.getAppPath(),
@@ -954,8 +954,9 @@ app.whenReady().then(() => guardStartup(async () => {
     desktopV2.receive(message);
     return true;
   });
+  signInStart = new SignInStart(app, { offered: process.platform === 'win32' && !testMode });
   const desktopCommands = createDesktopCommands({
-    app, dialog, shell, nativeImage, clipboard, Menu, crash, testMode, safeMode, root,
+    app, signInStart, dialog, shell, nativeImage, clipboard, Menu, crash, testMode, safeMode, root,
     mobile, workbench, tasks, sessions, projects, screenshots, accounts, worktrees, cliSetup, codePanel,
     prompts, ownerConsoles, codexAccounts, credentialSwitch, hub, workspace, turns, skillPacks, ssh, continuedChats,
     vault, integrations, mcpCatalog, updates, localModels,

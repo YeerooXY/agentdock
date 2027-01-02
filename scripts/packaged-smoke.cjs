@@ -124,7 +124,7 @@ async function eventually(predicate) {
   await invoke('tools.remove', 'meshy'); await invoke('vault.remove', 'meshy');
 
   await app.close(); page = await launch();
-  assert.equal(await page.locator('#first-run').evaluate(el => el.open), false);
+  await page.waitForTimeout(500); assert.equal(await page.locator('#first-run').isVisible(), false);
   const restored = (await invoke('state')).sessions.find(item => item.alive);
   assert.equal(restored.cwd, folder); assert.equal(restored.slot, 1); assert.notEqual(restored.id, session.id);
   await invoke('session.input', { id: restored.id, data: windows ? "Write-Output ('RESTORED_' + 'PACKAGE_OK')\r" : "printf 'RESTORED_%s\\n' PACKAGE_OK\r" });

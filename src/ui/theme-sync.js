@@ -24,17 +24,16 @@ export function ensureBackdropSky(region, slot, settings) {
   if (!region.querySelector(':scope > .page-backdrop')) region.insertAdjacentHTML('afterbegin', '<span class="page-backdrop" aria-hidden="true"></span>');
   mountSky(region, slot);
 }
+/** Gives a window the colours of the chosen console frame. */
+export function frameDialog(dialog, { trimStyle }) {
+  const { a, b, background, foreground } = consoleTheme(trimStyle || 'classic');
+  for (const [variable, color] of Object.entries({ '--frame-a': a, '--frame-b': b, '--theme-surface': background, '--theme-text': foreground })) dialog.style.setProperty(variable, color);
+}
 export function applyTheme(state, { settingsOpen, appearance, wallpaper, lightingChanged }) {
   const settings = state.settings, body = document.body;
   body.style.setProperty('--grid-columns', gridSize(state).columns); body.style.setProperty('--grid-rows', gridSize(state).rows);
   body.dataset.trim = settings.trimStyle || 'classic';
-  const chooser = document.querySelector('#console-chooser');
-  if (chooser) {
-    const { a, b, background, foreground } = consoleTheme(body.dataset.trim);
-    for (const [variable, color] of Object.entries({ '--frame-a': a, '--frame-b': b, '--theme-surface': background, '--theme-text': foreground })) {
-      chooser.style.setProperty(variable, color);
-    }
-  }
+  for (const dialog of document.querySelectorAll('#console-chooser, #schedule-editor')) frameDialog(dialog, settings);
   ensureBackdropSky(document.querySelector('#sidebar'), 56, settings);
   if (!settingsOpen) ensureBackdropSky(document.querySelector('#content'), 57, settings);
   ensureBackdropSky(document.querySelector('#consoles-page'), 55, settings);

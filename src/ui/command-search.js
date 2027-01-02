@@ -4,12 +4,13 @@ import { pictureMarkup } from '../project-picture.js';
 import { projectDot } from '../project-colors.js';
 import { settingsSections } from '../settings-ui.js';
 
-const PAGES = [['consoles', 'Consoles', 'terminal'], ['projects', 'Projects', 'folders'], ['tasks', 'Tasks', 'clipboard', 'workers plans delegated'], ['usage', 'Usage', 'chart', 'limits quota allowance left reset'], ['settings', 'Settings', 'settings']]
+const PAGES = [['consoles', 'Consoles', 'terminal'], ['projects', 'Projects', 'folders'], ['tasks', 'Tasks', 'clipboard', 'workers plans delegated'],
+  ['schedules', 'Schedules', 'clock', 'timer cron every day daily weekly nightly later repeat routine automation bot reminder alarm plan once'], ['usage', 'Usage', 'chart', 'limits quota allowance left reset'], ['settings', 'Settings', 'settings']]
   .map(([id, label, glyph, search]) => ({ kind: 'page', id, label, icon: glyph, detail: '', search }));
 // Listed only for a typed search, so the empty search stays short. The words
 // find a section by what is in it and by what people call it.
 const SETTINGS_WORDS = {
-  'general-settings': 'notifications startup restore shortcuts keyboard hotkeys check for updates version quit keep awake sleep help guide report a problem bug feedback logs about',
+  'general-settings': 'notifications startup autostart start with windows boot sign in restore shortcuts keyboard hotkeys check for updates version quit keep awake sleep limit used up resume continue automatically help guide report a problem bug feedback logs about',
   appearance: 'theme colour color dark light mode lighting rgb stars background picture wallpaper text font size zoom animations cursor christmas',
   'console-settings': 'grid layout rows columns default agent shell powershell folder permissions prompts confirm end scrollback terminal',
   'agent-settings': 'install uninstall update version claude codex copilot cursor antigravity opencode grok kimi kiro qwen cline droid pi',

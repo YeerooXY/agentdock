@@ -11,7 +11,8 @@ const METHODS = ['native-rpc', 'native-command', 'screen', 'documented-api', 'un
 const UNSUPPORTED_STATES = ['no-reader', 'no-source', 'no-quota'];
 const NO_PROFILE_REASON = 'Separate sign-in storage has not been verified for this provider.';
 const SESSION_DEFAULTS = Object.freeze({ identityEvents: 'none', persistConversation: false, recentUsageDefaultOnly: false, focusReports: true, steering: false, titles: null, statusReports: false, instructionFiles: Object.freeze(['PADDOCK.md']) });
-const CONSOLE_DEFAULTS = Object.freeze({ modelChoices: false, mobileModelChoices: false, liveModelMenu: false, permissions: false });
+// `reports` means that the program tells Paddock when its turn ends.
+const CONSOLE_DEFAULTS = Object.freeze({ modelChoices: false, mobileModelChoices: false, liveModelMenu: false, permissions: false, reports: false });
 
 function check(condition, id, message) { if (!condition) throw new Error(`Provider adapter "${id}": ${message}`); }
 const plain = value => value && typeof value === 'object' && !Array.isArray(value);
@@ -144,7 +145,8 @@ function deriveConsoleFeatures(adapters) {
       modelChoices: console.modelChoices,
       mobileModelChoices: console.mobileModelChoices,
       liveModelMenu: console.liveModelMenu,
-      permissions: console.permissions || !!launch.unrestricted?.length
+      permissions: console.permissions || !!launch.unrestricted?.length,
+      reports: console.reports
     })];
   }));
 }
@@ -177,7 +179,7 @@ function deriveUsageSources(adapters) {
 const adapters = load();
 const consoleFeatureMap = deriveConsoleFeatures(adapters);
 const consoleFeatures = deepFreeze(Object.fromEntries(consoleFeatureMap));
-const NO_CONSOLE_FEATURES = deepFreeze({ model: false, modelChoices: false, mobileModelChoices: false, liveModelMenu: false, permissions: false });
+const NO_CONSOLE_FEATURES = deepFreeze({ model: false, modelChoices: false, mobileModelChoices: false, liveModelMenu: false, permissions: false, reports: false });
 const consoleFeaturesFor = id => consoleFeatureMap.get(id) || NO_CONSOLE_FEATURES;
 const catalog = deriveCatalog(adapters);
 const capabilities = deriveCapabilities(adapters);

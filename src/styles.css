@@ -16,6 +16,7 @@
 @import './review-panel.css';
 @import './skills-picker.css';
 @import './task-loop.css';
+@import './schedules.css';
 @import './ssh.css';
 @import './account-usage.css';
 @import './usage-page.css';
@@ -35,6 +36,7 @@
 @import './routing-controls.css';
 @import './selection.css';
 @import './console-chooser.css';
+@import './schedule-editor.css';
 @import './account-menu.css';
 @import './focus.css';
 @import './touch.css';

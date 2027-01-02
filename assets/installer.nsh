@@ -11,3 +11,14 @@
     dock_download_notice_done:
   ${EndIf}
 !macroend
+
+; "Start with Windows" is an entry of this copy. An update runs this uninstaller too, and keeps the choice.
+!macro customUnInstall
+  ${IfNot} ${isUpdated}
+    ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${APP_ID}"
+    ${If} $0 == '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" --in-tray'
+      DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${APP_ID}"
+      DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "${APP_ID}"
+    ${EndIf}
+  ${EndIf}
+!macroend

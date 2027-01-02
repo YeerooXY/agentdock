@@ -8,6 +8,10 @@ const { Concepts } = require('./concepts.cjs');
 const { ChatPreviews } = require('./chat-previews.cjs');
 const { Goals } = require('./goals.cjs');
 const { goalCommands } = require('./goal-commands.cjs');
+const { Schedules } = require('./schedules.cjs');
+const { scheduleCommands } = require('./schedule-commands.cjs');
+const { isOpen: openRun } = require('./schedule-run.cjs');
+const { LimitWaits, waitCommands } = require('./limit-waits.cjs');
 const { ProjectDocuments } = require('./project-documents.cjs');
 const { FORMAT } = require('./project-guide.cjs');
 const { SetupRequests } = require('./setup-requests.cjs');
@@ -22,6 +26,8 @@ const { randomUUID } = require('node:crypto');
 const { listTasks, closeStale, supersede } = require('./task-management.cjs');
 const { verifyTask } = require('./task-verification.cjs');
 const { profiles: taskProfiles } = require('./task-permissions.cjs');
+const { ACTIVE: runningTask } = require('./task-plan.cjs');
+const { DAYS, EVERY } = require('./schedule-time.mjs');
 const { capture: captureScreens } = require('./screens/capture.cjs');
 const { listTargets: listScreenTargets, review: reviewScreens, changedFilesFromGit } = require('./screens/review.cjs');
 const reportRead = { includeReport: { type: 'boolean' }, reportOffset: { type: 'integer', minimum: 0 }, reportLimit: { type: 'integer', minimum: 2, maximum: 64000 }, reportRevision: { type: 'integer', minimum: 1 } };
@@ -74,6 +80,8 @@ const nativeTools = [
   ['project_create', 'Save a project for existing local folders. knowledgeMode (inherit, off, read, automatic) can only lower the global mode. Returns the existing project when the first folder is already saved. Not available to task workers.', schema({ name: { type: 'string', maxLength: 64 }, folders: { type: 'array', minItems: 1, maxItems: 20, items: { type: 'string', maxLength: 1000 } }, knowledgeMode: { enum: ['inherit', 'off', 'read', 'automatic'] } }, ['name', 'folders'])],
   ['set_knowledge', 'Set Knowledge modes or the documentation worker when the owner asks. Sets the global mode (off, read, automatic), the worker {accountId, model, funding: included|free|local} and a project mode. Uses the same validation as Settings. Automatic upkeep spends the worker allowance. Not available to task workers.', schema({ knowledgeMode: { enum: ['off', 'read', 'automatic'] }, worker: schema({ accountId: { type: 'string', maxLength: 140 }, model: { type: 'string', maxLength: 120 }, funding: { enum: ['included', 'free', 'local'] } }, ['accountId', 'model', 'funding']), projectId: { type: 'string', maxLength: 100 }, projectMode: { enum: ['inherit', 'off', 'read', 'automatic'] } })],
   ['console_open', 'Open an agent console in a saved project folder. It uses the owner\'s default agent permissions; provider is the console type (for example claude, codex, antigravity); model and effort are optional. Not available to task workers.', schema({ projectId: { type: 'string', maxLength: 100 }, provider: { type: 'string', maxLength: 40 }, model: { type: 'string', maxLength: 200 }, effort: { enum: ['low', 'medium', 'high', 'xhigh', 'max'] }, name: { type: 'string', maxLength: 64 } }, ['projectId', 'provider'])],
+  ['schedules', 'List the schedules of this PC: what they say to an agent, when they run, which agent and project they use, and how the last run ended. Read it before you suggest a new one.', schema({})],
+  ['suggest_schedule', 'Suggest a schedule when the owner asks for something at a later time or again and again, such as "every weekday at 9". At that time Paddock opens a chat with the text as its message, with the agent, account, model and project of this console and at most its permissions. The owner reads the suggestion on the Schedules page and turns it on or declines it; nothing runs before. Write the text so that an agent without this chat understands it.', schema({ name: { type: 'string', maxLength: 60 }, text: { type: 'string', minLength: 1, maxLength: 16000 }, date: { type: 'string', description: 'For one run: YYYY-MM-DD.' }, days: { type: 'array', maxItems: 7, items: { enum: DAYS }, description: 'For runs every week. All seven mean every day.' }, time: { type: 'string', description: 'HH:MM in the clock time of the PC.' }, everyHours: { enum: EVERY, description: 'With days: run again after so many hours.' }, until: { type: 'string', description: 'With everyHours: HH:MM of the last run.' }, sameChat: { type: 'boolean', description: 'Go on in one chat instead of a new one for each run.' } }, ['text', 'time'])],
   ['show_preview', 'Show the owner pictures or ideas in this chat, on the PC and, if they allow it, on their phone. Use it for design options, generated images, screenshots of a result, or plain ideas. Two or more items are a choice (A, B, C): end your turn after this call; the pick arrives as the next message. Set choice:false for several results without a question. Each item has a title plus a picture file (PNG or JPEG; an HTML or SVG mockup is drawn without network access), a saved resultId, or a short Markdown text. Returns the picture paths, so you can check a drawn mockup.', schema({ question: { type: 'string', maxLength: 300 }, choice: { type: 'boolean' }, items: { type: 'array', minItems: 1, maxItems: 6, items: schema({ title: { type: 'string', maxLength: 80 }, text: { type: 'string', maxLength: 1500 }, file: { type: 'string', maxLength: 1000 }, resultId: { type: 'string', maxLength: 64 }, width: { type: 'integer', minimum: 320, maximum: 1600 } }, ['title']) } }, ['question', 'items'])],
   ['write_documentation', 'Write or update the documentation of this console\'s project when the owner asks for it. It is for people: what the application does, how it works and where things are, in plain words. The owner reads it on the project\'s page in Paddock and makes a PDF of it there. Send only the parts that are new or changed; the others stay. ' + FORMAT.replaceAll('\n', ' ¶ '), schema({ text: { type: 'string', minLength: 1, maxLength: 200000 }, folderIndex: screenFolder }, ['text'])],
   ['notify', 'Signal console status and send a live completion, question or error notification. No notification history is stored in Paddock.', schema({ title: string, message: string, kind: { enum: ['ready','question','error'] } })],
@@ -124,8 +132,16 @@ class Workbench {
       signs: async session => await this.continuedChats?.signs(session), leave: session => this.continuedChats?.leave(session), model: async () => await this.localModels?.activity(), cover: text => this.turns?.codePanel ? this.turns.codePanel.cover(text) : text });
     // Closing Paddock can cut off the removal of a run's copies.
     setTimeout(() => void this.goals.changes.clear(), 60_000).unref?.();
-    this.goalCommands = goalCommands(() => this.goals);
-    for (const service of [this.results, this.concepts, this.previews, this.documents, this.goals]) service.on('changed', onChange);
+    const tasks = () => this.getTasks?.(), shared = { getSessions, getLimits: () => tasks()?.getLimits() || [], alerts: this.alerts, refreshUsage };
+    const keepsGoing = ({ consoleKey }) => this.goals.items.some(goal => goal.consoleKey === consoleKey && !['done', 'failed'].includes(goal.state));
+    this.schedules = new Schedules(root, { ...shared, getPermissions: () => this.getSettings().agentPermissions,
+      // A chat whose list or tasks are not finished stays open.
+      inUse: session => keepsGoing(session) || [...(tasks()?.jobs.values() || [])].some(job => job.originConsoleKey === session.consoleKey && runningTask.has(job.state)) });
+    this.waits = new LimitWaits(root, { ...shared, always: () => this.getSettings().goOnAfterLimits === true,
+      inUse: session => keepsGoing(session) || this.schedules.items.some(({ runs }) => runs.some(run => openRun(run) && run.consoleKey === session.consoleKey)) });
+    this.schedules.on('tick', () => this.waits.tick());
+    this.commands = { ...goalCommands(() => this.goals), ...scheduleCommands(() => this.schedules), ...waitCommands(() => this.waits) };
+    for (const service of [this.results, this.concepts, this.previews, this.documents, this.goals, this.schedules]) service.on('changed', onChange);
   }
   // Screen targets live in a project folder: the console folder when it has a registry,
   // otherwise the linked project's saved folders (folderIndex picks one explicitly).
@@ -139,12 +155,12 @@ class Workbench {
     if (!candidates.length) throw new Error('Open a project folder first.');
     throw new Error('No screen targets in this project. Add .paddock/screens/targets.json to a project folder.');
   }
-  snapshot() { return { knowledgeEpoch: this.knowledgeAccess.upkeep?.epoch || 0, documents: this.documents.snapshot(), results: this.results.list().filter(viewable), previews: this.previews.list(), goals: this.goals.list(), concepts: this.concepts.list(), conceptUsage: this.concepts.usage, meshyAuth: this.concepts.auth, setupRequests: this.setup.items }; }
+  snapshot() { return { knowledgeEpoch: this.knowledgeAccess.upkeep?.epoch || 0, documents: this.documents.snapshot(), results: this.results.list().filter(viewable), previews: this.previews.list(), goals: this.goals.list(), schedules: this.schedules.list(), concepts: this.concepts.list(), conceptUsage: this.concepts.usage, meshyAuth: this.concepts.auth, setupRequests: this.setup.items }; }
   // Cross-agent review tools are listed only while the user has them turned on.
   tools(owner) {
     const session = owner ? this.getSessions?.()?.items.get(owner) || this.turns?.session(owner) : null;
     // Project, console and Knowledge administration stays out of task worker tool lists.
-    const admin = ['dock/project_create', 'dock/console_open', 'dock/set_knowledge', 'dock/show_preview', 'dock/write_documentation', ...coordinatorTools];
+    const admin = ['dock/project_create', 'dock/console_open', 'dock/set_knowledge', 'dock/show_preview', 'dock/write_documentation', 'dock/schedules', 'dock/suggest_schedule', ...coordinatorTools];
     return nativeTools.filter(tool => !(session?.taskId && admin.includes(tool.name)) && (!tool.name.startsWith('dock/delegat') || this.delegation?.getSettings()?.delegationEnabled === true) &&
       (!/^dock\/(?:knowledge_|write_documentation$)/.test(tool.name) || (session ? this.knowledgeAccess?.enabled(session.projectId) === true : ['read', 'automatic'].includes(this.getSettings?.()?.knowledgeMode))));
   }
@@ -329,6 +345,9 @@ class Workbench {
             message: `${action === 'stop' ? 'Stop' : 'Interrupt'} ${name}?`, detail: `An agent requested this action. Files are kept.${work ? `\n\nStill working: ${work}. This stops with the console.` : ''}`
           })).response === 1 }, args);
       case 'dock/show_preview': return this.previews.add(args, session, context);
+      case 'dock/schedules': return this.schedules.forAgents();
+      case 'dock/suggest_schedule': return this.schedules.propose(session, { name: args.name, text: args.text, chat: args.sameChat ? 'same' : 'new',
+        when: args.date ? { kind: 'once', date: args.date, time: args.time } : { kind: 'days', days: (args.days || []).map(day => DAYS.indexOf(day)), time: args.time, hours: args.everyHours || 0, to: args.until } });
       case 'dock/write_documentation': {
         if (session?.taskId) throw new Error('Task workers cannot write the documentation.');
         if (!session?.projectId) throw new Error('Link this console to an existing project first.');
@@ -420,7 +439,7 @@ class Workbench {
     }
   }
   async call(method, payload) {
-    if (this.goalCommands[method]) return this.goalCommands[method](payload);
+    if (this.commands[method]) return this.commands[method](payload);
     switch (method) {
       case 'setup.apply': return this.setup.apply(payload);
       case 'setup.dismiss': return this.setup.remove(payload);
@@ -439,6 +458,10 @@ class Workbench {
       default: throw new Error('Unknown workbench action.');
     }
   }
-  stop() { this.goals.stop(); this.reviews.stop(); this.concepts.stop(); this.delegation?.stopAll(); }
+  /** A console reported something. */
+  watch() { this.goals.watch(); this.schedules.watch(); this.waits.watch(); }
+  /** The PC stays awake for these. */
+  running() { return [this.goals, this.schedules, this.waits].some(service => service.running()); }
+  stop() { this.waits.close(); this.schedules.stop(); this.goals.stop(); this.reviews.stop(); this.concepts.stop(); this.delegation?.stopAll(); }
 }
 module.exports = { Workbench };

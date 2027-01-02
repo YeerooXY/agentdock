@@ -9,6 +9,7 @@ const { slicesFromLegacy } = require('../electron/projections.cjs');
 const { busyState, busyCommands, terminalText, shownPreviews, shownGoal, goalSteps } = require('./fixtures/busy-state.cjs');
 const { runNow } = require('./fixtures/goal-run.cjs');
 const { samplePlan } = require('./fixtures/sample-plans.cjs');
+const { showSchedules } = require('./fixtures/sample-schedules.cjs');
 const { memoryChoice } = require('../electron/local-memory.cjs');
 const { changeDocument, RUN } = require('./fixtures/sample-document.cjs');
 const argument = name => process.argv.find(value => value.startsWith(`--${name}=`))?.slice(name.length + 3).split(',').filter(Boolean);
@@ -55,6 +56,14 @@ const SCREENS = {
   'usage-add': [[rail('usage')], ['[data-action="usage-add"]']],
   projects: [[rail('projects')]],
   tasks: [[rail('projects')], ['[data-tasks-button]']],
+  schedules: [[rail('projects')], ['[data-schedules-button]']],
+  'schedules-empty': [[rail('projects')], ['[data-schedules-button]']],
+  'schedules-end': [[rail('projects')], ['[data-schedules-button]'], ['.schedule-note p']],
+  'schedule-runs': [[rail('projects')], ['[data-schedules-button]'], ['.schedule-card summary']],
+  'schedule-new': [[rail('projects')], ['[data-schedules-button]'], ['.page-heading [data-action="schedule-new"]']],
+  'schedule-once': [[rail('projects')], ['[data-schedules-button]'], ['.page-heading [data-action="schedule-new"]'], ['#schedule-form label:has([value=once])']],
+  'schedule-edit': [[rail('projects')], ['[data-schedules-button]'], ['[data-action="schedule-edit"][data-id="s-tests"]']],
+  'schedule-suggested': [[rail('projects')], ['[data-schedules-button]'], ['[data-action="schedule-edit"][data-id="s-links"]']],
   'plan-ready': [[rail('projects')], ['[data-tasks-button]'], ['[data-task-details="item-store"] summary']],
   'plan-running': [[rail('projects')], ['[data-tasks-button]']],
   'plan-stopped': [[rail('projects')], ['[data-tasks-button]']],
@@ -109,6 +118,7 @@ const CHANGES = {
   'chat-previews': withPreviews, 'chat-preview': withPreviews, 'chat-preview-ideas': withPreviews,
   'goal-new': withGoal(), 'goal-asks': withGoal('asking'), 'goal-list': withGoal('draft'), 'goal-failed': withGoal('failed'), 'goal-planning': withGoal('planning'), 'goal-bar': withGoal('working'), 'goal-proof': withGoal('checking'), 'goal-yours': withGoal('yours'), 'goal-steps': withSteps, 'goal-notes': withSteps,
   'goal-quiet': withRun('quiet'), 'goal-paused': withRun('paused'), 'goal-away': withRun('away'), 'goal-asks-you': withRun('asks'), 'goal-fresh': withRun('fresh'), 'goal-bar-quiet': withRun('quiet'), 'goal-files': withRun(''), 'goal-file-private': withRun(''), 'goal-file-picture': withRun(''),
+  projects: showSchedules, schedules: showSchedules, 'schedules-end': showSchedules, 'schedule-runs': showSchedules, 'schedule-new': showSchedules, 'schedule-once': showSchedules, 'schedule-edit': showSchedules, 'schedule-suggested': showSchedules,
   'plan-ready': withPlan('ready'), 'plan-running': withPlan('running'), 'plan-stopped': withPlan('stopped'),
   'first-run': state => { state.settings.setupComplete = false; },
   // A new PC: no Projects folder, no agents and no Git.

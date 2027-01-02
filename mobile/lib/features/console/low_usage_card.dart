@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../account_usage.dart';
@@ -8,9 +10,11 @@ import 'command_target.dart';
 import 'console_composer.dart' show canChangeModel;
 import 'continue_chat_sheet.dart';
 import 'limit_card.dart';
+import 'limit_wait.dart';
 
 /// What the account of this console has left once that is little, with the ways
-/// to go on. It can be closed, and comes back when the account is used up.
+/// to go on. It can be closed, and comes back when the account is used up and
+/// when the chat waits to go on by itself.
 class LowUsageCard extends StatefulWidget {
   const LowUsageCard({
     super.key,
@@ -20,6 +24,7 @@ class LowUsageCard extends StatefulWidget {
     required this.onModel,
     required this.onSwitch,
     required this.onContinue,
+    required this.onWait,
   });
 
   final DockClient client;
@@ -30,24 +35,46 @@ class LowUsageCard extends StatefulWidget {
   final VoidCallback onModel;
   final void Function(LaunchTarget target, String accountId) onSwitch;
   final ValueChanged<LaunchTarget> onContinue;
+  final void Function(LaunchTarget target, String method) onWait;
 
   @override
   State<LowUsageCard> createState() => _LowUsageCardState();
 }
 
 class _LowUsageCardState extends State<LowUsageCard> {
+  /// The button for waiting then stops it in the same place, so the second of
+  /// two quick taps does nothing.
+  Timer? _rest;
+
+  void _wait(LaunchTarget target, String method) {
+    if (_rest?.isActive ?? false) return;
+    _rest = Timer(const Duration(milliseconds: 700), () {});
+    widget.onWait(target, method);
+  }
+
+  @override
+  void dispose() {
+    _rest?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = widget.client, session = widget.session;
     final limit = '${consoleAccount(session)} ${session['limitGroup'] ?? ''}';
     final usage = c.state['usage'], now = DateTime.now();
     final allowance = consoleAllowance(session, usage, now);
-    final left = allowance.left;
-    if (left == null || left > lowPercent) {
-      widget.closed.removeWhere((key) => key.startsWith('$limit '));
-      return const SizedBox.shrink();
+    final left = allowance.left, low = left != null && left <= lowPercent;
+    final note = goesOnText(session, now), wait = limitWait(c, session, allowance);
+    final waiting = '$limit ${session['id']} waits';
+    if (note.isEmpty) {
+      widget.closed.remove(waiting);
+      if (!low) {
+        widget.closed.removeWhere((key) => key.startsWith('$limit '));
+        return const SizedBox.shrink();
+      }
     }
-    final key = '$limit ${left == 0 ? 'used up' : 'low'}';
+    final key = note.isNotEmpty ? waiting : '$limit ${left == 0 ? 'used up' : 'low'}';
     if (!c.connected ||
         widget.closed.contains(key) ||
         !canContinueElsewhere(c, session)) {
@@ -55,7 +82,7 @@ class _LowUsageCardState extends State<LowUsageCard> {
     }
     // The account with the most left keeps the chat itself, so it comes first.
     final target =
-        session['switching'] == true || session['switchBlock'] != null
+        !low || session['switching'] == true || session['switchBlock'] != null
         ? null
         : switchTargets(session, usage, now)
               .where(
@@ -65,14 +92,15 @@ class _LowUsageCardState extends State<LowUsageCard> {
               )
               .firstOrNull;
     final models =
-        canChangeModel(session) && hasOtherModels(session, usage, now);
+        low && canChangeModel(session) && hasOtherModels(session, usage, now);
     void act(void Function(LaunchTarget target) run) =>
         run(LaunchTarget.capture(c, session));
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
       child: LimitNotice(
         key: const ValueKey('low-usage'),
-        limit: allowance,
+        limit: low ? allowance : null,
+        note: note,
         close: IconButton(
           tooltip: 'Close limit notice',
           onPressed: () => setState(() => widget.closed.add(key)),
@@ -82,6 +110,8 @@ class _LowUsageCardState extends State<LowUsageCard> {
           oneLine: oneLine,
           children: [
             for (final (text, press) in [
+              if (wait != null)
+                (wait.label, () => act((launch) => _wait(launch, wait.method))),
               if (models) ('Change model', widget.onModel),
               if (target != null)
                 (
@@ -90,13 +120,17 @@ class _LowUsageCardState extends State<LowUsageCard> {
                     (launch) => widget.onSwitch(launch, target['id'] as String),
                   ),
                 ),
-              ('Use another agent', () => act(widget.onContinue)),
+              if (low) ('Use another agent', () => act(widget.onContinue)),
             ])
               TextButton(
                 onPressed: press,
-                child: oneLine
-                    ? Text(text, maxLines: 1, overflow: TextOverflow.ellipsis)
-                    : Text(text),
+                // Three buttons beside the limit are narrow, and as high as it.
+                child: Text(
+                  text,
+                  maxLines: oneLine ? 2 : null,
+                  overflow: oneLine ? TextOverflow.ellipsis : null,
+                  textAlign: TextAlign.center,
+                ),
               ),
           ],
         ),

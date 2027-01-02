@@ -1,7 +1,7 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path');
 const { suggestAssignment, defaults } = require('./task-routing.cjs');
-const { redactText } = require('./delegation.cjs');
+const { redactText, appendLog } = require('./delegation.cjs');
 const { localArtifactsAddExclusions } = require('./capture-files.cjs');
 
 const ACTIVE = new Set(['planning', 'reviewing-plan', 'building', 'implementing', 'checking', 'reviewing']);
@@ -355,7 +355,8 @@ class SplitTasks {
       if (!fs.existsSync(sub.workFolder)) {
         let existing = false; try { await loop.git(job.repo, ['rev-parse', '--verify', `refs/heads/${sub.branch}`]); existing = true; } catch {}
         await loop.git(job.repo, existing ? ['worktree', 'add', sub.workFolder, sub.branch] : ['worktree', 'add', sub.workFolder, '-b', sub.branch, sub.baseline]);
-        require('./task-checkout.cjs').linkDependencies(job.repo, sub.workFolder);
+        const note = await require('./task-checkout.cjs').fillWorktree(job.repo, sub.workFolder);
+        if (note) appendLog(sub, note);
       }
       if (!ACTIVE.has(job.state)) return;
       Object.assign(sub, { repo: job.repo, workflow: 'worktree', contracts: job.plan.contracts, visualReview: job.visualReview, maxRounds: sub.implementer?.model === 'strata/local' && job.maxRoundsExplicit === false ? 1 : job.maxRounds, timeLimitMinutes: job.timeLimitMinutes, deadlineAt: job.deadlineAt, startedAt: sub.startedAt || started, baselineUntracked: [], baselineUntrackedState: {} });

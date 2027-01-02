@@ -52,7 +52,7 @@ class DockClient extends ChangeNotifier implements ConsoleScope {
   /// Fires when the selected console changes.
   final selectionSignal = DockSignal();
 
-  /// Fires when a tapped notification selected its console.
+  /// Fires when a tapped notification, or a page above the consoles, selected one.
   final openedSignal = DockSignal();
 
   /// Whether that tap was on all notifications together.
@@ -855,8 +855,8 @@ class DockClient extends ChangeNotifier implements ConsoleScope {
   Future<bool> _showOpened(Map opened) async {
     final pc = opened['pc'], session = opened['session'];
     if (pc is! String || session is! String) return false;
-    openedAll = session.isEmpty;
-    if (openedAll) {
+    if (session.isEmpty) {
+      openedAll = true;
       openedSignal.fire();
       return false;
     }
@@ -864,14 +864,22 @@ class DockClient extends ChangeNotifier implements ConsoleScope {
       if (devices.find(pc) == null) return false;
       _selections[pc] = session;
       await switchPC(pc);
+      openedAll = false;
+      openedSignal.fire();
     } else {
       // Without a connection the next state tells whether it still exists.
       if (connected && sessionMap(session) == null) return false;
-      // The page opens at once. The PC may answer later, after a new connection.
-      unawaited(select(session).catchError((_) {}));
+      showConsole(session);
     }
-    openedSignal.fire();
     return true;
+  }
+
+  /// Leaves the page that is open for this console. It shows at once. The PC
+  /// may answer later, after a new connection.
+  void showConsole(String session) {
+    openedAll = false;
+    unawaited(select(session).catchError((_) {}));
+    openedSignal.fire();
   }
 
   /// Discard phone scrollback, preserving the active screen, parser modes and

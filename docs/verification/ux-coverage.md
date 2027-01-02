@@ -184,3 +184,9 @@ These older picture checks expect screens that changed before 0.6.0-preview.66 a
   - A console whose program is gone now has a line with the reason and **Try again**, and **Reconnect** for SSH. `busy-workspace-check` draws it as `stopped` in all eight profiles. In the smallest window the text is smaller, and it stays inside the console. Tab leaves such a console, which a terminal used to keep.
   - On the phone such a console says **Ended**, keeps its chat and goes on by itself after **Try again** on the PC. The phone shows neither the reason nor the button yet. Seen on the emulator with the release app.
   - Not seen: a real phone, a real Mac, a screen reader.
+- 2 January 2027, preview 83: **Schedules** on the PC and the phone, going on after a limit, **Start with Windows**, and files that Git ignores for new worktrees.
+  - `schedule-window-check` is new: it makes, changes, switches, runs, stops and deletes schedules with the mouse and the keyboard, with slow and failing answers, in Chromium and WebKit. `busy-workspace-check` draws the page, its window and **Settings → General** in all eight profiles.
+  - `limit-menu-check` has a used up chat that goes on by itself until the person stops that.
+  - The phone page, its editor and the notices ran as widget tests in both themes, with large text and on a phone on its side.
+  - The windows for a schedule, the first setup and **Continue in another agent** load when they open. The focus goes to the same place as before.
+  - Not seen: a run with a real agent, a real used up limit, a real sign-in to Windows, a real phone, a real Mac, a screen reader.

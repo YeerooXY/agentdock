@@ -12,6 +12,7 @@ import 'package:agent_dock_mobile/console_theme.dart';
 import 'package:agent_dock_mobile/main.dart';
 
 import 'preview_pictures.dart';
+import 'schedule_samples.dart';
 import 'widget_test.dart' show FakeDock;
 
 /// Every main screen with a full and an empty PC, on a small phone, with large
@@ -108,8 +109,9 @@ class BusyDock extends FakeDock {
         'devices.manage',
         'projects.read', 'projects.star', 'projects.look', 'projects.documents', 'console.agents', 'console.manage', 'console.files', 'console.chat.v2',
         'console.models', 'console.settings', 'console.continue', 'console.attachments', 'console.skills', 'console.question', 'code.read', 'tools.status',
-        'tasks.actions', 'tasks.plan', 'tasks.stop', 'tasks.continue', 'prompts', 'image.jobs',
+        'tasks.actions', 'tasks.plan', 'tasks.stop', 'tasks.continue', 'prompts', 'image.jobs', 'schedules', 'console.waits',
       ],
+      'schedules': scheduleSamples(),
       'sessions': [
         console(1, 'claude', 'claude:default', 'active', 'Checkout page', 'shop'),
         {...console(2, 'claude', 'claude-work', 'ready', 'Level editor', 'game'), 'background': ['Build the third level']},
@@ -324,7 +326,7 @@ class EmptyDock extends FakeDock {
     selected = '';
     screens.clear();
     state = {
-      'capabilities': ['projects.read', 'projects.documents', 'console.agents', 'tasks.actions', 'tools.status'],
+      'capabilities': ['projects.read', 'projects.documents', 'console.agents', 'tasks.actions', 'tools.status', 'schedules'],
       'sessions': [],
       'projects': [],
       'tasks': [],
@@ -454,6 +456,28 @@ void main() {
       // The spinner never settles.
       await tester.pump(const Duration(milliseconds: 300));
       await shot('switching', settle: false);
+      // A chat whose limit is used up: it can wait, it waits, and something is in its way.
+      final usage = busy.state['usage'] as List;
+      Future<void> limit(String name, num used, [Map<String, dynamic>? goesOn]) async {
+        busy.state['usage'] = [
+          for (final Map account in usage)
+            if (account['id'] == 'claude:default') {...account, 'windows': [_window('5-hour', 300, used, 2 * _hour)]} else account,
+        ];
+        busy.state['sessions'] = [
+          {...(before as List).first as Map<String, dynamic>, 'state': 'error', 'keepGoing': true, 'goesOn': goesOn},
+          ...before.skip(1),
+        ];
+        busy.notifyListeners();
+        await shot(name);
+      }
+
+      await limit('limit-used-up', 100);
+      await limit('limit-waits', 100, {'at': DateTime.now().millisecondsSinceEpoch + 2 * _hour, 'reason': ''});
+      await tester.tap(find.byTooltip('More options'));
+      await shot('limit-waits-menu');
+      await dismiss();
+      await limit('limit-waits-text', 3, {'at': null, 'reason': 'Your unsent text stands in the chat. The message goes out once that is gone.'});
+      busy.state['usage'] = usage;
       busy.state['sessions'] = before;
       busy.notifyListeners();
       await tester.pumpAndSettle();
@@ -619,6 +643,39 @@ void main() {
       await tester.pumpAndSettle();
       await page(Icons.folder_outlined);
       await shot('projects');
+      await tester.tap(find.text('Schedules'));
+      await shot('schedules');
+      await tester.scrollUntilVisible(find.text('3 earlier runs'), 200, scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('3 earlier runs'));
+      await shot('schedules-runs');
+      for (final (name, id) in [('tests', 's-tests'), ('notes', 's-notes'), ('local', 's-local')]) {
+        await tester.scrollUntilVisible(find.byKey(ValueKey('turn-$id')), 200, scrollable: find.byType(Scrollable).first);
+        await tester.ensureVisible(find.byKey(ValueKey('turn-$id')));
+        await shot('schedules-$name');
+      }
+      await tester.drag(find.byType(ListView), const Offset(0, -5000));
+      await shot('schedules-end');
+      await tester.tap(find.byTooltip('New schedule'));
+      await shot('schedule-new');
+      await tester.ensureVisible(find.text('Again'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Again'));
+      await shot('schedule-again');
+      await tester.tap(find.text('Every 2 hours'));
+      await shot('schedule-hours');
+      await tester.scrollUntilVisible(find.text('Agent'), 200, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.text('Agent'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Agent'));
+      await shot('schedule-agent');
+      await dismiss();
+      await tester.drag(find.byType(ListView), const Offset(0, -5000));
+      await shot('schedule-new-end');
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Corner shop'));
       await shot('project');
       await tester.tap(find.text('Documentation'));
@@ -715,6 +772,10 @@ void main() {
       await tester.pumpAndSettle();
       await page(Icons.folder_outlined);
       await shot('empty-projects');
+      await tester.tap(find.text('Schedules'));
+      await shot('empty-schedules');
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
       await page(Icons.bar_chart_rounded);
       await shot('empty-usage');
 

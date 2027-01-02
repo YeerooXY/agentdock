@@ -14,7 +14,7 @@ const { NO_VALUE } = require('./command-result.cjs');
 
 function desktopSettingsCommands(h) {
   const { getSettings, persistSettings, workspace, stateV2Enabled, mobile, getWindow,
-    publish, safeMode, cliSetup, skillPacks, sessions, getCapabilities, setCapabilities, hub, testMode, ssh, dialog } = h;
+    publish, safeMode, cliSetup, skillPacks, sessions, getCapabilities, setCapabilities, hub, testMode, ssh, dialog, signInStart } = h;
   // Another agent means another folder for the skills. The answer does not wait for the look at them.
   const refreshSkills = () => { skillPacks.refresh().catch(() => { /* The list stays as it was. */ }); };
   return {
@@ -80,6 +80,8 @@ function desktopSettingsCommands(h) {
     },
     'settings': async payload => {
       const settings = getSettings(), next = { ...settings };
+      // Windows keeps this one.
+      if (typeof payload?.startWithWindows === 'boolean') signInStart.set(payload.startWithWindows);
       if (payload?.knowledgeWorker !== undefined) next.knowledgeWorker = normalizeKnowledgeWorker(payload.knowledgeWorker);
       if (typeof payload?.autoResolveTasks === 'boolean') next.autoResolveTasks = payload.autoResolveTasks;
       if (payload?.knowledgeMode !== undefined) next.knowledgeMode = normalizeKnowledgeMode(payload.knowledgeMode);
@@ -90,7 +92,7 @@ function desktopSettingsCommands(h) {
       if (typeof payload?.notifications === 'boolean') next.notifications = payload.notifications;
       if (typeof payload?.phonePreviews === 'boolean') next.phonePreviews = payload.phonePreviews;
       if (typeof payload?.confirmConsoleEnd === 'boolean') next.confirmConsoleEnd = payload.confirmConsoleEnd;
-      if (typeof payload?.keepAwakeWhileWorking === 'boolean') next.keepAwakeWhileWorking = payload.keepAwakeWhileWorking;
+      for (const key of ['keepAwakeWhileWorking', 'goOnAfterLimits']) if (typeof payload?.[key] === 'boolean') next[key] = payload[key];
       if (typeof payload?.restoreConsoles === 'boolean') {
         if (safeMode && payload.restoreConsoles !== settings.restoreConsoles) throw new Error('Restart normally to change console restoration.');
         next.restoreConsoles = payload.restoreConsoles;

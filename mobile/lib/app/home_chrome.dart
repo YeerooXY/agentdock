@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../connection_panel.dart';
 import '../dock_client.dart';
 import '../dock_style.dart';
+import '../features/schedules/schedule.dart' show attentionWords;
 import '../image_jobs_page.dart';
 import '../tasks_page.dart';
 import '../update_panel.dart';
@@ -119,10 +120,14 @@ class HomeNavigationBar extends StatelessWidget {
     required this.page,
     required this.projectAccess,
     required this.onPage,
+    this.waiting = 0,
   });
 
   final int page;
   final bool projectAccess;
+
+  /// Schedules that wait for the person. They are on the Projects page.
+  final int waiting;
   final ValueChanged<int> onPage;
 
   @override
@@ -147,7 +152,12 @@ class HomeNavigationBar extends StatelessWidget {
         ),
         if (projectAccess)
           NavigationDestination(
-            icon: Icon(Icons.folder_outlined, color: blue),
+            icon: waiting == 0
+                ? Icon(Icons.folder_outlined, color: blue)
+                : Badge(
+                    label: Text('$waiting', semanticsLabel: attentionWords(waiting)),
+                    child: Icon(Icons.folder_outlined, color: blue),
+                  ),
             label: 'Projects',
           ),
         NavigationDestination(

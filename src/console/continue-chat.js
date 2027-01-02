@@ -20,6 +20,7 @@ export function continueChoices(session, state, choices) {
 }
 
 export function continueChatDialog(session, trigger, { call, toast, choices, setUp, opened }) {
+  if (document.querySelector('.continue-chat')) return;
   const dialog = document.createElement('dialog');
   dialog.className = 'skills-picker continue-chat';
   dialog.setAttribute('aria-labelledby', 'continue-chat-title');

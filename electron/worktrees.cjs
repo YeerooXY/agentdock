@@ -10,6 +10,7 @@ const { promisify } = require('node:util');
 const execFile = promisify(require('node:child_process').execFile);
 const { realRoot } = require('./platform.cjs');
 const { withGit, gitMissing } = require('./git-program.cjs');
+const { takeIgnoredFiles } = require('./worktree-files.cjs');
 
 const slug = value => String(value || '').normalize('NFKD').replace(/[^\w\s-]/g, '').trim().toLowerCase().replace(/[\s_]+/g, '-').replace(/-+/g, '-').slice(0, 32).replace(/^-|-$/g, '') || 'console';
 const inside = (root, target) => { const r = path.relative(root, target); return !!r && r !== '..' && !r.startsWith('..' + path.sep) && !path.isAbsolute(r); };
@@ -35,8 +36,8 @@ class Worktrees {
     const target = path.join(this.dir, group, id);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     await this.git(['-C', repository, 'worktree', 'add', '-b', branch, target, head]);
-    const relative = path.relative(repository, realRoot(folder));
-    return { repository, path: target, branch, base: head, cwd: relative && !relative.startsWith('..') ? path.join(target, relative) : target };
+    const relative = path.relative(repository, realRoot(folder)), note = await takeIgnoredFiles(repository, target);
+    return { repository, path: target, branch, base: head, note, cwd: relative && !relative.startsWith('..') ? path.join(target, relative) : target };
   }
   // Uncommitted changes and commits made on the console's branch.
   async status(worktree) {
@@ -69,7 +70,7 @@ async function prepareWorktree(launch, worktrees, defaultFolder) {
   if (launch.remoteHostId) throw new Error('Worktrees are available for consoles on this PC.');
   const folder = launch.cwd || defaultFolder;
   const created = await worktrees.create(folder, launch.name || path.basename(folder));
-  Object.assign(launch, { cwd: created.cwd, worktree: cleanWorktree(created) });
+  Object.assign(launch, { cwd: created.cwd, worktree: cleanWorktree(created), ...(created.note ? { notice: created.note } : {}) });
 }
 
 module.exports = { Worktrees, cleanWorktree, prepareWorktree, slug };

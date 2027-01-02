@@ -18,7 +18,7 @@ class AlertEvents extends EventEmitter {
       kind: ['ready', 'question', 'error'].includes(raw.kind) ? raw.kind : 'ready' };
     if (raw.turnId) item.turnId = text(raw.turnId, 80);
     if (raw.taskId) item.taskId = text(raw.taskId, 80);
-    if (['results', 'usage', 'tools', 'projects'].includes(raw.destination)) item.destination = raw.destination;
+    if (['results', 'usage', 'tools', 'projects', 'schedules'].includes(raw.destination)) item.destination = raw.destination;
     this.emit('notification', item);
     return item;
   }

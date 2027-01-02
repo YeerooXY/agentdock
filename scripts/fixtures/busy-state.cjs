@@ -7,6 +7,7 @@ const { definitions } = require('../../electron/integrations.cjs'), { catalog } 
 const { creativeTools } = require('../../electron/creative-tools.cjs'), { guides } = require('../../electron/guides.cjs');
 const { migrateRouting, defaults: routingDefaults } = require('../../electron/task-routing.cjs');
 const { documentCommands } = require('./sample-document.cjs'), { runNow, runCommands } = require('./goal-run.cjs');
+const { scheduleCommands } = require('./sample-schedules.cjs'), { consoleFeaturesFor } = require('../../electron/providers/index.cjs');
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 
 function busyState(base, now = Date.now()) {
@@ -32,7 +33,7 @@ function busyState(base, now = Date.now()) {
     'antigravity:default': { windows: [{ ...window('gemini', 'Gemini weekly', 10080, 8, 6 * DAY), modelGroup: 'gemini' }] }
   };
   const label = id => accounts.find(item => item.id === id);
-  state.accounts = accounts; state.usageAccounts = accounts;
+  state.accounts = accounts; state.usageAccounts = accounts; state.startsWithWindows = false;
   state.usageChecks = accounts.map(item => {
     const reading = readings[item.id];
     if (!reading) return { accountId: item.id, provider: item.provider, status: 'sign-in', checkedAt: now - 60000, observedAt: null, message: 'Sign in through this CLI, then refresh.', stale: false, staleReason: null, lastReadings: [] };
@@ -43,7 +44,7 @@ function busyState(base, now = Date.now()) {
   state.accountProviders = [['claude', 'Claude Code', true], ['codex', 'Codex', true], ['antigravity', 'Google Antigravity', true], ['copilot', 'GitHub Copilot', false], ['kiro', 'Kiro', false], ['cursor', 'Cursor', false], ['opencode', 'OpenCode', false]]
     .map(([id, name, namedProfiles]) => ({ id, name, namedProfiles }));
   state.agents = [['codex', 'Codex', true], ['claude', 'Claude Code', true], ['antigravity', 'Google Antigravity', true], ['copilot', 'GitHub Copilot', true], ['opencode', 'OpenCode', true], ['cursor', 'Cursor', false], ['kiro', 'Kiro', true], ['qwen', 'Qwen Code', false], ['kimi', 'Kimi Code', false]]
-    .map(([id, name, installed]) => ({ id, name, installed, installable: true, command: id, consoleFeatures: { model: true, permissions: true }, update: installed ? { version: '2.1.0', latest: '2.1.0', checkable: true, mode: 'notify' } : null }));
+    .map(([id, name, installed]) => ({ id, name, installed, installable: true, command: id, consoleFeatures: consoleFeaturesFor(id), update: installed ? { version: '2.1.0', latest: '2.1.0', checkable: true, mode: 'notify' } : null }));
   state.projects = [
     { id: 'p-shop', name: 'Corner shop', category: 'Website', color: '#8bd6b0', status: 'active', knowledgeMode: 'read', folders: [{ label: '', path: 'C:\\Projects\\corner-shop' }] },
     { id: 'p-game', name: 'Harbour game', category: 'Game', color: '#f1c27a', status: 'active', knowledgeMode: 'inherit', folders: [{ label: '', path: 'C:\\Projects\\harbour-game' }] },
@@ -133,8 +134,9 @@ const busyCommands = {
   'tasks.stop': (state, { id }) => changeTask(state, id, () => ({ state: 'stopped' })),
   'tasks.approveMessage': (state, { id }) => changeTask(state, id, task => ({ state: 'building', progress: Object.fromEntries(task.plan.subtasks.filter(sub => sub.kind !== 'question').map((sub, index) => [sub.id, index ? 'waiting' : 'implementing'])) })),
   'tasks.continueMessage': (state, { id }) => changeTask(state, id, task => ({ state: 'building', error: '', stopped: undefined, progress: { ...task.progress, [task.stopped.itemId]: 'implementing' } })),
-  settings(state, payload) {
+  settings(state, { startWithWindows, ...payload }) {
     if (payload.localMemory && state.localModel?.memory) state.localModel.memory.gb = payload.localMemory;
+    if (startWithWindows !== undefined) { if (state.windowsRefuses) throw new Error('Windows did not change this.'); state.startsWithWindows = startWithWindows; }
     return Object.assign(state.settings, payload);
   },
   'mobile.configure': (state, payload) => Object.assign(state.mobile, payload),
@@ -153,7 +155,7 @@ const busyCommands = {
   'projects.knowledgeMode': (state, { id, mode }) => { state.projects.find(project => project.id === id).knowledgeMode = mode; },
   'workbench.setup.dismiss': (state, id) => without(state.workbench.setupRequests, id),
   'workbench.images.preview': (_state, { id }) => ({ image: mockup(id) }),
-  ...runCommands,
+  ...runCommands, ...scheduleCommands,
   'workbench.goals.start': (state, { consoleId, text }) => { state.workbench.goals = [{ ...shownGoal(state.sessions.find(item => item.id === consoleId), 'asking'), text }]; },
   'workbench.goals.answer': state => { state.workbench.goals = [shownGoal(state.sessions[0], 'draft')]; },
   'workbench.goals.edit': (state, { points }) => { const [goal] = state.workbench.goals; if (points) goal.points = points.map((point, index) => ({ ...(goal.points.find(item => item.id === point.id) || { id: `n${index}`, check: 'try', status: 'wait', note: '', pictures: [] }), text: point.text })); },

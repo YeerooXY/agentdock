@@ -14,6 +14,7 @@ const { isPrivate, isPublic, isTailscale, connectionOptions } = require('./mobil
 const { MobileNetwork } = require('./mobile-network.cjs');
 const { MobileAttachments } = require('./mobile-attachments.cjs');
 const mobileProjects = require('./mobile-projects.cjs');
+const { phoneSchedules } = require('./schedule-commands.cjs');
 const { MobilePreview } = require('./mobile-preview.cjs');
 const { consoleCapabilities } = require('./worker-placement.cjs');
 const { imageJobs, resumableImageJob } = require('./mobile-images.cjs');
@@ -69,11 +70,11 @@ const GLOBAL_CONSOLE_ACTIONS = new Set(['console.create', 'console.agents', 'con
 // Protocol 2 messages on /v2/events; commands arrive as {type: 'request'}.
 const STATE_MESSAGES = new Set(['hello', 'subscribe', 'ack', 'resync', 'pong']);
 // Phone fields that are not slices yet. v2 phones get them in `extras` frames.
-const EXTRA_FIELDS = ['connection', 'previews', 'chatPreviews', 'goals', 'projects', 'imageJobs', 'imageJobsRunning', 'capabilities', 'alerts'];
+const EXTRA_FIELDS = ['connection', 'previews', 'chatPreviews', 'goals', 'schedules', 'projects', 'imageJobs', 'imageJobsRunning', 'capabilities', 'alerts'];
 class MobileCompanion extends EventEmitter {
-  constructor(root, safeStorage, { sessions, results, alerts, prompts, getUsage, getUsageTurns, refreshUsage, getDefaults, getModels, getSettings, toolsStatus = false, localModels = null, codePanel, networkScript, program, network, worktrees, endMobileSession, concepts, chatPreviews = null, goals = null, phonePreviews = () => true, redactImageText, skillSources = null, testMode = false, isTailnet = isTailscale, stateSync = null, getTasks = null, knowledge = null, documents = null, continuedChats = null } = {}) {
+  constructor(root, safeStorage, { sessions, results, alerts, prompts, getUsage, getUsageTurns, refreshUsage, getDefaults, getModels, getSettings, toolsStatus = false, localModels = null, codePanel, networkScript, program, network, worktrees, endMobileSession, concepts, chatPreviews = null, goals = null, schedules = null, waits = null, phonePreviews = () => true, redactImageText, skillSources = null, testMode = false, isTailnet = isTailscale, stateSync = null, getTasks = null, knowledge = null, documents = null, continuedChats = null } = {}) {
     super(); this.file = path.join(root, 'mobile.json'); this.crypto = safeStorage;
-    this.getTasks = getTasks; this.knowledge = knowledge; this.documents = documents; this.chatPreviews = chatPreviews; this.goals = goals; this.phonePreviews = phonePreviews;
+    this.getTasks = getTasks; this.knowledge = knowledge; this.documents = documents; this.chatPreviews = chatPreviews; this.goals = goals; this.schedules = schedules; this.waits = waits; this.phonePreviews = phonePreviews;
     this.prompts = prompts; this.worktrees = worktrees; this.endMobileSession = endMobileSession; this.concepts = concepts; this.redactImageText = redactImageText; this.skillSources = skillSources; this.continuedChats = continuedChats; this.localModels = localModels;
     this.chat = new ChatTranscripts({ root, redact: value => typeof redactImageText === 'function' ? redactImageText(value) : value });
     this.sessions = sessions; this.results = results; this.getUsage = getUsage; this.getDefaults = getDefaults; this.testMode = testMode;
@@ -136,7 +137,7 @@ class MobileCompanion extends EventEmitter {
       this.scheduleState();
     };
     sessions.on('output', this.output); sessions.on('resize', this.resized); sessions.on('changed', this.changed); results.on('changed', this.changed); alerts?.on('notification', this.notification); prompts?.on?.('changed', this.changed);
-    sessions.projects?.on?.('changed', this.changed); concepts?.on?.('changed', this.changed); chatPreviews?.on?.('changed', this.changed); goals?.on?.('changed', this.changed); documents?.on?.('changed', this.changed);
+    sessions.projects?.on?.('changed', this.changed); concepts?.on?.('changed', this.changed); chatPreviews?.on?.('changed', this.changed); goals?.on?.('changed', this.changed); schedules?.on?.('changed', this.changed); documents?.on?.('changed', this.changed);
   }
   available() { return this.crypto.isEncryptionAvailable() && this.crypto.getSelectedStorageBackend?.() !== 'basic_text'; }
   get name() { return this.config.name || os.hostname(); }
@@ -304,8 +305,8 @@ class MobileCompanion extends EventEmitter {
   // get the slices from the store and only these extra fields (extrasState).
   publicState() {
     const extras = this.extrasState();
-    const { connection, previews, chatPreviews, goals, projects, imageJobs, imageJobsRunning, capabilities, alerts } = extras;
-    return { connection, previews, chatPreviews, goals, projects, imageJobs, imageJobsRunning, capabilities, agentProfiles: screenProfiles, capacity: (this.sessions.grid?.columns || 3) * (this.sessions.grid?.rows || 3), sessions: this.sessions.list().filter(x => !x.dismissed).map(item => mobileSession(item, this.sessions)), queues: {}, prompts: this.prompts?.list() || [], alerts };
+    const { connection, previews, chatPreviews, goals, schedules, projects, imageJobs, imageJobsRunning, capabilities, alerts } = extras;
+    return { connection, previews, chatPreviews, goals, schedules, projects, imageJobs, imageJobsRunning, capabilities, agentProfiles: screenProfiles, capacity: (this.sessions.grid?.columns || 3) * (this.sessions.grid?.rows || 3), sessions: this.sessions.list().filter(x => !x.dismissed).map(item => mobileSession(item, this.sessions)), queues: {}, prompts: this.prompts?.list() || [], alerts };
   }
   extrasState() {
     const localUrl = `https://${this.config.host}:${this.config.port}`;
@@ -313,7 +314,7 @@ class MobileCompanion extends EventEmitter {
     connection.name = this.name;
     // Phones before 0.6.0-preview.67 look for console.chat. Their chat stands still while an agent works and shows a refused
     // step as done, so they keep the terminal.
-    return { connection, previews: (this.sessions.codePanels?.() || []).filter(p => p.kind === 'web').map(({ id, name, url, state, phoneAllowed }) => ({ id, name, url, state, phoneAllowed: phoneAllowed === true })), chatPreviews: this.previewSets(), goals: this.goals?.list() || [], projects: (typeof this.sessions.projects?.list === 'function' ? this.sessions.projects.list() || [] : []).filter(x => x.status !== 'archived').map(({ id, name, color }) => ({ id, name, ...(color ? { color } : {}), ...(this.knowledge ? { knowledgeMode: this.knowledge.enabled(id) ? this.knowledge.automatic(id) ? 'automatic' : 'read' : 'off', knowledgeVersion: this.knowledge.upkeep?.epoch || 0 } : {}), ...(this.documents ? { documentVersion: this.documents.epoch, documentWriting: this.documents.snapshot().writing.includes(id) } : {}) })), imageJobs: this.concepts ? imageJobs(this.concepts, this.redactImageText) : [], imageJobsRunning: !!this.concepts?.items.some(x => ['submitting', 'waiting', 'downloading'].includes(x.state)), capabilities: [...(this.concepts ? ['image.jobs'] : []), ...(this.toolsStatus ? ['tools.status'] : []), ...(typeof this.getUsageTurns === 'function' ? ['usage.turns'] : []), ...(mobileProjects.available(this.sessions.projects) ? ['projects.read', ...(typeof this.sessions.projects.star === 'function' ? ['projects.star'] : []), ...(typeof this.sessions.projects.look === 'function' ? ['projects.look'] : []), ...(this.knowledge ? ['projects.workspace'] : []), ...(this.documents ? ['projects.documents'] : [])] : []), 'code.read', 'console.agents', ...(this.continuedChats ? ['console.continue'] : []), ...(this.worktrees && this.endMobileSession ? ['console.worktree'] : []), 'console.files', 'console.chat.v2', 'console.question', ...(this.goals ? ['console.goals', 'console.goals.v2'] : []), ...(this.skillSources ? ['console.skills'] : []), 'console.commands', 'console.close', 'console.projects', 'console.models', ...(typeof this.sessions.switchSettings === 'function' ? ['console.settings'] : []), 'console.ssh', 'console.manage', 'console.switch', 'console.setup', 'alerts.direct', 'devices.manage', 'console.attachments', ...(this.prompts ? ['prompts', 'prompts.edit'] : []), ...(this.sessions.workerBridge ? ['worker.submit', 'worker.stop'] : []), ...(this.stateV2() ? ['state.v2'] : []), ...(typeof this.getTasks === 'function' ? ['tasks.actions', 'tasks.plan', 'tasks.stop', 'tasks.continue', 'tasks.closeFinished'] : [])], alerts: this.liveAlerts };
+    return { connection, previews: (this.sessions.codePanels?.() || []).filter(p => p.kind === 'web').map(({ id, name, url, state, phoneAllowed }) => ({ id, name, url, state, phoneAllowed: phoneAllowed === true })), chatPreviews: this.previewSets(), goals: this.goals?.list() || [], schedules: phoneSchedules(this.schedules), projects: (typeof this.sessions.projects?.list === 'function' ? this.sessions.projects.list() || [] : []).filter(x => x.status !== 'archived').map(({ id, name, color }) => ({ id, name, ...(color ? { color } : {}), ...(this.knowledge ? { knowledgeMode: this.knowledge.enabled(id) ? this.knowledge.automatic(id) ? 'automatic' : 'read' : 'off', knowledgeVersion: this.knowledge.upkeep?.epoch || 0 } : {}), ...(this.documents ? { documentVersion: this.documents.epoch, documentWriting: this.documents.snapshot().writing.includes(id) } : {}) })), imageJobs: this.concepts ? imageJobs(this.concepts, this.redactImageText) : [], imageJobsRunning: !!this.concepts?.items.some(x => ['submitting', 'waiting', 'downloading'].includes(x.state)), capabilities: [...(this.concepts ? ['image.jobs'] : []), ...(this.toolsStatus ? ['tools.status'] : []), ...(typeof this.getUsageTurns === 'function' ? ['usage.turns'] : []), ...(mobileProjects.available(this.sessions.projects) ? ['projects.read', ...(typeof this.sessions.projects.star === 'function' ? ['projects.star'] : []), ...(typeof this.sessions.projects.look === 'function' ? ['projects.look'] : []), ...(this.knowledge ? ['projects.workspace'] : []), ...(this.documents ? ['projects.documents'] : [])] : []), 'code.read', 'console.agents', ...(this.continuedChats ? ['console.continue'] : []), ...(this.worktrees && this.endMobileSession ? ['console.worktree'] : []), 'console.files', 'console.chat.v2', 'console.question', ...(this.goals ? ['console.goals', 'console.goals.v2'] : []), ...(this.schedules ? ['schedules'] : []), ...(this.waits ? ['console.waits'] : []), ...(this.skillSources ? ['console.skills'] : []), 'console.commands', 'console.close', 'console.projects', 'console.models', ...(typeof this.sessions.switchSettings === 'function' ? ['console.settings'] : []), 'console.ssh', 'console.manage', 'console.switch', 'console.setup', 'alerts.direct', 'devices.manage', 'console.attachments', ...(this.prompts ? ['prompts', 'prompts.edit'] : []), ...(this.sessions.workerBridge ? ['worker.submit', 'worker.stop'] : []), ...(this.stateV2() ? ['state.v2'] : []), ...(typeof this.getTasks === 'function' ? ['tasks.actions', 'tasks.plan', 'tasks.stop', 'tasks.continue', 'tasks.closeFinished'] : [])], alerts: this.liveAlerts };
   }
   // Pictures and ideas agents showed in open chats. Nothing leaves the PC while the owner has them off.
   previewSets() {
@@ -393,7 +394,7 @@ class MobileCompanion extends EventEmitter {
   createCommands() {
     return createMobileCommands({
       sessions: this.sessions, knowledge: this.knowledge, documents: this.documents, results: this.results, attachments: this.attachments, code: this.code, concepts: this.concepts,
-      chatPreviews: () => this.phonePreviews() ? this.chatPreviews : null, goals: () => this.goals,
+      chatPreviews: () => this.phonePreviews() ? this.chatPreviews : null, goals: () => this.goals, schedules: () => this.schedules, waits: () => this.waits,
       authorized: client => client.ws.readyState === WebSocket.OPEN && this.clients.has(client) && this.private.devices.includes(client.device),
       defaults: () => this.getDefaults(), worktrees: () => this.worktrees, endMobileSession: () => this.endMobileSession,
       prompts: () => this.prompts, publicState: () => this.publicState(), persist: () => this.persist(),

@@ -50,10 +50,12 @@ test('a console keeps its worktree in the saved layout; malformed values are dro
   t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 }));
   const sessions = new Sessions(root, { pty: { spawn() { return { onData() {}, onExit() {}, kill() {} }; } }, findProgram: () => null });
   const worktree = { repository: root, path: path.join(root, 'worktrees', 'repo', 'a-123abc'), branch: 'paddock/a-123abc', base: 'b'.repeat(40) };
-  const kept = await sessions.create({ provider: 'shell', cwd: root, worktree: { ...worktree, extra: 'dropped' } });
+  const kept = await sessions.create({ provider: 'shell', cwd: root, worktree: { ...worktree, extra: 'dropped' }, notice: '.env could not be copied.' });
   const dropped = await sessions.create({ provider: 'shell', cwd: root, worktree: { ...worktree, branch: 'main' } });
   assert.deepEqual(kept.worktree, worktree);
   assert.equal(dropped.worktree, undefined);
+  assert.equal(sessions.items.get(kept.id).buffer, 'Paddock: .env could not be copied.\r\n', 'the console says what its worktree lacks');
+  assert.equal(sessions.items.get(dropped.id).buffer, '');
   assert.deepEqual(sessions.savedConsoles().find(x => x.slot === kept.slot).worktree, worktree);
 });
 

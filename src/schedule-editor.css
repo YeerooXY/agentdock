@@ -1,0 +1,35 @@
+/* The window for one schedule. Its look is that of the window that opens a console (console-chooser.css, loaded before). */
+#schedule-editor { width:500px }
+#schedule-editor .schedule-when-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:2px 14px; margin-bottom:10px }
+#schedule-editor .schedule-when-heading h3 { margin:0 }
+.schedule-next { font-size:12px; line-height:normal; color:var(--chooser-muted) }
+.schedule-next[data-wrong] { color:#ffd2ad }
+#schedule-editor textarea { min-height:104px; max-height:max(104px, 30dvh); field-sizing:content; line-height:1.5; resize:none }
+.schedule-hint { margin:6px 0 0; font-size:12px; line-height:1.4; color:var(--chooser-muted) }
+#schedule-editor .schedule-days { margin-top:10px }
+.schedule-days > div { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:5px }
+#schedule-editor .schedule-days label { position:relative; display:grid; margin:0; text-align:center }
+.schedule-days input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer }
+.schedule-days span { display:grid; place-items:center; min-height:44px; border:1px solid var(--chooser-line); border-radius:12px; background:var(--chooser-field) }
+.schedule-days label:hover span { background:color-mix(in oklab, var(--theme-text) 12%, var(--chooser-field)) }
+.schedule-days input:checked + span { color:var(--theme-text); background:linear-gradient(135deg, color-mix(in oklab, var(--frame-a) 40%, var(--chooser-field)), color-mix(in oklab, var(--frame-b) 44%, var(--chooser-field))); border-color:color-mix(in oklab, var(--frame-a) 65%, transparent) }
+#schedule-editor .schedule-times { grid-template-columns:repeat(auto-fit, minmax(104px, 1fr)); margin-top:12px }
+#schedule-editor .toggle-row { min-height:44px; margin-top:8px; padding:0; border:0; color:var(--theme-text); cursor:pointer }
+#schedule-editor .dialog-footer .danger { margin-right:auto }
+@media (min-width:900px) {
+  #schedule-editor { width:920px }
+  #schedule-editor .schedule-choices { display:grid; grid-template:auto auto / repeat(2, minmax(0, 1fr)); grid-auto-flow:column; gap:12px }
+  #schedule-editor .chooser-section { margin:0 }
+  /* The message fills its part, which is as high as the one beside it. */
+  #schedule-editor .chooser-section:first-child { display:flex; flex-direction:column }
+  #schedule-editor .chooser-section:first-child .chooser-grid { flex:1; grid-template-rows:1fr auto }
+  #schedule-editor textarea { flex:1 }
+}
+/* All four parts stand in one view on a screen of 1280 x 720. */
+@media (min-width:900px) and (max-height:760px) {
+  #schedule-editor { --chooser-pad:16px }
+  #schedule-editor .chooser-heading { margin-bottom:10px }
+  #schedule-editor .chooser-section { padding:10px 12px }
+  #schedule-editor .dialog-footer { margin-top:12px }
+}
+@media (max-width:400px) { .schedule-days > div { grid-template-columns:repeat(4, minmax(0, 1fr)) } }

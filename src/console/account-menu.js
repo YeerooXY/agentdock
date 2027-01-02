@@ -4,38 +4,44 @@ import { escapeHtml as escape } from '../html-escape.js';
 import { accountAllowance, byAllowance, consoleAllowance } from '../account-allowance.js';
 import { patchChildren } from '../core/dom.js';
 import { limitCard, limitLine } from '../ui/limit-card.js';
-import { amountLeft } from '../ui/format.js';
+import { amountLeft, nearTime } from '../ui/format.js';
 import { modelLists, otherModelsMarkup } from './other-models.js';
 import { isAgentChat } from './panels.js';
 
-// Beside the number in the header: an hourglass, or cells of which one is left.
+// Beside the number in the header: an hourglass, or cells of which one is left, and a mark when the chat goes on by itself.
 const usedUpSign = '<svg viewBox="0 0 12 16" width="11" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1h9M1.5 15h9M2.5 1c0 4 7 4.5 7 7s-7 3-7 7M9.5 1c0 4-7 4.5-7 7s7 3 7 7"/></svg>';
 const lowSign = '<svg viewBox="0 0 22 9" width="22" height="9" fill="currentColor" aria-hidden="true"><rect width="4" height="9" rx="1.3"/><path d="M7.3 0h1.4a1.3 1.3 0 0 1 1.3 1.3v6.4a1.3 1.3 0 0 1-1.3 1.3H7.3A1.3 1.3 0 0 1 6 7.7V1.3A1.3 1.3 0 0 1 7.3 0Zm6 0h1.4A1.3 1.3 0 0 1 16 1.3v6.4a1.3 1.3 0 0 1-1.3 1.3h-1.4A1.3 1.3 0 0 1 12 7.7V1.3A1.3 1.3 0 0 1 13.3 0Zm6 0h1.4A1.3 1.3 0 0 1 22 1.3v6.4A1.3 1.3 0 0 1 20.7 9h-1.4A1.3 1.3 0 0 1 18 7.7V1.3A1.3 1.3 0 0 1 19.3 0Z" opacity=".28"/></svg>';
+
+const goesOnSign = '<svg viewBox="0 0 8 10" width="7" height="9" fill="currentColor" aria-hidden="true"><path d="M1 .9v8.2L7.4 5Z"/></svg>';
+/** When a chat goes on by itself, or what it still waits for. */
+const goesOnText = ({ at, reason }) => [reason, at ? `This chat goes on by itself ${nearTime(at)}.` : !reason && 'This chat goes on now.'].filter(Boolean).join(' ');
 
 /** `state` adds what each account has left; without it the menu only names accounts. */
 export function accountSwitchMenu(session, hostKey, providerName, state = null) {
   if (session.taskId || session.purpose === 'login') return '';
   const current = state ? consoleAllowance(state, session) : { low: false, text: '' };
   // An agent without account switching has a menu once its account is nearly used up.
-  const switches = session.switchMethod === 'resume', goesOn = current.low && isAgentChat(session);
-  if (!switches && !goesOn) return '';
+  const switches = session.switchMethod === 'resume', { goesOn } = session, offers = current.low && isAgentChat(session) || !!goesOn;
+  if (!switches && !offers) return '';
   const targets = switches ? (session.switchTargets || []).filter(target => target.ready) : [];
   if (state) targets.sort(byAllowance(state, session.provider));
   // The default account needs no label; a switch menu names it by provider only.
   const isDefault = !session.accountId || /:default$/.test(session.accountId);
   const label = isDefault ? providerName(session.provider) : session.accountLabel || providerName(session.provider);
   // The header shows the allowance only once it is nearly gone.
-  const left = current.low ? `<span class="console-account-left">${current.left === 0 ? usedUpSign : lowSign}${escape(current.left === 0 && current.back || amountLeft(current.left))}</span>` : '';
-  const title = escape([`Account: ${label}`, current.text].filter(Boolean).join('\n'));
-  if (session.purpose === 'setup' || !targets.length && !goesOn) return isDefault && !left && session.purpose !== 'setup' ? '' : `<span class="console-account-label" title="${title}">${left || escape(label)}</span>`;
+  const left = current.low ? `<span class="console-account-left">${current.left === 0 ? usedUpSign : lowSign}${escape(current.left === 0 && current.back || amountLeft(current.left))}${goesOn?.at ? goesOnSign : ''}</span>` : '';
+  const title = escape([`Account: ${label}`, current.text, goesOn && goesOnText(goesOn)].filter(Boolean).join('\n'));
+  if (session.purpose === 'setup' || !targets.length && !offers) return isDefault && !left && session.purpose !== 'setup' ? '' : `<span class="console-account-label" title="${title}">${left || escape(label)}</span>`;
   const available = session.draftSupported === true && !session.switching && !session.switchBlock;
   const menuId = `account-menu-${session.id}-${hostKey}`;
   const unavailable = session.switchBlock || (session.switching ? `${session.switchTitle || 'Switching'}.` : session.draftSupportReason || 'The CLI composer could not be verified for switching.');
   const move = isAgentChat(session) ? `<button role="menuitem" data-action="continue-chat" data-key="continue-chat" data-id="${session.id}"><span>Continue in another agent</span></button>` : '';
   const here = current.limit ? limitCard(current, { name: label }) : current.text ? `<p class="account-menu-current"><span>${escape(label)}</span><small>${escape(current.text)}</small></p>` : '';
   const others = current.low ? otherModelsMarkup(state, session, menuId, !available) : '';
+  // An empty chat has nothing to go on with.
+  const wait = goesOn || current.left === 0 && session.keepGoing && session.said ? `${goesOn ? `<p class="account-menu-note">${escape(goesOnText(goesOn))}</p>` : ''}<button role="menuitem" data-action="limit-wait" data-key="limit-wait" data-id="${session.id}" data-launch-id="${escape(session.launchId || '')}" data-method="${goesOn ? 'stop' : 'start'}"><span>${goesOn ? 'Stop waiting' : 'Go on when it is back'}</span></button>` : '';
   const item = (action, target, text, detail, disabled) => `<button role="menuitem" data-action="${action}" data-key="${action} ${escape(target.id)}" data-id="${session.id}" data-launch-id="${escape(session.launchId || '')}" data-target-account-id="${escape(target.id)}" data-label="${escape(target.label)}" ${disabled ? 'disabled' : ''}><span>${escape(text)}</span>${detail}</button>`;
-  return `<div class="console-account-control"><button class="console-account-toggle" type="button" data-account-menu-toggle aria-haspopup="menu" aria-expanded="false" aria-controls="${menuId}" title="${title}" aria-label="${title.replace('\n', ', ')}">${left || escape(label)}</button><div id="${menuId}" class="account-menu-items" popover="auto" role="menu" aria-label="Account">${here}${others}${
+  return `<div class="console-account-control"><button class="console-account-toggle" type="button" data-account-menu-toggle aria-haspopup="menu" aria-expanded="false" aria-controls="${menuId}" title="${title}" aria-label="${title.replaceAll('\n', ', ')}">${left || escape(label)}</button><div id="${menuId}" class="account-menu-items" popover="auto" role="menu" aria-label="Account">${here}${wait}${others}${
     targets.map(target => item('account-switch', target, `Switch to ${target.label}`, state ? limitLine(accountAllowance(state, session.provider, target.id)) : '', !available)).join('')}${
     available || !targets.length && !others ? '' : `<p class="account-menu-note">${escape(unavailable)}</p>`}${move}${
     targets.length ? `<div class="account-menu-more" role="group" aria-label="Set up an account">${targets.map(target => item('account-setup', target, `Set up ${target.label}`, '', false)).join('')}</div>` : ''}<button role="menuitem" data-action="manage-accounts" data-key="manage-accounts"><span>Manage accounts</span></button></div></div>`;
@@ -171,6 +177,8 @@ export function installAccountMenus({ call, toast, renderPage, manage }) {
   }, true);
   document.addEventListener('keydown', event => {
     const menu = event.target.closest?.('.account-menu-items[popover]');
+    // A held Enter presses once. Its repeats would open the closed menu again and press the next item.
+    if (event.key === 'Enter' && event.repeat && (menu || event.target.closest?.('[data-account-menu-toggle]'))) { event.preventDefault(); return; }
     if (!menu) return;
     if (event.key === 'Escape') {
       event.preventDefault(); event.stopPropagation();
@@ -203,6 +211,11 @@ export function installAccountMenus({ call, toast, renderPage, manage }) {
       const { id, launchId, model, label } = button.dataset; leaveAccountMenu(button);
       if ((await call('session.settings', { id, launchId, model, confirmConversationReload: true }))?.kept) return;
       toast(`Now using ${label}.`);
+    },
+    async 'limit-wait'(button) {
+      const { id, launchId, method } = button.dataset; leaveAccountMenu(button);
+      const { at } = await call(`workbench.waits.${method}`, { id, launchId });
+      toast(method === 'stop' ? 'This chat no longer goes on by itself.' : goesOnText({ at }));
     },
     async 'account-switch'(button) {
       const { id, launchId, targetAccountId, label } = button.dataset; leaveAccountMenu(button);

@@ -135,21 +135,21 @@ class _Limit {
             child: _quiet('${text[0].toUpperCase()}${text.substring(1)}'),
           );
   }
-
-  BoxDecoration ground(double radius) => BoxDecoration(
-    borderRadius: BorderRadius.circular(radius),
-    border: Border.all(
-      color: _low ? const Color(0x24ff9a7a) : const Color(0x405fa8ff),
-    ),
-    gradient: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: _low
-          ? const [Color(0xff1f1722), Color(0xff131320)]
-          : const [Color(0xff16294a), Color(0xff10202f), Color(0xff0f2427)],
-    ),
-  );
 }
+
+BoxDecoration _ground(double radius, {required bool low}) => BoxDecoration(
+  borderRadius: BorderRadius.circular(radius),
+  border: Border.all(
+    color: low ? const Color(0x24ff9a7a) : const Color(0x405fa8ff),
+  ),
+  gradient: LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: low
+        ? const [Color(0xff1f1722), Color(0xff131320)]
+        : const [Color(0xff16294a), Color(0xff10202f), Color(0xff0f2427)],
+  ),
+);
 
 /// One limit with the models that count against it.
 class LimitCard extends StatelessWidget {
@@ -162,7 +162,7 @@ class LimitCard extends StatelessWidget {
     final look = _Limit(limit), foot = look.foot();
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: look.ground(DockRadius.panel),
+      decoration: _ground(DockRadius.panel, low: look._low),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -185,9 +185,16 @@ class LimitNotice extends StatelessWidget {
     required this.limit,
     required this.close,
     required this.actions,
+    this.note = '',
   });
-  final Allowance limit;
+
+  /// Null once the limit is back and only the note is left to say.
+  final Allowance? limit;
   final Widget close;
+
+  /// When the chat goes on by itself, or what it still waits for. It takes the
+  /// place of the line under the cells, which says less.
+  final String note;
 
   /// A phone on its side has the width for one line and little height.
   final Widget Function(bool oneLine) actions;
@@ -198,9 +205,23 @@ class LimitNotice extends StatelessWidget {
       final wide =
           box.maxWidth >= 600 &&
           MediaQuery.textScalerOf(context).scale(10) <= 13;
-      final look = _Limit(limit, small: wide), foot = look.foot();
+      final shown = limit, look = shown == null ? null : _Limit(shown, small: wide);
+      final foot = note.isEmpty
+          ? look?.foot()
+          : Semantics(
+              liveRegion: true,
+              child: Text(
+                note,
+                style: const TextStyle(
+                  fontSize: 14,
+                  height: 1.35,
+                  letterSpacing: 0,
+                  color: Colors.white,
+                ),
+              ),
+            );
       return DecoratedBox(
-        decoration: look.ground(DockRadius.control),
+        decoration: _ground(DockRadius.control, low: look?._low ?? false),
         child: wide
             ? Padding(
                 padding: const EdgeInsets.fromLTRB(14, 8, 0, 8),
@@ -212,7 +233,11 @@ class LimitNotice extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         spacing: 3,
-                        children: [look.head(), look.cells(context, 8), ?foot],
+                        children: [
+                          ?look?.head(),
+                          ?look?.cells(context, 8),
+                          ?foot,
+                        ],
                       ),
                     ),
                     const SizedBox(width: 14),
@@ -231,11 +256,16 @@ class LimitNotice extends StatelessWidget {
                       children: [
                         Padding(
                           padding: const EdgeInsets.only(right: 34),
-                          child: look.head(),
+                          child: look?.head() ?? foot,
                         ),
-                        const SizedBox(height: 8),
-                        look.cells(context, 12),
-                        if (foot != null) ...[const SizedBox(height: 6), foot],
+                        if (look != null) ...[
+                          const SizedBox(height: 8),
+                          look.cells(context, 12),
+                          if (foot != null) ...[
+                            const SizedBox(height: 6),
+                            foot,
+                          ],
+                        ],
                         const SizedBox(height: 10),
                         actions(false),
                       ],

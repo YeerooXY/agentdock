@@ -64,7 +64,7 @@ function openCodeLaunch(executable, { model, effort, workFolder, promptFile, age
 // A new worktree has no installed packages, so its build and checks fail
 // ('vite' is not recognized). Link the repository's ignored node_modules into it:
 // a junction on Windows, a directory link elsewhere. Git ignores the link.
-const { linkDependencies, snapshotCheckout } = require('./task-checkout.cjs');
+const { linkDependencies, fillWorktree, snapshotCheckout } = require('./task-checkout.cjs');
 const { getScheduler, parallelLimit } = require('./scheduler.cjs');
 const { MergeBack } = require('./merge-back.cjs');
 // One agent that reads for a project's documentation or for a goal, and changes nothing.
@@ -471,7 +471,7 @@ class TaskLoop extends EventEmitter {
     if (args.includeUncommitted !== undefined && split) throw Error('Select uncommitted files for a single-worker worktree.');
     const targetBranch = workflow === 'worktree' ? checkoutBranch : null;
     if (workflow === 'worktree' && !targetBranch) throw Error('Choose a named target branch before starting a worktree task.');
-    let workFolder = repo, branch = null, scratch, includedFiles;
+    let workFolder = repo, branch = null, scratch, includedFiles, note = '';
     if (workflow === 'worktree') {
       if (approvedPlan && (await this.git(repo, ['status', '--porcelain', '--untracked-files=normal'])).trim()) throw Error('Commit or stash local changes before starting parallel worktrees. No lanes were started.');
       if (dispatch && dispatch.parent.state !== 'building') throw Error('The approved message plan was stopped. No worker started.');
@@ -481,7 +481,7 @@ class TaskLoop extends EventEmitter {
       try {
         scratch = await prepareScratch(this.git.bind(this), { workFolder, id });
         if (args.includeUncommitted !== undefined) includedFiles = await importChanges(this.git.bind(this), repo, workFolder, sourceRevision, args.includeUncommitted);
-        if (!permissions) linkDependencies(repo, workFolder);
+        if (!permissions) note = await fillWorktree(repo, workFolder);
       } catch (error) {
         await this.git(repo, ['worktree', 'remove', '--force', workFolder]).catch(() => {});
         await this.git(repo, ['branch', '-D', branch]).catch(() => {});
@@ -491,7 +491,7 @@ class TaskLoop extends EventEmitter {
     const job = { id, automaticResolution: this.getSettings().autoResolveTasks === true, schemaVersion: TASK_SCHEMA_VERSION, attemptSchemaVersion: ATTEMPT_SCHEMA_VERSION, steeringSchemaVersion: STEERING_SCHEMA_VERSION, eventSequence: 0, steeringSequence: 0,
       repo, repoKey, workFolder, targetBranch, checkoutBranch, projectId: args.projectId || null, originConsoleId: typeof args.originConsoleId === 'string' ? args.originConsoleId.slice(0, 80) : null, originConsoleKey: typeof args.originConsoleKey === 'string' ? args.originConsoleKey.slice(0, 100) : null, acknowledgedAt: null, dismissedAt: null, supersededBy: null, title: redactText(title), criteria: redactText(criteria), checks, workflow, branch, sourceRevision, baseline: sourceRevision, baselineUntracked: [], baselineUntrackedState: {},
       implementer, reviewer, images, ...(permissions ? { permissions } : {}), ...(!split && owns.length ? { owns } : {}), ...(split ? {} : partFields(args)), ...(dispatch ? { dispatchId: dispatch.parent.id } : {}), visualReview: !permissions && args.visualReview !== false, why: { implementer: 'Selected by you.', reviewer: reviewer ? 'Selected by you.' : 'No review selected.' },
-      scratch, includedFiles, maxRounds, maxRoundsExplicit: args.maxRounds !== undefined, timeLimitMinutes, startedAt: this.now(), finishedAt: null, state: split ? 'planning' : workflow === 'current' ? 'queued' : 'implementing', rounds: [], unresolved: [], log: [], error: '', fingerprint: null, diffStat: '', finalDiff: '', resultId: null,
+      scratch, includedFiles, maxRounds, maxRoundsExplicit: args.maxRounds !== undefined, timeLimitMinutes, startedAt: this.now(), finishedAt: null, state: split ? 'planning' : workflow === 'current' ? 'queued' : 'implementing', rounds: [], unresolved: [], log: note ? [note] : [], error: '', fingerprint: null, diffStat: '', finalDiff: '', resultId: null,
       ...(split ? { split: true, planner: implementer, planReviewer: reviewer, planRounds: [], subtasks: [], parallelLimit: approvedPlan ? dispatch.parent.parallelLimit : parallelLimit(this.getSettings()), activeElapsedMs: 0, integrationHead: sourceRevision } : {}),
       ...(approvedPlan ? { dispatchParallel: true, size: dispatch.parent.integration.size } : {}) };
     if (approvedPlan) this.split.useApprovedPlan(job, approvedPlan);
@@ -1424,7 +1424,7 @@ class TaskLoop extends EventEmitter {
     let temp;
     try {
       if (task.permissions) temp = fs.mkdtempSync(path.join(this.dir, 'validation-'));
-      else linkDependencies(task.repo, task.workFolder);
+      else await fillWorktree(task.repo, task.workFolder);
       const launch = executable ? sandboxedCheck(task.checks, executable, this.platform) : checkLaunch(task.checks, this.platform);
       return await new Promise(resolve => this.run(launch.executable, launch.args,
         { cwd: task.workFolder, env: temp ? validationEnvironment(temp, task.workFolder) : this.checkEnvironment(task.workFolder), windowsHide: true, timeout: 15 * 60_000, maxBuffer: 4 * 1024 * 1024 },

@@ -1,6 +1,6 @@
 // Keep the native select as the form value; the visible picker lists installed
 // agents and their accounts in a popover, so opening it never moves the form.
-export function shellPicker(select, account, { mark, choices, escape: e, more }) {
+export function shellPicker(select, account, { mark, choices, escape: e, more, name = 'Agent or shell', names = 'Agents and shells' }) {
   const wrap = document.createElement('div');
   wrap.className = 'shell-picker';
   const trigger = document.createElement('button');
@@ -9,7 +9,7 @@ export function shellPicker(select, account, { mark, choices, escape: e, more })
   const list = document.createElement('div');
   list.className = 'shell-picker-options'; list.popover = 'auto';
   list.id = `shell-picker-${Math.random().toString(36).slice(2)}`;
-  list.setAttribute('role', 'group'); list.setAttribute('aria-label', 'Agents and shells');
+  list.setAttribute('role', 'group'); list.setAttribute('aria-label', names);
   trigger.popoverTargetElement = list; trigger.setAttribute('aria-controls', list.id);
   wrap.append(trigger, list);
   select.after(wrap);
@@ -32,7 +32,7 @@ export function shellPicker(select, account, { mark, choices, escape: e, more })
     const chosen = current(), detail = chosen?.now || chosen?.detail;
     trigger.innerHTML = `${mark(chosen?.mark || select.value)}<span class="shell-picker-name">${e(chosen?.label || select.selectedOptions[0]?.text || 'Choose an agent')}${detail ? `<small class="shell-picker-detail">${e(detail)}</small>` : ''}</span><svg class="shell-picker-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg>`;
     trigger.firstElementChild?.setAttribute('aria-hidden', 'true');
-    trigger.setAttribute('aria-label', 'Agent or shell: ' + (chosen?.label || select.selectedOptions[0]?.text || 'none'));
+    trigger.setAttribute('aria-label', `${name}: ` + (chosen?.label || select.selectedOptions[0]?.text || 'none'));
     trigger.disabled = select.disabled;
     for (const button of list.querySelectorAll('[data-choice]')) button.setAttribute('aria-pressed', String(rows[button.dataset.choice] === chosen));
   }

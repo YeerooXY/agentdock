@@ -1,8 +1,8 @@
 'use strict';
 // How long "Keep going" may work, and what it waits for in between: a used up limit, a short failure of a service, or
 // the model on this PC. Waiting is no work, so it does not use up the time.
-const { accountAllowance } = require('./task-routing.cjs');
 const { settingsAdapter } = require('./provider-settings.cjs');
+const { limitEnds } = require('./limit-ends.cjs');
 const plan = require('./goal-plan.cjs');
 
 const MINUTE = 60_000, LEAST = 10, MOST = 30 * 24 * 60, WRAP_UP_MS = 10 * MINUTE, RETRY_MS = [MINUTE, 5 * MINUTE, 15 * MINUTE];
@@ -36,13 +36,7 @@ class GoalTime {
     if (works) this.watch(goal);
   }
 
-  limitEnds(session) {
-    const { goals } = this, loop = goals.getLoop?.(); if (!loop) return null;
-    const used = accountAllowance(session.accountId || `${session.provider}:default`, loop.getLimits(), goals.now(), settingsAdapter(session.provider).limitGroup(session));
-    if (!used.blocked) return null;
-    const ends = used.windows.filter(window => window.status === 'fresh' && window.usedPercent >= 100 && Number.isFinite(window.resetsAt)).map(window => window.resetsAt);
-    return Math.max(goals.now() + MINUTE, ends.length ? Math.max(...ends) + MINUTE : goals.now() + 30 * MINUTE);
-  }
+  limitEnds(session) { const loop = this.goals.getLoop?.(); return loop ? limitEnds(session, loop.getLimits(), this.goals.now()) : null; }
   /** What a console uses up: its account, and in it the group of its model. */
   uses(session) { return `${session.accountId} ${settingsAdapter(session.provider).limitGroup(session)}`; }
   waitFor(goal, until) {

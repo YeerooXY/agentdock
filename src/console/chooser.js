@@ -10,6 +10,7 @@ import { gridCapacity, coveredSlots } from './panels.js';
 import { markProjectSelect } from '../project-colors.js';
 import { isLocal } from '../local-models-ui.js';
 import { memorySlider, followMemory } from '../local-memory-ui.js';
+import { modelList } from './model-list.js';
 
 const RECENT_KEY = 'console-recent';
 const recentChoices = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '{}'); } catch { return {}; } };
@@ -21,7 +22,8 @@ function rememberChoice(provider, accountId) {
 export function consoleChooser({ call, getState, view, providerName, consoleProviders, startChoices, shellMark, openSetup, projects, openNew, toast }) {
   const $ = selector => document.querySelector(selector);
   const dialog = $('#console-chooser'), form = $('#one-off-console-form');
-  let chooserOpener = null, chooserModelRequest = 0, localNow = null, ram = null;
+  const list = modelList(form.elements.model, call);
+  let chooserOpener = null, localNow = null, ram = null;
 
   // The window with the least left decides what an account can still do.
   function choiceUsage(provider, accountId) {
@@ -81,17 +83,10 @@ export function consoleChooser({ call, getState, view, providerName, consoleProv
     $('#one-off-command').hidden = provider !== 'custom'; form.elements.command.disabled = provider !== 'custom'; form.elements.command.required = provider === 'custom';
     memoryField();
   }
-  async function models() {
-    const request = ++chooserModelRequest, provider = form.elements.provider.value;
-    const select = form.elements.model;
-    select.innerHTML = '<option value="">Agent default</option><option value="__custom__">Enter a model…</option>';
+  function models() {
+    const provider = form.elements.provider.value;
+    void list.fill(provider, !form.elements.remoteHostId.value && !localChosen() && consoleFeatures(provider).modelChoices === true);
     form.elements.customModel.value = ''; fields();
-    if (form.elements.remoteHostId.value || localChosen() || consoleFeatures(provider).modelChoices !== true) return;
-    try {
-      const list = await call('session.models', provider);
-      if (request !== chooserModelRequest || !dialog.open) return;
-      for (const model of list) select.add(new Option(model.name, model.id), select.lastElementChild);
-    } catch { /* A custom model can still be entered when the local list is unavailable. */ }
   }
   function choose(button) {
     const state = getState();
@@ -139,7 +134,7 @@ export function consoleChooser({ call, getState, view, providerName, consoleProv
   dialog.addEventListener('cancel', event => { if (view.openingConsole) event.preventDefault(); });
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
-    ++chooserModelRequest; launchGesture.cancel();
+    list.stop(); launchGesture.cancel();
     if (!view.openingConsole) {
       const slot = form.dataset.slot;
       const opener = chooserOpener?.isConnected ? chooserOpener : document.querySelector(`#consoles-page [data-action="new"][data-slot="${slot}"]`);
